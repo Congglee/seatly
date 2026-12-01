@@ -43,6 +43,13 @@ Trạng thái của mọi mục: **accepted** — người phụ trách dự án
 | D-021 | Không từ chối món sau khi thanh toán; thanh toán đóng phiên; sự cố sau thanh toán xử lý ngoài hệ thống | Nhất quán với quy tắc đóng phiên; tránh mở lại và hoàn tiền | B (Owner mở lại phiên), C (nghiệp vụ adjustment/refund riêng) |
 | D-022 | Giao diện chỉ tiếng Việt, chuỗi tập trung để sau này thêm i18n | Phù hợp người dùng mục tiêu; không tăng phạm vi dịch | B (song ngữ ngay), C (hardcode không chuẩn bị) |
 
+| D-023 | Tuỳ chọn món dạng danh sách phẳng theo món; chọn nhiều; không nhóm, không min/max | Khớp D-014; giảm bảng và ràng buộc | B (nhóm min/max), C (nhóm chỉ hiển thị) |
+| D-024 | Phiên dùng chung, không token thiết bị; mọi thiết bị có QR đều thao tác được trong phiên | Đơn giản, khớp D-015; QR nằm trên bàn | B (token thiết bị) |
+| D-025 | Cô lập tenant bằng service scoping + integration test ở v1; composite FK là hardening | Giữ schema/Prisma đơn giản; đủ cho quy mô 100 quán | B (composite FK toàn bộ), C (hybrid) |
+| D-026 | `menu_items.image_url` nằm trong phạm vi; lưu URL ảnh món | Đề cương có quản lý hình ảnh; draft bỏ sót | Không có ảnh (mất tính năng) |
+| D-027 | `MenuItemStatus` thêm `SOLD_OUT`; Owner/Employee/Kitchen bật/tắt; `HIDDEN` chỉ Owner; quota tính `ACTIVE + SOLD_OUT` | Quy tắc "đánh dấu hết món" đã chốt; HIDDEN là dài hạn | Chỉ `ACTIVE/HIDDEN` (không biểu diễn hết món tạm thời) |
+| D-028 | Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`; khách trong phiên thấy đơn | Quyết định đã chốt ở vòng 9 nhưng chưa ghi vào tài liệu | Không cho tạo đơn hộ (quán phải dùng giấy) |
+
 ## Consequences
 
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.

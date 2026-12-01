@@ -4,9 +4,9 @@ title: Database schema design
 status: active
 created: 2026-12-02
 updated: 2026-12-02
-next_action: Approve the data-architect handoff and review the schema draft.
+next_action: Review the revised schema draft from data-architect.
 blockers:
-  - Handoff approval pending
+  - Revised schema draft pending
 risk: medium
 ---
 
@@ -36,9 +36,9 @@ Out of scope:
 
 ## Status
 
-- Done: quy tắc `BR-001..BR-100`, quyết định `D-001..D-022`, ràng buộc dữ liệu.
-- In progress: chuẩn bị handoff.
-- Pending: duyệt handoff; nhận schema draft; review.
+- Done: quy tắc `BR-001..BR-103`, quyết định `D-001..D-028`, ràng buộc dữ liệu; draft 22 bảng từ data-architect; chọn 1A/2A/3A.
+- In progress: gửi yêu cầu revise (`image_url`, `SOLD_OUT`, tuỳ chọn phẳng, session warning).
+- Pending: nhận bản revise; review; `prisma validate` sau khi có môi trường.
 
 ## Decisions
 
@@ -46,6 +46,17 @@ Out of scope:
 - Multi-tenant với `restaurantId` trên mọi bảng nghiệp vụ.
 - Không xoá cứng; dùng trạng thái ngưng/ẩn và audit.
 - OQ-10 và OQ-11 được giải quyết trong thiết kế schema.
+- D-023: tuỳ chọn phẳng theo món.
+- D-024: phiên dùng chung, không token thiết bị.
+- D-025: cô lập tenant bằng service + integration test.
+- D-026..D-028: `image_url`, `SOLD_OUT`, Employee tạo đơn thay khách.
+
+## Review findings
+
+- `menu_items` thiếu `image_url` → D-026.
+- `MenuItemStatus` thiếu `SOLD_OUT` → D-027.
+- Tài liệu thiếu quyết định Employee tạo đơn thay khách → D-028.
+- Draft dùng nhóm tuỳ chọn; đã chốt chuyển sang danh sách phẳng (D-023).
 
 ## Risks and recovery
 

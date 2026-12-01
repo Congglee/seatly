@@ -194,6 +194,32 @@ Mỗi use case mô tả một luồng hoàn chỉnh từ kích hoạt đến k�
 
 **Kết thúc:** Báo cáo chỉ đọc, không thay đổi dữ liệu.
 
+## UC-08 — Nhân viên tạo đơn thay khách
+
+- **Actor:** Employee hoặc Owner.
+- **Trigger:** Khách gọi món bằng lời hoặc cần nhân viên nhập hộ.
+- **Preconditions:** Phiên đang mở, tài khoản thuộc đúng quán.
+
+**Luồng chính:**
+
+1. Nhân viên chọn phiên hoặc bàn đang mở.
+2. Hệ thống hiển thị thực đơn và các món đang bán.
+3. Nhân viên chọn món, tuỳ chọn và ghi chú; gửi lần gọi.
+4. Hệ thống tạo batch với `created_by_membership_id` là nhân viên; các món vào `PENDING` (BR-101).
+5. Khách trong phiên thấy batch và trạng thái món.
+
+**Luồng thay thế:**
+
+- Bàn chưa có phiên: nhân viên mở phiên trước rồi nhập đơn.
+- Món đang `SOLD_OUT` hoặc `HIDDEN`: không cho chọn.
+
+**Ngoại lệ:**
+
+- Phiên đã đóng: không cho tạo đơn.
+- Tài khoản Kitchen: không có quyền tạo đơn.
+
+**Kết thúc:** Batch mới gắn với phiên, có người tạo, khách thấy trong phiên.
+
 ## Related
 
 - [Bối cảnh và phạm vi](./context-seatly-business.md)
