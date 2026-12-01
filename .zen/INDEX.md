@@ -39,6 +39,7 @@ This index describes zones, rules, and boundaries. It is not a catalog of every 
 | Raw evidence                       | `.zen/evidence/` or task evidence                                                    | Provenance                                             |
 | Business decisions and rules       | `.zen/knowledge/domain/`                                                             | Canonical explanation of accepted intent               |
 | Legacy implementation (Observed)   | Private maintainer archive; local path via `SEATLY_LEGACY_ARCHIVE` (see `shared/paths-legacy-archive.md`) | Reference only; not in this public repository |
+| Local diagram toolchain            | `.zen/shared/plantuml-toolchain.md`                                                 | PlantUML, Graphviz commands and env vars               |
 
 The knowledge base is a map, not the live state. Verify changing facts at the source.
 
