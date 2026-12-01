@@ -40,6 +40,9 @@ Trạng thái của mọi mục: **accepted** — người phụ trách dự án
 | D-019 | Báo cáo B: doanh thu tại xác nhận thanh toán theo số thực nhận; thiếu/thừa/bỏ về tách riêng; Asia/Ho_Chi_Minh; chỉ Owner; tám nhóm chỉ số                          | Chứng minh phần tối ưu bếp có tác dụng                       | A (tối thiểu), C (đầy đủ)                                   |
 | D-020 | Giữ nguyên các loại trừ: không PlatformAdmin, không gộp bàn, không tách bill, không tuỳ chọn đổi giá, không webhook/hoàn tiền, không kho/giao hàng/loyalty/ERP/POS | Giữ phạm vi dự án                                            | Mở rộng từng phần                                           |
 
+| D-021 | Không từ chối món sau khi thanh toán; thanh toán đóng phiên; sự cố sau thanh toán xử lý ngoài hệ thống | Nhất quán với quy tắc đóng phiên; tránh mở lại và hoàn tiền | B (Owner mở lại phiên), C (nghiệp vụ adjustment/refund riêng) |
+| D-022 | Giao diện chỉ tiếng Việt, chuỗi tập trung để sau này thêm i18n | Phù hợp người dùng mục tiêu; không tăng phạm vi dịch | B (song ngữ ngay), C (hardcode không chuẩn bị) |
+
 ## Consequences
 
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
