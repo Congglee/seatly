@@ -22,13 +22,14 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 | ID                | Task                            | Status | Updated    | Next action                         |
 | ----------------- | ------------------------------- | ------ | ---------- | ----------------------------------- |
-| business-analysis | Business analysis documentation | active | 2026-12-01 | Review the five knowledge documents |
+|  |  |  |  |  |
 
 ## Pending
 
 | ID  | Task | Status | Updated | Blockers |
 | --- | ---- | ------ | ------- | -------- |
-|     |      |        |         |          |
+| business-analysis | Business analysis documentation | pending | 2026-12-02 | Owner review of the five knowledge documents |
+| public-release | Public release preparation | pending | 2026-12-02 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created |
 
 Find a task entry by its ID under `tasks/active/` or `tasks/pending/`. The status column tells you which directory to use.
 

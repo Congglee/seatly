@@ -1,11 +1,12 @@
 ---
 id: business-analysis
 title: Business analysis documentation
-status: active
+status: pending
 created: 2026-12-01
-updated: 2026-12-01
-next_action: Review the five business documents with the project owner, then close the task.
-blockers: []
+updated: 2026-12-02
+next_action: Review the five business documents, then close the task.
+blockers:
+  - Owner review of the five business documents
 risk: medium
 ---
 
@@ -32,9 +33,9 @@ Out of scope:
 
 ## Status
 
-- Done: phiên làm việc nghiệp vụ; các quyết định D-001 đến D-020; năm tài liệu đã soạn.
-- In progress: rà soát nội dung và liên kết.
-- Pending: người phụ trách dự án duyệt; chạy `doctor` lần cuối.
+- Done: phiên làm việc nghiệp vụ; các quyết định D-001 đến D-020; năm tài liệu đã soạn; `doctor` sạch.
+- In progress: không.
+- Pending: người phụ trách dự án duyệt nội dung.
 
 ## Decisions
 
@@ -85,6 +86,7 @@ Toàn bộ quyết định nằm trong [nhật ký quyết định](../../knowle
 | Date | From | To | Reason |
 | --- | --- | --- | --- |
 | 2026-12-01 | — | active | Bắt đầu soạn bộ tài liệu nghiệp vụ |
+| 2026-12-02 | active | pending | Tạm dừng để ưu tiên tác vụ nghiệp vụ khác |
 
 ## Result
 
