@@ -22,7 +22,7 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 | ID                | Task                            | Status | Updated    | Next action                         |
 | ----------------- | ------------------------------- | ------ | ---------- | ----------------------------------- |
-| database-design | Database schema design | active | 2026-12-02 | Review revised schema draft |
+| database-design | Database schema design | active | 2026-12-02 | Review revised schema and diagrams |
 
 ## Pending
 

@@ -67,6 +67,7 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Path: `knowledge/[topic/]<type>-<slug>.md`.
 - Stable documents do not need a date; update in place.
 - State the authority and scope of a rule. Observed behavior is not policy.
+- Project topic in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources.
 
 ### research/
 

@@ -4,9 +4,8 @@ title: Database schema design
 status: active
 created: 2026-12-02
 updated: 2026-12-02
-next_action: Review the revised schema draft from data-architect.
-blockers:
-  - Revised schema draft pending
+next_action: Review the revised schema draft and diagram set, then decide materialization.
+blockers: []
 risk: medium
 ---
 
@@ -36,9 +35,9 @@ Out of scope:
 
 ## Status
 
-- Done: quy tắc `BR-001..BR-103`, quyết định `D-001..D-028`, ràng buộc dữ liệu; draft 22 bảng từ data-architect; chọn 1A/2A/3A.
-- In progress: gửi yêu cầu revise (`image_url`, `SOLD_OUT`, tuỳ chọn phẳng, session warning).
-- Pending: nhận bản revise; review; `prisma validate` sau khi có môi trường.
+- Done: quy tắc `BR-001..BR-103`, quyết định `D-001..D-028`, ràng buộc dữ liệu; draft rev 2 (21 bảng); ERD core/full xuất qua dbdiagram.io; 6 sơ đồ UML qua PlantUML.
+- In progress: rà soát schema và bộ sơ đồ.
+- Pending: chốt materialize schema (`prisma/schema.prisma`); `prisma validate` sau khi có môi trường.
 
 ## Decisions
 
@@ -77,4 +76,5 @@ Out of scope:
 ## Links
 
 - Knowledge: [Quy tắc](../../knowledge/domain/rules-business-rules.md), [Quyết định](../../knowledge/domain/decisions-business-log.md), [Câu hỏi mở](../../knowledge/domain/open-questions-business.md), [Ràng buộc dữ liệu](../../knowledge/domain/data-constraints.md)
+- Diagrams: [Bộ sơ đồ](../../knowledge/architecture/diagrams/)
 - Shared: [Quy ước archive cũ](../../shared/paths-legacy-archive.md)

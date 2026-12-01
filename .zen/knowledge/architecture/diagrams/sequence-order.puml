@@ -1,0 +1,50 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam maxMessageSize 140
+skinparam sequenceArrowColor #333333
+skinparam participantBackgroundColor #E8F0FE
+skinparam actorBackgroundColor #FFF4E5
+skinparam databaseBackgroundColor #E6F4EA
+
+actor Guest
+participant "Web app" as Web
+participant "API" as API
+database "PostgreSQL" as DB
+participant "Realtime" as RT
+participant "Kitchen" as Kitchen
+
+Guest -> Web : Quét QR tại bàn
+Web -> API : GET /public/tables/{qrToken}
+API -> DB : Tìm bàn, quán, phiên mở
+DB --> API : table + restaurant + session?
+alt Chưa có phiên mở
+  API -> DB : Tạo DiningSession (OPEN)
+  DB --> API : session
+else Đã có phiên mở
+  API -> DB : Đọc phiên đang mở
+  DB --> API : session
+end
+API --> Web : session + quán
+Web -> API : GET /public/sessions/{id}/menu
+API -> DB : Đọc menu đang bán
+DB --> API : menu
+API --> Web : menu
+Guest -> Web : Chọn món + tuỳ chọn + ghi chú
+Web -> API : POST /sessions/{id}/orders\n(idempotencyKey, items)
+API -> DB : BEGIN; kiểm tra phiên OPEN;\ninsert batch + items + history
+note over API, DB : Transaction + UNIQUE (restaurant_id, idempotency_key)
+DB --> API : batch
+API -> RT : emit order.batch.created
+RT --> Kitchen : batch mới
+RT --> Guest : batch mới
+API --> Web : 201 batch
+Web --> Guest : Đã gửi, theo dõi trạng thái
+Kitchen -> API : PATCH /order-items/{id}/accept
+API -> DB : UPDATE status + history
+DB --> API : item
+API -> RT : emit item.status.changed
+RT --> Guest : trạng thái mới
+
+@enduml

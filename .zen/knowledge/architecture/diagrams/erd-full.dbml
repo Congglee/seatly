@@ -1,0 +1,326 @@
+// Seatly — ERD full (21 bảng)
+// Nguồn: .zen/knowledge/domain/rules-business-rules.md + data-constraints.md
+
+Enum RestaurantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+Enum StaffRole {
+  OWNER
+  EMPLOYEE
+  KITCHEN
+}
+
+Enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+Enum DiningTableStatus {
+  ACTIVE
+  INACTIVE
+}
+
+Enum MenuItemStatus {
+  ACTIVE
+  SOLD_OUT
+  HIDDEN
+}
+
+Enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
+Enum SessionCloseReason {
+  PAYMENT_CONFIRMED
+  ABANDONED_UNPAID
+  VOIDED
+}
+
+Enum OrderItemStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY
+  SERVED
+  REJECTED
+  CANCELLED
+}
+
+Enum ServiceRequestType {
+  CALL_STAFF
+  REQUEST_BILL
+}
+
+Enum ServiceRequestStatus {
+  PENDING
+  ACKNOWLEDGED
+  DONE
+  CANCELLED
+}
+
+Enum PaymentMethod {
+  CASH
+  VIETQR
+}
+
+Enum ReconciliationStatus {
+  EXACT
+  UNDERPAID
+  OVERPAID
+}
+
+Enum AuditEntityType {
+  RESTAURANT_SETTINGS
+  RESTAURANT_PAYMENT_ACCOUNT
+  MEMBERSHIP
+  DINING_TABLE
+  MENU_CATEGORY
+  MENU_ITEM
+  MENU_OPTION
+}
+
+Enum AuditAction {
+  CREATE
+  UPDATE
+  STATUS_CHANGE
+  ROTATE_QR
+}
+
+Table users {
+  id uuid [pk]
+  email varchar(254) [unique, not null]
+  display_name varchar(100) [not null]
+  created_at timestamptz [not null]
+}
+
+Table refresh_tokens {
+  id uuid [pk]
+  user_id uuid [not null]
+  token_hash varchar(64) [unique, not null]
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+}
+
+Table restaurants {
+  id uuid [pk]
+  name varchar(120) [not null]
+  address varchar(240)
+  phone varchar(20)
+  status RestaurantStatus [not null]
+  created_at timestamptz [not null]
+}
+
+Table restaurant_settings {
+  restaurant_id uuid [pk]
+  kitchen_capacity integer [not null]
+  kitchen_buffer_minutes integer [not null]
+  crowded_item_threshold integer [not null]
+  crowded_wait_minutes integer [not null]
+  session_warning_minutes integer [not null]
+}
+
+Table restaurant_limits {
+  restaurant_id uuid [pk]
+  max_tables integer [not null]
+  max_menu_items integer [not null]
+  max_staff integer [not null]
+}
+
+Table restaurant_payment_accounts {
+  restaurant_id uuid [pk]
+  bank_bin varchar(6) [not null]
+  account_number varchar(19) [not null]
+  account_holder_name varchar(120) [not null]
+  is_enabled boolean [not null]
+}
+
+Table memberships {
+  id uuid [pk]
+  user_id uuid [unique, not null]
+  restaurant_id uuid [not null]
+  role StaffRole [not null]
+  status MembershipStatus [not null]
+}
+
+Table dining_tables {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  name varchar(40) [not null]
+  qr_token varchar(64) [unique, not null]
+  status DiningTableStatus [not null]
+}
+
+Table menu_categories {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  name varchar(80) [not null]
+}
+
+Table menu_items {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  category_id uuid [not null]
+  name varchar(120) [not null]
+  description text
+  image_url text
+  price_vnd integer [not null]
+  prep_minutes integer [not null]
+  status MenuItemStatus [not null]
+}
+
+Table menu_options {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  menu_item_id uuid [not null]
+  name varchar(80) [not null]
+  is_active boolean [not null]
+}
+
+Table sessions {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  table_id uuid [not null]
+  status SessionStatus [not null]
+  guest_display_name varchar(50)
+  payment_reference varchar(20) [unique, not null]
+  opened_by_type varchar(20) [not null]
+  closed_at timestamptz
+  close_reason SessionCloseReason
+}
+
+Table session_table_moves {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  from_table_id uuid [not null]
+  to_table_id uuid [not null]
+  moved_at timestamptz [not null]
+}
+
+Table order_batches {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  idempotency_key uuid [not null]
+  created_by_membership_id uuid
+  created_at timestamptz [not null]
+}
+
+Table order_items {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  batch_id uuid [not null]
+  menu_item_id uuid [not null]
+  name_snapshot varchar(120) [not null]
+  unit_price_vnd integer [not null]
+  quantity integer [not null]
+  note varchar(200)
+  option_set_key varchar(64) [not null]
+  status OrderItemStatus [not null]
+  prep_minutes integer [not null]
+  due_at timestamptz [not null]
+  is_rushed boolean [not null]
+}
+
+Table order_item_options {
+  id uuid [pk]
+  order_item_id uuid [not null]
+  option_id uuid [not null]
+  option_name_snapshot varchar(80) [not null]
+}
+
+Table order_item_status_history {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  order_item_id uuid [not null]
+  from_status OrderItemStatus
+  to_status OrderItemStatus [not null]
+  actor_type varchar(20) [not null]
+  occurred_at timestamptz [not null]
+}
+
+Table service_requests {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  type ServiceRequestType [not null]
+  status ServiceRequestStatus [not null]
+  created_at timestamptz [not null]
+  acknowledged_at timestamptz
+  closed_at timestamptz
+}
+
+Table payments {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [unique, not null]
+  method PaymentMethod [not null]
+  amount_due_vnd integer [not null]
+  amount_received_vnd integer [not null]
+  reconciliation ReconciliationStatus [not null]
+  confirmed_at timestamptz [not null]
+}
+
+Table payment_qrs {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  version integer [not null]
+  amount_vnd integer [not null]
+  payload text [not null]
+  created_at timestamptz [not null]
+  invalidated_at timestamptz
+}
+
+Table audit_logs {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  actor_membership_id uuid [not null]
+  actor_role StaffRole [not null]
+  entity_type AuditEntityType [not null]
+  entity_id uuid [not null]
+  action AuditAction [not null]
+  occurred_at timestamptz [not null]
+}
+
+Ref: refresh_tokens.user_id > users.id
+Ref: memberships.user_id - users.id
+Ref: memberships.restaurant_id > restaurants.id
+Ref: restaurant_settings.restaurant_id - restaurants.id
+Ref: restaurant_limits.restaurant_id - restaurants.id
+Ref: restaurant_payment_accounts.restaurant_id - restaurants.id
+Ref: dining_tables.restaurant_id > restaurants.id
+Ref: menu_categories.restaurant_id > restaurants.id
+Ref: menu_items.restaurant_id > restaurants.id
+Ref: menu_items.category_id > menu_categories.id
+Ref: menu_options.restaurant_id > restaurants.id
+Ref: menu_options.menu_item_id > menu_items.id
+Ref: sessions.restaurant_id > restaurants.id
+Ref: sessions.table_id > dining_tables.id
+Ref: session_table_moves.restaurant_id > restaurants.id
+Ref: session_table_moves.session_id > sessions.id
+Ref: session_table_moves.from_table_id > dining_tables.id
+Ref: session_table_moves.to_table_id > dining_tables.id
+Ref: order_batches.restaurant_id > restaurants.id
+Ref: order_batches.session_id > sessions.id
+Ref: order_batches.created_by_membership_id >? memberships.id
+Ref: order_items.restaurant_id > restaurants.id
+Ref: order_items.session_id > sessions.id
+Ref: order_items.batch_id > order_batches.id
+Ref: order_items.menu_item_id > menu_items.id
+Ref: order_item_options.order_item_id > order_items.id
+Ref: order_item_options.option_id > menu_options.id
+Ref: order_item_status_history.restaurant_id > restaurants.id
+Ref: order_item_status_history.order_item_id > order_items.id
+Ref: service_requests.restaurant_id > restaurants.id
+Ref: service_requests.session_id > sessions.id
+Ref: payments.restaurant_id > restaurants.id
+Ref: payments.session_id - sessions.id
+Ref: payment_qrs.restaurant_id > restaurants.id
+Ref: payment_qrs.session_id > sessions.id
+Ref: audit_logs.restaurant_id > restaurants.id
+Ref: audit_logs.actor_membership_id > memberships.id
