@@ -1,0 +1,183 @@
+# Agent Contract
+
+This file is the operating contract for agents working in this project. Read it before reading any other knowledge-base file.
+
+## 1. What `.zen` is
+
+`.zen` is the project's knowledge hub. It is a map, memory, and task state layer. It is not the live source of truth for code, API contracts, deployment state, or build artifacts.
+
+When a fact can change outside the knowledge base, verify it against the canonical source before acting.
+
+`.zen` is Markdown-first. Do not add a task database, orchestration engine, or background process.
+
+## 2. Reading order
+
+1. `INDEX.md` — zone map, sources of truth, placement rules.
+2. `TASKS.md` — active and pending work.
+3. The relevant task entry under `tasks/<status>/` or knowledge document under `knowledge/`.
+4. The canonical source for any live fact.
+
+Do not read the entire knowledge base. Read the smallest set of documents needed for the task.
+
+## 3. Source-of-truth hierarchy
+
+1. Runtime or observable system, for current behavior.
+2. Git, pull requests, and CI, for code and change state.
+3. Contracts and decisions, for intended behavior.
+4. `.zen/knowledge/`, for stable explanation and history.
+5. Chat or session notes, for low-confidence context.
+
+If two sources disagree, prefer the higher one and record the discrepancy in the relevant task or research document.
+
+### 3.1. Reference policy
+
+- Do not maintain a manual catalog of internal files in root files or READMEs.
+- Navigate by zone names, folder names, naming grammar, and frontmatter.
+- Reference another internal file only when:
+  - it is the canonical source for a claim;
+  - it is required to complete the current task;
+  - it is a task artifact index or handoff that must travel with the task.
+- Do not add "See also" lists, link tables, or directory listings just for navigation.
+- Prefer one link at the point of use over a central list.
+- If a link list is necessary, generate it from frontmatter instead of maintaining it by hand.
+
+### 3.2. Repository authority and evidence
+
+Code, types, interfaces, commands, tests, examples, and runtime signals own current behavior. `.zen` owns product intent, rationale, history, navigation, and task state.
+
+Classify every material claim:
+
+| Class                 | Meaning                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| **Authoritative**     | An accepted instruction, decision, contract, or documented procedure states what must happen. |
+| **Observed**          | Code, configuration, tests, or runtime show current behavior.                                 |
+| **Derived**           | A direct consequence of verified implementation.                                              |
+| **Decision required** | No accepted authority exists; ask the smallest question.                                      |
+| **Unknown**           | The repository does not establish the answer.                                                 |
+
+Rules:
+
+- Never promote Observed, Derived, Decision required, or Unknown to Authoritative. A configurable default is not authority for missing policy.
+- Identify missing capabilities: command, credential, fixture, log, runtime, or external dependency. Report what is unavailable; do not invent commands or claim unobserved success.
+- Start unfamiliar work read-only. Inspect, classify, and propose before editing. Inspection does not authorize edits, service starts, installs, migrations, or external changes.
+- A plan, checklist, or completion message is not proof. Completion needs claim-matched evidence; `not run` is explicit.
+- Optional templates, skills, and tools are explicit-only. Do not auto-run them.
+
+## 4. Placement protocol
+
+Before creating a file or folder:
+
+1. Classify the artifact:
+   - raw evidence → `evidence/`
+   - reusable resource → `shared/`
+   - task-specific work → `tasks/`
+   - stable knowledge → `knowledge/`
+   - dated investigation → `research/`
+   - inactive material → `archive/`
+2. Determine the scope: project, area, task, or external.
+3. Check for an existing canonical home. Reuse or link before creating.
+4. If no home exists:
+   - Keep the file flat if it is a one-off or the group has fewer than five documents.
+   - Create a topic folder only when the group has at least five documents or three artifacts, or is expected to grow.
+   - A task dossier folder is allowed when the task has more than three files or needs subfolders; it is not a topic folder.
+5. Use the naming grammar in `INDEX.md`.
+6. Add the minimal frontmatter.
+7. Register a new folder in `INDEX.md` or the parent area index.
+8. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
+
+Never create a new top-level zone. The six zones are fixed.
+
+## 5. Folder guardrails
+
+- Use lowercase kebab-case nouns for folder names.
+- Do not use dates, statuses, or tool names as folder names.
+- Do not create `working/`, `misc/`, `temp/`, `new/`, `final/`, or `archive/` inside another zone.
+- Maximum depth: three levels below `.zen/` for knowledge, research, shared, evidence, and archive; four levels for task subfolders.
+- Do not create empty folders. Create a folder when the first file is ready.
+- If a folder falls below three files after cleanup, consider flattening it.
+- Every new folder must be reachable from `INDEX.md` or a parent index.
+
+## 6. Write rules
+
+- Stable knowledge goes to `knowledge/` and is updated in place.
+- Dated investigations go to `research/`; distill stable conclusions into `knowledge/`.
+- Task-specific artifacts stay in the task folder.
+- Reusable environment, build, test, prompt, and access resources go to `shared/`.
+- Raw evidence goes to `evidence/` or the task's `evidence/` folder. Never edit raw evidence.
+- Superseded material goes to `archive/` with a reason and a link to the replacement.
+- Do not copy a document to satisfy a new context. Link to the canonical document.
+
+### 6.1. Language policy
+
+- Root files (`README.md`, `AGENTS.md`, `INDEX.md`, `TASKS.md`, `TEMPLATES.md`) and every `README.md` are written in English.
+- Core content documents inside zones use Vietnamese by default. Write them in Vietnamese unless the project explicitly chooses another language.
+- Keep frontmatter keys and values, file names, folder names, identifiers, commands, paths, and code in English.
+- Keep technical terms in English inside Vietnamese prose.
+- Do not translate evidence or archive content. Add an English note if context is needed.
+- A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
+
+## 7. README policy
+
+Create a README only at these locations:
+
+- `.zen/README.md` — always.
+- Up to three area READMEs (`knowledge/`, `research/`, `shared/`) — only when the area has more than ten documents or needs a quick-reference index.
+- `tasks/README.md` — optional; use it when the task lifecycle needs a dedicated page. Otherwise `TASKS.md` covers it.
+- Each task dossier — one README per task folder. A small task stored as a single file does not need a separate README.
+
+Do not create READMEs for:
+
+- leaf folders such as `assets/`, `logs/`, `reports/`, `handoffs/`, `flows/`, or `incidents/`
+- collections with fewer than ten documents
+- a file whose only content would be two or three links
+
+If a README would be shorter than ten lines or duplicate `INDEX.md`, do not create it. Update the parent index instead.
+
+## 8. Safety
+
+- Never store secrets, tokens, passwords, private keys, or unredacted personal data.
+- Refer to environment variable names or a secret manager, never values.
+- Do not edit files in `evidence/` or `archive/`. Add a note or a new analysis document instead.
+- Do not delete material that may be needed for provenance. Archive it.
+- Ask before destructive or irreversible actions.
+- Redact sensitive values from logs, screenshots, transcripts, and examples.
+
+## 9. Task protocol
+
+- Read the task entry under `tasks/<status>/` before starting work.
+- Keep `status`, `next_action`, and `blockers` current.
+- Classify material claims in the task entry; do not present observed behavior as policy.
+- Record missing capabilities and unknowns; do not invent commands or results.
+- Put task-specific artifacts in the task folder.
+- Update `TASKS.md` when the task changes status.
+- When the goal is met, record claim-matched verification, move the task to `done/`, and update links. If proof was not run, say so explicitly.
+- When the approach is replaced, move the task to `deprecated/` and record why.
+- When the task is no longer referenced, move it to `archive/tasks/`.
+- Add a handoff if another person or session will continue the work.
+
+## 10. Token discipline
+
+- Read `INDEX.md` before opening individual documents.
+- Read the TL;DR or the relevant section before loading a long document.
+- Prefer links and summaries over copying content into the prompt.
+- Do not load large evidence files into context. Read the index or a small excerpt.
+- Keep documents under roughly 200 lines. Split or link detail when they grow.
+
+## 11. Validation
+
+Before declaring work complete, check:
+
+- relative links resolve
+- frontmatter has the required fields
+- material claims are classified or clearly marked as unknown
+- missing capabilities and unknowns are recorded
+- completion proof is claim-matched, or `not run` is explicit
+- no new README was added outside the policy
+- no manual catalog or link table was added to a root file or README
+- no secrets or personal data were added
+- new folders are registered in an index
+- task status and `TASKS.md` agree
+- volatile documents have `last_verified`
+- optional templates, skills, and tools were explicit-only
+
+If the project has no automation, do these checks manually.

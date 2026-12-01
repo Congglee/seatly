@@ -1,0 +1,81 @@
+# Project Knowledge Base (`.zen`)
+
+`Seatly` is a multi-tenant web platform for QR table ordering and real-time table service management, designed for family restaurants with 15–30 tables.
+
+`.zen` is the project-local knowledge base for humans and agents. It stores durable knowledge, dated research, task dossiers, shared resources, raw evidence, and archived material.
+
+It is not a source-code repository, a deployment console, or a live state store. It is the map and memory that help a reader or agent find the right source, understand past decisions, and continue work without rediscovering context.
+
+## How to start
+
+- If you are an agent, read `AGENTS.md` first.
+- Otherwise, read `INDEX.md` for the zone map and placement rules.
+- Navigate by zone name, folder name, and file naming. Do not expect a catalog of every document here.
+- Start with the smallest authoritative surface; link to code, tests, and runtime instead of copying them.
+
+## Zones
+
+| Zone         | Question it answers                                    | Typical contents                                       |
+| ------------ | ------------------------------------------------------ | ------------------------------------------------------ |
+| `knowledge/` | How does the system, product, or domain work?          | Stable, reusable understanding                         |
+| `research/`  | What did we investigate at a point in time?            | Audits, reviews, incidents, experiments                |
+| `tasks/`     | What are we delivering, and what is next?              | Lifecycle-managed task dossiers                        |
+| `shared/`    | How do we operate, build, test, or access the project? | Environment, build, test, prompt, and access resources |
+| `evidence/`  | Where is the raw proof?                                | Logs, traces, transcripts, captures                    |
+| `archive/`   | What is inactive but kept for provenance?              | Superseded knowledge, old tasks, old reviews           |
+
+## Core rules
+
+1. One canonical home per concept. Link to it instead of copying it.
+2. Knowledge is stable and updated in place. Research is dated and may become outdated. Tasks are lifecycle-managed. Evidence is immutable.
+3. Start flat. Create a topic folder only when a group has at least five documents or three artifacts.
+4. Keep the README budget small: one root README, up to three area READMEs, an optional `tasks/README.md`, and one README per task dossier (a small task file does not need one). Do not add READMEs to leaf folders.
+5. Never store secrets, credentials, or unredacted personal data.
+6. Archive instead of deleting. Record why and link the replacement.
+7. Keep documents short. If a document exceeds roughly 200 lines, split it or link to detail.
+8. Root files and READMEs describe purpose and rules, not a manual catalog of internal files. Link only when the link carries meaning.
+
+## Authority and evidence
+
+- Code, types, interfaces, commands, tests, examples, and runtime signals own current behavior. `.zen` owns intent, rationale, history, navigation, and task state.
+- Classify material claims as **Authoritative / Observed / Derived / Decision required / Unknown**.
+- Do not promote observed behavior or a configurable default into policy.
+- Record missing capabilities and unknowns; do not invent commands or claim unobserved success.
+- A plan, checklist, or completion message is not proof. Completion needs claim-matched evidence; `not run` is explicit.
+- Optional templates, skills, and tools are explicit-only.
+
+## Language policy
+
+- Root files (`README.md`, `AGENTS.md`, `INDEX.md`, `TASKS.md`, `TEMPLATES.md`) and every `README.md` are written in English.
+- Core content documents inside zones use Vietnamese by default.
+- Keep frontmatter keys and values, file names, folder names, identifiers, commands, paths, and code in English.
+- Keep technical terms in English inside Vietnamese prose.
+- Do not translate evidence or archive content. Add an English note if context is needed.
+- A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
+
+## How to add a document
+
+1. Choose the zone by purpose, not by file type or the tool that produced it.
+2. Check whether an existing document already owns the concept.
+3. Copy the closest template from `TEMPLATES.md`.
+4. Use the naming grammar in `INDEX.md`.
+5. Add the minimal frontmatter.
+6. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
+7. If you create a new folder, register it in `INDEX.md`.
+
+## Maintenance
+
+- Update `TASKS.md` when a task changes status or next action.
+- Update knowledge in place when the system changes.
+- Link observed behavior to its source; do not turn it into policy.
+- Move superseded material to `archive/` and link the replacement.
+- Remove redundant READMEs instead of adding new ones.
+- Review volatile documents (`last_verified`) on a regular cadence.
+
+## What this is not
+
+- Not the source of truth for code, API contracts, deployment state, or build artifacts. Those stay in their own systems.
+- Not a task database or orchestration engine. Tasks are Markdown dossiers; proof stays with the work.
+- Not a chat log or a scratchpad. Capture notes in the right zone or a task.
+- Not a secret store. Use environment variables or a secret manager.
+- Not a place for duplicates. Link, do not copy.

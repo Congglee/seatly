@@ -1,0 +1,59 @@
+---
+title: Business decision log
+type: knowledge
+status: active
+updated: 2026-12-01
+---
+
+# Nhật ký quyết định nghiệp vụ
+
+> TL;DR: Hai mươi quyết định nghiệp vụ đã được người phụ trách dự án chấp nhận ngày 2026-12-01, kèm lý do và phương án bị loại. Đây là nhật ký chỉ thêm; quyết định mới ghi tiếp, quyết định cũ không sửa.
+
+## Context
+
+Nhật ký này lưu lại các quyết định định hình hệ thống mới, để sau này code, test và báo cáo cùng tham chiếu một chỗ. Nó không thay thế tài liệu phạm vi; nó giải thích những chỗ tài liệu phạm vi để mở hoặc đã lỗi thời.
+
+Trạng thái của mọi mục: **accepted** — người phụ trách dự án đã chọn. Chưa mục nào là **observed**, vì hệ thống mới chưa được triển khai.
+
+## Decisions
+
+| ID    | Quyết định                                                                                                                                                         | Lý do chính                                                  | Phương án bị loại                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------- |
+| D-001 | Hồ sơ B: quán ăn gia đình 15–30 bàn, 3–6 nhân viên, 30–60 phút, món chia sẻ, nhiều đợt gọi                                                                         | Khớp kịch bản quán đông mục tiêu                             | A (cà phê, quá đơn giản), C (quán nhậu, tách bill phức tạp) |
+| D-002 | Phiên A1: một phiên/bàn, khách tự mở bằng QR, tối đa một phiên mở, nhân viên mở/đóng được                                                                          | Món chia sẻ và một bill; 3–6 nhân viên không thể mở từng bàn | A2 (nhân viên mở trước), B (phiên theo thiết bị)            |
+| D-003 | Đóng phiên A: chỉ Owner/Employee đóng; không auto-close; khách vào phiên mở thấy cảnh báo, nhân viên nhận cảnh báo                                                 | Tránh trộn bill mà không chặn luồng tự phục vụ               | B (chặn khách), C (auto-close)                              |
+| D-004 | Bếp thấy đơn ngay khi khách gửi; không qua nhân viên xác nhận                                                                                                      | Bếp là nút thắt, không thêm nút thắt thứ hai                 | B (nhân viên xác nhận trước)                                |
+| D-005 | Vòng đời món `PENDING → ACCEPTED → PREPARING → READY → SERVED`, cộng `REJECTED`/`CANCELLED`; mọi chuyển ghi lịch sử                                                | Kiểm soát trạng thái và audit                                | Trạng thái phẳng kiểu cũ                                    |
+| D-006 | `READY` tách khỏi `SERVED`; Owner toàn quyền trong quán                                                                                                            | Đo được thời gian chờ giao món; chủ quán tự nấu hoặc bưng    | Gộp `READY`/`SERVED`; Owner chỉ quyền quản trị              |
+| D-007 | Yêu cầu `CALL_STAFF` và `REQUEST_BILL`, `PENDING → ACKNOWLEDGED → DONE/CANCELLED`; tối đa một yêu cầu mở mỗi loại                                                  | Phủ khoảng trống dịch vụ và đo thời gian phản hồi            | B (chỉ tín hiệu), C (chỉ yêu cầu thanh toán)                |
+| D-008 | Bill gồm mọi món chưa `CANCELLED`/`REJECTED`; đóng phiên liệt kê món chưa giao; huỷ món đã làm phải có lý do và bị đánh dấu hao hụt                                | "Ăn gì trả nấy" và không âm thầm bỏ chi phí                  | B (chỉ tính `SERVED`), C (chọn tay từng món)                |
+| D-009 | Thanh toán A: Employee/Owner xác nhận; nhập số thực nhận; thiếu/thừa gắn cờ và lý do; báo cáo tách                                                                 | Làm tròn và thối tiền là thực tế; cần audit                  | B (khớp tuyệt đối), C (chỉ bấm "đã thu đủ")                 |
+| D-010 | Employee được quản lý món (kể cả giá), bàn và QR; không ngưng món/bàn, không cấu hình nhận tiền, tài khoản, hạn mức; mọi thay đổi ghi audit                        | Owner vắng vẫn chạy được; giới hạn ở nhóm rủi ro             | B (cờ quản lý ca), C (Owner-only)                           |
+| D-011 | Không xoá cứng món và bàn; chỉ ngưng hoặc ẩn; chỉ Owner được ngưng                                                                                                 | Bảo toàn lịch sử đơn và báo cáo                              | Xoá cứng                                                    |
+| D-012 | Hàng đợi EDD: `dueAt = gửi + prep + buffer 5'`; tie-break theo giờ gửi; "đông" = ≥20 món chưa xong hoặc món lâu nhất >15'                                          | Dùng thời gian chế biến và khớp ETA                          | A (FIFO), C (điểm tổng hợp)                                 |
+| D-013 | ETA B: khoảng 5 phút quanh ước lượng, đổi theo trạng thái hoặc mức tải; bếp thấy countdown; capacity mặc định 2, cấu hình nâng cao                                 | Khoảng hấp thụ sai số; không hứa chính xác                   | A (không ETA), C (countdown từng phút)                      |
+| D-014 | Tuỳ chọn B: preset theo món, không đổi giá; gộp khi cùng món + cùng tập tuỳ chọn + cùng ghi chú                                                                    | Gộp món đáng tin, bếp đọc rõ                                 | A (ghi chú tự do), C (tuỳ chọn đổi giá)                     |
+| D-015 | Danh tính B: tên hiển thị tuỳ chọn ở cấp phiên; mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không                                                 | Thân thiện mà không bắt buộc                                 | A (không tên), C (bắt buộc tên theo thiết bị)               |
+| D-016 | Chỉ chuyển bàn; gộp bàn ngoài phạm vi; bàn đích phải trống; ghi log                                                                                                | Gộp bàn hiếm, có workaround vật lý                           | B (gộp bàn trống), C (gộp đầy đủ)                           |
+| D-017 | Hạn mức A: tính mục đang hoạt động; chặn cứng khi tạo hoặc kích hoạt; mặc định 30 bàn/60 món/8 nhân viên; Owner chỉ xem                                            | Nhất quán với quy tắc không xoá cứng                         | B (tính cả mục ẩn), C (cảnh báo mềm)                        |
+| D-018 | Realtime A: Socket.IO + refetch khi nối lại, không polling dự phòng; room theo quán, vai trò, phiên; p95 <2s; 100 khách + 10 nhân viên mỗi quán                    | REST là nguồn sự thật; refetch xử lý sự kiện bị lỡ           | B (polling dự phòng), C (chỉ polling)                       |
+| D-019 | Báo cáo B: doanh thu tại xác nhận thanh toán theo số thực nhận; thiếu/thừa/bỏ về tách riêng; Asia/Ho_Chi_Minh; chỉ Owner; tám nhóm chỉ số                          | Chứng minh phần tối ưu bếp có tác dụng                       | A (tối thiểu), C (đầy đủ)                                   |
+| D-020 | Giữ nguyên các loại trừ: không PlatformAdmin, không gộp bàn, không tách bill, không tuỳ chọn đổi giá, không webhook/hoàn tiền, không kho/giao hàng/loyalty/ERP/POS | Giữ phạm vi dự án                                            | Mở rộng từng phần                                           |
+
+## Consequences
+
+- Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
+- Phần tối ưu bếp từ chỗ là câu khẩu hiệu trở thành bộ quy tắc kiểm chứng được: `dueAt`, EDD, ngưỡng đông, ETA khoảng, capacity.
+- Ba khoảng trống của phạm vi ban đầu được lấp: yêu cầu gọi nhân viên, tuỳ chọn món, và quyền của Employee khi Owner vắng.
+- Định hướng kỹ thuật ban đầu ghi Fastify; định hướng hiện tại là NestJS. Đây là lệch tài liệu cần xử lý trong tài liệu kiến trúc, không phải quyết định nghiệp vụ.
+
+## Unknowns
+
+- Chưa có bằng chứng runtime cho bất kỳ quy tắc nào.
+- Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 là giá trị khởi điểm, cần kiểm chứng khi demo.
+
+## Related
+
+- [Bối cảnh và phạm vi](./context-seatly-business.md)
+- [Quy tắc nghiệp vụ](./rules-business-rules.md)
+- [Câu hỏi mở](./open-questions-business.md)
