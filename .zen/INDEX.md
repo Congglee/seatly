@@ -70,6 +70,7 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - State the authority and scope of a rule. Observed behavior is not policy.
 - Project topics in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources. `architecture/database/` — database schema reference for the 21-table design, starting at `architecture/database/schema-overview.md`.
 - Cross-cutting glossary: `glossary-seatly.md` for business terms; `glossary-engineering.md` for technical terms.
+- Implementation roadmap: `roadmap-implementation.md` — MVP definition, M0–M5 phases, gates, and scope cuts for the demo.
 
 ### research/
 

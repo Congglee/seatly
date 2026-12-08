@@ -3,11 +3,12 @@ id: public-release
 title: Chuẩn bị public repo
 status: pending
 created: 2026-12-02
-updated: 2026-12-03
+updated: 2026-12-09
 next_action: Thêm README, LICENSE và .gitignore ở gốc, sau đó rà soát checklist push.
 blockers:
   - Tạm dừng để ưu tiên các task nghiệp vụ
   - Chưa tạo README, LICENSE và .gitignore cho public
+  - Nhánh cũ còn chứa thông tin nội bộ và định danh cá nhân
 risk: high
 ---
 
@@ -56,6 +57,8 @@ Ngoài phạm vi:
   - Giảm thiểu: chỉ push `public:main`; kiểm tra `ls-remote` sau khi push.
 - Rủi ro: commit cũ vẫn truy cập được bằng SHA sau khi xoá branch.
   - Giảm thiểu: nếu cần tuyệt đối, đổi tên repo cũ thành `seatly-private` và tạo repo mới.
+- Rủi ro: tài liệu cũ trên `main`, `dev`, `staging` chứa thông tin nội bộ và định danh cá nhân; xoá branch không xoá commit khỏi GitHub.
+  - Giảm thiểu: không push các branch này; kiểm tra `public` sạch trước khi push. Nếu cần xoá tuyệt đối khỏi lịch sử, dùng repo mới hoặc rewrite history trước khi public.
 - Khôi phục: `dev` và `wip` vẫn giữ trạng thái cũ; có thể quay lại.
 
 ## Kiểm chứng và bằng chứng

@@ -30,7 +30,7 @@ No active tasks.
 | ID  | Task | Status | Updated | Blockers |
 | --- | ---- | ------ | ------- | -------- |
 | business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents |
-| public-release | Public release preparation | pending | 2026-12-03 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created |
+| public-release | Public release preparation | pending | 2026-12-09 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created; old branches still contain internal references |
 
 Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Closed dossiers live in `tasks/done/` or `tasks/deprecated/`. The entry document is `<task-id>.md` inside the folder.
 

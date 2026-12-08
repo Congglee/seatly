@@ -2,12 +2,12 @@
 title: Data design constraints
 type: knowledge
 status: active
-updated: 2026-12-02
+updated: 2026-12-09
 ---
 
 # Ràng buộc thiết kế dữ liệu
 
-> TL;DR: Các thông số đã chốt cho thiết kế schema: quy mô khoảng 100 quán, giữ toàn bộ dữ liệu trong đồ án, PII tối thiểu, PostgreSQL + Prisma.
+> TL;DR: Các thông số đã chốt cho thiết kế schema: quy mô khoảng 100 quán, giữ toàn bộ dữ liệu trong phạm vi dự án, PII tối thiểu, PostgreSQL + Prisma.
 
 ## Context
 
@@ -22,7 +22,7 @@ Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ s�
 
 ## Lưu trữ
 
-- Giữ toàn bộ dữ liệu giao dịch và audit trong phạm vi đồ án.
+- Giữ toàn bộ dữ liệu giao dịch và audit trong phạm vi dự án.
 - Không xây job xoá hoặc archival trong phiên bản này; chính sách dài hạn ghi thành hướng phát triển.
 - Mọi bảng nghiệp vụ có `createdAt`; bảng trạng thái có timestamp của từng lần chuyển.
 
@@ -32,7 +32,7 @@ Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ s�
 - Nhân viên: tên, email, mật khẩu hash; không số điện thoại, không CMND.
 - Quán: tên, địa chỉ, số điện thoại, cấu hình nhận tiền.
 - Không lưu dữ liệu thẻ, CVV, CMND, vị trí, hoặc hồ sơ khách hàng.
-- Không có yêu cầu xoá hoặc ẩn danh trong đồ án; không đưa dữ liệu thật vào repo public.
+- Không có yêu cầu xoá hoặc ẩn danh trong phạm vi dự án; không đưa dữ liệu thật vào repo public.
 
 ## Kỹ thuật
 
