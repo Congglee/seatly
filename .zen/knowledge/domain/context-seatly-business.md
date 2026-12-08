@@ -100,4 +100,5 @@ Phạm vi sản phẩm do người phụ trách dự án xác nhận. Nếu mộ
 - [Quy tắc nghiệp vụ](./rules-business-rules.md)
 - [Use case lõi](./use-cases-core-flows.md)
 - [Câu hỏi mở](./open-questions-business.md)
+- [Bảng chú giải thuật ngữ](../glossary-seatly.md)
 - Mã nguồn cũ — archive private của maintainer; xem `../../shared/paths-legacy-archive.md`.

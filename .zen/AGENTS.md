@@ -14,7 +14,7 @@ When a fact can change outside the knowledge base, verify it against the canonic
 
 1. `INDEX.md` — zone map, sources of truth, placement rules.
 2. `TASKS.md` — active and pending work.
-3. The relevant task entry under `tasks/<status>/` or knowledge document under `knowledge/`.
+3. The relevant task entry at `tasks/<status>/<task-slug>/<task-slug>.md` or knowledge document under `knowledge/`.
 4. The canonical source for any live fact.
 
 Do not read the entire knowledge base. Read the smallest set of documents needed for the task.
@@ -79,10 +79,10 @@ Before creating a file or folder:
 4. If no home exists:
    - Keep the file flat if it is a one-off or the group has fewer than five documents.
    - Create a topic folder only when the group has at least five documents or three artifacts, or is expected to grow.
-   - A task dossier folder is allowed when the task has more than three files or needs subfolders; it is not a topic folder.
+   - Every task is a task folder: `tasks/<status>/<task-slug>/<task-slug>.md`. Create optional subfolders (`reports/`, `handoffs/`, `evidence/`, `assets/`) only when they contain files. A task folder is not a topic folder.
 5. Use the naming grammar in `INDEX.md`.
 6. Add the minimal frontmatter.
-7. Register a new folder in `INDEX.md` or the parent area index.
+7. Register a new folder in `INDEX.md` or the parent area index; register a task folder in `TASKS.md`.
 8. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
 
 Never create a new top-level zone. The six zones are fixed.
@@ -94,8 +94,8 @@ Never create a new top-level zone. The six zones are fixed.
 - Do not create `working/`, `misc/`, `temp/`, `new/`, `final/`, or `archive/` inside another zone.
 - Maximum depth: three levels below `.zen/` for knowledge, research, shared, evidence, and archive; four levels for task subfolders.
 - Do not create empty folders. Create a folder when the first file is ready.
-- If a folder falls below three files after cleanup, consider flattening it.
-- Every new folder must be reachable from `INDEX.md` or a parent index.
+- If a folder falls below three files after cleanup, consider flattening it, except a task folder, which always keeps its entry document.
+- Every new folder must be reachable from `INDEX.md` or a parent index; task folders are registered in `TASKS.md`.
 
 ## 6. Write rules
 
@@ -110,8 +110,8 @@ Never create a new top-level zone. The six zones are fixed.
 ### 6.1. Language policy
 
 - Root files (`README.md`, `AGENTS.md`, `INDEX.md`, `TASKS.md`, `TEMPLATES.md`) and every `README.md` are written in English.
-- Core content documents inside zones use Vietnamese by default. Write them in Vietnamese unless the project explicitly chooses another language.
-- Keep frontmatter keys and values, file names, folder names, identifiers, commands, paths, and code in English.
+- Core content documents inside zones, including task entry documents, use Vietnamese by default. Write them in Vietnamese unless the project explicitly chooses another language.
+- Keep frontmatter keys, fixed vocabulary (`status`, `type`, dates, IDs), file names, folder names, identifiers, commands, paths, and code in English. Free-text values such as `title` and `next_action` follow the document language.
 - Keep technical terms in English inside Vietnamese prose.
 - Do not translate evidence or archive content. Add an English note if context is needed.
 - A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
@@ -123,10 +123,12 @@ Create a README only at these locations:
 - `.zen/README.md` — always.
 - Up to three area READMEs (`knowledge/`, `research/`, `shared/`) — only when the area has more than ten documents or needs a quick-reference index.
 - `tasks/README.md` — optional; use it when the task lifecycle needs a dedicated page. Otherwise `TASKS.md` covers it.
-- Each task dossier — one README per task folder. A small task stored as a single file does not need a separate README.
+
+Task folders do not use `README.md`. Their entry document is `tasks/<status>/<task-slug>/<task-slug>.md`, and it does not count against the README budget.
 
 Do not create READMEs for:
 
+- task folders; use `<task-slug>.md` as the entry document
 - leaf folders such as `assets/`, `logs/`, `reports/`, `handoffs/`, `flows/`, or `incidents/`
 - collections with fewer than ten documents
 - a file whose only content would be two or three links
@@ -144,7 +146,7 @@ If a README would be shorter than ten lines or duplicate `INDEX.md`, do not crea
 
 ## 9. Task protocol
 
-- Read the task entry under `tasks/<status>/` before starting work.
+- Read the task entry at `tasks/<status>/<task-slug>/<task-slug>.md` before starting work.
 - Keep `status`, `next_action`, and `blockers` current.
 - Classify material claims in the task entry; do not present observed behavior as policy.
 - Record missing capabilities and unknowns; do not invent commands or results.
@@ -172,10 +174,10 @@ Before declaring work complete, check:
 - material claims are classified or clearly marked as unknown
 - missing capabilities and unknowns are recorded
 - completion proof is claim-matched, or `not run` is explicit
-- no new README was added outside the policy
+- no new README was added outside the policy, and every task folder uses `<task-slug>.md` as its entry
 - no manual catalog or link table was added to a root file or README
 - no secrets or personal data were added
-- new folders are registered in an index
+- new folders are registered in an index; task folders are registered in `TASKS.md`
 - task status and `TASKS.md` agree
 - volatile documents have `last_verified`
 - optional templates, skills, and tools were explicit-only

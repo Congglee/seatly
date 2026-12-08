@@ -1,6 +1,6 @@
 # Task Dashboard
 
-This file is the dashboard for active and pending work. The task entry under `tasks/<status>/` is the source of detail; this file is a one-line summary.
+This file is the dashboard for active and pending work. The task entry at `tasks/<status>/<task-id>/<task-id>.md` is the source of detail; this file is a one-line summary.
 
 This is a state table, not a catalog. Keep one task per row and point readers to the status directory, not to individual task files. Do not add links to knowledge, research, or shared documents here; those belong in the task entry.
 
@@ -16,26 +16,29 @@ A task is done only when claim-matched proof is linked, or `not run` is stated e
 | `deprecated` | The approach was replaced or abandoned; kept for rationale.                | No           |
 | `archived`   | Cold storage; no active document depends on it. Moved to `archive/tasks/`. | No           |
 
-Do not create a separate `working/` folder. Use `active` and record progress in the task entry under `tasks/active/`.
+Do not create a separate `working/` folder. Use `active` and record progress in the task entry at `tasks/active/<task-id>/<task-id>.md`.
 
 ## Active
 
 | ID                | Task                            | Status | Updated    | Next action                         |
 | ----------------- | ------------------------------- | ------ | ---------- | ----------------------------------- |
-| database-design | Database schema design | active | 2026-12-02 | Review revised schema and diagrams |
+
+No active tasks.
 
 ## Pending
 
 | ID  | Task | Status | Updated | Blockers |
 | --- | ---- | ------ | ------- | -------- |
-| business-analysis | Business analysis documentation | pending | 2026-12-02 | Owner review of the five knowledge documents |
-| public-release | Public release preparation | pending | 2026-12-02 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created |
+| business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents |
+| public-release | Public release preparation | pending | 2026-12-03 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created |
 
-Find a task entry by its ID under `tasks/active/` or `tasks/pending/`. The status column tells you which directory to use.
+Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Closed dossiers live in `tasks/done/` or `tasks/deprecated/`. The entry document is `<task-id>.md` inside the folder.
 
 ## Done and deprecated
 
-Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Do not catalog closed tasks here; keep them in their status folders.
+Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
+
+Completed: `database-design` (2026-12-08).
 
 ## Archived
 

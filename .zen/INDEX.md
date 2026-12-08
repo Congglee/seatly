@@ -26,20 +26,20 @@ This index describes zones, rules, and boundaries. It is not a catalog of every 
 
 ## 3. Sources of truth
 
-| Domain                             | Canonical source                                                                     | `.zen` role                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| Code and pull requests             | Git host (GitHub, GitLab, etc.)                                                      | Explanation and history                                |
-| API, database, WebSocket contracts | Repository docs                                                                      | Links and summaries                                    |
-| Product and design contracts       | Product/design docs in the source repository (for example `PRODUCT.md`, `DESIGN.md`) | Links and decisions                                    |
-| Deployment state                   | Deployment repository or platform                                                    | Links and runbooks                                     |
-| Build artifacts                    | Artifact store or release channel                                                    | Links only                                             |
-| Task status                        | `TASKS.md` plus the task entry under `tasks/`                                        | Dashboard and detail                                   |
-| Stable knowledge                   | `.zen/knowledge/`                                                                    | Canonical explanation                                  |
-| Dated investigations               | `.zen/research/`                                                                     | Canonical investigation record                         |
-| Raw evidence                       | `.zen/evidence/` or task evidence                                                    | Provenance                                             |
-| Business decisions and rules       | `.zen/knowledge/domain/`                                                             | Canonical explanation of accepted intent               |
+| Domain                             | Canonical source                                                                                          | `.zen` role                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Code and pull requests             | Git host (GitHub, GitLab, etc.)                                                                           | Explanation and history                       |
+| API, database, WebSocket contracts | Repository docs                                                                                           | Links and summaries                           |
+| Product and design contracts       | Product/design docs in the source repository (for example `PRODUCT.md`, `DESIGN.md`)                      | Links and decisions                           |
+| Deployment state                   | Deployment repository or platform                                                                         | Links and runbooks                            |
+| Build artifacts                    | Artifact store or release channel                                                                         | Links only                                    |
+| Task status                        | `TASKS.md` plus the task entry under `tasks/`                                                             | Dashboard and detail                          |
+| Stable knowledge                   | `.zen/knowledge/`                                                                                         | Canonical explanation                         |
+| Dated investigations               | `.zen/research/`                                                                                          | Canonical investigation record                |
+| Raw evidence                       | `.zen/evidence/` or task evidence                                                                         | Provenance                                    |
+| Business decisions and rules       | `.zen/knowledge/domain/`                                                                                  | Canonical explanation of accepted intent      |
 | Legacy implementation (Observed)   | Private maintainer archive; local path via `SEATLY_LEGACY_ARCHIVE` (see `shared/paths-legacy-archive.md`) | Reference only; not in this public repository |
-| Local diagram toolchain            | `.zen/shared/plantuml-toolchain.md`                                                 | PlantUML, Graphviz commands and env vars               |
+| Local diagram toolchain            | `.zen/shared/plantuml-toolchain.md`                                                                       | PlantUML, Graphviz commands and env vars      |
 
 The knowledge base is a map, not the live state. Verify changing facts at the source.
 
@@ -68,7 +68,8 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Path: `knowledge/[topic/]<type>-<slug>.md`.
 - Stable documents do not need a date; update in place.
 - State the authority and scope of a rule. Observed behavior is not policy.
-- Project topic in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources.
+- Project topics in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources. `architecture/database/` — database schema reference for the 21-table design, starting at `architecture/database/schema-overview.md`.
+- Cross-cutting glossary: `glossary-seatly.md` for business terms; `glossary-engineering.md` for technical terms.
 
 ### research/
 
@@ -86,10 +87,10 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Allowed: context, research, plan, runbook, report, handoff, evidence, assets.
 - Not allowed: stable knowledge, shared resources, raw cross-task evidence.
 - Structure: `active/`, `pending/`, `done/`, `deprecated/`; archived dossiers go to `archive/tasks/`.
-- Small task: a single task entry in `tasks/<status>/`.
-- Task with more than three files: a task directory `tasks/<status>/<task-slug>/` with its local entry document.
-- Optional subfolders: `reports/`, `handoffs/`, `evidence/`, `assets/`.
-- Path: `tasks/<status>/<task-slug>/[type/]<type>-<slug>-<YYYY-MM-DD>.md`.
+- Every task is a task folder: `tasks/<status>/<task-slug>/`.
+- The task entry document is `tasks/<status>/<task-slug>/<task-slug>.md`; do not use `README.md` for a task.
+- Optional subfolders: `reports/`, `handoffs/`, `evidence/`, `assets/`; create them only when they contain files.
+- Path: `tasks/<status>/<task-slug>/<task-slug>.md` for the entry, and `tasks/<status>/<task-slug>/[type/]<type>-<slug>-<YYYY-MM-DD>.md` for artifacts.
 - Completion requires claim-matched proof; if proof was not run, state it explicitly.
 
 ### shared/
@@ -113,10 +114,10 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 ### archive/
 
 - Purpose: cold storage for inactive or superseded material.
-- Allowed: archived knowledge, research, tasks, shared resources, prompts, tests.
+- Allowed: archived knowledge, research, tasks, shared resources, prompts, tests, session handoffs.
 - Not allowed: active documents, duplicates, a second workspace.
-- Structure: `archive/tasks/` for task dossiers; optional `archive/<zone>/` for other archived documents.
-- Path: `archive/tasks/<task-slug>/` or `archive/<zone>/<original-name>`.
+- Structure: `archive/tasks/` for task dossiers; `archive/handoffs/` for session handoffs; optional `archive/<zone>/` for other archived documents.
+- Path: `archive/tasks/<task-slug>/<task-slug>.md` for an archived task entry, `archive/tasks/<task-slug>/` for its artifacts, `archive/handoffs/<original-name>`, or `archive/<zone>/<original-name>`.
 - Record the reason and the replacement.
 
 ## 6. Folder policy
@@ -126,8 +127,8 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Maximum depth: three levels below `.zen/` for most zones; four for task subfolders.
 - Do not use dates, statuses, or tool names as folder names.
 - Do not create empty folders.
-- Register every new folder in this index or a parent index.
-- If a folder falls below three files after cleanup, consider flattening it.
+- Register every new folder in this index or a parent index; task folders are registered in `TASKS.md`.
+- If a folder falls below three files after cleanup, consider flattening it, except a task folder, which always keeps its entry document.
 
 ### Optional topic menu
 
@@ -177,6 +178,7 @@ evidence/
 | ---------------- | ---------------------------------- | ----------------------------------- |
 | Stable knowledge | `<type>-<slug>.md`                 | `architecture-system-map.md`        |
 | Research         | `<type>-<slug>-<YYYY-MM-DD>.md`    | `audit-performance-2026-11-22.md`   |
+| Task entry       | `<task-slug>.md` inside `tasks/<status>/<task-slug>/` | `database-design/database-design.md` |
 | Task document    | `<type>-<slug>-<YYYY-MM-DD>.md`    | `plan-implementation-2026-11-22.md` |
 | Shared resource  | `<type>-<scope>.md`                | `build-android.md`                  |
 | Evidence         | `<type>-<slug>-<YYYY-MM-DD>.<ext>` | `trace-checkout-2026-11-22.json.gz` |
@@ -195,7 +197,8 @@ Allowed:
 - `.zen/README.md` — always.
 - Up to three area READMEs (`knowledge/`, `research/`, `shared/`) — only when the area has more than ten documents or needs a quick-reference index.
 - `tasks/README.md` — optional; create it when the task lifecycle needs a dedicated page or the project has more than five tasks.
-- One README per task dossier. A small task stored as a single file does not need a separate README.
+
+Task folders do not use `README.md`. Their entry document is `<task-slug>.md` and is not counted as a README.
 
 Not allowed:
 
@@ -208,8 +211,8 @@ If a README would be shorter than ten lines or duplicate this index, do not crea
 ### 8.1. Language policy
 
 - Root files (`README.md`, `AGENTS.md`, `INDEX.md`, `TASKS.md`, `TEMPLATES.md`) and every `README.md` are written in English.
-- Core content documents inside zones use Vietnamese by default.
-- Keep frontmatter keys and values, file names, folder names, identifiers, commands, paths, and code in English.
+- Core content documents inside zones, including task entry documents, use Vietnamese by default.
+- Keep frontmatter keys, fixed vocabulary (`status`, `type`, dates, IDs), file names, folder names, identifiers, commands, paths, and code in English. Free-text values such as `title` and `next_action` follow the document language.
 - Keep technical terms in English inside Vietnamese prose.
 - Do not translate evidence or archive content. Add an English note if context is needed.
 - A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
@@ -244,8 +247,9 @@ Optional:
 - [ ] Material claims are classified or marked unknown.
 - [ ] Missing capabilities and unknowns are recorded.
 - [ ] Completion proof is claim-matched, or `not run` is explicit.
-- [ ] New folders are registered.
+- [ ] New folders are registered, including task folders in `TASKS.md`.
 - [ ] README policy is respected.
+- [ ] Every task folder uses `<task-slug>.md` as its entry document.
 - [ ] Links resolve.
 - [ ] No secrets or personal data.
 - [ ] Task status and `TASKS.md` agree.

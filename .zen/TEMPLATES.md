@@ -4,7 +4,7 @@ Copy the relevant template into the target zone. Do not fill in this file.
 
 Core templates: knowledge, research, task. Optional templates: runbook, decision. Remove optional sections you do not need.
 
-> Frontmatter and every README (root, zone, task dossier) are English. Core content documents — knowledge notes, research notes, plans, reports, runbooks, handoffs — use Vietnamese by default. Keep identifiers, commands, paths, and code in English. When using the knowledge, research, runbook, or decision template, translate the section headings and body to Vietnamese; keep the frontmatter English.
+> Frontmatter keys, fixed vocabulary (`status`, `type`, dates, IDs), and every README (root, zone) are English. Core content documents — knowledge notes, research notes, task entries, plans, reports, runbooks, handoffs — use Vietnamese by default. Free-text frontmatter values such as `title` and `next_action` follow the document language. Keep identifiers, commands, paths, and code in English. All templates below are English skeletons; translate the section headings and body when you create the document, and keep frontmatter keys and fixed values in English.
 
 ## 1. Knowledge document
 
@@ -123,9 +123,13 @@ Classes: Authoritative, Observed, Derived, Decision required, Unknown.
 
 ## 3. Task dossier
 
-Use for a task with more than three files. For a small task, save the same frontmatter and body as `tasks/<status>/<task-slug>.md`.
+Use for every task. Each task is a folder; the entry document uses the task slug.
 
-Path: `tasks/<status>/<task-slug>/` (save this as the task's local entry document)
+Path: `tasks/<status>/<task-slug>/<task-slug>.md` (save this as the task's entry document; do not add a `README.md`)
+
+Artifacts go beside the entry or in optional `reports/`, `handoffs/`, `evidence/`, and `assets/` subfolders. Create a subfolder only when it contains files.
+
+> The task entry is written in Vietnamese; keep frontmatter keys, fixed values, IDs, paths, and commands in English.
 
 ```markdown
 ---

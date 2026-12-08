@@ -19,7 +19,7 @@ It is not a source-code repository, a deployment console, or a live state store.
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------ |
 | `knowledge/` | How does the system, product, or domain work?          | Stable, reusable understanding                         |
 | `research/`  | What did we investigate at a point in time?            | Audits, reviews, incidents, experiments                |
-| `tasks/`     | What are we delivering, and what is next?              | Lifecycle-managed task dossiers                        |
+| `tasks/`     | What are we delivering, and what is next?              | Lifecycle-managed task folders                         |
 | `shared/`    | How do we operate, build, test, or access the project? | Environment, build, test, prompt, and access resources |
 | `evidence/`  | Where is the raw proof?                                | Logs, traces, transcripts, captures                    |
 | `archive/`   | What is inactive but kept for provenance?              | Superseded knowledge, old tasks, old reviews           |
@@ -28,8 +28,8 @@ It is not a source-code repository, a deployment console, or a live state store.
 
 1. One canonical home per concept. Link to it instead of copying it.
 2. Knowledge is stable and updated in place. Research is dated and may become outdated. Tasks are lifecycle-managed. Evidence is immutable.
-3. Start flat. Create a topic folder only when a group has at least five documents or three artifacts.
-4. Keep the README budget small: one root README, up to three area READMEs, an optional `tasks/README.md`, and one README per task dossier (a small task file does not need one). Do not add READMEs to leaf folders.
+3. Start flat. Create a topic folder only when a group has at least five documents or three artifacts. Every task is a folder by definition; task folders are not topic folders.
+4. Keep the README budget small: one root README, up to three area READMEs, and an optional `tasks/README.md`. Task folders use `<task-slug>.md` as their entry document, not `README.md`. Do not add READMEs to leaf folders.
 5. Never store secrets, credentials, or unredacted personal data.
 6. Archive instead of deleting. Record why and link the replacement.
 7. Keep documents short. If a document exceeds roughly 200 lines, split it or link to detail.
@@ -47,8 +47,8 @@ It is not a source-code repository, a deployment console, or a live state store.
 ## Language policy
 
 - Root files (`README.md`, `AGENTS.md`, `INDEX.md`, `TASKS.md`, `TEMPLATES.md`) and every `README.md` are written in English.
-- Core content documents inside zones use Vietnamese by default.
-- Keep frontmatter keys and values, file names, folder names, identifiers, commands, paths, and code in English.
+- Core content documents inside zones, including task entry documents, use Vietnamese by default.
+- Keep frontmatter keys, fixed vocabulary (`status`, `type`, dates, IDs), file names, folder names, identifiers, commands, paths, and code in English. Free-text values such as `title` and `next_action` follow the document language.
 - Keep technical terms in English inside Vietnamese prose.
 - Do not translate evidence or archive content. Add an English note if context is needed.
 - A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
@@ -61,7 +61,7 @@ It is not a source-code repository, a deployment console, or a live state store.
 4. Use the naming grammar in `INDEX.md`.
 5. Add the minimal frontmatter.
 6. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
-7. If you create a new folder, register it in `INDEX.md`.
+7. If you create a new folder, register it in `INDEX.md`; register a task folder in `TASKS.md`.
 
 ## Maintenance
 
