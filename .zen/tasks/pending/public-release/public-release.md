@@ -42,6 +42,7 @@ Ngoài phạm vi:
 - Dùng lại repo hiện tại, không tạo repo mới.
 - Giữ legacy repo private; không push tag `archive/pre-nestjs-2026-12-01` và không push `wip`.
 - Chỉ push đúng nhánh `public` lên `main`.
+- Tạm thời giữ nguyên lịch sử `public`; không rewrite hoặc squash trước khi push. Chấp nhận rủi ro commit cũ còn nội dung nội bộ.
 
 ## Việc còn lại
 
