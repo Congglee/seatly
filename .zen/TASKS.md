@@ -22,8 +22,7 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 | ID                | Task                            | Status | Updated    | Next action                         |
 | ----------------- | ------------------------------- | ------ | ---------- | ----------------------------------- |
-
-No active tasks.
+| monorepo-scaffold | Monorepo scaffold               | active | 2026-12-09 | Chốt version tech stack và runtime Node/pnpm trước khi tạo workspace |
 
 ## Pending
 
