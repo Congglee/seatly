@@ -15,16 +15,16 @@ Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi mat
 
 Yêu cầu gọi nhân viên hoặc yêu cầu thanh toán của khách trong một phiên.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | FK `sessions.id` |
-| `type` | `ServiceRequestType` | Không | — | `CALL_STAFF`, `REQUEST_BILL` |
-| `status` | `ServiceRequestStatus` | Không | `PENDING` (đề xuất) | `PENDING`, `ACKNOWLEDGED`, `DONE`, `CANCELLED` |
-| `created_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm khách tạo |
-| `acknowledged_at` | `timestamptz` | Có | `NULL` | Thời điểm nhân viên nhận |
-| `closed_at` | `timestamptz` | Có | `NULL` | Thời điểm xong hoặc huỷ |
+| Cột               | Kiểu                   | Null  | Default                       | Ghi chú                                        |
+| ----------------- | ---------------------- | ----- | ----------------------------- | ---------------------------------------------- |
+| `id`              | `uuid`                 | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                     |
+| `restaurant_id`   | `uuid`                 | Không | —                             | FK `restaurants.id`                            |
+| `session_id`      | `uuid`                 | Không | —                             | FK `sessions.id`                               |
+| `type`            | `ServiceRequestType`   | Không | —                             | `CALL_STAFF`, `REQUEST_BILL`                   |
+| `status`          | `ServiceRequestStatus` | Không | `PENDING` (đề xuất)           | `PENDING`, `ACKNOWLEDGED`, `DONE`, `CANCELLED` |
+| `created_at`      | `timestamptz`          | Không | `now()` (đề xuất)             | Thời điểm khách tạo                            |
+| `acknowledged_at` | `timestamptz`          | Có    | `NULL`                        | Thời điểm nhân viên nhận                       |
+| `closed_at`       | `timestamptz`          | Có    | `NULL`                        | Thời điểm xong hoặc huỷ                        |
 
 **Khóa và index**
 
@@ -48,16 +48,16 @@ Yêu cầu gọi nhân viên hoặc yêu cầu thanh toán của khách trong m�
 
 Khoản thanh toán duy nhất của một phiên.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | Unique; FK `sessions.id` |
-| `method` | `PaymentMethod` | Không | — | `CASH`, `VIETQR` |
-| `amount_due_vnd` | `integer` | Không | — | Số phải thu |
-| `amount_received_vnd` | `integer` | Không | — | Số thực nhận |
-| `reconciliation` | `ReconciliationStatus` | Không | — | `EXACT`, `UNDERPAID`, `OVERPAID` |
-| `confirmed_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm xác nhận |
+| Cột                   | Kiểu                   | Null  | Default                       | Ghi chú                          |
+| --------------------- | ---------------------- | ----- | ----------------------------- | -------------------------------- |
+| `id`                  | `uuid`                 | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                       |
+| `restaurant_id`       | `uuid`                 | Không | —                             | FK `restaurants.id`              |
+| `session_id`          | `uuid`                 | Không | —                             | Unique; FK `sessions.id`         |
+| `method`              | `PaymentMethod`        | Không | —                             | `CASH`, `VIETQR`                 |
+| `amount_due_vnd`      | `integer`              | Không | —                             | Số phải thu                      |
+| `amount_received_vnd` | `integer`              | Không | —                             | Số thực nhận                     |
+| `reconciliation`      | `ReconciliationStatus` | Không | —                             | `EXACT`, `UNDERPAID`, `OVERPAID` |
+| `confirmed_at`        | `timestamptz`          | Không | `now()` (đề xuất)             | Thời điểm xác nhận               |
 
 **Khóa và index**
 
@@ -87,16 +87,16 @@ Khoản thanh toán duy nhất của một phiên.
 
 QR VietQR sinh cho một phiên, có version và thời điểm vô hiệu.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | FK `sessions.id` |
-| `version` | `integer` | Không | `1` (đề xuất) | Tăng khi sinh lại QR |
-| `amount_vnd` | `integer` | Không | — | Số tiền trên QR |
-| `payload` | `text` | Không | — | Chuỗi QR đã sinh |
-| `created_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm sinh |
-| `invalidated_at` | `timestamptz` | Có | `NULL` | Có giá trị là QR cũ |
+| Cột              | Kiểu          | Null  | Default                       | Ghi chú              |
+| ---------------- | ------------- | ----- | ----------------------------- | -------------------- |
+| `id`             | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính           |
+| `restaurant_id`  | `uuid`        | Không | —                             | FK `restaurants.id`  |
+| `session_id`     | `uuid`        | Không | —                             | FK `sessions.id`     |
+| `version`        | `integer`     | Không | `1` (đề xuất)                 | Tăng khi sinh lại QR |
+| `amount_vnd`     | `integer`     | Không | —                             | Số tiền trên QR      |
+| `payload`        | `text`        | Không | —                             | Chuỗi QR đã sinh     |
+| `created_at`     | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm sinh       |
+| `invalidated_at` | `timestamptz` | Có    | `NULL`                        | Có giá trị là QR cũ  |
 
 **Khóa và index**
 
@@ -118,16 +118,16 @@ QR VietQR sinh cho một phiên, có version và thời điểm vô hiệu.
 
 Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn, nhân viên và tài khoản nhận tiền.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `actor_membership_id` | `uuid` | Không | — | FK `memberships.id` |
-| `actor_role` | `StaffRole` | Không | — | Snapshot vai trò tại thời điểm ghi |
-| `entity_type` | `AuditEntityType` | Không | — | Loại đối tượng bị đổi |
-| `entity_id` | `uuid` | Không | — | ID đối tượng |
-| `action` | `AuditAction` | Không | — | `CREATE`, `UPDATE`, `STATUS_CHANGE`, `ROTATE_QR` |
-| `occurred_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm |
+| Cột                   | Kiểu              | Null  | Default                       | Ghi chú                                          |
+| --------------------- | ----------------- | ----- | ----------------------------- | ------------------------------------------------ |
+| `id`                  | `uuid`            | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                       |
+| `restaurant_id`       | `uuid`            | Không | —                             | FK `restaurants.id`                              |
+| `actor_membership_id` | `uuid`            | Không | —                             | FK `memberships.id`                              |
+| `actor_role`          | `StaffRole`       | Không | —                             | Snapshot vai trò tại thời điểm ghi               |
+| `entity_type`         | `AuditEntityType` | Không | —                             | Loại đối tượng bị đổi                            |
+| `entity_id`           | `uuid`            | Không | —                             | ID đối tượng                                     |
+| `action`              | `AuditAction`     | Không | —                             | `CREATE`, `UPDATE`, `STATUS_CHANGE`, `ROTATE_QR` |
+| `occurred_at`         | `timestamptz`     | Không | `now()` (đề xuất)             | Thời điểm                                        |
 
 **Khóa và index**
 

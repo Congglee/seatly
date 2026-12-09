@@ -175,15 +175,15 @@ evidence/
 
 ## 7. Naming grammar
 
-| Artifact         | Grammar                            | Example                             |
-| ---------------- | ---------------------------------- | ----------------------------------- |
-| Stable knowledge | `<type>-<slug>.md`                 | `architecture-system-map.md`        |
-| Research         | `<type>-<slug>-<YYYY-MM-DD>.md`    | `audit-performance-2026-11-22.md`   |
+| Artifact         | Grammar                                               | Example                              |
+| ---------------- | ----------------------------------------------------- | ------------------------------------ |
+| Stable knowledge | `<type>-<slug>.md`                                    | `architecture-system-map.md`         |
+| Research         | `<type>-<slug>-<YYYY-MM-DD>.md`                       | `audit-performance-2026-11-22.md`    |
 | Task entry       | `<task-slug>.md` inside `tasks/<status>/<task-slug>/` | `database-design/database-design.md` |
-| Task document    | `<type>-<slug>-<YYYY-MM-DD>.md`    | `plan-implementation-2026-11-22.md` |
-| Shared resource  | `<type>-<scope>.md`                | `build-android.md`                  |
-| Evidence         | `<type>-<slug>-<YYYY-MM-DD>.<ext>` | `trace-checkout-2026-11-22.json.gz` |
-| Archive          | keep the original name             | `audit-performance-2026-11-22.md`   |
+| Task document    | `<type>-<slug>-<YYYY-MM-DD>.md`                       | `plan-implementation-2026-11-22.md`  |
+| Shared resource  | `<type>-<scope>.md`                                   | `build-android.md`                   |
+| Evidence         | `<type>-<slug>-<YYYY-MM-DD>.<ext>`                    | `trace-checkout-2026-11-22.json.gz`  |
+| Archive          | keep the original name                                | `audit-performance-2026-11-22.md`    |
 
 Rules:
 

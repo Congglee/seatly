@@ -15,13 +15,13 @@ Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi mat
 
 Bàn vật lý của quán và token QR tĩnh dùng để mở phiên.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `name` | `varchar(40)` | Không | — | Tên bàn, ví dụ "Bàn 1" |
-| `qr_token` | `varchar(64)` | Không | — | Unique; token QR tĩnh |
-| `status` | `DiningTableStatus` | Không | `ACTIVE` (đề xuất) | `ACTIVE`, `INACTIVE` |
+| Cột             | Kiểu                | Null  | Default                       | Ghi chú                |
+| --------------- | ------------------- | ----- | ----------------------------- | ---------------------- |
+| `id`            | `uuid`              | Không | `gen_random_uuid()` (đề xuất) | Khóa chính             |
+| `restaurant_id` | `uuid`              | Không | —                             | FK `restaurants.id`    |
+| `name`          | `varchar(40)`       | Không | —                             | Tên bàn, ví dụ "Bàn 1" |
+| `qr_token`      | `varchar(64)`       | Không | —                             | Unique; token QR tĩnh  |
+| `status`        | `DiningTableStatus` | Không | `ACTIVE` (đề xuất)            | `ACTIVE`, `INACTIVE`   |
 
 **Khóa và index**
 
@@ -42,11 +42,11 @@ Bàn vật lý của quán và token QR tĩnh dùng để mở phiên.
 
 Danh mục món, ví dụ "Khai vị", "Món chính", "Đồ uống".
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `name` | `varchar(80)` | Không | — | Tên danh mục |
+| Cột             | Kiểu          | Null  | Default                       | Ghi chú             |
+| --------------- | ------------- | ----- | ----------------------------- | ------------------- |
+| `id`            | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính          |
+| `restaurant_id` | `uuid`        | Không | —                             | FK `restaurants.id` |
+| `name`          | `varchar(80)` | Không | —                             | Tên danh mục        |
 
 **Khóa và index**
 
@@ -64,17 +64,17 @@ Danh mục món, ví dụ "Khai vị", "Món chính", "Đồ uống".
 
 Món trong thực đơn, giữ giá và thời gian chuẩn bị dùng cho hàng đợi bếp.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `category_id` | `uuid` | Không | — | FK `menu_categories.id` |
-| `name` | `varchar(120)` | Không | — | Tên món |
-| `description` | `text` | Có | `NULL` | Mô tả |
-| `image_url` | `text` | Có | `NULL` | URL ảnh do dịch vụ upload trả về (D-026) |
-| `price_vnd` | `integer` | Không | — | Giá bán, VND |
-| `prep_minutes` | `integer` | Không | — | Thời gian chuẩn bị, phút |
-| `status` | `MenuItemStatus` | Không | `ACTIVE` (đề xuất) | `ACTIVE`, `SOLD_OUT`, `HIDDEN` |
+| Cột             | Kiểu             | Null  | Default                       | Ghi chú                                  |
+| --------------- | ---------------- | ----- | ----------------------------- | ---------------------------------------- |
+| `id`            | `uuid`           | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                               |
+| `restaurant_id` | `uuid`           | Không | —                             | FK `restaurants.id`                      |
+| `category_id`   | `uuid`           | Không | —                             | FK `menu_categories.id`                  |
+| `name`          | `varchar(120)`   | Không | —                             | Tên món                                  |
+| `description`   | `text`           | Có    | `NULL`                        | Mô tả                                    |
+| `image_url`     | `text`           | Có    | `NULL`                        | URL ảnh do dịch vụ upload trả về (D-026) |
+| `price_vnd`     | `integer`        | Không | —                             | Giá bán, VND                             |
+| `prep_minutes`  | `integer`        | Không | —                             | Thời gian chuẩn bị, phút                 |
+| `status`        | `MenuItemStatus` | Không | `ACTIVE` (đề xuất)            | `ACTIVE`, `SOLD_OUT`, `HIDDEN`           |
 
 **Khóa và index**
 
@@ -104,14 +104,14 @@ Món trong thực đơn, giữ giá và thời gian chuẩn bị dùng cho hàng
 
 Tuỳ chọn phẳng của món, ví dụ "Ít cay", "Không hành". Không có nhóm, không min/max, không đổi giá.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `menu_item_id` | `uuid` | Không | — | FK `menu_items.id` |
-| `name` | `varchar(80)` | Không | — | Tên tuỳ chọn |
-| `is_active` | `boolean` | Không | `true` (đề xuất) | Cho phép chọn hay không |
-| `sort_order` | `integer` | Không | `0` (đề xuất) | **Thiếu trong DBML**, có trong brief rev2 |
+| Cột             | Kiểu          | Null  | Default                       | Ghi chú                                   |
+| --------------- | ------------- | ----- | ----------------------------- | ----------------------------------------- |
+| `id`            | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                |
+| `restaurant_id` | `uuid`        | Không | —                             | FK `restaurants.id`                       |
+| `menu_item_id`  | `uuid`        | Không | —                             | FK `menu_items.id`                        |
+| `name`          | `varchar(80)` | Không | —                             | Tên tuỳ chọn                              |
+| `is_active`     | `boolean`     | Không | `true` (đề xuất)              | Cho phép chọn hay không                   |
+| `sort_order`    | `integer`     | Không | `0` (đề xuất)                 | **Thiếu trong DBML**, có trong brief rev2 |
 
 **Khóa và index**
 

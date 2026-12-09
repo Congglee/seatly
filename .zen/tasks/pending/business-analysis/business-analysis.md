@@ -57,21 +57,21 @@ Toàn bộ quyết định nằm trong [nhật ký quyết định](../../../kno
 
 ## Danh mục artifact
 
-| File | Loại | Ngày | Ghi chú |
-| --- | --- | --- | --- |
+| File                                          | Loại      | Ngày       | Ghi chú                    |
+| --------------------------------------------- | --------- | ---------- | -------------------------- |
 | `knowledge/domain/context-seatly-business.md` | knowledge | 2026-12-01 | Bối cảnh, hồ sơ B, phạm vi |
-| `knowledge/domain/decisions-business-log.md` | knowledge | 2026-12-01 | D-001 đến D-020 |
-| `knowledge/domain/rules-business-rules.md` | knowledge | 2026-12-01 | BR-001 đến BR-100 |
-| `knowledge/domain/use-cases-core-flows.md` | knowledge | 2026-12-01 | UC-01 đến UC-07 |
-| `knowledge/domain/open-questions-business.md` | knowledge | 2026-12-01 | OQ-01 đến OQ-14 |
+| `knowledge/domain/decisions-business-log.md`  | knowledge | 2026-12-01 | D-001 đến D-020            |
+| `knowledge/domain/rules-business-rules.md`    | knowledge | 2026-12-01 | BR-001 đến BR-100          |
+| `knowledge/domain/use-cases-core-flows.md`    | knowledge | 2026-12-01 | UC-01 đến UC-07            |
+| `knowledge/domain/open-questions-business.md` | knowledge | 2026-12-01 | OQ-01 đến OQ-14            |
 
 ## Kiểm chứng và bằng chứng
 
-| Tuyên bố | Bằng chứng | Kết quả quan sát |
-| --- | --- | --- |
-| `.zen` khởi tạo đúng cấu trúc | `zen doctor` sau init | 0 lỗi, 0 cảnh báo |
-| Năm tài liệu tồn tại và có frontmatter | Kiểm tra file và `zen doctor` | Chưa chạy sau khi soạn |
-| Nội dung khớp quyết định đã chốt | Rà soát thủ công của người phụ trách dự án | Chưa chạy |
+| Tuyên bố                               | Bằng chứng                                 | Kết quả quan sát       |
+| -------------------------------------- | ------------------------------------------ | ---------------------- |
+| `.zen` khởi tạo đúng cấu trúc          | `zen doctor` sau init                      | 0 lỗi, 0 cảnh báo      |
+| Năm tài liệu tồn tại và có frontmatter | Kiểm tra file và `zen doctor`              | Chưa chạy sau khi soạn |
+| Nội dung khớp quyết định đã chốt       | Rà soát thủ công của người phụ trách dự án | Chưa chạy              |
 
 - Chưa chạy / chưa rõ: kiểm thử hành vi, vì chưa có code.
 
@@ -83,9 +83,9 @@ Toàn bộ quyết định nằm trong [nhật ký quyết định](../../../kno
 
 ## Lịch sử trạng thái
 
-| Ngày | Từ | Đến | Lý do |
-| --- | --- | --- | --- |
-| 2026-12-01 | — | active | Bắt đầu soạn bộ tài liệu nghiệp vụ |
+| Ngày       | Từ     | Đến     | Lý do                                     |
+| ---------- | ------ | ------- | ----------------------------------------- |
+| 2026-12-01 | —      | active  | Bắt đầu soạn bộ tài liệu nghiệp vụ        |
 | 2026-12-02 | active | pending | Tạm dừng để ưu tiên tác vụ nghiệp vụ khác |
 
 ## Kết quả

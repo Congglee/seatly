@@ -20,14 +20,14 @@ updated: 2026-12-08
 
 ## 2. Nhóm danh tính và tenant
 
-| Quan hệ | Cardinality | FK | Null | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `users` — `refresh_tokens` | 1 — 0..N | `refresh_tokens.user_id` | Không | Một user có nhiều refresh token |
-| `users` — `memberships` | 1 — 0..1 | `memberships.user_id` | Không | `user_id` unique; một user một quán |
-| `restaurants` — `memberships` | 1 — 0..N | `memberships.restaurant_id` | Không | Nhân viên của quán |
-| `restaurants` — `restaurant_settings` | 1 — 1 | `restaurant_settings.restaurant_id` | Không | PK = FK |
-| `restaurants` — `restaurant_limits` | 1 — 1 | `restaurant_limits.restaurant_id` | Không | PK = FK |
-| `restaurants` — `restaurant_payment_accounts` | 1 — 1 | `restaurant_payment_accounts.restaurant_id` | Không | PK = FK |
+| Quan hệ                                       | Cardinality | FK                                          | Null  | Ghi chú                             |
+| --------------------------------------------- | ----------- | ------------------------------------------- | ----- | ----------------------------------- |
+| `users` — `refresh_tokens`                    | 1 — 0..N    | `refresh_tokens.user_id`                    | Không | Một user có nhiều refresh token     |
+| `users` — `memberships`                       | 1 — 0..1    | `memberships.user_id`                       | Không | `user_id` unique; một user một quán |
+| `restaurants` — `memberships`                 | 1 — 0..N    | `memberships.restaurant_id`                 | Không | Nhân viên của quán                  |
+| `restaurants` — `restaurant_settings`         | 1 — 1       | `restaurant_settings.restaurant_id`         | Không | PK = FK                             |
+| `restaurants` — `restaurant_limits`           | 1 — 1       | `restaurant_limits.restaurant_id`           | Không | PK = FK                             |
+| `restaurants` — `restaurant_payment_accounts` | 1 — 1       | `restaurant_payment_accounts.restaurant_id` | Không | PK = FK                             |
 
 Service phải kiểm tra các điểm sau khi tạo membership:
 
@@ -37,14 +37,14 @@ Service phải kiểm tra các điểm sau khi tạo membership:
 
 ## 3. Nhóm thực đơn và bàn
 
-| Quan hệ | Cardinality | FK | Null | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurants` — `dining_tables` | 1 — 0..N | `dining_tables.restaurant_id` | Không | Bàn của quán |
-| `restaurants` — `menu_categories` | 1 — 0..N | `menu_categories.restaurant_id` | Không | Danh mục của quán |
-| `restaurants` — `menu_items` | 1 — 0..N | `menu_items.restaurant_id` | Không | Món của quán |
-| `menu_categories` — `menu_items` | 1 — 0..N | `menu_items.category_id` | Không | Một món thuộc một danh mục |
-| `restaurants` — `menu_options` | 1 — 0..N | `menu_options.restaurant_id` | Không | Tuỳ chọn của quán |
-| `menu_items` — `menu_options` | 1 — 0..N | `menu_options.menu_item_id` | Không | Tuỳ chọn gắn trực tiếp vào món |
+| Quan hệ                           | Cardinality | FK                              | Null  | Ghi chú                        |
+| --------------------------------- | ----------- | ------------------------------- | ----- | ------------------------------ |
+| `restaurants` — `dining_tables`   | 1 — 0..N    | `dining_tables.restaurant_id`   | Không | Bàn của quán                   |
+| `restaurants` — `menu_categories` | 1 — 0..N    | `menu_categories.restaurant_id` | Không | Danh mục của quán              |
+| `restaurants` — `menu_items`      | 1 — 0..N    | `menu_items.restaurant_id`      | Không | Món của quán                   |
+| `menu_categories` — `menu_items`  | 1 — 0..N    | `menu_items.category_id`        | Không | Một món thuộc một danh mục     |
+| `restaurants` — `menu_options`    | 1 — 0..N    | `menu_options.restaurant_id`    | Không | Tuỳ chọn của quán              |
+| `menu_items` — `menu_options`     | 1 — 0..N    | `menu_options.menu_item_id`     | Không | Tuỳ chọn gắn trực tiếp vào món |
 
 Các FK dưới đây có thể trỏ chéo tenant nếu service không kiểm tra:
 
@@ -54,25 +54,25 @@ Các FK dưới đây có thể trỏ chéo tenant nếu service không kiểm t
 
 ## 4. Nhóm phiên và đơn
 
-| Quan hệ | Cardinality | FK | Null | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurants` — `sessions` | 1 — 0..N | `sessions.restaurant_id` | Không | Phiên của quán |
-| `dining_tables` — `sessions` | 1 — 0..N | `sessions.table_id` | Không | Một bàn có nhiều phiên theo thời gian; tối đa một phiên `OPEN` |
-| `restaurants` — `session_table_moves` | 1 — 0..N | `session_table_moves.restaurant_id` | Không | Log chuyển bàn |
-| `sessions` — `session_table_moves` | 1 — 0..N | `session_table_moves.session_id` | Không | Lịch sử chuyển bàn của phiên |
-| `dining_tables` — `session_table_moves.from_table_id` | 1 — 0..N | `session_table_moves.from_table_id` | Không | Bàn nguồn |
-| `dining_tables` — `session_table_moves.to_table_id` | 1 — 0..N | `session_table_moves.to_table_id` | Không | Bàn đích |
-| `restaurants` — `order_batches` | 1 — 0..N | `order_batches.restaurant_id` | Không | Batch của quán |
-| `sessions` — `order_batches` | 1 — 0..N | `order_batches.session_id` | Không | Batch trong phiên |
-| `memberships` — `order_batches` | 1 — 0..N | `order_batches.created_by_membership_id` | Có | NULL = khách gửi; có giá trị = Employee tạo hộ |
-| `restaurants` — `order_items` | 1 — 0..N | `order_items.restaurant_id` | Không | Món trong quán |
-| `sessions` — `order_items` | 1 — 0..N | `order_items.session_id` | Không | Món trong phiên |
-| `order_batches` — `order_items` | 1 — 0..N | `order_items.batch_id` | Không | DB cho phép batch rỗng; service phải tạo batch cùng ít nhất một dòng |
-| `menu_items` — `order_items` | 1 — 0..N | `order_items.menu_item_id` | Không | Món gốc; dòng món giữ snapshot |
-| `order_items` — `order_item_options` | 1 — 0..N | `order_item_options.order_item_id` | Không | Tuỳ chọn snapshot |
-| `menu_options` — `order_item_options` | 1 — 0..N | `order_item_options.option_id` | Không | Tuỳ chọn gốc |
-| `restaurants` — `order_item_status_history` | 1 — 0..N | `order_item_status_history.restaurant_id` | Không | Lịch sử trạng thái theo quán |
-| `order_items` — `order_item_status_history` | 1 — 0..N | `order_item_status_history.order_item_id` | Không | DB cho phép chưa có lịch sử; service ghi bản ghi đầu tiên khi tạo món |
+| Quan hệ                                               | Cardinality | FK                                        | Null  | Ghi chú                                                               |
+| ----------------------------------------------------- | ----------- | ----------------------------------------- | ----- | --------------------------------------------------------------------- |
+| `restaurants` — `sessions`                            | 1 — 0..N    | `sessions.restaurant_id`                  | Không | Phiên của quán                                                        |
+| `dining_tables` — `sessions`                          | 1 — 0..N    | `sessions.table_id`                       | Không | Một bàn có nhiều phiên theo thời gian; tối đa một phiên `OPEN`        |
+| `restaurants` — `session_table_moves`                 | 1 — 0..N    | `session_table_moves.restaurant_id`       | Không | Log chuyển bàn                                                        |
+| `sessions` — `session_table_moves`                    | 1 — 0..N    | `session_table_moves.session_id`          | Không | Lịch sử chuyển bàn của phiên                                          |
+| `dining_tables` — `session_table_moves.from_table_id` | 1 — 0..N    | `session_table_moves.from_table_id`       | Không | Bàn nguồn                                                             |
+| `dining_tables` — `session_table_moves.to_table_id`   | 1 — 0..N    | `session_table_moves.to_table_id`         | Không | Bàn đích                                                              |
+| `restaurants` — `order_batches`                       | 1 — 0..N    | `order_batches.restaurant_id`             | Không | Batch của quán                                                        |
+| `sessions` — `order_batches`                          | 1 — 0..N    | `order_batches.session_id`                | Không | Batch trong phiên                                                     |
+| `memberships` — `order_batches`                       | 1 — 0..N    | `order_batches.created_by_membership_id`  | Có    | NULL = khách gửi; có giá trị = Employee tạo hộ                        |
+| `restaurants` — `order_items`                         | 1 — 0..N    | `order_items.restaurant_id`               | Không | Món trong quán                                                        |
+| `sessions` — `order_items`                            | 1 — 0..N    | `order_items.session_id`                  | Không | Món trong phiên                                                       |
+| `order_batches` — `order_items`                       | 1 — 0..N    | `order_items.batch_id`                    | Không | DB cho phép batch rỗng; service phải tạo batch cùng ít nhất một dòng  |
+| `menu_items` — `order_items`                          | 1 — 0..N    | `order_items.menu_item_id`                | Không | Món gốc; dòng món giữ snapshot                                        |
+| `order_items` — `order_item_options`                  | 1 — 0..N    | `order_item_options.order_item_id`        | Không | Tuỳ chọn snapshot                                                     |
+| `menu_options` — `order_item_options`                 | 1 — 0..N    | `order_item_options.option_id`            | Không | Tuỳ chọn gốc                                                          |
+| `restaurants` — `order_item_status_history`           | 1 — 0..N    | `order_item_status_history.restaurant_id` | Không | Lịch sử trạng thái theo quán                                          |
+| `order_items` — `order_item_status_history`           | 1 — 0..N    | `order_item_status_history.order_item_id` | Không | DB cho phép chưa có lịch sử; service ghi bản ghi đầu tiên khi tạo món |
 
 Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 
@@ -85,16 +85,16 @@ Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 
 ## 5. Nhóm dịch vụ, thanh toán và audit
 
-| Quan hệ | Cardinality | FK | Null | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurants` — `service_requests` | 1 — 0..N | `service_requests.restaurant_id` | Không | Yêu cầu của quán |
-| `sessions` — `service_requests` | 1 — 0..N | `service_requests.session_id` | Không | Yêu cầu trong phiên |
-| `restaurants` — `payments` | 1 — 0..N | `payments.restaurant_id` | Không | Thanh toán của quán |
-| `sessions` — `payments` | 1 — 0..1 | `payments.session_id` | Không | `session_id` unique; một khoản mỗi phiên |
-| `restaurants` — `payment_qrs` | 1 — 0..N | `payment_qrs.restaurant_id` | Không | QR của quán |
-| `sessions` — `payment_qrs` | 1 — 0..N | `payment_qrs.session_id` | Không | Nhiều version QR trong phiên |
-| `restaurants` — `audit_logs` | 1 — 0..N | `audit_logs.restaurant_id` | Không | Audit của quán |
-| `memberships` — `audit_logs` | 1 — 0..N | `audit_logs.actor_membership_id` | Không | Người thực hiện |
+| Quan hệ                            | Cardinality | FK                               | Null  | Ghi chú                                  |
+| ---------------------------------- | ----------- | -------------------------------- | ----- | ---------------------------------------- |
+| `restaurants` — `service_requests` | 1 — 0..N    | `service_requests.restaurant_id` | Không | Yêu cầu của quán                         |
+| `sessions` — `service_requests`    | 1 — 0..N    | `service_requests.session_id`    | Không | Yêu cầu trong phiên                      |
+| `restaurants` — `payments`         | 1 — 0..N    | `payments.restaurant_id`         | Không | Thanh toán của quán                      |
+| `sessions` — `payments`            | 1 — 0..1    | `payments.session_id`            | Không | `session_id` unique; một khoản mỗi phiên |
+| `restaurants` — `payment_qrs`      | 1 — 0..N    | `payment_qrs.restaurant_id`      | Không | QR của quán                              |
+| `sessions` — `payment_qrs`         | 1 — 0..N    | `payment_qrs.session_id`         | Không | Nhiều version QR trong phiên             |
+| `restaurants` — `audit_logs`       | 1 — 0..N    | `audit_logs.restaurant_id`       | Không | Audit của quán                           |
+| `memberships` — `audit_logs`       | 1 — 0..N    | `audit_logs.actor_membership_id` | Không | Người thực hiện                          |
 
 Các bảng này cần kiểm tra tenant và tính nhất quán khi ghi:
 

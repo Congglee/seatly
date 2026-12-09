@@ -91,16 +91,16 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 
 ## 2. Unique đề xuất, chưa chốt
 
-| Ràng buộc | Lý do | Trạng thái |
-| --- | --- | --- |
-| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'` | Một Owner một quán | Cần chốt; hiện chỉ service kiểm tra |
-| `dining_tables(restaurant_id, lower(name))` | Tránh trùng tên bàn | Đề xuất |
-| `menu_categories(restaurant_id, lower(name))` | Tránh trùng tên danh mục | Đề xuất |
-| `menu_items(restaurant_id, lower(name))` | Tránh trùng tên món | Đề xuất |
-| `menu_options(menu_item_id, lower(name))` | Tránh trùng tuỳ chọn | Đề xuất |
-| `order_item_options(order_item_id, option_id)` | Tránh trùng tuỳ chọn trong một dòng | Đề xuất |
-| `payment_qrs(session_id, version)` | Version QR không trùng | Đề xuất, nên chốt |
-| `order_batches(session_id, idempotency_key)` | Chống gửi trùng | Bắt buộc, chưa có trong DBML |
+| Ràng buộc                                                               | Lý do                               | Trạng thái                          |
+| ----------------------------------------------------------------------- | ----------------------------------- | ----------------------------------- |
+| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'` | Một Owner một quán                  | Cần chốt; hiện chỉ service kiểm tra |
+| `dining_tables(restaurant_id, lower(name))`                             | Tránh trùng tên bàn                 | Đề xuất                             |
+| `menu_categories(restaurant_id, lower(name))`                           | Tránh trùng tên danh mục            | Đề xuất                             |
+| `menu_items(restaurant_id, lower(name))`                                | Tránh trùng tên món                 | Đề xuất                             |
+| `menu_options(menu_item_id, lower(name))`                               | Tránh trùng tuỳ chọn                | Đề xuất                             |
+| `order_item_options(order_item_id, option_id)`                          | Tránh trùng tuỳ chọn trong một dòng | Đề xuất                             |
+| `payment_qrs(session_id, version)`                                      | Version QR không trùng              | Đề xuất, nên chốt                   |
+| `order_batches(session_id, idempotency_key)`                            | Chống gửi trùng                     | Bắt buộc, chưa có trong DBML        |
 
 ## 3. FK và on delete
 

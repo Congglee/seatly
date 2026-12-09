@@ -20,16 +20,16 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID                | Task                            | Status | Updated    | Next action                         |
-| ----------------- | ------------------------------- | ------ | ---------- | ----------------------------------- |
-| monorepo-scaffold | Monorepo scaffold               | active | 2026-12-09 | Chốt version tech stack và runtime Node/pnpm trước khi tạo workspace |
+| ID                | Task              | Status | Updated    | Next action                                                          |
+| ----------------- | ----------------- | ------ | ---------- | -------------------------------------------------------------------- |
+| monorepo-scaffold | Monorepo scaffold | active | 2026-12-09 | Review scaffold; chạy dev server và kiểm tra /health nếu được đồng ý |
 
 ## Pending
 
-| ID  | Task | Status | Updated | Blockers |
-| --- | ---- | ------ | ------- | -------- |
-| business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents |
-| public-release | Public release preparation | pending | 2026-12-09 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created; old branches still contain internal references |
+| ID                | Task                            | Status  | Updated    | Blockers                                                                                                                              |
+| ----------------- | ------------------------------- | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents                                                                                          |
+| public-release    | Public release preparation      | pending | 2026-12-09 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created; old branches still contain internal references |
 
 Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Closed dossiers live in `tasks/done/` or `tasks/deprecated/`. The entry document is `<task-id>.md` inside the folder.
 

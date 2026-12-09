@@ -69,16 +69,16 @@ Turborepo hỗ trợ cả bốn package manager. Nó đọc package manager decl
 
 Bảng dưới đây tóm tắt khác biệt thực tế khi dùng với Turborepo.
 
-| Tiêu chí | pnpm | npm | Yarn 4 | Bun |
-| --- | --- | --- | --- | --- |
-| Dùng với Turborepo | Có | Có | Có | Có |
-| `workspace:*` | Có | Không | Có | Có |
-| Cô lập dependency | Strict, symlink | Hoisted | PnP mặc định | Chọn `isolated` hoặc `hoisted` |
-| Tốc độ install | Nhanh | Chậm hơn | Nhanh | Thường nhanh nhất |
-| Dung lượng đĩa | Thấp nhờ store | Cao hơn | Thấp với cache/PnP | Thấp với cache |
-| Tương thích ecosystem | Cao, có gotcha | Cao nhất | Trung bình với PnP | Đang tăng, trẻ hơn |
-| Lockfile | `pnpm-lock.yaml` | `package-lock.json` | `yarn.lock` | `bun.lock` |
-| Lệnh CI | `pnpm install --frozen-lockfile` | `npm ci` | `yarn install --immutable` | `bun install --frozen-lockfile` |
+| Tiêu chí              | pnpm                             | npm                 | Yarn 4                     | Bun                             |
+| --------------------- | -------------------------------- | ------------------- | -------------------------- | ------------------------------- |
+| Dùng với Turborepo    | Có                               | Có                  | Có                         | Có                              |
+| `workspace:*`         | Có                               | Không               | Có                         | Có                              |
+| Cô lập dependency     | Strict, symlink                  | Hoisted             | PnP mặc định               | Chọn `isolated` hoặc `hoisted`  |
+| Tốc độ install        | Nhanh                            | Chậm hơn            | Nhanh                      | Thường nhanh nhất               |
+| Dung lượng đĩa        | Thấp nhờ store                   | Cao hơn             | Thấp với cache/PnP         | Thấp với cache                  |
+| Tương thích ecosystem | Cao, có gotcha                   | Cao nhất            | Trung bình với PnP         | Đang tăng, trẻ hơn              |
+| Lockfile              | `pnpm-lock.yaml`                 | `package-lock.json` | `yarn.lock`                | `bun.lock`                      |
+| Lệnh CI               | `pnpm install --frozen-lockfile` | `npm ci`            | `yarn install --immutable` | `bun install --frozen-lockfile` |
 
 Các mục tốc độ và dung lượng trong bảng là đánh giá định tính, chưa benchmark; xem phần Điều chưa biết.
 
@@ -119,18 +119,18 @@ Khuyến nghị này là judgment, không phải kết luận từ benchmark.
 
 Bảng dưới đây phân loại các claim chính.
 
-| Claim | Class | Nguồn |
-| --- | --- | --- |
-| Turborepo hỗ trợ npm, Yarn, pnpm, Bun | Authoritative | Turborepo installation docs |
-| npm không hỗ trợ `workspace:*` | Observed | Thử npm 10.8.2 và 11.17.0 |
-| pnpm, Yarn 4, Bun hỗ trợ `workspace:*` | Observed | Thử trong thư mục tạm |
-| npm dùng `"*"` để link workspace | Observed | `package-lock.json` có `"link": true` |
-| Yarn 4 mặc định PnP | Observed | `yarn install` tạo `.pnp.cjs` |
-| pnpm 11 cần Node >=22.13 | Observed | npm registry `engines` |
-| pnpm nhanh hơn npm, Bun nhanh nhất | Unknown | Chưa benchmark |
-| pnpm là lựa chọn tốt nhất cho monorepo | Decision required | Khuyến nghị, chưa được chấp thuận |
-| Yarn PnP có vấn đề tương thích | Derived | Rủi ro đã biết, chưa thử trong repository này |
-| pnpm chặn lifecycle script mặc định | Unknown | Tài liệu pnpm nói vậy; chưa kiểm chứng |
+| Claim                                  | Class             | Nguồn                                         |
+| -------------------------------------- | ----------------- | --------------------------------------------- |
+| Turborepo hỗ trợ npm, Yarn, pnpm, Bun  | Authoritative     | Turborepo installation docs                   |
+| npm không hỗ trợ `workspace:*`         | Observed          | Thử npm 10.8.2 và 11.17.0                     |
+| pnpm, Yarn 4, Bun hỗ trợ `workspace:*` | Observed          | Thử trong thư mục tạm                         |
+| npm dùng `"*"` để link workspace       | Observed          | `package-lock.json` có `"link": true`         |
+| Yarn 4 mặc định PnP                    | Observed          | `yarn install` tạo `.pnp.cjs`                 |
+| pnpm 11 cần Node >=22.13               | Observed          | npm registry `engines`                        |
+| pnpm nhanh hơn npm, Bun nhanh nhất     | Unknown           | Chưa benchmark                                |
+| pnpm là lựa chọn tốt nhất cho monorepo | Decision required | Khuyến nghị, chưa được chấp thuận             |
+| Yarn PnP có vấn đề tương thích         | Derived           | Rủi ro đã biết, chưa thử trong repository này |
+| pnpm chặn lifecycle script mặc định    | Unknown           | Tài liệu pnpm nói vậy; chưa kiểm chứng        |
 
 ## Kết luận
 

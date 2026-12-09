@@ -76,22 +76,22 @@ Ngoài phạm vi: đánh giá code (chưa có), quyết định cuối cùng cho
 
 Bảng dưới đây là kết luận đánh giá cho từng nhóm claim.
 
-| Claim | Đánh giá | Xử lý |
-| --- | --- | --- |
-| Monorepo và microservices là hai trục độc lập | Đúng | Giữ |
-| Monorepo có thể chứa monolith hoặc microservices | Đúng | Giữ |
-| Microservices không bắt buộc polyrepo | Đúng | Giữ |
-| Turborepo hỗ trợ npm, Yarn, pnpm, Bun | Đúng | Giữ |
-| npm không hỗ trợ `workspace:*` | Đúng | Giữ, kèm version đã thử |
-| pnpm, Yarn 4, Bun hỗ trợ `workspace:*` | Đúng | Giữ |
-| Yarn 4 mặc định PnP | Đúng | Giữ |
-| pnpm 11 cần Node >=22.13 | Đúng | Giữ |
-| Repository hiện tại là monorepo + modular monolith | Sai | Sửa thành "dự kiến" |
-| Turborepo không enforce boundary | Sai / lỗi thời | Sửa theo docs hiện tại |
-| Schema URL `turbo.build` | Cũ | Đổi sang `turborepo.dev` |
-| `packageManager` là cách duy nhất | Thiếu nuance | Bổ sung `devEngines.packageManager` |
-| pnpm nhanh hơn npm, Bun nhanh nhất | Chưa kiểm chứng | Hạ mức thành định tính |
-| pnpm là lựa chọn tốt nhất cho monorepo | Judgment | Giữ như recommendation |
+| Claim                                              | Đánh giá        | Xử lý                               |
+| -------------------------------------------------- | --------------- | ----------------------------------- |
+| Monorepo và microservices là hai trục độc lập      | Đúng            | Giữ                                 |
+| Monorepo có thể chứa monolith hoặc microservices   | Đúng            | Giữ                                 |
+| Microservices không bắt buộc polyrepo              | Đúng            | Giữ                                 |
+| Turborepo hỗ trợ npm, Yarn, pnpm, Bun              | Đúng            | Giữ                                 |
+| npm không hỗ trợ `workspace:*`                     | Đúng            | Giữ, kèm version đã thử             |
+| pnpm, Yarn 4, Bun hỗ trợ `workspace:*`             | Đúng            | Giữ                                 |
+| Yarn 4 mặc định PnP                                | Đúng            | Giữ                                 |
+| pnpm 11 cần Node >=22.13                           | Đúng            | Giữ                                 |
+| Repository hiện tại là monorepo + modular monolith | Sai             | Sửa thành "dự kiến"                 |
+| Turborepo không enforce boundary                   | Sai / lỗi thời  | Sửa theo docs hiện tại              |
+| Schema URL `turbo.build`                           | Cũ              | Đổi sang `turborepo.dev`            |
+| `packageManager` là cách duy nhất                  | Thiếu nuance    | Bổ sung `devEngines.packageManager` |
+| pnpm nhanh hơn npm, Bun nhanh nhất                 | Chưa kiểm chứng | Hạ mức thành định tính              |
+| pnpm là lựa chọn tốt nhất cho monorepo             | Judgment        | Giữ như recommendation              |
 
 ## Kết luận
 

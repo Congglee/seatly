@@ -65,18 +65,18 @@ Ngoài phạm vi:
 
 ## Kiểm chứng và bằng chứng
 
-| Tuyên bố | Bằng chứng | Kết quả quan sát |
-| --- | --- | --- |
-| Schema khớp quy tắc nghiệp vụ | Rà soát thủ công với bộ quy tắc | Chưa chạy |
-| Prisma schema hợp lệ | `prisma validate` sau khi có file | Chưa chạy |
-| Index phục vụ hàng đợi bếp và báo cáo | Rà soát query chính | Chưa chạy |
-| Bộ tài liệu database phản ánh DBML rev2 | Đối chiếu 21 bảng, 37 ref, enum và quy tắc | Đã tạo 11 file; chưa review độc lập |
-| DBML rev2 đủ bảng/ref/enum | Đếm trực tiếp từ `erd-full.dbml` | 21/21 bảng, 37/37 ref, 14/14 enum |
-| Tài liệu database phủ đủ bảng/cột | Đối chiếu script với DBML | 21/21 bảng có section; toàn bộ cột DBML xuất hiện |
-| Cấu trúc `.zen` hợp lệ | `zen doctor --strict` | 0 lỗi, 0 cảnh báo |
-| Link tương đối trong bộ tài liệu | Kiểm tra link | Không có link hỏng |
-| Review độc lập của owner | Review thủ công | Chưa chạy |
-| Prisma validate/migration/seed | Prisma CLI | Chưa chạy; Prisma chưa cài |
+| Tuyên bố                                | Bằng chứng                                 | Kết quả quan sát                                  |
+| --------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Schema khớp quy tắc nghiệp vụ           | Rà soát thủ công với bộ quy tắc            | Chưa chạy                                         |
+| Prisma schema hợp lệ                    | `prisma validate` sau khi có file          | Chưa chạy                                         |
+| Index phục vụ hàng đợi bếp và báo cáo   | Rà soát query chính                        | Chưa chạy                                         |
+| Bộ tài liệu database phản ánh DBML rev2 | Đối chiếu 21 bảng, 37 ref, enum và quy tắc | Đã tạo 11 file; chưa review độc lập               |
+| DBML rev2 đủ bảng/ref/enum              | Đếm trực tiếp từ `erd-full.dbml`           | 21/21 bảng, 37/37 ref, 14/14 enum                 |
+| Tài liệu database phủ đủ bảng/cột       | Đối chiếu script với DBML                  | 21/21 bảng có section; toàn bộ cột DBML xuất hiện |
+| Cấu trúc `.zen` hợp lệ                  | `zen doctor --strict`                      | 0 lỗi, 0 cảnh báo                                 |
+| Link tương đối trong bộ tài liệu        | Kiểm tra link                              | Không có link hỏng                                |
+| Review độc lập của owner                | Review thủ công                            | Chưa chạy                                         |
+| Prisma validate/migration/seed          | Prisma CLI                                 | Chưa chạy; Prisma chưa cài                        |
 
 - Chưa chạy: `prisma validate`, migration, seed, integration test database.
 
@@ -89,10 +89,10 @@ Ngoài phạm vi:
 
 ## Lịch sử trạng thái
 
-| Ngày | Từ | Đến | Lý do |
-| --- | --- | --- | --- |
-| 2026-12-02 | — | active | Bắt đầu thiết kế schema rev2 |
-| 2026-12-08 | active | done | Hoàn tất bộ thiết kế và tài liệu database; materialize/validate ghi nhận chưa chạy |
+| Ngày       | Từ     | Đến    | Lý do                                                                              |
+| ---------- | ------ | ------ | ---------------------------------------------------------------------------------- |
+| 2026-12-02 | —      | active | Bắt đầu thiết kế schema rev2                                                       |
+| 2026-12-08 | active | done   | Hoàn tất bộ thiết kế và tài liệu database; materialize/validate ghi nhận chưa chạy |
 
 ## Kết quả
 

@@ -114,15 +114,15 @@ Turbo 2 dùng key `tasks`. Turbo 1 dùng `pipeline`. Docs hiện tại dùng sch
 
 Bảng dưới đây phân loại các claim chính.
 
-| Claim | Class | Nguồn |
-| --- | --- | --- |
-| Turborepo là task runner, không phải package manager hay bundler | Authoritative | Turborepo docs |
-| Turborepo hỗ trợ npm, Yarn, pnpm, Bun | Authoritative | Turborepo installation docs |
-| Turbo 2 dùng key `tasks` | Authoritative | Turborepo configuration docs |
-| Turborepo có `turbo boundaries` ở mức experimental | Authoritative | Turborepo boundaries docs |
-| Turborepo không giải quyết service discovery, tracing hay deployment | Derived | Từ phạm vi task runner |
-| "Turborepo không enforce boundary" (câu trả lời trước) | Incorrect / outdated | Docs hiện tại có boundaries experimental |
-| Schema URL `https://turbo.build/schema.json` (câu trả lời trước) | Outdated | Docs hiện tại dùng `https://turborepo.dev/schema.json` |
+| Claim                                                                | Class                | Nguồn                                                  |
+| -------------------------------------------------------------------- | -------------------- | ------------------------------------------------------ |
+| Turborepo là task runner, không phải package manager hay bundler     | Authoritative        | Turborepo docs                                         |
+| Turborepo hỗ trợ npm, Yarn, pnpm, Bun                                | Authoritative        | Turborepo installation docs                            |
+| Turbo 2 dùng key `tasks`                                             | Authoritative        | Turborepo configuration docs                           |
+| Turborepo có `turbo boundaries` ở mức experimental                   | Authoritative        | Turborepo boundaries docs                              |
+| Turborepo không giải quyết service discovery, tracing hay deployment | Derived              | Từ phạm vi task runner                                 |
+| "Turborepo không enforce boundary" (câu trả lời trước)               | Incorrect / outdated | Docs hiện tại có boundaries experimental               |
+| Schema URL `https://turbo.build/schema.json` (câu trả lời trước)     | Outdated             | Docs hiện tại dùng `https://turborepo.dev/schema.json` |
 
 ## Kết luận
 

@@ -19,12 +19,12 @@ updated: 2026-12-08
 
 Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. Vai trò và quán nằm ở `memberships`.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `email` | `varchar(254)` | Không | — | Unique; service chuẩn hoá chữ thường trước khi ghi |
-| `display_name` | `varchar(100)` | Không | — | Tên hiển thị |
-| `created_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm tạo |
+| Cột            | Kiểu           | Null  | Default                       | Ghi chú                                            |
+| -------------- | -------------- | ----- | ----------------------------- | -------------------------------------------------- |
+| `id`           | `uuid`         | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                         |
+| `email`        | `varchar(254)` | Không | —                             | Unique; service chuẩn hoá chữ thường trước khi ghi |
+| `display_name` | `varchar(100)` | Không | —                             | Tên hiển thị                                       |
+| `created_at`   | `timestamptz`  | Không | `now()` (đề xuất)             | Thời điểm tạo                                      |
 
 **Khóa và index**
 
@@ -46,13 +46,13 @@ Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. V
 
 Refresh token đã hash, có thời hạn và trạng thái thu hồi.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `user_id` | `uuid` | Không | — | FK `users.id` |
-| `token_hash` | `varchar(64)` | Không | — | Unique; SHA-256 hex |
-| `expires_at` | `timestamptz` | Không | — | TTL chưa chốt |
-| `revoked_at` | `timestamptz` | Có | `NULL` | Có giá trị là đã thu hồi |
+| Cột          | Kiểu          | Null  | Default                       | Ghi chú                  |
+| ------------ | ------------- | ----- | ----------------------------- | ------------------------ |
+| `id`         | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính               |
+| `user_id`    | `uuid`        | Không | —                             | FK `users.id`            |
+| `token_hash` | `varchar(64)` | Không | —                             | Unique; SHA-256 hex      |
+| `expires_at` | `timestamptz` | Không | —                             | TTL chưa chốt            |
+| `revoked_at` | `timestamptz` | Có    | `NULL`                        | Có giá trị là đã thu hồi |
 
 **Khóa và index**
 
@@ -70,14 +70,14 @@ Refresh token đã hash, có thời hạn và trạng thái thu hồi.
 
 Quán là tenant gốc. Mọi bảng nghiệp vụ trỏ về đây qua `restaurant_id`.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `name` | `varchar(120)` | Không | — | Tên quán |
-| `address` | `varchar(240)` | Có | `NULL` | Địa chỉ |
-| `phone` | `varchar(20)` | Có | `NULL` | Số điện thoại |
-| `status` | `RestaurantStatus` | Không | `ACTIVE` (đề xuất) | `ACTIVE` hoặc `SUSPENDED` |
-| `created_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm tạo |
+| Cột          | Kiểu               | Null  | Default                       | Ghi chú                   |
+| ------------ | ------------------ | ----- | ----------------------------- | ------------------------- |
+| `id`         | `uuid`             | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                |
+| `name`       | `varchar(120)`     | Không | —                             | Tên quán                  |
+| `address`    | `varchar(240)`     | Có    | `NULL`                        | Địa chỉ                   |
+| `phone`      | `varchar(20)`      | Có    | `NULL`                        | Số điện thoại             |
+| `status`     | `RestaurantStatus` | Không | `ACTIVE` (đề xuất)            | `ACTIVE` hoặc `SUSPENDED` |
+| `created_at` | `timestamptz`      | Không | `now()` (đề xuất)             | Thời điểm tạo             |
 
 **Khóa và index**
 
@@ -93,14 +93,14 @@ Quán là tenant gốc. Mọi bảng nghiệp vụ trỏ về đây qua `restaur
 
 Cấu hình vận hành theo quán, quan hệ one-to-one với `restaurants`.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurant_id` | `uuid` | Không | — | PK; FK `restaurants.id` |
-| `kitchen_capacity` | `integer` | Không | `2` (chốt) | Số món bếp làm song song; BR-046, D-013 |
-| `kitchen_buffer_minutes` | `integer` | Không | `5` (chốt) | Buffer cộng vào `due_at`; BR-040 |
-| `crowded_item_threshold` | `integer` | Không | `20` (chốt) | Ngưỡng số món chưa xong; BR-042 |
-| `crowded_wait_minutes` | `integer` | Không | `15` (chốt) | Ngưỡng món chờ lâu nhất; BR-042 |
-| `session_warning_minutes` | `integer` | Không | `90` (chốt) | Cảnh báo phiên; CHECK 1–1440 |
+| Cột                       | Kiểu      | Null  | Default     | Ghi chú                                 |
+| ------------------------- | --------- | ----- | ----------- | --------------------------------------- |
+| `restaurant_id`           | `uuid`    | Không | —           | PK; FK `restaurants.id`                 |
+| `kitchen_capacity`        | `integer` | Không | `2` (chốt)  | Số món bếp làm song song; BR-046, D-013 |
+| `kitchen_buffer_minutes`  | `integer` | Không | `5` (chốt)  | Buffer cộng vào `due_at`; BR-040        |
+| `crowded_item_threshold`  | `integer` | Không | `20` (chốt) | Ngưỡng số món chưa xong; BR-042         |
+| `crowded_wait_minutes`    | `integer` | Không | `15` (chốt) | Ngưỡng món chờ lâu nhất; BR-042         |
+| `session_warning_minutes` | `integer` | Không | `90` (chốt) | Cảnh báo phiên; CHECK 1–1440            |
 
 **Khóa và index**
 
@@ -122,12 +122,12 @@ Cấu hình vận hành theo quán, quan hệ one-to-one với `restaurants`.
 
 Hạn mức tài nguyên theo quán, quan hệ one-to-one với `restaurants`.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurant_id` | `uuid` | Không | — | PK; FK `restaurants.id` |
-| `max_tables` | `integer` | Không | `30` (chốt) | Hạn mức bàn; D-017, BR-084 |
-| `max_menu_items` | `integer` | Không | `60` (chốt) | Hạn mức món; D-017, BR-084 |
-| `max_staff` | `integer` | Không | `8` (chốt) | Hạn mức nhân viên; D-017, BR-084 |
+| Cột              | Kiểu      | Null  | Default     | Ghi chú                          |
+| ---------------- | --------- | ----- | ----------- | -------------------------------- |
+| `restaurant_id`  | `uuid`    | Không | —           | PK; FK `restaurants.id`          |
+| `max_tables`     | `integer` | Không | `30` (chốt) | Hạn mức bàn; D-017, BR-084       |
+| `max_menu_items` | `integer` | Không | `60` (chốt) | Hạn mức món; D-017, BR-084       |
+| `max_staff`      | `integer` | Không | `8` (chốt)  | Hạn mức nhân viên; D-017, BR-084 |
 
 **Khóa và index**
 
@@ -148,13 +148,13 @@ Hạn mức tài nguyên theo quán, quan hệ one-to-one với `restaurants`.
 
 Tài khoản ngân hàng nhận tiền VietQR của quán, quan hệ one-to-one.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `restaurant_id` | `uuid` | Không | — | PK; FK `restaurants.id` |
-| `bank_bin` | `varchar(6)` | Không | — | Mã BIN ngân hàng |
-| `account_number` | `varchar(19)` | Không | — | Số tài khoản |
-| `account_holder_name` | `varchar(120)` | Không | — | Tên chủ tài khoản |
-| `is_enabled` | `boolean` | Không | `false` (đề xuất) | Bật VietQR khi đã cấu hình đủ |
+| Cột                   | Kiểu           | Null  | Default           | Ghi chú                       |
+| --------------------- | -------------- | ----- | ----------------- | ----------------------------- |
+| `restaurant_id`       | `uuid`         | Không | —                 | PK; FK `restaurants.id`       |
+| `bank_bin`            | `varchar(6)`   | Không | —                 | Mã BIN ngân hàng              |
+| `account_number`      | `varchar(19)`  | Không | —                 | Số tài khoản                  |
+| `account_holder_name` | `varchar(120)` | Không | —                 | Tên chủ tài khoản             |
+| `is_enabled`          | `boolean`      | Không | `false` (đề xuất) | Bật VietQR khi đã cấu hình đủ |
 
 **Khóa và index**
 
@@ -172,13 +172,13 @@ Tài khoản ngân hàng nhận tiền VietQR của quán, quan hệ one-to-one.
 
 Gắn một user với một quán và một vai trò. Đây là nguồn tenant cho mọi request đã đăng nhập.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `user_id` | `uuid` | Không | — | Unique; FK `users.id` |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `role` | `StaffRole` | Không | — | `OWNER`, `EMPLOYEE`, `KITCHEN` |
-| `status` | `MembershipStatus` | Không | `ACTIVE` (đề xuất) | `ACTIVE`, `INACTIVE` |
+| Cột             | Kiểu               | Null  | Default                       | Ghi chú                        |
+| --------------- | ------------------ | ----- | ----------------------------- | ------------------------------ |
+| `id`            | `uuid`             | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                     |
+| `user_id`       | `uuid`             | Không | —                             | Unique; FK `users.id`          |
+| `restaurant_id` | `uuid`             | Không | —                             | FK `restaurants.id`            |
+| `role`          | `StaffRole`        | Không | —                             | `OWNER`, `EMPLOYEE`, `KITCHEN` |
+| `status`        | `MembershipStatus` | Không | `ACTIVE` (đề xuất)            | `ACTIVE`, `INACTIVE`           |
 
 **Khóa và index**
 

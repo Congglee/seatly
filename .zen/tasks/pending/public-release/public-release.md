@@ -64,11 +64,11 @@ Ngoài phạm vi:
 
 ## Kiểm chứng và bằng chứng
 
-| Tuyên bố | Bằng chứng | Kết quả quan sát |
-| --- | --- | --- |
-| `public` chỉ có file mới | `git ls-tree -r --name-only public` | 13 file, không có legacy |
-| Remote chưa push | `git ls-remote --heads origin` | Origin vẫn có dev, main, staging, revert-to-1d2c789 |
-| README/LICENSE chưa có | kiểm tra file ở gốc | Đúng |
+| Tuyên bố                 | Bằng chứng                          | Kết quả quan sát                                    |
+| ------------------------ | ----------------------------------- | --------------------------------------------------- |
+| `public` chỉ có file mới | `git ls-tree -r --name-only public` | 13 file, không có legacy                            |
+| Remote chưa push         | `git ls-remote --heads origin`      | Origin vẫn có dev, main, staging, revert-to-1d2c789 |
+| README/LICENSE chưa có   | kiểm tra file ở gốc                 | Đúng                                                |
 
 - Chưa chạy: push và xoá branch remote.
 

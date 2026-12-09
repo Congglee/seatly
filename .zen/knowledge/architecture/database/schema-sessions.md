@@ -15,17 +15,17 @@ Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi mat
 
 Phiên phục vụ của một bàn.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `table_id` | `uuid` | Không | — | FK `dining_tables.id` |
-| `status` | `SessionStatus` | Không | `OPEN` (đề xuất) | `OPEN`, `CLOSED` |
-| `guest_display_name` | `varchar(50)` | Có | `NULL` | Tên hiển thị; mặc định "Bàn X" do service đặt |
-| `payment_reference` | `varchar(20)` | Không | — | Unique; 6–20 ký tự; dùng cho VietQR |
-| `opened_by_type` | `varchar(20)` | Không | — | Ai mở; giá trị chưa được chốt |
-| `closed_at` | `timestamptz` | Có | `NULL` | Thời điểm đóng |
-| `close_reason` | `SessionCloseReason` | Có | `NULL` | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED` |
+| Cột                  | Kiểu                 | Null  | Default                       | Ghi chú                                           |
+| -------------------- | -------------------- | ----- | ----------------------------- | ------------------------------------------------- |
+| `id`                 | `uuid`               | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                        |
+| `restaurant_id`      | `uuid`               | Không | —                             | FK `restaurants.id`                               |
+| `table_id`           | `uuid`               | Không | —                             | FK `dining_tables.id`                             |
+| `status`             | `SessionStatus`      | Không | `OPEN` (đề xuất)              | `OPEN`, `CLOSED`                                  |
+| `guest_display_name` | `varchar(50)`        | Có    | `NULL`                        | Tên hiển thị; mặc định "Bàn X" do service đặt     |
+| `payment_reference`  | `varchar(20)`        | Không | —                             | Unique; 6–20 ký tự; dùng cho VietQR               |
+| `opened_by_type`     | `varchar(20)`        | Không | —                             | Ai mở; giá trị chưa được chốt                     |
+| `closed_at`          | `timestamptz`        | Có    | `NULL`                        | Thời điểm đóng                                    |
+| `close_reason`       | `SessionCloseReason` | Có    | `NULL`                        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED` |
 
 **Khóa và index**
 
@@ -54,14 +54,14 @@ Phiên phục vụ của một bàn.
 
 Lịch sử chuyển bàn trong một phiên.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | FK `sessions.id` |
-| `from_table_id` | `uuid` | Không | — | FK `dining_tables.id` |
-| `to_table_id` | `uuid` | Không | — | FK `dining_tables.id` |
-| `moved_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm chuyển |
+| Cột             | Kiểu          | Null  | Default                       | Ghi chú               |
+| --------------- | ------------- | ----- | ----------------------------- | --------------------- |
+| `id`            | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính            |
+| `restaurant_id` | `uuid`        | Không | —                             | FK `restaurants.id`   |
+| `session_id`    | `uuid`        | Không | —                             | FK `sessions.id`      |
+| `from_table_id` | `uuid`        | Không | —                             | FK `dining_tables.id` |
+| `to_table_id`   | `uuid`        | Không | —                             | FK `dining_tables.id` |
+| `moved_at`      | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm chuyển      |
 
 **Khóa và index**
 

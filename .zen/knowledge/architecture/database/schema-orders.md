@@ -15,14 +15,14 @@ Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi mat
 
 Nhóm món của một lần gửi. Batch chỉ để hiển thị, không có trạng thái riêng.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | FK `sessions.id` |
-| `idempotency_key` | `uuid` | Không | — | Khóa chống gửi trùng; hiện chưa unique trong DBML |
-| `created_by_membership_id` | `uuid` | Có | `NULL` | NULL = khách gửi; có giá trị = Employee tạo hộ |
-| `created_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm gửi batch |
+| Cột                        | Kiểu          | Null  | Default                       | Ghi chú                                           |
+| -------------------------- | ------------- | ----- | ----------------------------- | ------------------------------------------------- |
+| `id`                       | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                        |
+| `restaurant_id`            | `uuid`        | Không | —                             | FK `restaurants.id`                               |
+| `session_id`               | `uuid`        | Không | —                             | FK `sessions.id`                                  |
+| `idempotency_key`          | `uuid`        | Không | —                             | Khóa chống gửi trùng; hiện chưa unique trong DBML |
+| `created_by_membership_id` | `uuid`        | Có    | `NULL`                        | NULL = khách gửi; có giá trị = Employee tạo hộ    |
+| `created_at`               | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm gửi batch                               |
 
 **Khóa và index**
 
@@ -42,22 +42,22 @@ Nhóm món của một lần gửi. Batch chỉ để hiển thị, không có t
 
 Dòng món trong một batch, giữ snapshot và hạn chót bếp.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `session_id` | `uuid` | Không | — | FK `sessions.id` |
-| `batch_id` | `uuid` | Không | — | FK `order_batches.id` |
-| `menu_item_id` | `uuid` | Không | — | FK `menu_items.id` |
-| `name_snapshot` | `varchar(120)` | Không | — | Tên món tại thời điểm gửi |
-| `unit_price_vnd` | `integer` | Không | — | Đơn giá tại thời điểm gửi |
-| `quantity` | `integer` | Không | `1` (đề xuất) | Số lượng |
-| `note` | `varchar(200)` | Có | `NULL` | Ghi chú của khách |
-| `option_set_key` | `varchar(64)` | Không | — | SHA-256 của tập option id đã sắp xếp |
-| `status` | `OrderItemStatus` | Không | `PENDING` (đề xuất) | Trạng thái hiện tại |
-| `prep_minutes` | `integer` | Không | — | Thời gian chuẩn bị snapshot |
-| `due_at` | `timestamptz` | Không | — | Hạn chót nội bộ của bếp |
-| `is_rushed` | `boolean` | Không | `false` (đề xuất) | Cờ gấp do Owner/Employee đặt |
+| Cột              | Kiểu              | Null  | Default                       | Ghi chú                              |
+| ---------------- | ----------------- | ----- | ----------------------------- | ------------------------------------ |
+| `id`             | `uuid`            | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                           |
+| `restaurant_id`  | `uuid`            | Không | —                             | FK `restaurants.id`                  |
+| `session_id`     | `uuid`            | Không | —                             | FK `sessions.id`                     |
+| `batch_id`       | `uuid`            | Không | —                             | FK `order_batches.id`                |
+| `menu_item_id`   | `uuid`            | Không | —                             | FK `menu_items.id`                   |
+| `name_snapshot`  | `varchar(120)`    | Không | —                             | Tên món tại thời điểm gửi            |
+| `unit_price_vnd` | `integer`         | Không | —                             | Đơn giá tại thời điểm gửi            |
+| `quantity`       | `integer`         | Không | `1` (đề xuất)                 | Số lượng                             |
+| `note`           | `varchar(200)`    | Có    | `NULL`                        | Ghi chú của khách                    |
+| `option_set_key` | `varchar(64)`     | Không | —                             | SHA-256 của tập option id đã sắp xếp |
+| `status`         | `OrderItemStatus` | Không | `PENDING` (đề xuất)           | Trạng thái hiện tại                  |
+| `prep_minutes`   | `integer`         | Không | —                             | Thời gian chuẩn bị snapshot          |
+| `due_at`         | `timestamptz`     | Không | —                             | Hạn chót nội bộ của bếp              |
+| `is_rushed`      | `boolean`         | Không | `false` (đề xuất)             | Cờ gấp do Owner/Employee đặt         |
 
 **Khóa và index**
 
@@ -94,13 +94,13 @@ Dòng món trong một batch, giữ snapshot và hạn chót bếp.
 
 Snapshot tuỳ chọn của một dòng món.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `order_item_id` | `uuid` | Không | — | FK `order_items.id` |
-| `option_id` | `uuid` | Không | — | FK `menu_options.id` |
-| `option_name_snapshot` | `varchar(80)` | Không | — | Tên tuỳ chọn tại thời điểm gửi |
-| `sort_order` | `integer` | Không | `0` (đề xuất) | **Thiếu trong DBML**, có trong brief rev2 |
+| Cột                    | Kiểu          | Null  | Default                       | Ghi chú                                   |
+| ---------------------- | ------------- | ----- | ----------------------------- | ----------------------------------------- |
+| `id`                   | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                |
+| `order_item_id`        | `uuid`        | Không | —                             | FK `order_items.id`                       |
+| `option_id`            | `uuid`        | Không | —                             | FK `menu_options.id`                      |
+| `option_name_snapshot` | `varchar(80)` | Không | —                             | Tên tuỳ chọn tại thời điểm gửi            |
+| `sort_order`           | `integer`     | Không | `0` (đề xuất)                 | **Thiếu trong DBML**, có trong brief rev2 |
 
 **Khóa và index**
 
@@ -118,16 +118,16 @@ Snapshot tuỳ chọn của một dòng món.
 
 Lịch sử chuyển trạng thái của dòng món.
 
-| Cột | Kiểu | Null | Default | Ghi chú |
-| --- | --- | --- | --- | --- |
-| `id` | `uuid` | Không | `gen_random_uuid()` (đề xuất) | Khóa chính |
-| `restaurant_id` | `uuid` | Không | — | FK `restaurants.id` |
-| `order_item_id` | `uuid` | Không | — | FK `order_items.id` |
-| `from_status` | `OrderItemStatus` | Có | `NULL` | NULL cho lần đầu |
-| `to_status` | `OrderItemStatus` | Không | — | Trạng thái mới |
-| `actor_type` | `varchar(20)` | Không | — | Ai chuyển; giá trị chưa chốt |
-| `occurred_at` | `timestamptz` | Không | `now()` (đề xuất) | Thời điểm chuyển |
-| `note` | `varchar(200)` | Có | `NULL` | **Thiếu trong DBML**; cần cho lý do từ chối/huỷ |
+| Cột             | Kiểu              | Null  | Default                       | Ghi chú                                         |
+| --------------- | ----------------- | ----- | ----------------------------- | ----------------------------------------------- |
+| `id`            | `uuid`            | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                      |
+| `restaurant_id` | `uuid`            | Không | —                             | FK `restaurants.id`                             |
+| `order_item_id` | `uuid`            | Không | —                             | FK `order_items.id`                             |
+| `from_status`   | `OrderItemStatus` | Có    | `NULL`                        | NULL cho lần đầu                                |
+| `to_status`     | `OrderItemStatus` | Không | —                             | Trạng thái mới                                  |
+| `actor_type`    | `varchar(20)`     | Không | —                             | Ai chuyển; giá trị chưa chốt                    |
+| `occurred_at`   | `timestamptz`     | Không | `now()` (đề xuất)             | Thời điểm chuyển                                |
+| `note`          | `varchar(200)`    | Có    | `NULL`                        | **Thiếu trong DBML**; cần cho lý do từ chối/huỷ |
 
 **Khóa và index**
 
@@ -145,20 +145,20 @@ Lịch sử chuyển trạng thái của dòng món.
 
 ## State machine món
 
-| Từ | Sang | Ai | Điều kiện |
-| --- | --- | --- | --- |
-| — | `PENDING` | Guest | Gửi món |
-| `PENDING` | `ACCEPTED` | Kitchen | Nhận làm |
-| `PENDING` | `REJECTED` | Kitchen | Có lý do |
-| `PENDING` | `CANCELLED` | Guest, Employee, Owner | Khách chỉ huỷ ở bước này |
-| `ACCEPTED` | `PREPARING` | Kitchen | Bắt đầu làm |
-| `ACCEPTED` | `REJECTED` | Kitchen | Có lý do, trước khi bắt đầu |
-| `ACCEPTED` | `CANCELLED` | Employee, Owner | Có lý do |
-| `PREPARING` | `READY` | Kitchen | Món xong |
-| `PREPARING` | `CANCELLED` | Employee, Owner | Có lý do; Kitchen không tự huỷ |
-| `READY` | `SERVED` | Employee, Owner | Đã mang ra bàn |
-| `READY` | `CANCELLED` | Employee, Owner | Có lý do, trường hợp hiếm |
-| `SERVED`, `REJECTED`, `CANCELLED` | — | — | Trạng thái cuối |
+| Từ                                | Sang        | Ai                     | Điều kiện                      |
+| --------------------------------- | ----------- | ---------------------- | ------------------------------ |
+| —                                 | `PENDING`   | Guest                  | Gửi món                        |
+| `PENDING`                         | `ACCEPTED`  | Kitchen                | Nhận làm                       |
+| `PENDING`                         | `REJECTED`  | Kitchen                | Có lý do                       |
+| `PENDING`                         | `CANCELLED` | Guest, Employee, Owner | Khách chỉ huỷ ở bước này       |
+| `ACCEPTED`                        | `PREPARING` | Kitchen                | Bắt đầu làm                    |
+| `ACCEPTED`                        | `REJECTED`  | Kitchen                | Có lý do, trước khi bắt đầu    |
+| `ACCEPTED`                        | `CANCELLED` | Employee, Owner        | Có lý do                       |
+| `PREPARING`                       | `READY`     | Kitchen                | Món xong                       |
+| `PREPARING`                       | `CANCELLED` | Employee, Owner        | Có lý do; Kitchen không tự huỷ |
+| `READY`                           | `SERVED`    | Employee, Owner        | Đã mang ra bàn                 |
+| `READY`                           | `CANCELLED` | Employee, Owner        | Có lý do, trường hợp hiếm      |
+| `SERVED`, `REJECTED`, `CANCELLED` | —           | —                      | Trạng thái cuối                |
 
 ## Tổng hợp khoảng trống của nhóm
 

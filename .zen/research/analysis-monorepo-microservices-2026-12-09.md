@@ -43,10 +43,10 @@ Monorepo trả lời câu hỏi code nằm ở đâu. Microservices trả lời 
 
 Bảng dưới đây tách hai trục để thấy bốn tổ hợp.
 
-| | Một backend deployable | Nhiều service deployable |
-| --- | --- | --- |
-| Một repo | Monolith/modulith trong monorepo | Microservices trong monorepo |
-| Nhiều repo | Monolith trong polyrepo | Microservices trong polyrepo |
+|            | Một backend deployable           | Nhiều service deployable     |
+| ---------- | -------------------------------- | ---------------------------- |
+| Một repo   | Monolith/modulith trong monorepo | Microservices trong monorepo |
+| Nhiều repo | Monolith trong polyrepo          | Microservices trong polyrepo |
 
 ### Monorepo không phải monolith
 
@@ -92,26 +92,26 @@ Polyrepo giúp boundary cứng, release độc lập, phân quyền rõ và repo
 
 Bảng dưới đây là các câu hỏi nên trả lời trước khi chọn tổ hợp.
 
-| Câu hỏi | Nghiêng monorepo | Nghiêng polyrepo |
-| --- | --- | --- |
-| Thay đổi xuyên service thường xuyên? | Có | Không |
-| Một team sở hữu nhiều service? | Có | Nhiều team độc lập |
-| Cần release độc lập tuyệt đối? | Không | Có |
-| Cần tách quyền truy cập code? | Không | Có |
-| CI đủ mạnh để affected builds? | Có | Không cần |
+| Câu hỏi                              | Nghiêng monorepo | Nghiêng polyrepo   |
+| ------------------------------------ | ---------------- | ------------------ |
+| Thay đổi xuyên service thường xuyên? | Có               | Không              |
+| Một team sở hữu nhiều service?       | Có               | Nhiều team độc lập |
+| Cần release độc lập tuyệt đối?       | Không            | Có                 |
+| Cần tách quyền truy cập code?        | Không            | Có                 |
+| CI đủ mạnh để affected builds?       | Có               | Không cần          |
 
 ## Phân loại claim
 
 Bảng dưới đây phân loại các claim chính của tài liệu.
 
-| Claim | Class | Nguồn |
-| --- | --- | --- |
-| Monorepo là chiến lược repository, không phải kiến trúc runtime | Authoritative | Định nghĩa phổ biến |
-| Microservices là kiến trúc runtime/deployment | Authoritative | Định nghĩa phổ biến |
-| Monorepo có thể chứa monolith hoặc microservices | Derived | Từ hai định nghĩa |
-| Microservices không bắt buộc polyrepo | Derived | Từ hai định nghĩa |
-| Repository hiện tại chưa có application code | Observed | Kiểm tra root ngày 2026-12-09 |
-| "Nên dùng monorepo + modular monolith" | Decision required | Chưa được chấp thuận; chỉ là đề xuất |
+| Claim                                                           | Class             | Nguồn                                |
+| --------------------------------------------------------------- | ----------------- | ------------------------------------ |
+| Monorepo là chiến lược repository, không phải kiến trúc runtime | Authoritative     | Định nghĩa phổ biến                  |
+| Microservices là kiến trúc runtime/deployment                   | Authoritative     | Định nghĩa phổ biến                  |
+| Monorepo có thể chứa monolith hoặc microservices                | Derived           | Từ hai định nghĩa                    |
+| Microservices không bắt buộc polyrepo                           | Derived           | Từ hai định nghĩa                    |
+| Repository hiện tại chưa có application code                    | Observed          | Kiểm tra root ngày 2026-12-09        |
+| "Nên dùng monorepo + modular monolith"                          | Decision required | Chưa được chấp thuận; chỉ là đề xuất |
 
 ## Kết luận
 

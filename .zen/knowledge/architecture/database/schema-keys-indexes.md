@@ -20,25 +20,25 @@ updated: 2026-12-08
 
 Tất cả bảng dùng `uuid` làm khóa chính, trừ ba bảng one-to-one dùng `restaurant_id` làm PK:
 
-| Bảng | PK |
-| --- | --- |
-| `restaurant_settings` | `restaurant_id` |
-| `restaurant_limits` | `restaurant_id` |
+| Bảng                          | PK              |
+| ----------------------------- | --------------- |
+| `restaurant_settings`         | `restaurant_id` |
+| `restaurant_limits`           | `restaurant_id` |
 | `restaurant_payment_accounts` | `restaurant_id` |
-| Các bảng còn lại | `id` |
+| Các bảng còn lại              | `id`            |
 
 Đề xuất default `gen_random_uuid()` cho các cột `id`; DBML chưa ghi default.
 
 ## 3. Unique có trong DBML
 
-| Bảng | Cột | Ghi chú |
-| --- | --- | --- |
-| `users` | `email` | Unique toàn cục |
-| `refresh_tokens` | `token_hash` | Unique; hash SHA-256 |
-| `memberships` | `user_id` | Một user một quán |
-| `dining_tables` | `qr_token` | Unique toàn cục |
-| `sessions` | `payment_reference` | Unique; 6–20 ký tự |
-| `payments` | `session_id` | Một khoản thanh toán mỗi phiên |
+| Bảng             | Cột                 | Ghi chú                        |
+| ---------------- | ------------------- | ------------------------------ |
+| `users`          | `email`             | Unique toàn cục                |
+| `refresh_tokens` | `token_hash`        | Unique; hash SHA-256           |
+| `memberships`    | `user_id`           | Một user một quán              |
+| `dining_tables`  | `qr_token`          | Unique toàn cục                |
+| `sessions`       | `payment_reference` | Unique; 6–20 ký tự             |
+| `payments`       | `session_id`        | Một khoản thanh toán mỗi phiên |
 
 ## 4. Partial unique bắt buộc
 
