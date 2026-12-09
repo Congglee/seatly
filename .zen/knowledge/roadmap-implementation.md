@@ -175,5 +175,6 @@ Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch
 - [Tổng quan schema](architecture/database/schema-overview.md)
 - [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
 - Nghiên cứu nền cho M0: [monorepo và microservices](../research/analysis-monorepo-microservices-2026-12-09.md), [package manager](../research/analysis-package-managers-2026-12-09.md), [Turborepo](../research/analysis-turborepo-2026-12-09.md); [đánh giá các câu trả lời trước](../research/review-prior-answers-2026-12-09.md).
+- Nghiên cứu UI: [đánh giá shadcn/ui cho Seatly](../research/analysis-shadcn-ui-2026-12-09.md).
 - Tài liệu cũ trên `main`: `docs/vi/overview/PROJECT_BRIEF.md`, `PROJECT_ANALYSIS.md`.
 - Tài liệu cũ trên `dev`: `docs/project-management/sprint-01/`, `sprint-02/`.
