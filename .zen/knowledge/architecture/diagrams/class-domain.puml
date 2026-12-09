@@ -1,0 +1,117 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 50
+
+class Restaurant #E6F4EA {
+  +id : UUID
+  +name : string
+  +status : RestaurantStatus
+  +openSession(table : DiningTable) : DiningSession
+  +closeSession(session : DiningSession) : void
+}
+
+class User #E8F0FE {
+  +id : UUID
+  +email : string
+  +displayName : string
+}
+
+class Membership #E6F4EA {
+  +id : UUID
+  +role : StaffRole
+  +status : MembershipStatus
+  +canManageMenu() : boolean
+  +canConfirmPayment() : boolean
+}
+
+class DiningTable #FFF4E5 {
+  +id : UUID
+  +name : string
+  +qrToken : string
+  +status : DiningTableStatus
+  +isOccupied() : boolean
+}
+
+class MenuItem #FFF4E5 {
+  +id : UUID
+  +name : string
+  +priceVnd : int
+  +prepMinutes : int
+  +status : MenuItemStatus
+  +markSoldOut() : void
+  +hide() : void
+}
+
+class MenuOption #FFF4E5 {
+  +id : UUID
+  +name : string
+  +isActive : boolean
+}
+
+class DiningSession #FCE8E6 {
+  +id : UUID
+  +status : SessionStatus
+  +paymentReference : string
+  +openedAt : DateTime
+  +submitOrder(items : OrderItem[]) : OrderBatch
+  +close(payment : Payment) : void
+}
+
+class OrderBatch #FCE8E6 {
+  +id : UUID
+  +idempotencyKey : UUID
+  +createdAt : DateTime
+  +addItem(item : OrderItem) : void
+}
+
+class OrderItem #FCE8E6 {
+  +id : UUID
+  +nameSnapshot : string
+  +unitPriceVnd : int
+  +quantity : int
+  +status : OrderItemStatus
+  +dueAt : DateTime
+  +accept() : void
+  +start() : void
+  +ready() : void
+  +serve() : void
+  +reject(reason : string) : void
+  +cancel(reason : string) : void
+}
+
+class ServiceRequest #F3E8FD {
+  +id : UUID
+  +type : ServiceRequestType
+  +status : ServiceRequestStatus
+  +acknowledge(by : Membership) : void
+  +done(by : Membership) : void
+  +cancel(by : Membership) : void
+}
+
+class Payment #F3E8FD {
+  +id : UUID
+  +method : PaymentMethod
+  +amountDueVnd : int
+  +amountReceivedVnd : int
+  +reconciliation : ReconciliationStatus
+  +confirm(by : Membership) : void
+}
+
+Restaurant "1" -- "*" Membership : có
+User "1" -- "0..1" Membership : thuộc
+Restaurant "1" -- "*" DiningTable : có
+Restaurant "1" -- "*" MenuItem : có
+MenuItem "1" -- "*" MenuOption : có
+DiningTable "1" -- "*" DiningSession : mở
+DiningSession "1" -- "*" OrderBatch : gồm
+OrderBatch "1" -- "*" OrderItem : chứa
+MenuItem "1" -- "*" OrderItem : snapshot
+DiningSession "1" -- "*" ServiceRequest : có
+DiningSession "1" -- "0..1" Payment : thanh toán
+Membership "1" -- "*" OrderBatch : tạo hộ
+
+@enduml

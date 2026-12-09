@@ -1,0 +1,86 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam packageStyle rectangle
+' Căn giữa từng dòng nhãn của actor (mặc định PlantUML căn trái khối nhiều dòng).
+skinparam defaultTextAlignment center
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam usecase {
+  BackgroundColor #E8F0FE
+  BorderColor #5F6368
+  FontColor #202124
+}
+skinparam actor {
+  BackgroundColor #FFF4E5
+  BorderColor #5F6368
+  FontColor #202124
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #5F6368
+}
+
+actor "Chủ quán\n(Owner)" as Owner
+actor "Nhân viên\n(Employee)" as Employee
+actor "Bếp\n(Kitchen)" as Kitchen
+actor "Khách\n(Guest)" as Guest
+
+rectangle "Seatly" {
+  usecase "Đăng nhập" as UC01
+  usecase "Quản lý quán, bàn, QR" as UC02
+  usecase "Quản lý thực đơn" as UC03
+  usecase "Quản lý nhân viên" as UC04
+  usecase "Vào bàn / mở phiên" as UC05
+  usecase "Gọi món" as UC06
+  usecase "Xử lý món ở bếp" as UC07
+  usecase "Gọi nhân viên /\nyêu cầu thanh toán" as UC08
+  usecase "Thanh toán và đóng phiên" as UC09
+  usecase "Chuyển bàn" as UC10
+  usecase "Xem báo cáo" as UC11
+}
+
+Owner --> UC01
+Owner --> UC02
+Owner --> UC03
+Owner --> UC04
+Owner --> UC05
+Owner --> UC06
+Owner --> UC09
+Owner --> UC10
+Owner --> UC11
+Employee --> UC01
+Employee --> UC02
+Employee --> UC03
+Employee --> UC05
+Employee --> UC06
+Employee --> UC08
+Employee --> UC09
+Employee --> UC10
+Kitchen --> UC01
+Kitchen --> UC07
+Guest --> UC05
+Guest --> UC06
+Guest --> UC08
+
+' Layout-only: ba spacer trong suốt bên dưới giúp Graphviz căn cột actor
+' theo chiều dọc mà không đổi quan hệ actor - use case.
+' Nếu thêm/bớt actor hoặc use case, render lại và kiểm tra vị trí cột actor.
+rectangle " " as LayoutSpacer1 #transparent;line:transparent
+LayoutSpacer1 -[hidden]- UC07
+LayoutSpacer1 -[hidden]- UC09
+LayoutSpacer1 -[hidden]- UC08
+
+rectangle " " as LayoutSpacer2 #transparent;line:transparent
+LayoutSpacer2 -[hidden]- UC07
+LayoutSpacer2 -[hidden]- UC09
+LayoutSpacer2 -[hidden]- UC08
+
+rectangle " " as LayoutSpacer3 #transparent;line:transparent
+LayoutSpacer3 -[hidden]- UC07
+LayoutSpacer3 -[hidden]- UC09
+LayoutSpacer3 -[hidden]- UC08
+
+@enduml

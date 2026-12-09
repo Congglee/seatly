@@ -1,0 +1,179 @@
+---
+title: Lộ trình triển khai Seatly
+type: knowledge
+status: active
+updated: 2026-12-09
+---
+
+# Lộ trình triển khai Seatly
+
+> TL;DR: Roadmap cho giai đoạn implementation, tối ưu cho demo sản phẩm solo. MVP là một quán chạy trọn một lượt phục vụ từ QR đến thanh toán và báo cáo doanh thu mỏng. Lộ trình chia M0–M5, mỗi phase có điều kiện thoát; chưa gán deadline tuần.
+
+## 1. Mục tiêu và giả định
+
+- Mục tiêu: demo sản phẩm, không phải pilot production.
+- Nguồn lực: một người làm solo 100%; không có frontend/QA riêng.
+- MVP gồm service request và báo cáo doanh thu cơ bản ở mức mỏng.
+- Nguồn nghiệp vụ hiện tại: `.zen/knowledge/domain/` và schema rev2 21 bảng.
+- Tài liệu `docs` trên các nhánh `main`, `dev`, `staging` chỉ dùng để tham khảo cách chia sprint và danh sách màn hình; schema, trạng thái và role cũ không dùng làm nguồn.
+- Chưa gán tuần. Độ lớn S/M/L chỉ để xếp thứ tự, không phải cam kết thời gian: S = nhỏ, M = vừa, L = lớn.
+
+## 2. Định nghĩa MVP
+
+> MVP là một quán chạy trọn một lượt phục vụ từ lúc khách quét QR đến lúc đóng phiên và xem doanh thu, trên dữ liệu seed, với 2–3 tenant kiểm thử cô lập.
+
+Đây là một vertical slice chạy được end-to-end, không phải bản demo chỉ có màn hình.
+
+| Nhóm                  | Trong MVP                                                                              | Để sau                                                       |
+| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Danh tính và tenant   | Owner, Employee, Kitchen đăng nhập; membership; role guard; tenant isolation           | PlatformAdmin, multi-branch, subscription                    |
+| Thực đơn và bàn       | Danh mục, món, tuỳ chọn phẳng, giá, prep time, `ACTIVE`/`SOLD_OUT`/`HIDDEN`; bàn và QR | Sort order nâng cao, category active, QR rotation/anti-abuse |
+| Phiên và khách        | QR mở hoặc join đúng phiên; tên hiển thị; cảnh báo phiên dài; gọi món nhiều đợt        | Chuyển bàn, gộp bàn, tách bill                               |
+| Đơn và bếp            | Batch/item, snapshot, idempotency; hàng đợi `due_at`; state machine món; realtime      | Cờ gấp nâng cao, ca bếp, ETA tự hiệu chỉnh                   |
+| Dịch vụ và thanh toán | Gọi nhân viên, yêu cầu bill; bill; tiền mặt/VietQR thủ công; đóng phiên                | Webhook, hoàn tiền, QR versioning đầy đủ                     |
+| Báo cáo và guardrail  | Doanh thu ngày, phiên mở, đơn chờ, top món; audit tối thiểu; quota cơ bản              | 8 nhóm báo cáo đầy đủ, audit before/after toàn diện          |
+
+**Demo nghiệm thu MVP:** quán B có 10 bàn; Owner tạo 3 danh mục, 10 món, 10 bàn; Guest quét QR bàn 3, gọi 2 đợt; Kitchen nhận, làm, báo xong; Employee giao món, xử lý gọi nhân viên, đóng phiên, thu tiền mặt; Owner thấy doanh thu ngày.
+
+## 3. Nguyên tắc thực thi
+
+- Làm vertical slice trước, mở rộng sau. Mỗi phase phải có một luồng chạy được, không làm đủ màn hình nhưng không nối được API.
+- Backend-first cho mỗi slice; frontend chỉ đủ để demo, chưa polish UI.
+- Gate rõ: phase sau chỉ bắt đầu khi exit criteria của phase trước đạt.
+- Test quy tắc nghiệp vụ quan trọng ngay khi làm: một phiên mở mỗi bàn, state machine món, thanh toán đóng phiên, cô lập tenant.
+- Dùng seed data và demo script từ sớm; không chờ đến cuối mới ghép luồng.
+- Solo thì tuần tự hóa: schema → API → UI → realtime → test; không mở nhiều workstream song song.
+
+## 4. Roadmap M0–M5
+
+Bảng dưới đây cho biết thứ tự phase, kết quả chính và điều kiện thoát. Phase sau chỉ bắt đầu khi phase trước đạt gate.
+
+| Phase                                 | Kết quả chính                                                                                                                                      | Điều kiện thoát                                                     | Độ lớn |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------ |
+| **M0 — Chốt nền tảng**                | Chốt `business-analysis`; xử lý các `OQ-DB` chính; chốt vị trí và materialize `schema.prisma`; scaffold monorepo NestJS/Next.js; seed; CI skeleton | `prisma validate` pass; app boot; seed chạy; test tenant skeleton   | M      |
+| **M1 — Danh tính và tenant**          | Auth, refresh token, membership, role guard, tenant scoping, staff shell                                                                           | Owner/Employee/Kitchen đăng nhập được; truy cập chéo tenant bị chặn | M      |
+| **M2 — Thực đơn, bàn, QR**            | CRUD danh mục/món/tuỳ chọn; bàn và QR; mở/join phiên; guest menu                                                                                   | Quét QR mở đúng phiên và đúng menu                                  | M      |
+| **M3 — Order và Kitchen**             | Batch/item, snapshot, idempotency; hàng đợi bếp; state machine; realtime; guest tracking                                                           | Một đơn chạy hết luồng khách → bếp → trạng thái realtime            | L      |
+| **M4 — Dịch vụ, thanh toán, báo cáo** | Service request; bill; tiền mặt/VietQR; đóng phiên; báo cáo mỏng; audit/quota                                                                      | Chạy trọn lượt phục vụ và xem doanh thu                             | L      |
+| **M5 — Hardening và demo**            | E2E, seed demo, xử lý lỗi, hiệu năng cơ bản, README/demo script, đóng gói repo                                                                     | Demo script pass; không còn P0/P1; tài liệu chạy đủ                 | M      |
+
+### 4.1. Trạng thái milestone
+
+Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật trạng thái khi một milestone đạt gate.
+
+| Milestone                         | Trạng thái   | Ghi chú                                                  |
+| --------------------------------- | ------------ | -------------------------------------------------------- |
+| M0 — Chốt nền tảng                | Chưa bắt đầu | Cần review `business-analysis` và chốt các `OQ-DB` chính |
+| M1 — Danh tính và tenant          | Chưa bắt đầu | Phụ thuộc M0                                             |
+| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu | Phụ thuộc M1                                             |
+| M3 — Order và Kitchen             | Chưa bắt đầu | Phụ thuộc M2                                             |
+| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                             |
+| M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                             |
+
+## 5. Nội dung từng phase
+
+### M0 — Chốt nền tảng
+
+- Review năm tài liệu nghiệp vụ và đóng `business-analysis` nếu nội dung ổn.
+- Chốt các điểm chặn schema: `users.password_hash`, `sessions.opened_at`, `order_items.created_at`, lý do từ chối/huỷ, audit before/after, unique idempotency, unique QR còn hiệu lực, format `payment_reference`.
+- Chốt vị trí schema: `prisma/schema.prisma` tạm hoặc `apps/api/prisma/schema.prisma` sau scaffold; materialize từ DBML và các bổ sung đã chốt; chạy `prisma validate`.
+- Scaffold monorepo Turborepo + pnpm; `apps/api` NestJS, `apps/web` Next.js.
+- Seed 2–3 quán, 30 bàn mỗi quán, món, tuỳ chọn, phiên, đơn mẫu.
+- Dựng CI tối thiểu: lint, typecheck, unit test; chưa cần E2E.
+
+### M1 — Danh tính và tenant
+
+- Auth staff: login, logout, refresh token; lưu hash; TTL/rotation theo quyết định ở M0.
+- Membership, role guard cho Owner/Employee/Kitchen; tenant lấy từ membership, không tin `restaurantId` client gửi.
+- App shell cho staff; route guard; phân quyền menu theo role.
+- Test: đăng nhập đúng/sai, role bị chặn, truy cập chéo tenant trả 403/404.
+
+### M2 — Thực đơn, bàn, QR
+
+- CRUD danh mục, món, tuỳ chọn phẳng; giá, prep time, `ACTIVE`/`SOLD_OUT`/`HIDDEN`.
+- CRUD bàn, QR token; xem trước/in QR.
+- Mở phiên bằng QR hoặc staff; join phiên đang mở; tên hiển thị; cảnh báo phiên dài.
+- Guest menu: danh mục, món, tuỳ chọn, trạng thái bán.
+- Test: QR đúng bàn, một phiên mở mỗi bàn, món `SOLD_OUT` không đặt được.
+
+### M3 — Order và Kitchen
+
+- Tạo batch/item, snapshot tên/giá/tuỳ chọn/ghi chú; idempotency key.
+- State machine món: `PENDING → ACCEPTED → PREPARING → READY → SERVED`; `REJECTED`/`CANCELLED` đúng quyền.
+- Hàng đợi bếp theo `due_at`; nhãn sắp trễ/trễ; realtime khi có món mới hoặc đổi trạng thái.
+- Guest theo dõi trạng thái; refetch khi nối lại.
+- Test: hai Kitchen cùng nhận một món, huỷ sai quyền, batch trùng idempotency, realtime room theo tenant.
+
+### M4 — Dịch vụ, thanh toán, báo cáo
+
+- Service request `CALL_STAFF`/`REQUEST_BILL`; tối đa một yêu cầu mở mỗi loại.
+- Bill từ món chưa huỷ/bị từ chối; đóng phiên; thanh toán tiền mặt/VietQR thủ công; thiếu/thừa ghi nhận.
+- Báo cáo mỏng: doanh thu ngày theo số thực nhận, số phiên, top món; tách thiếu/thừa/bỏ về nếu kịp.
+- Audit tối thiểu cho thay đổi món/bàn; quota cơ bản khi tạo hoặc kích hoạt.
+- Test: thanh toán đóng phiên, không nhận món sau đóng, yêu cầu trùng không tạo bản ghi mới.
+
+### M5 — Hardening và demo
+
+- E2E cho luồng demo chính; seed sạch; reset dữ liệu demo.
+- Kiểm tra realtime khi mất mạng/nối lại; xử lý lỗi phổ biến.
+- Đo nhanh hiệu năng API đọc/ghi; chưa cần load test đầy đủ.
+- README, lệnh chạy, tài khoản seed, demo script, ảnh chụp màn hình cho báo cáo.
+- Đóng gói repo/demo; public release nếu cần.
+
+## 6. Ưu tiên và cắt scope
+
+Ưu tiên theo thứ tự:
+
+1. Luồng đặt món và xử lý bếp chạy được.
+2. Thanh toán và đóng phiên.
+3. Service request và báo cáo mỏng.
+4. Các guardrail: tenant, quyền, audit, quota.
+5. Polish UI và báo cáo nâng cao.
+
+Cắt ngay nếu thời gian thiếu:
+
+- Chuyển bàn, Employee tạo đơn hộ, QR regeneration/versioning.
+- Báo cáo nâng cao, kitchen shifts, menu sort order, category active.
+- Audit before/after đầy đủ; chỉ giữ audit tối thiểu.
+- Public release nếu demo chạy local vẫn đủ yêu cầu.
+
+## 7. Điều kiện hoàn thành MVP
+
+- Demo script chạy trên database sạch với seed.
+- 2–3 tenant kiểm thử cô lập; không lộ dữ liệu chéo.
+- Các quy tắc MVP có test hoặc bằng chứng kiểm thử thủ công: một phiên mở mỗi bàn, state machine món, thanh toán đóng phiên, quota.
+- Không còn lỗi P0/P1 trong luồng demo.
+- README nêu lệnh chạy, seed, tài khoản demo và kịch bản demo.
+- Realtime hoạt động trong demo; chưa cần cam kết p95 production.
+
+## 8. Rủi ro và điểm chặn
+
+Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch roadmap, kèm cách xử lý.
+
+| Rủi ro / điểm chặn                                                | Ảnh hưởng                           | Cách xử lý                                               |
+| ----------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------- |
+| `business-analysis` chưa review                                   | Có thể encode quy tắc chưa chốt     | Gate M0: review và đóng task trước khi code              |
+| `OQ-DB` về auth, timestamp, audit, payment reference, idempotency | Schema phải sửa sau khi đã code     | Chốt ở M0; không materialize sớm hơn                     |
+| Schema chưa validate/migrate                                      | API và seed có thể lệch             | Làm M0 đúng thứ tự: schema → validate → migration → seed |
+| Solo và scope rộng                                                | Dễ trễ demo                         | Cắt scope theo mục 6; mỗi phase phải có demo             |
+| Realtime và state machine phức tạp                                | Dễ phát sinh lỗi khó tái hiện       | Làm sau khi order CRUD ổn; test hai actor cùng thao tác  |
+| UI polish quá sớm                                                 | Mất thời gian, không tăng điểm demo | UI tối thiểu đến M4; polish ở M5                         |
+
+## 9. Việc tiếp theo
+
+1. Review `business-analysis` và chốt các `OQ-DB` chính.
+2. Chốt vị trí schema, tạo `schema.prisma` từ DBML, chạy `prisma validate`.
+3. Scaffold monorepo và seed.
+4. Bắt đầu M1: auth staff và tenant guard.
+
+## 10. Nguồn
+
+- [Bối cảnh và phạm vi nghiệp vụ](domain/context-seatly-business.md)
+- [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
+- [Use case lõi](domain/use-cases-core-flows.md)
+- [Câu hỏi mở nghiệp vụ](domain/open-questions-business.md)
+- [Tổng quan schema](architecture/database/schema-overview.md)
+- [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
+- Nghiên cứu nền cho M0: [monorepo và microservices](../research/analysis-monorepo-microservices-2026-12-09.md), [package manager](../research/analysis-package-managers-2026-12-09.md), [Turborepo](../research/analysis-turborepo-2026-12-09.md); [đánh giá các câu trả lời trước](../research/review-prior-answers-2026-12-09.md).
+- Tài liệu cũ trên `main`: `docs/vi/overview/PROJECT_BRIEF.md`, `PROJECT_ANALYSIS.md`.
+- Tài liệu cũ trên `dev`: `docs/project-management/sprint-01/`, `sprint-02/`.

@@ -1,0 +1,210 @@
+---
+title: Quy tắc nghiệp vụ gắn với schema
+type: knowledge
+status: active
+updated: 2026-12-08
+---
+
+# Quy tắc nghiệp vụ gắn với schema
+
+> TL;DR: Bảng này nối mã `D-*`/`BR-*` với bảng, cột và tầng thực thi. Dùng nó khi viết service, migration hoặc test: quy tắc nào enforce ở DB, quy tắc nào ở service, và quy tắc nào chỉ là invariant cần kiểm thử.
+
+## 1. Cách đọc
+
+- **DB**: nên enforce bằng unique, partial unique, FK hoặc check.
+- **Service**: cần transaction, kiểm tra quyền, kiểm tra tenant hoặc state machine.
+- **Test**: invariant không enforce được ở DB, phải có integration test.
+- Mã `BR-*` đầy đủ nằm trong [rules-business-rules.md](../../domain/rules-business-rules.md); tài liệu này chỉ lọc phần liên quan schema.
+
+## 2. State machine
+
+### 2.1. Phiên
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN
+    OPEN --> CLOSED: PAYMENT_CONFIRMED
+    OPEN --> CLOSED: ABANDONED_UNPAID
+    OPEN --> CLOSED: VOIDED
+    CLOSED --> [*]
+```
+
+- Chỉ Owner/Employee đóng; không auto-close (BR-004, BR-005).
+- Đóng phiên đưa bàn về trống (BR-006).
+- `VOIDED` và `ABANDONED_UNPAID` chưa được phân biệt rõ (`OQ-DB-14`).
+
+### 2.2. Món
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> ACCEPTED: Kitchen nhận
+    PENDING --> REJECTED: Kitchen từ chối
+    PENDING --> CANCELLED: Guest/Employee/Owner huỷ
+    ACCEPTED --> PREPARING: Kitchen bắt đầu
+    ACCEPTED --> REJECTED: Kitchen từ chối
+    ACCEPTED --> CANCELLED: Employee/Owner huỷ
+    PREPARING --> READY: Kitchen xong
+    PREPARING --> CANCELLED: Employee/Owner huỷ
+    READY --> SERVED: Employee/Owner bưng
+    READY --> CANCELLED: Employee/Owner huỷ
+    SERVED --> [*]
+    REJECTED --> [*]
+    CANCELLED --> [*]
+```
+
+- `SERVED`, `REJECTED`, `CANCELLED` là trạng thái cuối (BR-025).
+- Mọi lần chuyển ghi `order_item_status_history` (BR-025).
+- Một lần chuyển chỉ thắng một lần; dùng transaction hoặc optimistic lock (BR-026).
+- `READY` do Kitchen; `SERVED` do Owner/Employee (BR-027).
+- Không có trạng thái `PAID` trên món (BR-029).
+
+### 2.3. Yêu cầu từ khách
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> ACKNOWLEDGED: Nhân viên nhận
+    PENDING --> CANCELLED: Khách huỷ
+    ACKNOWLEDGED --> DONE: Xong
+    ACKNOWLEDGED --> CANCELLED: Owner/Employee đóng
+    DONE --> [*]
+    CANCELLED --> [*]
+```
+
+- Mỗi phiên tối đa một yêu cầu mở mỗi loại (BR-057).
+- Khách huỷ được khi `PENDING`; sau `ACKNOWLEDGED` chỉ Owner/Employee đóng (BR-058).
+
+## 3. Invariant cấp schema
+
+| Invariant                      | Bảng/cột                                                                                 | Tầng enforce                | Proof                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------- |
+| Một phiên mở mỗi bàn           | `sessions(table_id) WHERE status = 'OPEN'`                                               | DB partial unique + service | Mở phiên thứ hai bị từ chối        |
+| Một khoản thanh toán mỗi phiên | `payments.session_id` unique                                                             | DB + service                | Xác nhận lần hai bị từ chối        |
+| Một yêu cầu mở mỗi loại        | `service_requests(session_id, type) WHERE status mở`                                     | DB partial unique + service | Bấm lại không tạo bản ghi mới      |
+| Idempotency gửi món            | `order_batches(session_id, idempotency_key)`                                             | DB unique + service         | Retry không tạo batch mới          |
+| Không xoá cứng món/bàn         | `menu_items.status`, `dining_tables.status`                                              | API + DB                    | Không có endpoint xoá              |
+| Snapshot món                   | `order_items.name_snapshot`, `unit_price_vnd`, `order_item_options.option_name_snapshot` | Service                     | Bill không đổi khi giá món đổi     |
+| Cô lập tenant                  | `restaurant_id` trên bảng nghiệp vụ                                                      | Service + integration test  | A không đọc/ghi dữ liệu B          |
+| Quota đang hoạt động           | `restaurant_limits`, trạng thái bảng/món/membership                                      | Service transaction         | Tạo vượt trần bị chặn              |
+| QR còn hiệu lực                | `payment_qrs.invalidated_at`                                                             | Service + partial unique    | Bill đổi thì QR cũ không dùng được |
+
+## 4. Ánh xạ rule → schema
+
+### 4.1. Phiên
+
+| Rule           | Bảng/cột                                       | Ghi chú                                                                                      |
+| -------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| BR-001         | `sessions.table_id`, `status`                  | Partial unique `OPEN`                                                                        |
+| BR-002, BR-003 | `sessions.status`, `dining_tables.qr_token`    | Service mở/tìm phiên                                                                         |
+| BR-004, BR-005 | `sessions.status`, `closed_at`, `close_reason` | Chỉ Owner/Employee; không auto-close                                                         |
+| BR-006         | `sessions.status`                              | Bàn trống suy ra từ không có phiên `OPEN`; `dining_tables.status` chỉ là `ACTIVE`/`INACTIVE` |
+| BR-007         | `restaurant_settings.session_warning_minutes`  | Cảnh báo khi vượt ngưỡng                                                                     |
+| BR-008         | `sessions.guest_display_name`                  | Mặc định "Bàn X"; người mở đặt                                                               |
+| BR-009         | `session_table_moves`                          | Giữ nguyên phiên/món/lịch sử                                                                 |
+| BR-010         | —                                              | Gộp bàn ngoài phạm vi                                                                        |
+
+### 4.2. Đơn và món
+
+| Rule   | Bảng/cột                                                                                         | Ghi chú                                       |
+| ------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| BR-020 | `order_batches`                                                                                  | Mỗi lần gửi một batch; không trạng thái batch |
+| BR-021 | `order_items.name_snapshot`, `unit_price_vnd`, `note`, `order_item_options.option_name_snapshot` | Snapshot tại thời điểm gửi                    |
+| BR-022 | `order_items.status`                                                                             | Mặc định `PENDING`                            |
+| BR-023 | `order_items.status`, `order_item_status_history`                                                | Khách chỉ huỷ `PENDING`                       |
+| BR-024 | `order_item_status_history.note` (cần bổ sung)                                                   | Kitchen từ chối có lý do                      |
+| BR-025 | `order_item_status_history`                                                                      | from, to, actor, time, note                   |
+| BR-026 | `order_items.status`                                                                             | Transaction/optimistic lock                   |
+| BR-027 | `order_items.status`                                                                             | `READY`/`SERVED`                              |
+| BR-028 | `memberships.role`                                                                               | Owner làm được mọi bước                       |
+| BR-029 | —                                                                                                | Không có `PAID` trên món                      |
+| BR-030 | `menu_items.status`, `dining_tables.status`                                                      | Không xoá cứng                                |
+| BR-031 | `order_items.option_set_key`, `note`                                                             | Gộp hiển thị theo món + tuỳ chọn + ghi chú    |
+| BR-101 | `order_batches.created_by_membership_id`                                                         | Employee tạo hộ; NULL = khách                 |
+| BR-102 | `menu_items.status`                                                                              | `ACTIVE`, `SOLD_OUT`, `HIDDEN`; quota         |
+
+### 4.3. Bếp
+
+| Rule   | Bảng/cột                                                             | Ghi chú                                               |
+| ------ | -------------------------------------------------------------------- | ----------------------------------------------------- |
+| BR-040 | `order_items.due_at`, `prep_minutes`, `order_batches.created_at`     | `dueAt = submittedAt + prep + buffer`                 |
+| BR-041 | `order_items.due_at`, `order_batches.created_at`                     | Sắp theo `due_at`, tie-break theo thời điểm gửi batch |
+| BR-042 | `restaurant_settings.crowded_item_threshold`, `crowded_wait_minutes` | Ngưỡng đông                                           |
+| BR-043 | `order_items.due_at`                                                 | Nhãn sắp trễ/trễ                                      |
+| BR-044 | `order_items.is_rushed`, `due_at`                                    | Cờ gấp; giảm 5 phút                                   |
+| BR-045 | `order_items.due_at`, `status`                                       | ETA khoảng 5 phút                                     |
+| BR-046 | `restaurant_settings.kitchen_capacity`                               | Capacity mặc định 2                                   |
+| BR-047 | `order_items.status`                                                 | Kitchen chỉ thấy hàng đợi                             |
+
+### 4.4. Yêu cầu, thanh toán, quyền
+
+| Rule           | Bảng/cột                                         | Ghi chú                                            |
+| -------------- | ------------------------------------------------ | -------------------------------------------------- |
+| BR-055..BR-059 | `service_requests`                               | Loại, trạng thái, timestamp, partial unique        |
+| BR-065         | `order_items.status`                             | Bill gồm món chưa `CANCELLED`/`REJECTED`           |
+| BR-066         | `order_item_status_history`                      | Đóng phiên liệt kê món chưa `SERVED`; huỷ có lý do |
+| BR-067, BR-068 | `payments`                                       | Một khoản/phiên; Owner/Employee xác nhận           |
+| BR-069         | `payments.amount_received_vnd`, `reconciliation` | Thiếu/thừa; lý do cần bổ sung                      |
+| BR-070         | `sessions.status`, `payments.confirmed_at`       | Thanh toán đóng phiên                              |
+| BR-071         | `sessions.close_reason`, `payments`              | Khách bỏ về; báo cáo tách                          |
+| BR-072         | `payment_qrs`, `restaurant_payment_accounts`     | QR theo số tiền và memo                            |
+| BR-073         | `payments.confirmed_at`, `amount_received_vnd`   | Doanh thu tại xác nhận                             |
+| BR-080..BR-086 | `memberships`, `restaurant_limits`               | Quyền và hạn mức                                   |
+| BR-103         | `order_item_status_history`                      | Hao hụt suy ra từ lịch sử                          |
+
+## 5. Ma trận quyền
+
+| Hành động                    | Owner | Employee | Kitchen       | Guest      |
+| ---------------------------- | ----- | -------- | ------------- | ---------- |
+| Quản lý món, giá, tuỳ chọn   | Có    | Có       | Không         | Không      |
+| Bật/tắt `SOLD_OUT`           | Có    | Có       | Có            | Không      |
+| Đặt `HIDDEN`                 | Có    | Không    | Không         | Không      |
+| Quản lý bàn/QR               | Có    | Có       | Không         | Không      |
+| Ngưng bàn/món                | Có    | Không    | Không         | Không      |
+| Mở/đóng phiên                | Có    | Có       | Không         | Không      |
+| Chuyển bàn                   | Có    | Có       | Không         | Không      |
+| Tạo đơn thay khách           | Có    | Có       | Không         | Không      |
+| Nhận/từ chối/chế biến món    | Có    | Có       | Có            | Không      |
+| Đánh `SERVED`                | Có    | Có       | Không         | Không      |
+| Huỷ món sau `PENDING`        | Có    | Có       | Không         | Không      |
+| Nhận/đóng yêu cầu            | Có    | Có       | Không         | Không      |
+| Xác nhận thanh toán          | Có    | Có       | Không         | Không      |
+| Cấu hình tài khoản nhận tiền | Có    | Không    | Không         | Không      |
+| Xem hạn mức                  | Có    | Không    | Không         | Không      |
+| Xem báo cáo doanh thu        | Có    | Không    | Không         | Không      |
+| Thao tác trong phiên         | Có    | Có       | Theo hàng đợi | Phiên mình |
+
+Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm tra quyền phải chạy sau khi xác định tenant từ membership, không tin `restaurant_id` do client gửi.
+
+## 6. Tiền, thời gian và báo cáo
+
+- Tiền là `integer` VND; không dùng floating point.
+- `amount_due_vnd` và `amount_received_vnd` là snapshot tại thời điểm đóng phiên.
+- Doanh thu ghi nhận tại `payments.confirmed_at`, theo `amount_received_vnd`; ngày tính theo `Asia/Ho_Chi_Minh`.
+- Bill gồm mọi món chưa `CANCELLED`/`REJECTED`; món chưa `SERVED` được liệt kê khi đóng phiên để nhân viên chọn huỷ hoặc vẫn tính (BR-065, BR-066).
+- Hao hụt suy ra từ lịch sử: `REJECTED` từ `ACCEPTED`/`PREPARING`; `CANCELLED` từ `ACCEPTED`/`PREPARING`/`READY` (BR-103).
+- Khách bỏ về ghi `ABANDONED_UNPAID`; báo cáo tách khoản này (BR-071, `OQ-14`).
+
+## 7. Audit
+
+- Phạm vi: cấu hình quán, tài khoản nhận tiền, membership, bàn, danh mục, món, tuỳ chọn (BR-082).
+- Mỗi bản ghi cần ai, lúc nào, giá trị trước và sau. DBML hiện thiếu before/after; xem `schema-service-payment-audit.md`.
+- Audit là append-only; không update/delete.
+- Thay đổi trạng thái món có lịch sử riêng ở `order_item_status_history`; không thay thế audit cấu hình.
+
+## 8. Khoảng trống so với rule
+
+- `order_item_status_history.note` chưa có, nên BR-024/BR-066 chưa lưu được lý do.
+- `payments` chưa có lý do thiếu/thừa, nên BR-069 chưa đủ dữ liệu.
+- `audit_logs` chưa có before/after, nên BR-082 chưa đáp ứng.
+- `sessions` chưa có `opened_at`, nên BR-007 chưa tính được thời lượng.
+- `order_items.created_at` chưa có, nên index hàng đợi theo brief chưa dựng được.
+- `order_batches.idempotency_key` chưa unique, nên OQ-10 chưa được enforce.
+
+## Liên kết
+
+- [Tổng quan schema](./schema-overview.md)
+- [Đơn và món](./schema-orders.md)
+- [Dịch vụ, thanh toán và audit](./schema-service-payment-audit.md)
+- [Quy tắc nghiệp vụ](../../domain/rules-business-rules.md)
+- [Quyết định](../../domain/decisions-business-log.md)

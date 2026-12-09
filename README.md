@@ -1,1 +1,0 @@
-# Seatly (QR Table Ordering) 🚀
