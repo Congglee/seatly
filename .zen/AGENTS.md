@@ -144,6 +144,18 @@ If a README would be shorter than ten lines or duplicate `INDEX.md`, do not crea
 - Ask before destructive or irreversible actions.
 - Redact sensitive values from logs, screenshots, transcripts, and examples.
 
+### 8.1 Working agreements
+
+- Do not commit, push, amend, rebase, or rewrite history unless the user explicitly asks.
+- Do not create task dossiers, knowledge notes, research notes, handoffs, or other `.zen` documents unless the user explicitly asks. When a document would genuinely help, propose and recommend it with its purpose and placement, and wait for approval before writing.
+- Do not add new root files or top-level zones to `.zen` without explicit approval.
+- Never name internal reference codebases in `.zen` documents. Do not include absolute paths, session IDs, or other machine-specific identifiers in documents intended for the public repository.
+- Treat handoffs as historical context, not as the canonical policy. Promote durable working rules to this contract.
+- Treat `apps/web/src/components/ui` as a customized legacy port, not as upstream shadcn/ui. Use the shadcn CLI read-only (`info`, `docs`, `view`, `add --dry-run`, `add --diff`); never run `add`, `apply`, `init --preset` or `--overwrite` there without explicit approval.
+- When porting a registry component, rewrite `import { cn } from "cn"` to `@/lib/utils`, do not install the `cn` package, and align sizes, variants and spacing with the legacy UI before use.
+- `apps/web/components.json` preset values are metadata only. Do not apply the preset font or theme (`jetbrains-mono` in preset `b2Oe`) over the Geist-based design.
+- Do not add `@shadcn` to `components.json`; it is a built-in namespace and makes the config invalid. Add only third-party registries under a non-reserved `@name`.
+
 ## 9. Task protocol
 
 - Read the task entry at `tasks/<status>/<task-slug>/<task-slug>.md` before starting work.

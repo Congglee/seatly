@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
-import './globals.css'
+import '@/styles/globals.css'
 import { Geist } from 'next/font/google'
 import { cn } from '@/lib/utils'
+import { Toaster } from '@/components/ui/sonner'
+import { ThemeProvider } from '@/providers/theme-provider'
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' })
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
 export const metadata: Metadata = {
   title: 'Seatly',
@@ -16,8 +18,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="vi" className={cn('font-sans', geist.variable)}>
-      <body>{children}</body>
+    <html lang="vi" suppressHydrationWarning className={cn('font-sans', geist.variable)}>
+      <body>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          {children}
+          <Toaster richColors />
+        </ThemeProvider>
+      </body>
     </html>
   )
 }

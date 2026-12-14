@@ -54,11 +54,11 @@ seatly/
 
 ### Knowledge base và CI
 
-| Mục         | Vai trò                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `.zen/`     | Project knowledge base; đọc `.zen/AGENTS.md` và `.zen/INDEX.md` trước. Chứa knowledge, research, tasks, shared, evidence, archive. |
-| `AGENTS.md` | Entrypoint cho agent; chỉ dẫn đọc `.zen/AGENTS.md`.                                                                                |
-| `.github/`  | GitHub Actions; `workflows/ci.yml` chạy install, lint, typecheck, test, build trên Node 24.19.0 + pnpm 11.5.0.                     |
+| Mục         | Vai trò                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.zen/`     | Project knowledge base; đọc `.zen/AGENTS.md` và `.zen/INDEX.md` trước. Chứa knowledge, research, tasks, shared, evidence, archive.                                   |
+| `AGENTS.md` | Entrypoint cho agent; chỉ dẫn đọc `.zen/AGENTS.md`.                                                                                                                  |
+| `.github/`  | GitHub Actions; `workflows/ci.yml` chạy install, lint, typecheck, test, build trên Node 24.19.0 + pnpm 11.5.0 cho push lên `dev`, `staging`, `main` và pull request. |
 
 ### Cấu hình gốc
 
@@ -87,7 +87,7 @@ seatly/
 ## Ghi chú
 
 - Đây là ảnh chụp cấu trúc root ngày 2026-12-09, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
-- Root `README.md` và `LICENSE` chưa có; thuộc phạm vi task `public-release`.
+- Root `README.md` và `LICENSE` chưa có; cần bổ sung trước khi public.
 - Khi thêm hoặc bớt mục ở root, cập nhật tài liệu này.
 
 ## Authority

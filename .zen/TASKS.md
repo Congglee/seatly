@@ -26,10 +26,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Pending
 
-| ID                | Task                            | Status  | Updated    | Blockers                                                                                                                              |
-| ----------------- | ------------------------------- | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents                                                                                          |
-| public-release    | Public release preparation      | pending | 2026-12-09 | Paused for higher-priority business tasks; README, LICENSE and .gitignore not created; old branches still contain internal references |
+| ID                | Task                            | Status  | Updated    | Blockers                                     |
+| ----------------- | ------------------------------- | ------- | ---------- | -------------------------------------------- |
+| business-analysis | Business analysis documentation | pending | 2026-12-03 | Owner review of the five knowledge documents |
 
 Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Closed dossiers live in `tasks/done/` or `tasks/deprecated/`. The entry document is `<task-id>.md` inside the folder.
 
@@ -38,6 +37,7 @@ Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Cl
 Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
 
 Completed: `database-design` (2026-12-08).
+Deprecated: `public-release` (2026-12-09) — replaced by the `dev`-based branch workflow; dossier lives in `tasks/deprecated/`.
 
 ## Archived
 
@@ -50,6 +50,7 @@ Archived task dossiers live in `archive/tasks/`. They are not listed here.
 | `active`               | `pending`    | A blocker prevents progress. Record it in the task entry.         |
 | `pending`              | `active`     | The blocker is resolved.                                          |
 | `active`               | `done`       | The goal is met and verification evidence is linked.              |
+| `pending`              | `deprecated` | The approach is replaced or abandoned before work completes.      |
 | `done`                 | `deprecated` | A newer approach replaces the outcome.                            |
 | `done` or `deprecated` | `archived`   | The dossier is no longer referenced. Move it to `archive/tasks/`. |
 

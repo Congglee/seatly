@@ -21,5 +21,12 @@
     "prettier": "3.10.2",
     "turbo": "2.11.14",
     "typescript": "5.9.3"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.19.0",
+      "onFail": "download"
+    }
   }
 }
