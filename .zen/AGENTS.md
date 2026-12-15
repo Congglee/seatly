@@ -156,6 +156,18 @@ If a README would be shorter than ten lines or duplicate `INDEX.md`, do not crea
 - `apps/web/components.json` preset values are metadata only. Do not apply the preset font or theme (`jetbrains-mono` in preset `b2Oe`) over the Geist-based design.
 - Do not add `@shadcn` to `components.json`; it is a built-in namespace and makes the config invalid. Add only third-party registries under a non-reserved `@name`.
 
+### 8.2. Git artifact rules
+
+Treat branch names, commit messages, and pull request titles and descriptions as permanent, reviewer-facing records written for someone who has only the repository and the diff. Never include chat or agent references, internal roadmap or priority labels (`M0`, `P0`, `P1`, phase or sprint labels), local machine details (absolute paths, machine names, local-only URLs or ports, environment dumps, credentials, tokens, local-only test data), or notes meant only for the user-agent conversation.
+
+- Branch names use repository prefixes (`feat/`, `fix/`, `hotfix/`, `docs/`, `chore/`, `ci/`, `refactor/`) plus a short descriptive slug, and commit messages follow Conventional Commits with a short English subject and an optional Vietnamese body. Neither encodes priority labels, session IDs, or conversation context.
+- Pull request titles are written in English and describe the change concisely; PR descriptions are written in Vietnamese and state what changed, why, how it was verified, and any risks or follow-ups. Keep both factual and self-contained, without chat transcripts, internal notes, or agent-only instructions.
+- Before committing or opening a PR, re-read the branch name, commit message, PR title, and PR description and remove anything that would not make sense to an outside reviewer.
+
+### 8.3. Source comment rules
+
+Treat source comments as reviewer-facing records for someone who has only the repository and the diff. Write all comments in English, never Vietnamese; this applies to source comments only, while user-facing UI copy remains Vietnamese. Avoid comment spam: do not comment every line or restate trivial code, and add comments only when they explain non-obvious intent, a tradeoff, or complex logic. Never put local/internal information or notes intended only for the user-agent conversation into source-code comments.
+
 ## 9. Task protocol
 
 - Read the task entry at `tasks/<status>/<task-slug>/<task-slug>.md` before starting work.
