@@ -2,12 +2,12 @@
 title: Business decision log
 type: knowledge
 status: active
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 
 # Nhật ký quyết định nghiệp vụ
 
-> TL;DR: Hai mươi quyết định nghiệp vụ đã được người phụ trách dự án chấp nhận ngày 2026-12-01, kèm lý do và phương án bị loại. Đây là nhật ký chỉ thêm; quyết định mới ghi tiếp, quyết định cũ không sửa.
+> TL;DR: Các quyết định nghiệp vụ đã được người phụ trách dự án chấp nhận ngày 2026-12-01, bổ sung các quyết định schema ngày 2026-12-16, kèm lý do và phương án bị loại. Đây là nhật ký chỉ thêm; quyết định mới ghi tiếp, quyết định cũ không sửa.
 
 ## Context
 
@@ -49,6 +49,13 @@ Trạng thái của mọi mục: **accepted** — người phụ trách dự án
 | D-026 | `menu_items.image_url` nằm trong phạm vi; lưu URL ảnh món | Đề cương có quản lý hình ảnh; draft bỏ sót | Không có ảnh (mất tính năng) |
 | D-027 | `MenuItemStatus` thêm `SOLD_OUT`; Owner/Employee/Kitchen bật/tắt; `HIDDEN` chỉ Owner; quota tính `ACTIVE + SOLD_OUT` | Quy tắc "đánh dấu hết món" đã chốt; HIDDEN là dài hạn | Chỉ `ACTIVE/HIDDEN` (không biểu diễn hết món tạm thời) |
 | D-028 | Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`; khách trong phiên thấy đơn | Quyết định đã chốt ở vòng 9 nhưng chưa ghi vào tài liệu | Không cho tạo đơn hộ (quán phải dùng giấy) |
+| D-029 | Thanh toán dùng một cột `payments.reconciliation_note`; bắt buộc có lý do non-blank khi `UNDERPAID` hoặc `OVERPAID`, `NULL` khi `EXACT` | Thống nhất D-009 và BR-069; một khoản chỉ thiếu hoặc thừa nên một cột đủ | Hai cột `underpaid_reason`/`overpaid_reason` rời rạc |
+| D-030 | Bàn có `capacity` nullable kèm CHECK dương; tên bàn `ACTIVE` unique theo quán với `lower(btrim(name))` | Đáp ứng catalog sức chứa mà không chặn seed/UI; tránh gọi nhầm bàn trùng tên | Bỏ sức chứa hoặc unique tên bàn kể cả bàn `INACTIVE` |
+| D-031 | Đóng phiên lưu `closed_by_membership_id` và `close_note` (bắt buộc với `VOIDED`); đóng băng trạng thái món, loại phiên `CLOSED` khỏi kitchen queue, tự đóng service request còn mở trong transaction đóng phiên | Có bằng chứng ai đóng/lý do void; tránh món mồ côi trong hàng đợi bếp | Xoá món hoặc tự đánh dấu món chưa giao là `SERVED` |
+| D-032 | Giữ `refresh_tokens.replaced_by_token_id` nullable unique kèm CHECK self-reference/revoked; rotation atomic, chưa làm chain-walk/family revoke | Đủ audit rotation cho demo, không thêm phức tạp refresh đồng thời | Bỏ audit rotation hoặc reuse detection toàn chuỗi |
+| D-033 | `service_requests` không có ghi chú huỷ tự do; chỉ lưu actor và timestamp | BR-059 cấm ghi chú tự do trong yêu cầu | Thêm `cancelled_reason` khi chưa có nhu cầu báo cáo |
+| D-034 | Unique `order_batches(session_id, idempotency_key)`; retry cùng key trả batch đã tạo; chưa thêm `request_hash` ở M0 | Chống double-click/retry mạng theo OQ-10 với chi phí thấp | So sánh canonical payload bằng `request_hash` ở demo |
+| D-035 | Unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên; đổi bill vô hiệu QR cũ và sinh version mới trong transaction | Đáp ứng OQ-11, tránh khách chuyển theo QR cũ | Xoá QR cũ hoặc cho nhiều QR cùng hiệu lực |
 
 ## Consequences
 

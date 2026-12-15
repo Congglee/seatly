@@ -2,7 +2,7 @@
 title: Business rules
 type: knowledge
 status: active
-updated: 2026-12-02
+updated: 2026-12-16
 ---
 
 # Quy tắc nghiệp vụ Seatly
@@ -95,10 +95,10 @@ Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Kh
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BR-065 | Bill gồm mọi món chưa `CANCELLED` hoặc `REJECTED`.                                                                                                                            |
 | BR-066 | Khi đóng phiên còn món chưa `SERVED`, hệ thống liệt kê để nhân viên chọn huỷ hoặc vẫn tính; huỷ món đã `ACCEPTED`/`PREPARING`/`READY` phải có lý do và bị đánh dấu hao hụt.   |
-| BR-103 | Hao hụt gồm `REJECTED` từ `ACCEPTED`/`PREPARING` và `CANCELLED` từ `ACCEPTED`/`PREPARING`/`READY`; báo cáo suy ra từ lịch sử trạng thái.                                      |
+| BR-103 | Hao hụt gồm `REJECTED` từ `ACCEPTED` và `CANCELLED` từ `ACCEPTED`/`PREPARING`/`READY`; báo cáo suy ra từ lịch sử trạng thái.                                                  |
 | BR-067 | Mỗi phiên có một khoản thanh toán; phương thức `CASH` hoặc `VIETQR`.                                                                                                          |
 | BR-068 | Chỉ Owner/Employee xác nhận thanh toán; Kitchen không có quyền.                                                                                                               |
-| BR-069 | Nhân viên nhập số thực nhận; thiếu phải có lý do và gắn cờ `UNDERPAID`; thừa ghi nhận và gắn cờ `OVERPAID`; không có luồng hoàn tiền.                                         |
+| BR-069 | Nhân viên nhập số thực nhận; thiếu gắn cờ `UNDERPAID`, thừa gắn cờ `OVERPAID`; thiếu hoặc thừa đều phải có lý do trong `reconciliation_note`; không có luồng hoàn tiền.       |
 | BR-070 | Xác nhận thanh toán đóng phiên; sau đó không nhận thêm món.                                                                                                                   |
 | BR-071 | Khách bỏ về: đóng phiên với lý do "không thanh toán"; bill vẫn ghi đủ món; báo cáo tách khoản này.                                                                            |
 | BR-072 | VietQR: mỗi quán cấu hình ngân hàng nhận tiền; QR sinh với đúng số tiền và nội dung tham chiếu phiên; khách báo đã chuyển; nhân viên đối chiếu và xác nhận; không có webhook. |

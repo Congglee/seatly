@@ -2,19 +2,18 @@
 title: Khóa và index schema
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Khóa và index schema
 
-> TL;DR: DBML hiện chỉ mô tả khóa chính, unique và FK; chưa có index hiệu năng hay partial index. Brief rev2 đã chốt partial unique phiên mở và unique idempotency; partial unique cho yêu cầu mở và QR là đề xuất có nguồn. Index hàng đợi/báo cáo cũng là đề xuất có nguồn. Tài liệu này gom phần khóa và index; check constraint nằm ở `schema-constraints.md`.
+> TL;DR: Schema Prisma đã materialize và validate ngày 2026-12-16; các unique thường nằm trong Prisma schema, còn partial unique/partial index/CHECK sẽ nằm trong migration SQL. Tài liệu này gom khóa, index và phần còn phải đưa vào migration SQL; check constraint nằm ở `schema-constraints.md`.
 
 ## 1. Trạng thái nguồn
 
-- `erd-full.dbml` có: khóa chính, unique, FK và kiểu cột.
-- DBML **không có**: index hiệu năng, partial index, default, check constraint, on delete/update.
-- Brief rev2 có: partial unique phiên mở, unique idempotency, index hàng đợi, index báo cáo, giới hạn `payment_reference`, `RESTRICT`.
-- Chưa có `prisma/schema.prisma`; chưa chạy `prisma validate` hay migration.
+- `apps/api/prisma/schema.prisma` đã có: PK, unique, FK, index thường và default; `prisma validate` đã pass.
+- `erd-full.dbml` là thiết kế gốc, không còn phản ánh các bổ sung ngày 2026-12-16.
+- Partial unique/partial index/CHECK nằm trong migration đầu tiên `apps/api/prisma/migrations/20261216000000_init/migration.sql` và đã apply thành công trên Neon database `seatly_db`; đã xác nhận 6 partial index tồn tại.
 
 ## 2. Khóa chính
 
@@ -82,7 +81,27 @@ ON payment_qrs (session_id)
 WHERE invalidated_at IS NULL;
 ```
 
-Nguồn: OQ-11; partial unique là đề xuất. Index thứ hai bảo đảm mỗi phiên chỉ có một QR còn hiệu lực.
+Nguồn: D-035/OQ-11. Index thứ hai bảo đảm mỗi phiên chỉ có một QR còn hiệu lực.
+
+### 4.5. Một Owner active mỗi quán
+
+```sql
+CREATE UNIQUE INDEX memberships_one_active_owner
+ON memberships (restaurant_id)
+WHERE role = 'OWNER' AND status = 'ACTIVE';
+```
+
+Nguồn: D-001 và quyết định M0 2026-12-16.
+
+### 4.6. Tên bàn active không trùng trong quán
+
+```sql
+CREATE UNIQUE INDEX dining_tables_active_name
+ON dining_tables (restaurant_id, lower(btrim(name)))
+WHERE status = 'ACTIVE';
+```
+
+Nguồn: D-030. Không áp dụng unique tên cho bàn `INACTIVE` hoặc tên món/danh mục/tuỳ chọn.
 
 ## 5. Index hiệu năng
 
@@ -93,16 +112,12 @@ Các index dưới đây là **đề xuất** trừ khi ghi rõ nguồn. Tên in
 Mục tiêu: lấy món đang hoạt động theo `due_at`, tie-break theo thời điểm gửi.
 
 ```sql
--- Target: cần bổ sung order_items.created_at
 CREATE INDEX order_items_kitchen_queue
 ON order_items (restaurant_id, due_at, created_at)
 WHERE status IN ('PENDING', 'ACCEPTED', 'PREPARING');
 ```
 
-Vấn đề: DBML chưa có `order_items.created_at`. Chọn một trong hai trước khi materialize:
-
-1. Thêm `order_items.created_at` (đề xuất) để index đúng brief.
-2. Dùng `(restaurant_id, due_at, id)` và join `order_batches.created_at` khi cần tie-break; chấp nhận index kém chính xác hơn.
+`order_items.created_at` đã có trong schema Prisma; partial index này đưa vào migration SQL. Query bếp phải join/lọc thêm `sessions.status = 'OPEN'` để loại phiên đã đóng.
 
 ### 5.2. Báo cáo doanh thu
 

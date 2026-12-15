@@ -1,10 +1,9 @@
 ---
 id: monorepo-scaffold
 title: Scaffold monorepo cho Seatly
-status: active
+status: done
 created: 2026-12-09
-updated: 2026-12-09
-next_action: Review scaffold; chạy dev server và kiểm tra /health nếu được đồng ý.
+updated: 2026-12-16
 blockers: []
 risk: medium
 ---
@@ -37,9 +36,9 @@ Out of scope:
 
 ## Status
 
-- Done: Đã chốt Node 24.19.0, pnpm 11.5.0, Next.js 15.5.29, NestJS 11.2.12, `nestjs-zod` 5.6.0, Zod 4.6.7, TypeScript 5.9.3 và shadcn preset `radix`; đã tạo root workspace, `apps/web`, `apps/api`, `packages/shared`, lint/prettier và CI skeleton; build, lint, typecheck, test đều pass.
-- In progress: Review scaffold và chạy dev server/health check nếu được đồng ý.
-- Pending: Chốt phạm vi tham chiếu cho các phần tiếp theo.
+- Done: Đã chốt Node 24.19.0, pnpm 11.5.0, Next.js 15.5.29, NestJS 11.2.12, `nestjs-zod` 5.6.0, Zod 4.6.7, TypeScript 5.9.3 và shadcn preset `radix`; đã tạo root workspace, `apps/web`, `apps/api`, `packages/shared`, lint/prettier và CI skeleton; build, lint, typecheck, test, E2E health pass theo bằng chứng ghi ngày 2026-12-09. Đã review scaffold và đóng task ngày 2026-12-16.
+- In progress: Không.
+- Not run: Dev server thực tế với `GET /health` và lần chạy GitHub Actions CI; cả hai được ghi nhận rõ là chưa chạy, không chặn việc đóng task.
 
 ## Decisions
 
@@ -90,12 +89,14 @@ Ghi chú:
   - Mitigation: defer Prisma; khi làm schema dùng 7.10.1 stable.
 - Risk: pnpm 12 mới hơn bản đang cài.
   - Mitigation: bắt đầu với 11.5.0 đã kiểm chứng; nâng pnpm sau khi scaffold ổn định.
+- Risk còn lại sau khi đóng task: dev server thực tế và CI trên GitHub chưa được quan sát.
+  - Mitigation: E2E health test đã pass; kiểm tra `pnpm dev` + `GET /health` khi có xác nhận; workflow CI nằm ở `.github/workflows/ci.yml`.
 
 ## Artifact index
 
 | File                                                              | Type       | Date       | Notes                                     |
 | ----------------------------------------------------------------- | ---------- | ---------- | ----------------------------------------- |
-| `monorepo-scaffold.md`                                            | Task entry | 2026-12-09 | Task hiện tại                             |
+| `monorepo-scaffold.md`                                            | Task entry | 2026-12-09 | Task đã đóng (2026-12-16)                 |
 | `../../../knowledge/architecture/architecture-workspace-map.md`   | Knowledge  | 2026-12-09 | Bản đồ root workspace và vai trò từng mục |
 | `../../../research/analysis-monorepo-microservices-2026-12-09.md` | Research   | 2026-12-09 | Nền khái niệm monorepo/microservices      |
 | `../../../research/analysis-package-managers-2026-12-09.md`       | Research   | 2026-12-09 | So sánh package manager                   |
@@ -103,19 +104,21 @@ Ghi chú:
 
 ## Validation and proof
 
-| Claim                              | Proof                                            | Observed result                         |
-| ---------------------------------- | ------------------------------------------------ | --------------------------------------- |
-| Task folder và dashboard nhất quán | `TASKS.md` có dòng active; `zen doctor --strict` | Pass ngày 2026-12-09                    |
-| Version tương thích                | Peer dependency, npm registry và cài đặt thực tế | Đã cài Nest 11 + `nestjs-zod` 5 + Zod 4 |
-| Root workspace install             | `pnpm install`                                   | Pass                                    |
-| Build                              | `pnpm build`                                     | Pass, 3 task                            |
-| Lint                               | `pnpm lint`                                      | Pass, 3 task                            |
-| Typecheck                          | `pnpm typecheck`                                 | Pass, 4 task                            |
-| Test                               | `pnpm test`                                      | Pass, 1 test                            |
-| E2E health endpoint                | `pnpm --filter @seatly/api test:e2e`             | Pass, 1 test                            |
-| Dev server và health               | `pnpm dev`, `GET /health`                        | Not run                                 |
+| Claim                              | Proof                                                 | Observed result                                                         |
+| ---------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| Task folder và dashboard nhất quán | `TASKS.md` đã chuyển sang done; `zen doctor --strict` | 0 lỗi; 8 cảnh báo ở `knowledge/nestjs/` ngoài phạm vi task (2026-12-16) |
+| Version tương thích                | Peer dependency, npm registry và cài đặt thực tế      | Đã cài Nest 11 + `nestjs-zod` 5 + Zod 4                                 |
+| Root workspace install             | `pnpm install`                                        | Pass                                                                    |
+| Build                              | `pnpm build`                                          | Pass, 3 task                                                            |
+| Lint                               | `pnpm lint`                                           | Pass, 3 task                                                            |
+| Typecheck                          | `pnpm typecheck`                                      | Pass, 4 task                                                            |
+| Test                               | `pnpm test`                                           | Pass, 1 test                                                            |
+| E2E health endpoint                | `pnpm --filter @seatly/api test:e2e`                  | Pass, 1 test                                                            |
+| Dev server và health               | `pnpm dev`, `GET /health`                             | Not run                                                                 |
+| Review scaffold                    | Đối chiếu workspace, script, CI và task entry         | Pass ngày 2026-12-16                                                    |
 
-- Not run: dev server và CI trên GitHub.
+- Not run: dev server thực tế với `GET /health`; CI trên GitHub Actions.
+- Thiếu quan sát: chưa có log runtime của dev server và chưa có lần chạy CI từ xa; các bằng chứng install/build/lint/typecheck/test/E2E ở trên được ghi nhận ngày 2026-12-09.
 
 ## Links
 
@@ -134,20 +137,25 @@ Ghi chú:
 | ---------- | ------ | ------ | ---------------------------------------------------------------------------------- |
 | 2026-12-09 | none   | active | Bắt đầu scaffold; việc đầu tiên là chốt version tech stack                         |
 | 2026-12-09 | active | active | Stack đã chốt; root workspace và app scaffold xong; build/lint/typecheck/test pass |
+| 2026-12-16 | active | done   | Review scaffold đạt; ghi nhận dev server/health và CI GitHub là not run; đóng task |
 
 ## Result
 
-Root workspace và app scaffold đã tạo; build, lint, typecheck, unit test và E2E health pass. Dev server chưa chạy. Chưa commit.
+Task đóng ở mức scaffold monorepo chạy được: root workspace pnpm + Turborepo, `apps/web` (Next.js + Tailwind + shadcn/ui baseline), `apps/api` (NestJS, `GET /health`), `packages/shared` và CI skeleton đã có và được review.
+
+Bằng chứng đã ghi nhận ngày 2026-12-09: install, build, lint, typecheck, unit test và E2E health đều pass. Giới hạn: chưa chạy dev server thực tế với `GET /health` và chưa quan sát lần chạy GitHub Actions CI; cả hai được ghi rõ là `not run`, không còn blocker trong phạm vi task.
+
+Bàn giao: các thay đổi scaffold đã nằm trên `dev` và đồng bộ `origin/dev` tại `3d9575d`. Không cần handoff riêng vì task đã đóng; phần tiếp theo thuộc schema/domain hoặc task khác. Bản cập nhật trạng thái task này chưa commit/push.
 
 ## Close checklist
 
-- [ ] Goal và outcome được ghi.
-- [ ] Material claims được phân loại.
-- [ ] Completion proof khớp claim và được link, hoặc ghi rõ `not run`.
-- [ ] Missing capabilities và unknowns được ghi.
-- [ ] Delivery status được ghi.
-- [ ] Open issues và residual risks được liệt kê.
-- [ ] Handoff nếu session khác tiếp tục.
-- [ ] Knowledge, research và shared resources liên quan được link.
-- [ ] Task được chuyển đúng status folder.
-- [ ] `TASKS.md` được cập nhật.
+- [x] Goal và outcome được ghi.
+- [x] Material claims được phân loại.
+- [x] Completion proof khớp claim và được link, hoặc ghi rõ `not run`.
+- [x] Missing capabilities và unknowns được ghi.
+- [x] Delivery status được ghi.
+- [x] Open issues và residual risks được liệt kê.
+- [x] Không cần handoff riêng; task đã đóng.
+- [x] Knowledge, research và shared resources liên quan được link.
+- [x] Task được chuyển đúng status folder.
+- [x] `TASKS.md` được cập nhật.

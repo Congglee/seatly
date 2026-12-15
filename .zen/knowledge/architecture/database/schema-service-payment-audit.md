@@ -2,14 +2,14 @@
 title: Schema nhóm dịch vụ, thanh toán và audit
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Schema nhóm dịch vụ, thanh toán và audit
 
 > TL;DR: Bốn bảng cho yêu cầu từ khách, khoản thanh toán của phiên, QR VietQR có version và nhật ký thay đổi. Mỗi phiên có tối đa một khoản thanh toán; mỗi loại yêu cầu có tối đa một bản ghi mở; QR cũ bị vô hiệu khi bill đổi.
 
-Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi materialize, chưa có trong schema hiện tại.
+Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
 
 ## 1. `service_requests`
 

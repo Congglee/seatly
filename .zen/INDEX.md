@@ -71,6 +71,7 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Project topics in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources. `architecture/database/` — database schema reference for the 21-table design, starting at `architecture/database/schema-overview.md`. `nestjs/` — NestJS backend reference for Seatly, starting at `nestjs/reference-nestjs-overview.md`.
 - Cross-cutting glossary: `glossary-seatly.md` for business terms; `glossary-engineering.md` for technical terms.
 - Implementation roadmap: `roadmap-implementation.md` — MVP definition, M0–M5 phases, gates, and scope cuts for the demo.
+- Feature catalog: `reference-feature-catalog.md` — grouped feature inventory with priority tiers (M/P/S/F), phase mapping, and scope notes.
 
 ### research/
 

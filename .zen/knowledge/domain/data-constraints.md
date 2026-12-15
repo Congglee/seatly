@@ -2,7 +2,7 @@
 title: Data design constraints
 type: knowledge
 status: active
-updated: 2026-12-09
+updated: 2026-12-16
 ---
 
 # Ràng buộc thiết kế dữ liệu
@@ -36,9 +36,9 @@ Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ s�
 
 ## Kỹ thuật
 
-- PostgreSQL (Neon), Prisma ORM.
-- UUID cho khóa chính.
-- Tiền VND: chốt kiểu trong thiết kế schema; ưu tiên số nguyên đồng hoặc `Decimal(12,2)`.
+- PostgreSQL (Neon), Prisma ORM 7.10.1; schema tại `apps/api/prisma/schema.prisma`.
+- UUID cho khóa chính, default `gen_random_uuid()`.
+- Tiền VND: `integer` đồng; timestamp dùng `timestamptz(3)`.
 - Múi giờ báo cáo: Asia/Ho_Chi_Minh.
 - Không xoá cứng món và bàn; dùng trạng thái ngưng hoặc ẩn.
 - Tenant lấy từ membership, không tin `restaurantId` do client gửi.
@@ -50,13 +50,17 @@ Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ s�
 - Cô lập tenant: service scoping + integration test ở v1; composite FK là hardening.
 - Món có `image_url`; trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; quota tính `ACTIVE + SOLD_OUT`.
 - Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`.
-- Tiền `integer` VND; `session_warning_minutes` mặc định 90; `payment_reference` 6–20 ký tự; refresh token TTL để sau.
+- Tiền `integer` VND; `session_warning_minutes` mặc định 90; `payment_reference` format `^SL[0-9A-F]{12}$`.
+- Xác thực: access 15 phút, refresh 7 ngày; rotation trong bảng refresh token theo D-032.
 
-## Điểm thiết kế mở
+## Điểm thiết kế đã chốt (2026-12-16)
 
-- OQ-10: idempotency key cho gửi đơn; schema draft đã có `order_batches.idempotency_key`.
-- OQ-11: sinh lại QR khi bill đổi; schema draft đã có `payment_qrs` version và `invalidated_at`.
-- TTL refresh token và format memo ngân hàng chốt ở thiết kế auth/payment.
+- OQ-10 → D-034: unique `order_batches(session_id, idempotency_key)`; retry trả batch cũ; chưa thêm `request_hash`.
+- OQ-11 → D-035: unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên.
+- OQ-DB-09: format memo ngân hàng `^SL[0-9A-F]{12}$` (quyết định M0 2026-12-16).
+- Thanh toán: một `reconciliation_note` bắt buộc khi thiếu/thừa (D-029); đóng phiên lưu actor/lý do (D-031).
+- Bàn: `capacity` nullable và tên bàn active unique theo quán (D-030).
+- Yêu cầu dịch vụ: không có ghi chú huỷ tự do (D-033).
 
 ## Related
 

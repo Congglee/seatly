@@ -2,7 +2,7 @@
 title: Quy tắc nghiệp vụ gắn với schema
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Quy tắc nghiệp vụ gắn với schema
@@ -31,13 +31,13 @@ stateDiagram-v2
 
 - Chỉ Owner/Employee đóng; không auto-close (BR-004, BR-005).
 - Đóng phiên đưa bàn về trống (BR-006).
-- `VOIDED` và `ABANDONED_UNPAID` chưa được phân biệt rõ (`OQ-DB-14`).
+- `VOIDED` và `ABANDONED_UNPAID` đã phân biệt theo D-031/OQ-DB-14: khách bỏ về vs nhân viên huỷ phiên lỗi; đóng phiên lưu `closed_by_membership_id` và `close_note`.
 
 ### 2.2. Món
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING
+    [*] --> PENDING: Guest hoặc nhân viên tạo hộ
     PENDING --> ACCEPTED: Kitchen nhận
     PENDING --> REJECTED: Kitchen từ chối
     PENDING --> CANCELLED: Guest/Employee/Owner huỷ
@@ -154,25 +154,26 @@ stateDiagram-v2
 
 ## 5. Ma trận quyền
 
-| Hành động                    | Owner | Employee | Kitchen       | Guest      |
-| ---------------------------- | ----- | -------- | ------------- | ---------- |
-| Quản lý món, giá, tuỳ chọn   | Có    | Có       | Không         | Không      |
-| Bật/tắt `SOLD_OUT`           | Có    | Có       | Có            | Không      |
-| Đặt `HIDDEN`                 | Có    | Không    | Không         | Không      |
-| Quản lý bàn/QR               | Có    | Có       | Không         | Không      |
-| Ngưng bàn/món                | Có    | Không    | Không         | Không      |
-| Mở/đóng phiên                | Có    | Có       | Không         | Không      |
-| Chuyển bàn                   | Có    | Có       | Không         | Không      |
-| Tạo đơn thay khách           | Có    | Có       | Không         | Không      |
-| Nhận/từ chối/chế biến món    | Có    | Có       | Có            | Không      |
-| Đánh `SERVED`                | Có    | Có       | Không         | Không      |
-| Huỷ món sau `PENDING`        | Có    | Có       | Không         | Không      |
-| Nhận/đóng yêu cầu            | Có    | Có       | Không         | Không      |
-| Xác nhận thanh toán          | Có    | Có       | Không         | Không      |
-| Cấu hình tài khoản nhận tiền | Có    | Không    | Không         | Không      |
-| Xem hạn mức                  | Có    | Không    | Không         | Không      |
-| Xem báo cáo doanh thu        | Có    | Không    | Không         | Không      |
-| Thao tác trong phiên         | Có    | Có       | Theo hàng đợi | Phiên mình |
+| Hành động                         | Owner | Employee | Kitchen       | Guest             |
+| --------------------------------- | ----- | -------- | ------------- | ----------------- |
+| Quản lý món, giá, tuỳ chọn        | Có    | Có       | Không         | Không             |
+| Bật/tắt `SOLD_OUT`                | Có    | Có       | Có            | Không             |
+| Đặt `HIDDEN`                      | Có    | Không    | Không         | Không             |
+| Quản lý bàn/QR                    | Có    | Có       | Không         | Không             |
+| Ngưng bàn/món                     | Có    | Không    | Không         | Không             |
+| Mở phiên (QR bàn trống/nhân viên) | Có    | Có       | Không         | Có (QR bàn trống) |
+| Đóng phiên                        | Có    | Có       | Không         | Không             |
+| Chuyển bàn                        | Có    | Có       | Không         | Không             |
+| Tạo đơn thay khách                | Có    | Có       | Không         | Không             |
+| Nhận/từ chối/chế biến món         | Có    | Không    | Có            | Không             |
+| Đánh `SERVED`                     | Có    | Có       | Không         | Không             |
+| Huỷ món sau `PENDING`             | Có    | Có       | Không         | Không             |
+| Nhận/đóng yêu cầu                 | Có    | Có       | Không         | Không             |
+| Xác nhận thanh toán               | Có    | Có       | Không         | Không             |
+| Cấu hình tài khoản nhận tiền      | Có    | Không    | Không         | Không             |
+| Xem hạn mức                       | Có    | Không    | Không         | Không             |
+| Xem báo cáo doanh thu             | Có    | Không    | Không         | Không             |
+| Thao tác trong phiên              | Có    | Có       | Theo hàng đợi | Phiên mình        |
 
 Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm tra quyền phải chạy sau khi xác định tenant từ membership, không tin `restaurant_id` do client gửi.
 
@@ -192,14 +193,15 @@ Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm 
 - Audit là append-only; không update/delete.
 - Thay đổi trạng thái món có lịch sử riêng ở `order_item_status_history`; không thay thế audit cấu hình.
 
-## 8. Khoảng trống so với rule
+## 8. Khoảng trống đã xử lý trong schema Prisma (2026-12-16)
 
-- `order_item_status_history.note` chưa có, nên BR-024/BR-066 chưa lưu được lý do.
-- `payments` chưa có lý do thiếu/thừa, nên BR-069 chưa đủ dữ liệu.
-- `audit_logs` chưa có before/after, nên BR-082 chưa đáp ứng.
-- `sessions` chưa có `opened_at`, nên BR-007 chưa tính được thời lượng.
-- `order_items.created_at` chưa có, nên index hàng đợi theo brief chưa dựng được.
-- `order_batches.idempotency_key` chưa unique, nên OQ-10 chưa được enforce.
+- Đã thêm `order_item_status_history.note`/`actor_membership_id`; CHECK lý do sẽ nằm trong migration SQL.
+- Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`.
+- Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after đầy đủ vẫn là mục `S` sau MVP.
+- Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`.
+- Đã thêm `order_items.created_at`; partial index hàng đợi sẽ nằm trong migration SQL.
+- Đã thêm unique `order_batches(session_id, idempotency_key)` trong Prisma schema.
+- Còn lại: migration SQL/check constraint, seed, integration test và đồng bộ lại các tài liệu chi tiết nếu cần.
 
 ## Liên kết
 

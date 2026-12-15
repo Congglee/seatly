@@ -2,22 +2,24 @@
 title: Tổng quan schema cơ sở dữ liệu Seatly
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Tổng quan schema cơ sở dữ liệu Seatly
 
-> TL;DR: Schema rev2 gồm 21 bảng PostgreSQL, 14 enum và 37 quan hệ. Đây là thiết kế đã chốt ở mức ý định, chưa materialize vào Prisma, chưa chạy migration hay `prisma validate`. Bộ tài liệu này giải thích từng bảng, cột, quan hệ, index, ràng buộc và quy tắc nghiệp vụ đi kèm.
+> TL;DR: Schema rev2 gồm 21 bảng PostgreSQL, 14 enum và 37 quan hệ, đã được materialize tại `apps/api/prisma/schema.prisma` kèm các bổ sung chốt ngày 2026-12-16. `prisma validate`/`prisma generate` pass; migration đã apply trên Neon database `seatly_db`, seed chạy thành công (3 quán, 70 bàn, 30 món) và tenant e2e test pass. Bộ tài liệu này giải thích từng bảng, cột, quan hệ, index, ràng buộc và quy tắc nghiệp vụ đi kèm.
 
 ## 1. Phạm vi và trạng thái
 
-Tài liệu mô tả **schema thiết kế**, không mô tả database đang chạy. Tính đến 2026-12-08:
+Tài liệu mô tả thiết kế schema và các bổ sung đã chốt; cấu trúc hiện tại nằm ở `apps/api/prisma/schema.prisma`. Tính đến 2026-12-16:
 
-- Chưa có `prisma/schema.prisma` trong repo.
-- Prisma CLI chưa được cài; `prisma validate`, migration và seed chưa chạy.
-- Chưa có code ứng dụng hay kết nối database thật.
-- Nguồn cấu trúc hiện tại là `knowledge/architecture/diagrams/erd-full.dbml` (21 bảng) và bản core 12 bảng `erd-core.dbml`.
-- Các quyết định thiết kế rev2 được ghi trong `D-023..D-028`, `BR-101..BR-103` và brief rev2 của `data-architect` ngày 2026-12-02.
+- Đã có `apps/api/prisma/schema.prisma`, `prisma.config.ts` và Prisma `7.10.1` trong `apps/api`.
+- `prisma validate` pass; Prisma Client đã generate vào `apps/api/src/generated/prisma` (ignored, không commit).
+- Đã viết và áp dụng migration đầu tiên tại `apps/api/prisma/migrations/20261216000000_init/migration.sql` trên Neon database `seatly_db` (branch `development`).
+- Đã chạy seed: 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món, 27 tuỳ chọn, 4 phiên, 7 order item.
+- Đã chạy `prisma migrate status` (up to date) và integration test tenant skeleton (4 test pass).
+- Nguồn thiết kế gốc vẫn là `knowledge/architecture/diagrams/erd-full.dbml` (21 bảng) và bản core 12 bảng `erd-core.dbml`; các quyết định bổ sung ngày 2026-12-16 nằm trong `D-029..D-035`.
+- Prisma schema là nguồn cấu trúc hiện tại khi đã materialize; bộ tài liệu này giải thích kèm và cần cập nhật khi có migration mới.
 
 Vì vậy, mọi phát biểu về hành vi là **ý định đã chấp nhận**; chưa có hành vi runtime nào được kiểm chứng.
 
@@ -48,13 +50,14 @@ Khi cần tra một bảng, đọc file nhóm trước, rồi mở file quan h�
 
 ## 3. Nguồn và mức độ chắc chắn
 
-| Nguồn                           | Vai trò                                          | Ghi chú                                 |
-| ------------------------------- | ------------------------------------------------ | --------------------------------------- |
-| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-028`           | Không sửa lịch sử quyết định            |
-| `rules-business-rules.md`       | Quy tắc `BR-001..BR-103`                         | Authoritative cho ý định thiết kế       |
-| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước               | Authoritative cho ràng buộc dữ liệu     |
-| `erd-full.dbml`                 | Cấu trúc bảng/cột/khóa/ref hiện có               | Design artifact, không phải runtime     |
-| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A | Đã chốt trong phiên thiết kế 2026-12-02 |
+| Nguồn                           | Vai trò                                          | Ghi chú                                           |
+| ------------------------------- | ------------------------------------------------ | ------------------------------------------------- |
+| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-028`           | Không sửa lịch sử quyết định                      |
+| `rules-business-rules.md`       | Quy tắc `BR-001..BR-103`                         | Authoritative cho ý định thiết kế                 |
+| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước               | Authoritative cho ràng buộc dữ liệu               |
+| `apps/api/prisma/schema.prisma` | Cấu trúc Prisma đã materialize và validate       | Nguồn cấu trúc hiện tại                           |
+| `erd-full.dbml`                 | Thiết kế bảng/cột/khóa/ref gốc                   | Design artifact; thay đổi sau nằm ở schema Prisma |
+| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A | Đã chốt trong phiên thiết kế 2026-12-02           |
 
 Brief rev2 là input thiết kế, không phải file trong repo. Các điểm đã chốt được tóm tắt trong bộ tài liệu này; điểm chưa thấy trong DBML được đánh dấu rõ là **Đề xuất** hoặc **Mở**, không mặc định là đã có.
 
@@ -148,15 +151,16 @@ Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-
 7. Cô lập tenant bằng service scoping và integration test; composite FK là hardening, chưa dùng ở v1.
 8. Mọi thay đổi cấu hình, món, bàn, tuỳ chọn, nhân viên thuộc phạm vi audit phải ghi `audit_logs`.
 
-## 8. Trước khi materialize
+## 8. Trạng thái materialize
 
-Các việc sau chưa làm và không được coi là đã xong:
+Đã làm ngày 2026-12-16:
 
-- Chốt vị trí schema: `apps/api/prisma/schema.prisma` sau khi scaffold, hoặc `prisma/schema.prisma` tạm.
-- Bổ sung các cột còn thiếu so với quy tắc: `sessions.opened_at`, `order_items.created_at`, `order_item_status_history.note`, lý do thiếu/thừa trong `payments`, before/after trong `audit_logs`, `menu_options.sort_order`, `order_item_options.sort_order`.
-- Chốt mô hình auth: `users.password_hash` và vòng đời refresh token.
-- Viết Prisma schema đầy đủ, chạy `prisma validate`, rồi mới viết migration và seed.
-- Kiểm thử integration cho cô lập tenant, partial unique và state machine.
+- Chốt vị trí schema: `apps/api/prisma/schema.prisma`.
+- Materialize đủ 21 bảng, 14 enum, quan hệ và các bổ sung: `users.password_hash`; timestamps `timestamptz(3)`; `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `dining_tables.capacity`; `order_items.created_at`; `order_item_status_history.note`/`actor_membership_id`; `payments.reconciliation_note`/`confirmed_by_membership_id`; `audit_logs.old_values`/`new_values`; `menu_options.sort_order`; `order_item_options.sort_order`; unique idempotency/version QR; `replaced_by_token_id` cho refresh token.
+- `prisma validate` pass; Prisma Client generate pass vào `apps/api/src/generated/prisma`.
+- Các partial unique, CHECK constraint, expression index và partial index đã được apply trên Neon `seatly_db`; đã xác nhận 23 CHECK constraint, 45 FK và 6 partial index tồn tại.
+
+M0 đã đạt gate ngày 2026-12-16. Bước tiếp theo là M1 — auth staff, membership/role guard và tenant scoping. Một số việc kiểm thử chuyên sâu (constraint âm đầy đủ, concurrency, CI remote) sẽ làm cùng các phase tương ứng.
 
 Danh sách đầy đủ nằm trong `schema-open-questions.md`.
 

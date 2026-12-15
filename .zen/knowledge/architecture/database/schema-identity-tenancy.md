@@ -2,12 +2,12 @@
 title: Schema nhóm danh tính và tenant
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Schema nhóm danh tính và tenant
 
-> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào.
+> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào. Cập nhật 2026-12-16: các cột bổ sung như `password_hash`, `replaced_by_token_id`, timestamps và default/check đã được materialize trong `apps/api/prisma/schema.prisma`; DBML giữ làm thiết kế gốc.
 
 ## Quy ước đọc bảng
 

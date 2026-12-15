@@ -32,6 +32,7 @@ Thumbs.db
 # Prisma
 prisma/*.db
 prisma/*.db-journal
+apps/api/src/generated/prisma/
 
 # Uploads
 upload/

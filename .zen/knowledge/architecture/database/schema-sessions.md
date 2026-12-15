@@ -2,14 +2,14 @@
 title: Schema phiên phục vụ
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Schema phiên phục vụ
 
 > TL;DR: Hai bảng cho phiên và lịch sử chuyển bàn. Mỗi bàn có tối đa một phiên `OPEN`; phiên chỉ đóng bởi Owner/Employee; chuyển bàn giữ nguyên phiên, món và lịch sử.
 
-Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi materialize, chưa có trong schema hiện tại.
+Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
 
 ## 1. `sessions`
 

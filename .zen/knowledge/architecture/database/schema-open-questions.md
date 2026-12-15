@@ -2,94 +2,78 @@
 title: Câu hỏi mở và khoảng trống của schema
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Câu hỏi mở và khoảng trống của schema
 
-> TL;DR: Sáu `OQ-DB` còn mở, cộng một số cột/ràng buộc mà DBML chưa có nhưng quy tắc nghiệp vụ đã yêu cầu. Đây là danh sách phải xử lý trước khi materialize Prisma; không mục nào được tự quyết trong code.
+> TL;DR: Gate M0 đã đạt ngày 2026-12-16: các quyết định schema đã chốt, `apps/api/prisma/schema.prisma` hợp lệ, migration đã apply trên Neon database `seatly_db` (branch `development`), seed chạy thành công và integration test tenant skeleton pass. Bước tiếp theo là M1 — auth staff và tenant guard.
 
-Danh sách này là đầu vào cho lần điều chỉnh tiếp theo, không phải danh sách bất biến. Khi có yêu cầu mới hoặc bối cảnh thay đổi, thêm mục vào đây và ghi quyết định tương ứng; schema là baseline sống, không phải hợp đồng bất biến.
+Tài liệu này ban đầu là danh sách gap trước materialize. Sau khi chốt ngày 2026-12-16, nó ghi lại các quyết định đã xử lý, phần còn nợ và các mục chủ động defer. Prisma schema và migration đã áp dụng là nguồn cấu trúc hiện tại; tài liệu này là bản giải thích kèm.
 
-## 1. OQ-DB còn mở
+## 1. OQ-DB đã xử lý
 
-| ID         | Câu hỏi                                          | Ảnh hưởng schema                                    | Hướng xử lý                                              |
-| ---------- | ------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------- |
-| `OQ-DB-07` | Ai được suspend quán khi không có PlatformAdmin? | `restaurants.status`; audit                         | Chốt quyền Owner hay chỉ thao tác dữ liệu; ghi audit     |
-| `OQ-DB-08` | TTL và rotation của refresh token?               | `refresh_tokens.expires_at`, `revoked_at`           | Chốt TTL, có rotation hay không, có lưu token cũ         |
-| `OQ-DB-09` | Format memo ngân hàng/VietQR?                    | `sessions.payment_reference`, `payment_qrs.payload` | Chốt độ dài, ký tự, tiền tố; kiểm tra với ngân hàng      |
-| `OQ-DB-11` | Ca làm việc của Kitchen?                         | Chưa có bảng ca                                     | Ngoài baseline; nếu cần, thêm bảng `kitchen_shifts` sau  |
-| `OQ-DB-13` | Danh mục lý do huỷ/từ chối?                      | `order_item_status_history.note`                    | Chốt enum lý do hay free text; ảnh hưởng báo cáo hao hụt |
-| `OQ-DB-14` | Phân biệt `VOIDED` và `ABANDONED_UNPAID`?        | `sessions.close_reason`                             | Chốt điều kiện dùng từng giá trị; ảnh hưởng báo cáo      |
+| ID         | Quyết định                                                                                                                                                              | Tham chiếu               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `OQ-DB-07` | MVP không mở API/UI suspend quán; giữ enum `ACTIVE`/`SUSPENDED`, chỉ đặt qua seed/script vận hành; không cấp quyền này cho Owner                                        | Quyết định M0 2026-12-16 |
+| `OQ-DB-08` | Access token 15 phút; refresh token 7 ngày; rotation mỗi lần refresh, token cũ bị `revoked_at`; `refresh_tokens` có `created_at` và `replaced_by_token_id` unique       | D-032                    |
+| `OQ-DB-09` | `sessions.payment_reference` format `^SL[0-9A-F]{12}$`, dài 14 ký tự, sinh một lần khi mở phiên; CHECK trong migration                                                  | Quyết định M0 2026-12-16 |
+| `OQ-DB-11` | Defer `kitchen_shifts` khỏi baseline 21 bảng và MVP                                                                                                                     | Quyết định M0 2026-12-16 |
+| `OQ-DB-13` | Lý do từ chối/huỷ là free text `order_item_status_history.note varchar(200)`; không tạo enum lý do; bắt buộc non-blank với Kitchen/Employee                             | D-031                    |
+| `OQ-DB-14` | `ABANDONED_UNPAID` = khách bỏ về không thanh toán, bill ghi đủ, không tạo `payments`; `VOIDED` = nhân viên huỷ phiên lỗi, có `close_note`, không tính doanh thu/công nợ | D-031                    |
 
-Các `OQ-DB` đã đóng trong quá trình thiết kế: `OQ-DB-05`, `OQ-DB-06`, `OQ-DB-12`. `OQ-DB-01` deferred; `OQ-DB-03` chốt tiền `integer`; `OQ-DB-04` đã chọn index.
+## 2. OQ nghiệp vụ liên quan
 
-## 2. OQ nghiệp vụ liên quan trực tiếp
+| ID      | Trạng thái hiện tại                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OQ-10` | Đã chốt D-034: unique `order_batches(session_id, idempotency_key)`; retry cùng key trả batch cũ; chưa thêm `request_hash` ở M0              |
+| `OQ-11` | Đã chốt D-035: unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực; sinh lại QR vô hiệu QR cũ trong transaction |
+| `OQ-14` | Dùng `ABANDONED_UNPAID`; báo cáo tách khoản này; chưa có workflow công nợ/đòi nợ                                                            |
+| `OQ-02` | Chấp nhận rủi ro QR tĩnh bị quét từ xa; hướng phát triển ghi ở `open-questions-business.md`                                                 |
+| `OQ-07` | Chưa có retention/backup job; dữ liệu demo giữ toàn bộ                                                                                      |
+| `OQ-09` | Ngưỡng 20 món/15 phút/buffer 5/capacity 2 giữ default; kiểm chứng khi demo                                                                  |
 
-| ID      | Câu hỏi                                             | Trạng thái schema                                                                    |
-| ------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `OQ-10` | Chống gửi trùng đơn khi bấm hai lần hoặc retry mạng | Có `order_batches.idempotency_key`, chưa unique theo phiên                           |
-| `OQ-11` | Bill đổi sau khi hiện QR thì sinh lại QR thế nào    | Có `payment_qrs.version` và `invalidated_at`; chưa có unique version/QR còn hiệu lực |
-| `OQ-14` | Khoản khách bỏ về có cần công nợ riêng              | Có `ABANDONED_UNPAID`; chưa có workflow công nợ                                      |
-| `OQ-02` | QR tĩnh bị quét từ xa                               | Đã chấp nhận rủi ro; chưa có token thiết bị                                          |
-| `OQ-07` | Lưu trữ, sao lưu, xoá dài hạn                       | Chưa có retention job; dữ liệu giữ toàn bộ                                           |
-| `OQ-09` | Ngưỡng 20 món/15 phút/buffer 5/capacity 2           | Có default; cần kiểm chứng khi demo                                                  |
+## 3. Bổ sung đã đưa vào schema Prisma
 
-## 3. Khoảng trống của DBML
+- Auth/tenant: `users.password_hash`; timestamps `created_at`/`updated_at`; `refresh_tokens.created_at` + `replaced_by_token_id`; defaults cho `restaurant_settings`, `restaurant_limits`, `membership.status`; FK `RESTRICT`.
+- Bàn/thực đơn: `dining_tables.capacity` nullable; `menu_options.sort_order`; timestamps mutable; chưa thêm `menu_categories.sort_order`/`is_active`.
+- Phiên/đơn: `sessions.opened_at`, `opened_by_type`, `opened_by_membership_id`, `closed_by_membership_id`, `close_note`; `updated_at`; `order_items.created_at`/`updated_at`; snapshot option có `sort_order`; unique `(order_item_id, option_id)`.
+- Lịch sử món: `order_item_status_history.note`, `actor_membership_id`, `actor_type`; CHECK cặp actor và lý do sẽ bổ sung trong SQL migration.
+- Yêu cầu/thanh toán/audit: `service_requests` có actor nhận/đóng, không có `cancelled_reason`; `payments` có `reconciliation_note`, `confirmed_by_membership_id`; `audit_logs` có `old_values`/`new_values` JSONB; `payment_qrs` có version/active unique ở migration.
+- Tất cả timestamp dùng `@db.Timestamptz(3)`; ID `uuid` default `gen_random_uuid()`.
+- Prisma schema: `apps/api/prisma/schema.prisma`; generator `prisma-client` xuất vào `apps/api/src/generated/prisma` (ignored), `moduleFormat = "cjs"`; cấu hình CLI ở `apps/api/prisma.config.ts`.
 
-Các mục dưới đây là **cột hoặc ràng buộc cần bổ sung**, không phải quyết định đã có:
+## 4. Constraint cần bổ sung trong SQL migration
 
-| #   | Khoảng trống                                        | Nguồn yêu cầu             | Đề xuất                                                                          |
-| --- | --------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------- |
-| 1   | `users.password_hash`                               | Auth cơ bản               | Thêm `password_hash` hoặc chốt dùng identity provider ngoài                      |
-| 2   | `sessions.opened_at`/`created_at`                   | BR-007 (thời lượng phiên) | Thêm `opened_at timestamptz NOT NULL`                                            |
-| 3   | `sessions.opened_by_membership_id`                  | Audit ai mở               | Thêm FK nullable tới `memberships.id`; NULL = khách                              |
-| 4   | `sessions.opened_by_type` values                    | BR-002                    | Chốt enum/check `GUEST`/`MEMBER` hoặc `GUEST`/`OWNER`/`EMPLOYEE`                 |
-| 5   | `order_items.created_at`                            | Index hàng đợi rev2       | Thêm `created_at timestamptz NOT NULL` hoặc chốt dùng `order_batches.created_at` |
-| 6   | `order_item_status_history.note`                    | BR-024, BR-025, BR-066    | Thêm `note varchar(200)` hoặc `reason_code`                                      |
-| 7   | `order_item_status_history.actor_membership_id`     | Audit ai chuyển           | Thêm FK nullable tới `memberships.id`                                            |
-| 8   | `order_item_status_history.actor_type` values       | BR-025                    | Chốt enum/check                                                                  |
-| 9   | `payments.underpaid_reason`/`overpaid_reason`       | BR-069                    | Thêm cột text hoặc bảng lý do                                                    |
-| 10  | `payments.confirmed_by_membership_id`               | Audit ai xác nhận         | Thêm FK tới `memberships.id`                                                     |
-| 11  | `audit_logs.old_values`/`new_values`                | BR-082                    | Thêm JSONB hoặc bảng `audit_log_changes`                                         |
-| 12  | `audit_logs` phạm vi phiên/đơn/thanh toán           | BR-082 mở rộng            | Mở rộng enum hoặc dùng bảng lịch sử riêng                                        |
-| 13  | `menu_options.sort_order`                           | Brief rev2                | Thêm `sort_order integer NOT NULL DEFAULT 0`                                     |
-| 14  | `order_item_options.sort_order`                     | Brief rev2                | Thêm `sort_order integer NOT NULL DEFAULT 0`                                     |
-| 15  | `order_batches(session_id, idempotency_key)` unique | OQ-10                     | Thêm unique index                                                                |
-| 16  | `payment_qrs(session_id, version)` unique           | OQ-11                     | Thêm unique index + partial unique QR còn hiệu lực                               |
-| 17  | `restaurant_settings` default/check                 | BR-040, BR-042, BR-046    | Thêm default và check                                                            |
-| 18  | `restaurant_limits` default/check                   | BR-084                    | Thêm default 30/60/8 và check > 0                                                |
-| 19  | `memberships` một Owner/quán                        | D-001                     | Cân nhắc partial unique `(restaurant_id) WHERE role='OWNER' AND status='ACTIVE'` |
-| 20  | `menu_categories` sort/active                       | UI quản lý                | Thêm `sort_order`, `is_active` nếu cần                                           |
-| 21  | `session_table_moves.moved_by_membership_id`        | Audit chuyển bàn          | Thêm FK tới `memberships.id`                                                     |
-| 22  | `service_requests` người nhận/đóng, lý do huỷ       | BR-058                    | Thêm FK/text tương ứng                                                           |
-| 23  | Timestamp nhất quán                                 | `data-constraints.md`     | Bổ sung `created_at`/`updated_at` cho bảng còn thiếu                             |
-| 24  | `payments.reconciliation` consistency               | BR-069                    | Enforce ở service hoặc trigger                                                   |
+Phần Prisma schema không biểu diễn trực tiếp gồm:
 
-## 4. Rủi ro đã biết
+- Partial unique: một phiên `OPEN` mỗi bàn; một yêu cầu mở mỗi loại; một QR còn hiệu lực mỗi phiên; một Owner `ACTIVE` mỗi quán; tên bàn `ACTIVE` unique theo quán với `lower(btrim(name))`.
+- Partial index hàng đợi bếp `(restaurant_id, due_at, created_at) WHERE status IN ('PENDING','ACCEPTED','PREPARING')`.
+- CHECK: settings/limits/menu/order/payment amounts; `payment_reference` regex; email lowercase; capacity dương; `from_table_id <> to_table_id`; actor/membership pairing; lý do non-blank khi staff/kitchen reject/cancel; `reconciliation_note` non-blank khi thiếu/thừa; trạng thái phiên khớp `closed_at`/`close_reason`; VOIDED có `close_note`; history `from_status <> to_status`; QR `version >= 1`, `amount_vnd > 0`.
+- Ghi chú nghiệp vụ: khi đóng phiên, đóng băng mutation của item, loại phiên `CLOSED` khỏi kitchen queue, tự đóng service request còn mở; `PAYMENT_CONFIRMED` có đúng một payment, `ABANDONED_UNPAID`/`VOIDED` không có payment.
 
-- **Tenant chéo FK:** tất cả FK là đơn cột; service phải kiểm tra cùng `restaurant_id`. Composite FK là hardening, chưa dùng (D-025).
-- **Phiên dùng chung:** mọi thiết bị có QR đều thao tác được trong phiên; không có token thiết bị (D-024). Đây là rủi ro đã chấp nhận.
-- **QR tĩnh:** có thể bị quét từ xa (`OQ-02`); chưa có cơ chế chống lạm dụng.
-- **Audit thiếu before/after:** BR-082 chưa được đáp ứng đầy đủ.
-- **Không có webhook/hoàn tiền:** VietQR cần nhân viên đối chiếu; sai số xử lý ngoài hệ thống (D-020, D-021).
-- **Scale:** thiết kế cho ~100 quán, 30 bàn/quán, ~100 phiên/ngày/quán; chưa partition. Với quy mô này, index theo `restaurant_id` là đủ.
-- **Chưa validate:** chưa có `prisma/schema.prisma`, chưa chạy `prisma validate`, migration hay seed.
+## 5. Chủ động defer khỏi M0
 
-## 5. Checklist materialize
+- Composite tenant FK/RLS (giữ D-025: service scoping + integration test).
+- `kitchen_shifts`; `menu_categories.sort_order`/`is_active`; rush workflow (`is_rushed` reason); audit mở rộng phiên/đơn/thanh toán; audit before/after đầy đủ.
+- `order_batches.request_hash`; `payment_qrs.transfer_reported_at`; `payment_qrs.expires_at`; unique tên món/danh mục/tuỳ chọn; refresh-chain traversal/family revoke.
+- `AuditEntityType.RESTAURANT`; bảng permission/device/payment gateway của schema tham chiếu.
 
-Chưa mục nào được chạy. Thứ tự đề xuất:
+## 6. Checklist materialize
 
-1. Chốt các mục ở phần 3, đặc biệt auth, timestamp, lý do từ chối/huỷ, audit before/after.
-2. Chốt vị trí schema: `apps/api/prisma/schema.prisma` sau khi scaffold, hoặc `prisma/schema.prisma` tạm.
-3. Xin phép cài Prisma; viết schema đầy đủ từ DBML + các bổ sung đã chốt.
-4. Chạy `prisma validate`.
-5. Viết migration; chưa chạy migration nếu chưa được duyệt.
-6. Viết seed cho hồ sơ B: 2–3 quán, 30 bàn/quán, món + tuỳ chọn, phiên, đơn, thanh toán mẫu.
-7. Viết integration test cho tenant, partial unique, state machine và idempotency.
-8. Cập nhật task `database-design` và ghi bằng chứng chạy thật.
+1. [x] Chốt các mục gap và OQ-DB chặn schema (2026-12-16).
+2. [x] Chốt vị trí `apps/api/prisma/schema.prisma`.
+3. [x] Cài Prisma 7.10.1, viết schema và cấu hình `prisma.config.ts`.
+4. [x] Chạy `prisma validate` và `prisma generate` thành công.
+5. [x] Viết migration SQL đầu tiên kèm partial unique/CHECK/index bổ sung.
+6. [x] Chạy migration trên database sạch `seatly_db` (Neon, branch `development`); `prisma migrate status` báo up to date.
+7. [x] Viết seed 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món, 27 tuỳ chọn, 4 phiên, 7 order item; `prisma db seed` chạy thành công.
+8. [x] Viết integration test tenant skeleton (`tenant-isolation.e2e-spec.ts`): 4 test pass.
+9. [x] Cập nhật bằng chứng và đánh dấu M0 hoàn thành trong roadmap ngày 2026-12-16.
 
-## 6. Liên kết
+Ghi chú: migration được apply qua Neon MCP transaction, sau đó đánh dấu lịch sử bằng `prisma migrate resolve --applied 20261216000000_init`; `prisma migrate status` xác nhận schema up to date.
+
+## 7. Liên kết
 
 - [Tổng quan schema](./schema-overview.md)
 - [Khóa và index](./schema-keys-indexes.md)

@@ -2,14 +2,14 @@
 title: Schema đơn và món
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Schema đơn và món
 
 > TL;DR: Bốn bảng cho batch gửi món, dòng món, tuỳ chọn snapshot và lịch sử trạng thái. Mỗi batch là một lần gửi, mỗi dòng món giữ snapshot tên/giá/tuỳ chọn, và mọi lần chuyển trạng thái đều ghi lịch sử.
 
-Các dòng ghi **Thiếu trong DBML** là cột cần bổ sung trước khi materialize, chưa có trong schema hiện tại.
+Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
 
 ## 1. `order_batches`
 
@@ -147,7 +147,7 @@ Lịch sử chuyển trạng thái của dòng món.
 
 | Từ                                | Sang        | Ai                     | Điều kiện                      |
 | --------------------------------- | ----------- | ---------------------- | ------------------------------ |
-| —                                 | `PENDING`   | Guest                  | Gửi món                        |
+| —                                 | `PENDING`   | Guest, Employee, Owner | Gửi món hoặc tạo hộ (BR-101)   |
 | `PENDING`                         | `ACCEPTED`  | Kitchen                | Nhận làm                       |
 | `PENDING`                         | `REJECTED`  | Kitchen                | Có lý do                       |
 | `PENDING`                         | `CANCELLED` | Guest, Employee, Owner | Khách chỉ huỷ ở bước này       |

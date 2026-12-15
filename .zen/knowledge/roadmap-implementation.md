@@ -2,12 +2,12 @@
 title: Lộ trình triển khai Seatly
 type: knowledge
 status: active
-updated: 2026-12-09
+updated: 2026-12-16
 ---
 
 # Lộ trình triển khai Seatly
 
-> TL;DR: Roadmap cho giai đoạn implementation, tối ưu cho demo sản phẩm solo. MVP là một quán chạy trọn một lượt phục vụ từ QR đến thanh toán và báo cáo doanh thu mỏng. Lộ trình chia M0–M5, mỗi phase có điều kiện thoát; chưa gán deadline tuần.
+> TL;DR: Roadmap cho giai đoạn implementation, tối ưu cho demo sản phẩm solo. MVP là một quán chạy trọn một lượt phục vụ từ QR đến thanh toán và báo cáo doanh thu mỏng. Lộ trình chia M0–M5, mỗi phase có điều kiện thoát; chưa gán deadline tuần. Danh mục tính năng chi tiết theo nhóm và thang ưu tiên M/P/S/F nằm ở [reference-feature-catalog.md](reference-feature-catalog.md).
 
 ## 1. Mục tiêu và giả định
 
@@ -61,14 +61,27 @@ Bảng dưới đây cho biết thứ tự phase, kết quả chính và điều
 
 Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật trạng thái khi một milestone đạt gate.
 
-| Milestone                         | Trạng thái   | Ghi chú                                                  |
-| --------------------------------- | ------------ | -------------------------------------------------------- |
-| M0 — Chốt nền tảng                | Chưa bắt đầu | Cần review `business-analysis` và chốt các `OQ-DB` chính |
-| M1 — Danh tính và tenant          | Chưa bắt đầu | Phụ thuộc M0                                             |
-| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu | Phụ thuộc M1                                             |
-| M3 — Order và Kitchen             | Chưa bắt đầu | Phụ thuộc M2                                             |
-| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                             |
-| M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                             |
+| Milestone                         | Trạng thái   | Ghi chú                                                                                                                           |
+| --------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| M0 — Chốt nền tảng                | Hoàn thành   | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass |
+| M1 — Danh tính và tenant          | Chưa bắt đầu | Phụ thuộc M0                                                                                                                      |
+| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu | Phụ thuộc M1                                                                                                                      |
+| M3 — Order và Kitchen             | Chưa bắt đầu | Phụ thuộc M2                                                                                                                      |
+| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                                                                                                      |
+| M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                                                                                                      |
+
+### 4.2. Phân loại tính năng theo mức ưu tiên
+
+Danh mục từng tính năng, ghi chú quyết định/quy tắc và mapping phase chi tiết nằm ở [reference-feature-catalog.md](reference-feature-catalog.md). Thang ưu tiên dùng thống nhất cho mọi nhóm:
+
+| Mức | Tên                 | Ý nghĩa                                                   | Khi deadline gấp           |
+| --- | ------------------- | --------------------------------------------------------- | -------------------------- |
+| `M` | Bắt buộc phải có    | Thuộc MVP core/demo nghiệm thu                            | Không cắt                  |
+| `P` | Ưu tiên             | Nên có trong MVP mở rộng hoặc ngay sau core               | Cắt nếu không đủ thời gian |
+| `S` | Nên phát triển thêm | Sau MVP; tăng độ hoàn thiện/giá trị sử dụng               | Không làm trước `M`        |
+| `F` | Tương lai xa        | Ngoài phạm vi hiện tại; cần quyết định/schema/hạ tầng mới | Chỉ làm sau quyết định mới |
+
+Các nhóm chức năng được bao phủ: nền tảng, dữ liệu & vận hành; danh tính, tenant & phân quyền; thực đơn & quản lý món; bàn & QR; phiên phục vụ & khách; gọi món, bếp & realtime; yêu cầu dịch vụ; thanh toán & đóng phiên; báo cáo, cấu hình quán, audit & hạn mức; giao diện theo vai trò & trải nghiệm; demo, chất lượng & bàn giao. Trọng tâm M và các mục P/S/F của từng nhóm nằm trong danh mục chi tiết.
 
 ## 5. Nội dung từng phase
 
@@ -122,6 +135,8 @@ Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật 
 
 ## 6. Ưu tiên và cắt scope
 
+Thang phân loại `M`/`P`/`S`/`F` và danh mục theo nhóm chức năng nằm ở [reference-feature-catalog.md](reference-feature-catalog.md).
+
 Ưu tiên theo thứ tự:
 
 1. Luồng đặt món và xử lý bếp chạy được.
@@ -161,9 +176,9 @@ Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch
 
 ## 9. Việc tiếp theo
 
-1. Review `business-analysis` và chốt các `OQ-DB` chính.
-2. Chốt vị trí schema, tạo `schema.prisma` từ DBML, chạy `prisma validate`.
-3. Scaffold monorepo và seed.
+1. [x] Chốt `business-analysis`, các `OQ-DB`/khoảng trống DBML, tạo `apps/api/prisma/schema.prisma` và chạy `prisma validate` (2026-12-16).
+2. [x] Chạy migration SQL đã chuẩn bị trên Neon database `seatly_db` (branch `development`) ngày 2026-12-16; `prisma migrate status` up to date.
+3. [x] Viết và chạy seed 3 quán (A/C 30 bàn, B demo 10 bàn) cùng integration test tenant skeleton; 4 test pass.
 4. Bắt đầu M1: auth staff và tenant guard.
 
 ## 10. Nguồn

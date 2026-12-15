@@ -2,12 +2,12 @@
 title: Check, unique đề xuất và FK
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Check, unique đề xuất và FK
 
-> TL;DR: Phần này gom các check constraint, unique còn đề xuất, hành vi FK và danh sách khoảng trống phải xử lý trước khi materialize. Trong phần check constraint, chỉ `session_warning_minutes` và độ dài `payment_reference` là đã chốt trong brief rev2; phần còn lại cần xác nhận.
+> TL;DR: Các check constraint, unique và partial unique dưới đây đã được chốt ngày 2026-12-16, đưa vào migration SQL đầu tiên và apply thành công trên Neon database `seatly_db`. Prisma schema validate pass; đã xác nhận 23 CHECK constraint và 6 partial index tồn tại trong database.
 
 ## 1. Check constraints
 
@@ -25,7 +25,7 @@ CHECK (char_length(payment_reference) BETWEEN 6 AND 20);
 
 Nguồn: brief rev2.
 
-### 1.2. Đề xuất
+### 1.2. Đã chốt đưa vào migration SQL
 
 ```sql
 ALTER TABLE restaurant_limits
@@ -66,7 +66,57 @@ ADD CONSTRAINT payment_qrs_version_positive
 CHECK (version >= 1 AND amount_vnd >= 0);
 ```
 
-Các check này chưa được chốt; phải xác nhận trước khi viết migration. Hai check dùng `sort_order` chỉ chạy được sau khi bổ sung cột vào `menu_options` và `order_item_options`.
+Các check này đã được chốt ngày 2026-12-16 và sẽ nằm trong migration SQL đầu tiên (Prisma schema không biểu diễn CHECK). Bổ sung thêm các check đã chốt:
+
+```sql
+-- users: email đã chuẩn hoá lowercase + trim
+ALTER TABLE users ADD CONSTRAINT users_email_normalized CHECK (email = lower(btrim(email)));
+
+-- dining_tables: capacity nullable nhưng nếu có phải dương
+ALTER TABLE dining_tables ADD CONSTRAINT dining_tables_capacity_positive CHECK (capacity IS NULL OR capacity > 0);
+
+-- sessions: payment_reference format; actor/trạng thái đóng nhất quán
+ALTER TABLE sessions ADD CONSTRAINT sessions_payment_reference_format CHECK (payment_reference ~ '^SL[0-9A-F]{12}$');
+ALTER TABLE sessions ADD CONSTRAINT sessions_opened_actor_check CHECK (
+  (opened_by_type = 'GUEST' AND opened_by_membership_id IS NULL)
+  OR (opened_by_type IN ('OWNER', 'EMPLOYEE') AND opened_by_membership_id IS NOT NULL)
+);
+ALTER TABLE sessions ADD CONSTRAINT sessions_closed_state_check CHECK (
+  (status = 'OPEN' AND closed_at IS NULL AND close_reason IS NULL AND closed_by_membership_id IS NULL)
+  OR (status = 'CLOSED' AND closed_at IS NOT NULL AND close_reason IS NOT NULL AND closed_by_membership_id IS NOT NULL)
+);
+ALTER TABLE sessions ADD CONSTRAINT sessions_voided_note_check CHECK (
+  close_reason IS DISTINCT FROM 'VOIDED' OR (close_note IS NOT NULL AND btrim(close_note) <> '')
+);
+
+-- session_table_moves: chuyển sang bàn khác
+ALTER TABLE session_table_moves ADD CONSTRAINT session_table_moves_distinct_tables CHECK (from_table_id <> to_table_id);
+
+-- order_item_status_history: actor hợp lệ, có lý do khi staff/kitchen reject/cancel
+ALTER TABLE order_item_status_history ADD CONSTRAINT order_item_status_history_actor_check CHECK (
+  (actor_type = 'GUEST' AND actor_membership_id IS NULL)
+  OR (actor_type IN ('OWNER', 'EMPLOYEE', 'KITCHEN') AND actor_membership_id IS NOT NULL)
+);
+ALTER TABLE order_item_status_history ADD CONSTRAINT order_item_status_history_reason_check CHECK (
+  NOT (to_status IN ('REJECTED', 'CANCELLED') AND actor_type <> 'GUEST' AND (note IS NULL OR btrim(note) = ''))
+);
+
+-- payments: reconciliation khớp số tiền; note bắt buộc khi thiếu/thừa
+ALTER TABLE payments ADD CONSTRAINT payments_reconciliation_check CHECK (
+  (reconciliation = 'EXACT' AND amount_received_vnd = amount_due_vnd)
+  OR (reconciliation = 'UNDERPAID' AND amount_received_vnd < amount_due_vnd)
+  OR (reconciliation = 'OVERPAID' AND amount_received_vnd > amount_due_vnd)
+);
+ALTER TABLE payments ADD CONSTRAINT payments_reconciliation_note_check CHECK (
+  (reconciliation = 'EXACT' AND reconciliation_note IS NULL)
+  OR (reconciliation IN ('UNDERPAID', 'OVERPAID') AND reconciliation_note IS NOT NULL AND btrim(reconciliation_note) <> '')
+);
+
+-- refresh_tokens: chuỗi rotation hợp lệ
+ALTER TABLE refresh_tokens ADD CONSTRAINT refresh_tokens_replacement_check CHECK (
+  replaced_by_token_id IS NULL OR (revoked_at IS NOT NULL AND replaced_by_token_id <> id)
+);
+```
 
 ### 1.3. Check lịch sử trạng thái
 
@@ -89,18 +139,17 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 - `payments.reconciliation = 'EXACT'` khi `amount_received_vnd = amount_due_vnd`; `UNDERPAID` khi nhỏ hơn; `OVERPAID` khi lớn hơn.
 - `payments.amount_due_vnd` phải khớp bill tại thời điểm đóng; không tính lại sau.
 
-## 2. Unique đề xuất, chưa chốt
+## 2. Unique đã chốt ngày 2026-12-16
 
-| Ràng buộc                                                               | Lý do                               | Trạng thái                          |
-| ----------------------------------------------------------------------- | ----------------------------------- | ----------------------------------- |
-| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'` | Một Owner một quán                  | Cần chốt; hiện chỉ service kiểm tra |
-| `dining_tables(restaurant_id, lower(name))`                             | Tránh trùng tên bàn                 | Đề xuất                             |
-| `menu_categories(restaurant_id, lower(name))`                           | Tránh trùng tên danh mục            | Đề xuất                             |
-| `menu_items(restaurant_id, lower(name))`                                | Tránh trùng tên món                 | Đề xuất                             |
-| `menu_options(menu_item_id, lower(name))`                               | Tránh trùng tuỳ chọn                | Đề xuất                             |
-| `order_item_options(order_item_id, option_id)`                          | Tránh trùng tuỳ chọn trong một dòng | Đề xuất                             |
-| `payment_qrs(session_id, version)`                                      | Version QR không trùng              | Đề xuất, nên chốt                   |
-| `order_batches(session_id, idempotency_key)`                            | Chống gửi trùng                     | Bắt buộc, chưa có trong DBML        |
+| Ràng buộc                                                                   | Lý do                               | Cách enforce                       |
+| --------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------- |
+| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`     | Một Owner active một quán           | Partial unique trong SQL migration |
+| `dining_tables(restaurant_id, lower(btrim(name))) WHERE status = 'ACTIVE'`  | Tránh trùng tên bàn đang hoạt động  | Partial unique trong SQL migration |
+| `payment_qrs(session_id) WHERE invalidated_at IS NULL`                      | Mỗi phiên một QR còn hiệu lực       | Partial unique trong SQL migration |
+| `order_item_options(order_item_id, option_id)`                              | Tránh trùng tuỳ chọn trong một dòng | Unique trong Prisma schema         |
+| `payment_qrs(session_id, version)`                                          | Version QR không trùng              | Unique trong Prisma schema         |
+| `order_batches(session_id, idempotency_key)`                                | Chống gửi trùng                     | Unique trong Prisma schema         |
+| Tên danh mục/món/tuỳ chọn không unique ở DB; service kiểm tra trùng nếu cần | Tránh vướng bản ghi ẩn/ngừng        | Quyết định chủ động defer          |
 
 ## 3. FK và on delete
 
@@ -109,18 +158,20 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 - Các bảng one-to-one dùng PK = FK; xoá quán sẽ bị chặn bởi `RESTRICT`.
 - Composite FK `(restaurant_id, id)` là hardening, chưa dùng ở v1 (D-025).
 
-## 4. Khoảng trống phải xử lý trước khi materialize
+## 4. Khoảng trống đã xử lý khi materialize
 
-1. Thêm `order_items.created_at` hoặc chốt index thay thế.
-2. Thêm `sessions.opened_at`/`created_at` để tính thời lượng phiên.
-3. Thêm `order_item_status_history.note`/lý do từ chối, huỷ.
-4. Thêm lý do thiếu/thừa trong `payments`.
-5. Thêm before/after trong `audit_logs`.
-6. Thêm `menu_options.sort_order` và `order_item_options.sort_order`.
-7. Thêm unique `order_batches(session_id, idempotency_key)`.
-8. Thêm `users.password_hash` và chốt auth/refresh token.
-9. Chốt default cho các cột `created_at`, `id`, `status`.
-10. Chốt các unique đề xuất ở mục 2.
+1. [x] Thêm `order_items.created_at` và `updated_at`.
+2. [x] Thêm `sessions.opened_at`, `opened_by_membership_id`, `closed_by_membership_id`, `close_note`.
+3. [x] Thêm `order_item_status_history.note`/actor membership.
+4. [x] Gộp lý do thiếu/thừa thành `payments.reconciliation_note` và thêm `confirmed_by_membership_id`.
+5. [x] Thêm `audit_logs.old_values`/`new_values` JSONB nullable.
+6. [x] Thêm `menu_options.sort_order` và `order_item_options.sort_order`.
+7. [x] Thêm unique `order_batches(session_id, idempotency_key)`.
+8. [x] Thêm `users.password_hash`; chốt refresh token TTL/rotation/replaced_by.
+9. [x] Chốt default cho `id`, `created_at`, `updated_at`, `status`, settings/limits.
+10. [x] Chốt các unique/partial unique ở mục 2; phần `CHECK` sẽ nằm trong SQL migration.
+
+Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Kiểm thử âm chi tiết cho từng constraint và test concurrency sẽ bổ sung khi làm các flow tương ứng ở M1–M4.
 
 ## Liên kết
 

@@ -2,12 +2,12 @@
 title: Quan hệ giữa các bảng
 type: knowledge
 status: active
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 
 # Quan hệ giữa các bảng
 
-> TL;DR: 37 quan hệ trong DBML, chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items` và `menu_items`. Có năm quan hệ one-to-one và một quan hệ many-to-one cho phép null. Mọi FK hiện là đơn cột; cô lập tenant dựa vào service và integration test, composite FK là hardening.
+> TL;DR: 37 quan hệ trong DBML, chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items` và `menu_items`. Có năm quan hệ one-to-one và một quan hệ many-to-one cho phép null. Mọi FK hiện là đơn cột; cô lập tenant dựa vào service và integration test, composite FK là hardening. Cập nhật 2026-12-16: schema Prisma có thêm FK actor đóng phiên/người chuyển bàn/người nhận-đóng yêu cầu/người xác nhận thanh toán/người thay token; xem `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, tài liệu này giữ bản đồ quan hệ rev2.
 
 ## 1. Cách đọc
 
