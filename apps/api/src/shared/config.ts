@@ -5,12 +5,33 @@ import { z } from 'zod'
 const envPath = path.resolve('.env')
 
 if (fs.existsSync(envPath)) {
-  process.loadEnvFile(envPath)
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmedLine = line.trim()
+
+    if (!trimmedLine || trimmedLine.startsWith('#')) continue
+
+    const separatorIndex = trimmedLine.indexOf('=')
+
+    if (separatorIndex <= 0) continue
+
+    const key = trimmedLine.slice(0, separatorIndex).trim()
+    let value = trimmedLine.slice(separatorIndex + 1).trim()
+
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1)
+    }
+
+    if (process.env[key] === undefined && value) {
+      process.env[key] = value
+    }
+  }
 }
 
 const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production', 'staging']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  DATABASE_URL: z.string().min(1),
+  ACCESS_TOKEN_SECRET: z.string().min(32),
 })
 
 const configServer = configSchema.safeParse(process.env)

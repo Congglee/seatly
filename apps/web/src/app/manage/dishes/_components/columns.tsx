@@ -38,10 +38,9 @@ const statusConfig: Record<string, DishStatusConfig> = {
 
 interface CreateDishColumnsOptions {
   onEdit: (dish: MockDishType) => void
-  onDelete: (dish: MockDishType) => void
 }
 
-export function createDishColumns({ onEdit, onDelete }: CreateDishColumnsOptions): ColumnDef<MockDishType>[] {
+export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnDef<MockDishType>[] {
   return [
     {
       id: 'select',
@@ -162,7 +161,7 @@ export function createDishColumns({ onEdit, onDelete }: CreateDishColumnsOptions
     },
     {
       id: 'actions',
-      cell: ({ row }) => <DishActions dish={row.original} onEdit={onEdit} onDelete={onDelete} />,
+      cell: ({ row }) => <DishActions dish={row.original} onEdit={onEdit} />,
     },
   ]
 }

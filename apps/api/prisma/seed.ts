@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { PrismaNeon } from '@prisma/adapter-neon'
+import { hash as hashPassword } from 'bcryptjs'
 import { PrismaClient } from '../src/generated/prisma/client'
 
 const envPath = path.resolve('.env')
@@ -18,8 +19,6 @@ if (!connectionString) {
 
 const adapter = new PrismaNeon({ connectionString })
 const prisma = new PrismaClient({ adapter })
-
-const SEED_PASSWORD_HASH = 'DISABLED_SEED_ACCOUNT_SET_PASSWORD_IN_M1'
 
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex')
@@ -117,6 +116,13 @@ type ItemSlug = (typeof items)[number]['slug']
 const itemBySlug = new Map(items.map((item) => [item.slug, item]))
 
 async function main(): Promise<void> {
+  const seedPassword = process.env.SEED_STAFF_PASSWORD
+
+  if (!seedPassword || seedPassword.length < 6) {
+    throw new Error('SEED_STAFF_PASSWORD with at least 6 characters is required to run seed')
+  }
+
+  const seedPasswordHash = await hashPassword(seedPassword, 10)
   const now = new Date()
   const historyOpenedAt = addMinutes(now, -120)
   const historyBatchAt = addMinutes(historyOpenedAt, 5)
@@ -199,8 +205,8 @@ async function main(): Promise<void> {
 
           await tx.user.upsert({
             where: { id: ids.userId },
-            update: { email, displayName, passwordHash: SEED_PASSWORD_HASH },
-            create: { id: ids.userId, email, displayName, passwordHash: SEED_PASSWORD_HASH },
+            update: { email, displayName, passwordHash: seedPasswordHash },
+            create: { id: ids.userId, email, displayName, passwordHash: seedPasswordHash },
           })
 
           await tx.membership.upsert({

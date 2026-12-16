@@ -37,7 +37,6 @@ export type MockCreateTableBodyType = {
 }
 
 export type MockUpdateTableBodyType = {
-  changeToken: boolean
   capacity: number
   status?: MockTableStatusType
 }

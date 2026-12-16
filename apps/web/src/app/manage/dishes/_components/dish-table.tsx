@@ -24,10 +24,6 @@ export default function DishTable() {
     setEditDishOpen(true)
   }, [])
 
-  const handleDeleteDish = useCallback((dish: MockDishType) => {
-    setDishes((current) => current.filter((item) => item.id !== dish.id))
-  }, [])
-
   const handleCreateDish = useCallback((dish: MockDishType) => {
     setDishes((current) => [dish, ...current])
   }, [])
@@ -36,10 +32,7 @@ export default function DishTable() {
     setDishes((current) => current.map((item) => (item.id === dish.id ? dish : item)))
   }, [])
 
-  const columns = useMemo(
-    () => createDishColumns({ onEdit: handleEditDish, onDelete: handleDeleteDish }),
-    [handleDeleteDish, handleEditDish],
-  )
+  const columns = useMemo(() => createDishColumns({ onEdit: handleEditDish }), [handleEditDish])
 
   return (
     <>

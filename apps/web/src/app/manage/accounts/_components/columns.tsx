@@ -35,10 +35,9 @@ const getInitials = (name: string) =>
 
 export interface AccountColumnHandlers {
   onEdit: (account: MockAccountType) => void
-  onDelete: (account: MockAccountType) => void
 }
 
-export const createAccountColumns = ({ onEdit, onDelete }: AccountColumnHandlers): ColumnDef<MockAccountType>[] => [
+export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnDef<MockAccountType>[] => [
   {
     id: 'select',
     header: ({ table }) => (
@@ -132,6 +131,6 @@ export const createAccountColumns = ({ onEdit, onDelete }: AccountColumnHandlers
   },
   {
     id: 'actions',
-    cell: ({ row }) => <AccountActions account={row.original} onEdit={onEdit} onDelete={onDelete} />,
+    cell: ({ row }) => <AccountActions account={row.original} onEdit={onEdit} />,
   },
 ]

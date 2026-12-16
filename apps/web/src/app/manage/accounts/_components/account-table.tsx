@@ -22,14 +22,7 @@ export default function AccountTable() {
     setEditingAccount(account)
   }, [])
 
-  const handleDelete = useCallback((account: MockAccountType) => {
-    setAccounts((current) => current.filter((item) => item.id !== account.id))
-  }, [])
-
-  const columns = useMemo(
-    () => createAccountColumns({ onEdit: handleEdit, onDelete: handleDelete }),
-    [handleEdit, handleDelete],
-  )
+  const columns = useMemo(() => createAccountColumns({ onEdit: handleEdit }), [handleEdit])
 
   const handleCreated = (account: MockAccountType) => {
     setAccounts((current) => [account, ...current])

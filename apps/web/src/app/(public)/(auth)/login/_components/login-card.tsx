@@ -1,46 +1,35 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import SubmitButton from '@/components/submit-button'
+import { getRoleHomePath } from '@/constants/auth'
+import { getAuthErrorMessage } from '@/lib/utils/auth-error'
+import { useLoginMutation } from '@/queries/use-auth'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M21.35 11.1h-9.18v3.64h5.27c-.23 1.2-.93 2.22-1.98 2.9v2.4h3.2c1.87-1.72 2.95-4.26 2.95-7.28 0-.62-.06-1.22-.16-1.8z"
-      />
-      <path
-        fill="#34A853"
-        d="M12.17 21.6c2.56 0 4.71-.85 6.28-2.3l-3.2-2.4c-.89.6-2.03.96-3.08.96-2.37 0-4.38-1.6-5.1-3.75H3.76v2.48c1.55 3.08 4.73 5.01 8.41 5.01z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M7.07 14.11c-.18-.54-.28-1.11-.28-1.7 0-.59.1-1.16.28-1.7V8.23H3.76A9.45 9.45 0 0 0 2.75 12.4c0 1.52.36 2.96 1.01 4.17l3.31-2.46z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12.17 6.15c1.39 0 2.64.48 3.62 1.42l2.72-2.72C16.88 3.31 14.73 2.4 12.17 2.4 8.49 2.4 5.31 4.33 3.76 7.41l3.31 2.46c.72-2.15 2.73-3.72 5.1-3.72z"
-      />
-    </svg>
-  )
+interface LoginCardProps {
+  redirectTo?: string
 }
 
-export default function LoginCard() {
+const getSafeRedirectPath = (value?: string) => {
+  if (!value || typeof value !== 'string') return null
+  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null
+  return value
+}
+
+export default function LoginCard({ redirectTo }: LoginCardProps) {
   const router = useRouter()
-  const [email, setEmail] = useState('owner@seatly.vn')
-  const [password, setPassword] = useState('seatly-demo')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const loginMutation = useLoginMutation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
@@ -54,12 +43,19 @@ export default function LoginCard() {
     }
 
     setError(null)
-    setIsSubmitting(true)
 
-    window.setTimeout(() => {
-      toast.success('Đăng nhập thành công (UI demo)')
-      router.push('/manage/dashboard')
-    }, 450)
+    try {
+      const result = await loginMutation.mutateAsync({ email: email.trim(), password })
+      const safeRedirect = getSafeRedirectPath(redirectTo)
+      const target =
+        safeRedirect && safeRedirect.startsWith('/manage') ? safeRedirect : getRoleHomePath(result.data.role)
+
+      toast.success('Đăng nhập thành công')
+      router.replace(target)
+      router.refresh()
+    } catch (submitError) {
+      setError(getAuthErrorMessage(submitError))
+    }
   }
 
   return (
@@ -75,6 +71,7 @@ export default function LoginCard() {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               placeholder="Nhập địa chỉ email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -82,55 +79,26 @@ export default function LoginCard() {
             />
           </div>
           <div className="grid gap-2">
-            <div className="flex items-center">
-              <Label htmlFor="password">Mật khẩu</Label>
-              <button
-                type="button"
-                onClick={() => toast.info('Tính năng quên mật khẩu chưa khả dụng trong UI demo.')}
-                className="ml-auto inline-block text-sm underline"
-              >
-                Quên mật khẩu?
-              </button>
-            </div>
+            <Label htmlFor="password">Mật khẩu</Label>
             <Input
               id="password"
               type="password"
+              autoComplete="current-password"
               placeholder="Nhập mật khẩu"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               aria-invalid={Boolean(error)}
             />
           </div>
-          {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-          <SubmitButton isLoading={isSubmitting} size="lg" className="w-full">
+          {error && (
+            <p className="text-sm font-medium text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          <SubmitButton isLoading={loginMutation.isPending} size="lg" className="w-full">
             Đăng nhập
           </SubmitButton>
         </form>
-      </CardContent>
-      <Separator />
-      <CardContent className="flex flex-col p-7">
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full hover:bg-secondary hover:text-secondary-foreground"
-          onClick={() => toast.info('Đăng nhập Google chưa khả dụng trong UI demo.')}
-        >
-          <GoogleIcon className="mr-2 size-5" />
-          Đăng nhập bằng Google
-        </Button>
-      </CardContent>
-      <Separator />
-      <CardContent className="flex items-center justify-center p-4">
-        <p className="text-sm font-medium text-muted-foreground">
-          Chưa có tài khoản?{' '}
-          <button
-            type="button"
-            onClick={() => toast.info('Đăng ký chưa khả dụng trong UI demo.')}
-            className="text-primary hover:underline"
-          >
-            Đăng ký
-          </button>
-        </p>
       </CardContent>
     </Card>
   )

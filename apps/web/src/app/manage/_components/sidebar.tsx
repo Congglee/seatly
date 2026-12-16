@@ -28,7 +28,7 @@ export default function Sidebar({ sidebarOpen, onSidebarToggle }: SidebarProps) 
           variant="link"
           asChild
         >
-          <Link href="/manage/dashboard">
+          <Link href="/">
             <Logo sideBarOpen={sidebarOpen} />
           </Link>
         </Button>

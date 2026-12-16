@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Switch } from '@/components/ui/switch'
 import { tableStatusOptions } from '@/constants/options'
 import { MockTableStatus } from '@/constants/type'
 import { getTableLink } from '@/lib/utils/table-link'
@@ -29,7 +28,6 @@ export default function EditTable({ open, onOpenChange, table, onUpdate }: EditT
     defaultValues: {
       capacity: 2,
       status: MockTableStatus.Hidden,
-      changeToken: false,
     },
   })
 
@@ -41,7 +39,6 @@ export default function EditTable({ open, onOpenChange, table, onUpdate }: EditT
     form.reset({
       capacity: table.capacity,
       status: table.status,
-      changeToken: false,
     })
   }, [open, table, form])
 
@@ -78,7 +75,6 @@ export default function EditTable({ open, onOpenChange, table, onUpdate }: EditT
       ...table,
       capacity: values.capacity,
       status: values.status ?? table.status,
-      token: values.changeToken ? `table-${table.number}-token-${Date.now()}` : table.token,
       updatedAt: new Date().toISOString(),
     })
 
@@ -150,23 +146,6 @@ export default function EditTable({ open, onOpenChange, table, onUpdate }: EditT
                     />
                   </FormControl>
                   <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="changeToken"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between rounded-md border px-3 py-3 !space-y-0">
-                  <div className="space-y-0.5">
-                    <FormLabel htmlFor="changeToken" className="leading-none">
-                      Đổi mã QR
-                    </FormLabel>
-                    <p className="text-xs text-muted-foreground leading-snug">Tạo mã QR mới cho bàn này</p>
-                  </div>
-                  <FormControl>
-                    <Switch id="changeToken" checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
                 </FormItem>
               )}
             />

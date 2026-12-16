@@ -6,6 +6,7 @@ import { ZodSerializerInterceptor } from 'nestjs-zod'
 import path from 'path'
 import pino from 'pino'
 import { AppController } from './app.controller'
+import { AuthModule } from './routes/auth/auth.module'
 import envConfig from './shared/config'
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter'
 import { ThrottlerBehindProxyGuard } from './shared/guards/throttler-behind-proxy.guard'
@@ -53,6 +54,7 @@ import { SharedModule } from './shared/shared.module'
       ],
     }),
     SharedModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [

@@ -24,10 +24,6 @@ export default function TableTable() {
     setEditTableOpen(true)
   }, [])
 
-  const handleDeleteTable = useCallback((table: MockTableType) => {
-    setTables((current) => current.filter((item) => item.number !== table.number))
-  }, [])
-
   const handleCreateTable = useCallback((table: MockTableType) => {
     setTables((current) => [table, ...current])
   }, [])
@@ -36,10 +32,7 @@ export default function TableTable() {
     setTables((current) => current.map((item) => (item.number === table.number ? table : item)))
   }, [])
 
-  const columns = useMemo(
-    () => createTableColumns({ onEdit: handleEditTable, onDelete: handleDeleteTable }),
-    [handleDeleteTable, handleEditTable],
-  )
+  const columns = useMemo(() => createTableColumns({ onEdit: handleEditTable }), [handleEditTable])
 
   return (
     <>

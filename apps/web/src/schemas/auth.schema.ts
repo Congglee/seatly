@@ -1,21 +1,32 @@
-import type { MockRole } from '@/constants/type'
+import type { StaffRoleType } from '@/constants/auth'
 
-export type MockLoginBodyType = {
+export type LoginBodyType = {
   email: string
   password: string
 }
 
-export type MockLoginResType = {
-  data: {
-    accessToken: string
-    refreshToken: string
-    account: {
-      id: string
-      name: string
-      email: string
-      role: (typeof MockRole)['Owner'] | (typeof MockRole)['Employee']
-      avatar: string | null
-    }
-  }
+export type AuthProfile = {
+  id: string
+  email: string
+  displayName: string
+  membershipId: string
+  restaurantId: string
+  restaurantName: string
+  role: StaffRoleType
+}
+
+export type BackendAuthTokens = {
+  accessToken: string
+  refreshToken: string
+  accessTokenExpiresAt: string
+  refreshTokenExpiresAt: string
+}
+
+export type LoginResType = {
+  data: AuthProfile
   message: string
+}
+
+export type MeResType = {
+  data: AuthProfile
 }

@@ -9,10 +9,9 @@ import { ArrowUpDown } from 'lucide-react'
 
 interface CreateTableColumnsOptions {
   onEdit: (table: MockTableType) => void
-  onDelete: (table: MockTableType) => void
 }
 
-export function createTableColumns({ onEdit, onDelete }: CreateTableColumnsOptions): ColumnDef<MockTableType>[] {
+export function createTableColumns({ onEdit }: CreateTableColumnsOptions): ColumnDef<MockTableType>[] {
   return [
     {
       id: 'select',
@@ -92,7 +91,7 @@ export function createTableColumns({ onEdit, onDelete }: CreateTableColumnsOptio
     },
     {
       id: 'actions',
-      cell: ({ row }) => <TableActions table={row.original} onEdit={onEdit} onDelete={onDelete} />,
+      cell: ({ row }) => <TableActions table={row.original} onEdit={onEdit} />,
     },
   ]
 }

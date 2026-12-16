@@ -1,4 +1,14 @@
-import { LayoutGrid, type LucideIcon, Settings, ShoppingCart, Square, UtensilsCrossed, Users } from 'lucide-react'
+import {
+  ChefHat,
+  LayoutGrid,
+  type LucideIcon,
+  Settings,
+  ShoppingCart,
+  Square,
+  UtensilsCrossed,
+  Users,
+} from 'lucide-react'
+import { StaffRole, type StaffRoleType } from '@/constants/auth'
 
 export type MenuGroup = {
   label: string
@@ -6,6 +16,7 @@ export type MenuGroup = {
     href: string
     label: string
     icon: LucideIcon
+    roles: StaffRoleType[]
     submenus: Submenu[]
   }[]
 }
@@ -23,6 +34,7 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/dashboard',
         label: 'Tổng quan',
         icon: LayoutGrid,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
     ],
@@ -34,16 +46,21 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/orders',
         label: 'Đơn hàng',
         icon: ShoppingCart,
-        submenus: [
-          { href: '/manage/orders', label: 'Tất cả đơn hàng' },
-          { href: '/manage/orders/pending', label: 'Đơn chờ xử lý' },
-          { href: '/manage/orders/cooking', label: 'Đơn đang chế biến' },
-        ],
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
+        submenus: [],
+      },
+      {
+        href: '/manage/kitchen',
+        label: 'Bếp',
+        icon: ChefHat,
+        roles: [StaffRole.OWNER, StaffRole.KITCHEN],
+        submenus: [],
       },
       {
         href: '/manage/tables',
         label: 'Bàn',
         icon: Square,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
     ],
@@ -55,6 +72,7 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/dishes',
         label: 'Món ăn',
         icon: UtensilsCrossed,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
     ],
@@ -66,23 +84,14 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/accounts',
         label: 'Tài khoản',
         icon: Users,
+        roles: [StaffRole.OWNER],
         submenus: [],
       },
-      // Tạm ẩn mục Báo cáo & thống kê vì các trang /manage/reports/* chưa được port.
-      // {
-      //   href: '/manage/reports',
-      //   label: 'Báo cáo & thống kê',
-      //   icon: BarChart3,
-      //   submenus: [
-      //     { href: '/manage/reports/revenue', label: 'Doanh thu' },
-      //     { href: '/manage/reports/dishes', label: 'Thống kê món ăn' },
-      //     { href: '/manage/reports/tables', label: 'Hiệu suất bàn' },
-      //   ],
-      // },
       {
         href: '/manage/settings',
         label: 'Cài đặt',
         icon: Settings,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
     ],

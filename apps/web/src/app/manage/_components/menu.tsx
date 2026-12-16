@@ -5,10 +5,13 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { menuItems } from '@/constants/menu-items'
+import { useLogoutMutation } from '@/queries/use-auth'
+import { useAuth } from '@/providers/auth-provider'
 import { cn } from '@/lib/utils'
 import { Ellipsis, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 
 interface MenuProps {
   sidebarOpen: boolean
@@ -17,6 +20,15 @@ interface MenuProps {
 export default function Menu({ sidebarOpen }: MenuProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const { profile } = useAuth()
+  const logoutMutation = useLogoutMutation()
+
+  const visibleMenuGroups = menuItems
+    .map((group) => ({
+      ...group,
+      menus: group.menus.filter((item) => item.roles.includes(profile.role)),
+    }))
+    .filter((group) => group.menus.length > 0)
 
   const checkMenuActiveLink = (href: string) => {
     if (href === '') return false
@@ -24,12 +36,24 @@ export default function Menu({ sidebarOpen }: MenuProps) {
     return pathname.includes(href)
   }
 
+  const handleLogout = async () => {
+    if (logoutMutation.isPending) return
+
+    try {
+      await logoutMutation.mutateAsync()
+      router.replace('/login')
+      router.refresh()
+    } catch {
+      toast.error('Không thể đăng xuất. Vui lòng thử lại.')
+    }
+  }
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <ScrollArea className="w-full flex-1 [&>div>div[style]]:block!">
         <nav className="mt-6 w-full pb-2 md:mt-6">
           <ul className="flex flex-col items-start space-y-1 px-2">
-            {menuItems.map(({ label, menus }, index) => (
+            {visibleMenuGroups.map(({ label, menus }, index) => (
               <li className={cn('w-full', label && 'pt-5')} key={index}>
                 {(sidebarOpen && label) || sidebarOpen === undefined ? (
                   <p className="max-w-[248px] truncate px-4 pb-2 text-sm font-medium text-muted-foreground">{label}</p>
@@ -103,7 +127,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
         <TooltipProvider disableHoverableContent>
           <Tooltip delayDuration={100}>
             <TooltipTrigger asChild>
-              <Button variant="outline" className="h-10 w-full justify-center" onClick={() => router.push('/login')}>
+              <Button variant="outline" className="h-10 w-full justify-center" onClick={handleLogout}>
                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
                   <LogOut size={18} />
                 </span>
@@ -114,7 +138,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
             </TooltipTrigger>
             {sidebarOpen === false && (
               <TooltipContent side="right">
-                <button onClick={() => router.push('/login')}>Đăng xuất</button>
+                <button onClick={handleLogout}>Đăng xuất</button>
               </TooltipContent>
             )}
           </Tooltip>
