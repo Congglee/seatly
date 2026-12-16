@@ -29,6 +29,11 @@ export async function POST(request: NextRequest) {
   }
 
   if (!backendResponse.ok) {
+    if (backendResponse.status === 409) {
+      // A concurrent refresh already rotated this token; keep cookies so a stale response cannot clear the winner.
+      return NextResponse.json({ message: 'Session refresh conflict.' }, { status: 409 })
+    }
+
     if (backendResponse.status === 401 || backendResponse.status === 403) {
       // The backend rotates refresh tokens on every use, so an invalid or reused token ends the session.
       const response = NextResponse.json({ message: 'Session expired.' }, { status: 401 })

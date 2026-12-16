@@ -7,24 +7,27 @@ updated: 2026-12-16
 
 # Schema nhóm danh tính và tenant
 
-> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào. Cập nhật 2026-12-16: các cột bổ sung như `password_hash`, `replaced_by_token_id`, timestamps và default/check đã được materialize trong `apps/api/prisma/schema.prisma`; DBML giữ làm thiết kế gốc.
+> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào. Cập nhật 2026-12-16: các cột bổ sung như `password_hash`, `replaced_by_token_id`, timestamps và default/check đã được materialize trong `apps/api/prisma/schema.prisma`; DBML giữ làm thiết kế gốc. Cơ chế auth dùng các bảng này được mô tả tại [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md).
 
 ## Quy ước đọc bảng
 
 - Cột **Default** ghi `—` khi DBML không nêu; ghi `Chốt` khi có nguồn trong `D-*`, `BR-*` hoặc brief rev2; ghi `Đề xuất` khi là chi tiết kỹ thuật chưa được chốt.
 - `restaurant_id` là khóa tenant. Service phải lấy tenant từ membership, không tin giá trị client gửi.
 - Các bảng one-to-one dùng `restaurant_id` làm khóa chính và khóa ngoại.
+- Các bảng dưới giữ mô tả DBML gốc; schema Prisma đã materialize thêm `created_at`/`updated_at` theo quy ước M0 (xem [schema-overview.md](./schema-overview.md)); riêng nhóm auth `users`/`refresh_tokens`/`memberships` đã cập nhật theo M0/M1.
 
 ## 1. `users`
 
 Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. Vai trò và quán nằm ở `memberships`.
 
-| Cột            | Kiểu           | Null  | Default                       | Ghi chú                                            |
-| -------------- | -------------- | ----- | ----------------------------- | -------------------------------------------------- |
-| `id`           | `uuid`         | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                         |
-| `email`        | `varchar(254)` | Không | —                             | Unique; service chuẩn hoá chữ thường trước khi ghi |
-| `display_name` | `varchar(100)` | Không | —                             | Tên hiển thị                                       |
-| `created_at`   | `timestamptz`  | Không | `now()` (đề xuất)             | Thời điểm tạo                                      |
+| Cột             | Kiểu             | Null  | Default                       | Ghi chú                                            |
+| --------------- | ---------------- | ----- | ----------------------------- | -------------------------------------------------- |
+| `id`            | `uuid`           | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                         |
+| `email`         | `varchar(254)`   | Không | —                             | Unique; service chuẩn hoá chữ thường trước khi ghi |
+| `password_hash` | `varchar(255)`   | Không | —                             | Hash mật khẩu bằng `bcryptjs`; không lưu plaintext |
+| `display_name`  | `varchar(100)`   | Không | —                             | Tên hiển thị                                       |
+| `created_at`    | `timestamptz(3)` | Không | `now()`                       | Thời điểm tạo                                      |
+| `updated_at`    | `timestamptz(3)` | Không | `now()`                       | Thời điểm cập nhật                                 |
 
 **Khóa và index**
 
@@ -39,20 +42,22 @@ Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. V
 **Quy tắc và khoảng trống**
 
 - Mỗi tài khoản nhân viên thuộc một quán và một vai trò (D-001, D-010).
-- DBML chưa có `password_hash`; mô hình auth chưa chốt. Đây là khoảng trống phải xử lý trước khi materialize; xem `OQ-DB-08` và `schema-open-questions.md`.
-- Chưa có `updated_at`; nếu cần audit thay đổi tên/email, bổ sung hoặc dựa vào `audit_logs`.
+- Đã materialize `password_hash`, `created_at`, `updated_at` trong `apps/api/prisma/schema.prisma`; mô hình auth M1 dùng `bcryptjs` và refresh token SHA-256 (xem [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md)).
+- Thay đổi tên/email vẫn nên ghi audit nếu thuộc phạm vi.
 
 ## 2. `refresh_tokens`
 
 Refresh token đã hash, có thời hạn và trạng thái thu hồi.
 
-| Cột          | Kiểu          | Null  | Default                       | Ghi chú                  |
-| ------------ | ------------- | ----- | ----------------------------- | ------------------------ |
-| `id`         | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính               |
-| `user_id`    | `uuid`        | Không | —                             | FK `users.id`            |
-| `token_hash` | `varchar(64)` | Không | —                             | Unique; SHA-256 hex      |
-| `expires_at` | `timestamptz` | Không | —                             | TTL chưa chốt            |
-| `revoked_at` | `timestamptz` | Có    | `NULL`                        | Có giá trị là đã thu hồi |
+| Cột                    | Kiểu             | Null  | Default                       | Ghi chú                                        |
+| ---------------------- | ---------------- | ----- | ----------------------------- | ---------------------------------------------- |
+| `id`                   | `uuid`           | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                     |
+| `user_id`              | `uuid`           | Không | —                             | FK `users.id`                                  |
+| `token_hash`           | `varchar(64)`    | Không | —                             | Unique; SHA-256 hex của refresh token          |
+| `expires_at`           | `timestamptz(3)` | Không | —                             | Hạn 7 ngày trượt theo lần refresh (`OQ-DB-08`) |
+| `revoked_at`           | `timestamptz(3)` | Có    | `NULL`                        | Có giá trị là đã thu hồi                       |
+| `replaced_by_token_id` | `uuid`           | Có    | `NULL`                        | Unique; FK self, chỉ có khi đã rotate          |
+| `created_at`           | `timestamptz(3)` | Không | `now()`                       | Thời điểm phát hành token                      |
 
 **Khóa và index**
 
@@ -62,9 +67,8 @@ Refresh token đã hash, có thời hạn và trạng thái thu hồi.
 
 **Quy tắc và khoảng trống**
 
-- TTL, rotation và thu hồi thuộc `OQ-DB-08`, chưa chốt.
-- DBML chưa có `created_at`; thiếu mốc phát hành token. Bổ sung trước khi làm auth.
-- Chưa có `replaced_by_token_id` hoặc chuỗi rotation; nếu chọn rotation, cần bổ sung.
+- Đã chốt `OQ-DB-08`/`D-032`: access token 15 phút, refresh token 7 ngày trượt, rotation mỗi lần refresh; token cũ giữ `revoked_at` + `replaced_by_token_id` unique kèm CHECK rotation (xem [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md)).
+- Đã materialize `created_at`, `replaced_by_token_id` và index `(user_id, expires_at)`; chưa có job dọn token hết hạn.
 
 ## 3. `restaurants`
 
@@ -178,7 +182,9 @@ Gắn một user với một quán và một vai trò. Đây là nguồn tenant 
 | `user_id`       | `uuid`             | Không | —                             | Unique; FK `users.id`          |
 | `restaurant_id` | `uuid`             | Không | —                             | FK `restaurants.id`            |
 | `role`          | `StaffRole`        | Không | —                             | `OWNER`, `EMPLOYEE`, `KITCHEN` |
-| `status`        | `MembershipStatus` | Không | `ACTIVE` (đề xuất)            | `ACTIVE`, `INACTIVE`           |
+| `status`        | `MembershipStatus` | Không | `ACTIVE`                      | `ACTIVE`, `INACTIVE`           |
+| `created_at`    | `timestamptz(3)`   | Không | `now()`                       | Thời điểm tạo                  |
+| `updated_at`    | `timestamptz(3)`   | Không | `now()`                       | Thời điểm cập nhật             |
 
 **Khóa và index**
 
@@ -193,13 +199,13 @@ Gắn một user với một quán và một vai trò. Đây là nguồn tenant 
 - Hạn mức nhân viên tính membership `ACTIVE`, không tính Owner (BR-083).
 - "Một Owner một quán" chưa được enforce bằng unique partial trên `restaurant_id`; nếu cần, đề xuất `UNIQUE (restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`. Đây là quyết định cần chốt, không tự thêm.
 - Thay đổi membership thuộc audit (`AuditEntityType.MEMBERSHIP`).
-- Chưa có `created_at`; data constraints yêu cầu timestamp cho bảng nghiệp vụ. Bổ sung trước khi materialize.
+- Đã materialize `created_at`/`updated_at`; trạng thái mặc định `ACTIVE`.
 
 ## Tổng hợp khoảng trống của nhóm
 
-- `users.password_hash` và mô hình auth chưa có; `refresh_tokens` chưa có TTL/rotation.
+- Auth/schema M1 đã chốt và materialize `users.password_hash`, `refresh_tokens.replaced_by_token_id` và rotation; các khoảng trống còn lại là follow-up vận hành (logout revoke, rate limit IP/bộ nhớ), ghi tại [Ghi chú follow-up review](../../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
 - `sessions` không thuộc nhóm này nhưng phụ thuộc membership để biết ai mở/đóng phiên; xem `schema-sessions.md`.
-- Nhiều bảng thiếu `created_at`/`updated_at` so với quy ước trong `data-constraints.md`.
+- Một số bảng trong mô tả DBML gốc không liệt kê timestamps; schema Prisma đã bổ sung `created_at`/`updated_at` theo quy ước M0 (`schema-overview.md`).
 - Default của `restaurant_settings`, `restaurant_limits` và `memberships.status` chưa có trong DBML; đã ghi nguồn ở từng bảng.
 
 ## Liên kết

@@ -20,9 +20,8 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID                | Task                     | Status | Updated    | Next action                                                              |
-| ----------------- | ------------------------ | ------ | ---------- | ------------------------------------------------------------------------ |
-| `identity-tenant` | M1 — Danh tính và tenant | active | 2026-12-16 | Bổ sung test chính thức auth/role/tenant và xác minh 403/404 chéo tenant |
+| ID  | Task | Status | Updated | Next action |
+| --- | ---- | ------ | ------- | ----------- |
 
 ## Pending
 
@@ -35,7 +34,7 @@ Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Cl
 
 Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
 
-Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16).
+Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16).
 Deprecated: `public-release` (2026-12-09) — replaced by the `dev`-based branch workflow; dossier lives in `tasks/deprecated/`.
 
 ## Archived

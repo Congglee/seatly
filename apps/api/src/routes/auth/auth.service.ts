@@ -6,6 +6,7 @@ import {
   InactiveMembershipException,
   InvalidCredentialsException,
   InvalidRefreshTokenException,
+  RefreshTokenConflictException,
   RefreshTokenRotationConflictError,
   RestaurantSuspendedException,
   UnauthorizedAccessException,
@@ -79,7 +80,16 @@ export class AuthService {
     const storedToken = await this.authRepository.findRefreshTokenByHash(tokenHash)
     const now = new Date()
 
-    if (!storedToken || storedToken.revokedAt !== null || storedToken.expiresAt <= now) {
+    if (!storedToken || storedToken.expiresAt <= now) {
+      throw InvalidRefreshTokenException
+    }
+
+    if (storedToken.revokedAt !== null) {
+      // A rotated token keeps its replacement reference so concurrent refresh callers can distinguish conflict from expiry.
+      if (storedToken.replacedByTokenId !== null) {
+        throw RefreshTokenConflictException
+      }
+
       throw InvalidRefreshTokenException
     }
 
@@ -106,7 +116,7 @@ export class AuthService {
       })
     } catch (error) {
       if (error instanceof RefreshTokenRotationConflictError) {
-        throw InvalidRefreshTokenException
+        throw RefreshTokenConflictException
       }
 
       throw error

@@ -73,6 +73,7 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Implementation roadmap: `roadmap-implementation.md` — MVP definition, M0–M5 phases, gates, and scope cuts for the demo.
 - Feature catalog: `reference-feature-catalog.md` — grouped feature inventory with priority tiers (M/P/S/F), phase mapping, and scope notes.
 - Frontend page inventory: `reference-frontend-pages.md` — required pages by phase, current `apps/web` route audit, and missing/removed UI.
+- Authentication mechanism: `architecture/architecture-authentication.md` — end-to-end staff auth across NestJS API, Next.js BFF and HttpOnly cookies, session refresh, role and tenant boundaries.
 
 ### research/
 

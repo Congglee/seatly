@@ -10,6 +10,12 @@ const unauthorized = () => {
   return response
 }
 
+const withAuthCookies = (body: unknown, status: number, tokens: BackendAuthTokens) => {
+  const response = NextResponse.json(body, { status })
+  setAuthCookies(response, tokens)
+  return response
+}
+
 export async function GET(request: NextRequest) {
   const accessToken = request.cookies.get(AUTH_COOKIE_ACCESS)?.value
   const refreshToken = request.cookies.get(AUTH_COOKIE_REFRESH)?.value
@@ -63,6 +69,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (!refreshResponse.ok) {
+    if (refreshResponse.status === 409) {
+      return NextResponse.json({ message: 'Session refresh conflict.' }, { status: 409 })
+    }
+
     if (refreshResponse.status === 401 || refreshResponse.status === 403) {
       return unauthorized()
     }
@@ -80,10 +90,8 @@ export async function GET(request: NextRequest) {
       headers: { Authorization: `Bearer ${tokens.accessToken}` },
     })
   } catch {
-    return NextResponse.json(
-      { message: 'Unable to reach the authentication service. Please try again.' },
-      { status: 503 },
-    )
+    // The old refresh token is already rotated, so keep the replacement cookies even when the profile request fails.
+    return withAuthCookies({ message: 'Unable to reach the authentication service. Please try again.' }, 503, tokens)
   }
 
   if (!profileResponse.ok) {
@@ -92,10 +100,8 @@ export async function GET(request: NextRequest) {
     }
 
     const errorPayload = await profileResponse.json().catch(() => ({ message: 'Unable to load account profile.' }))
-    return NextResponse.json(errorPayload, { status: profileResponse.status })
+    return withAuthCookies(errorPayload, profileResponse.status, tokens)
   }
 
-  const response = NextResponse.json({ data: await profileResponse.json() })
-  setAuthCookies(response, tokens)
-  return response
+  return withAuthCookies({ data: await profileResponse.json() }, 200, tokens)
 }
