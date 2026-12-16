@@ -3,11 +3,11 @@
 import AppearanceSection from '@/app/manage/settings/_components/appearance-section'
 import ProfileSection from '@/app/manage/settings/_components/profile-section'
 import SecuritySection from '@/app/manage/settings/_components/security-section'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { MockRole } from '@/constants/type'
-import { mockCurrentAccount } from '@/constants/mock-data'
+import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { useAuth } from '@/providers/auth-provider'
 import { KeyRound, Palette, UserCog } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -16,11 +16,6 @@ const tabs: { value: string; label: string; icon: LucideIcon }[] = [
   { value: 'security', label: 'Bảo mật', icon: KeyRound },
   { value: 'appearance', label: 'Giao diện', icon: Palette },
 ]
-
-const roleLabels: Record<string, string> = {
-  [MockRole.Owner]: 'Chủ quán',
-  [MockRole.Employee]: 'Nhân viên',
-}
 
 const getInitials = (value?: string) => {
   if (!value) return 'ST'
@@ -34,33 +29,23 @@ const getInitials = (value?: string) => {
 }
 
 export default function SettingsView() {
-  const account = mockCurrentAccount
-
-  const isOwner = account.role === MockRole.Owner
+  const { profile } = useAuth()
+  const isOwner = profile.role === StaffRole.OWNER
 
   return (
     <div className="mt-6 space-y-6">
       <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
         <Avatar className="size-16 rounded-xl border border-border/60">
-          <AvatarImage
-            src={account.avatar ?? undefined}
-            alt={account.name ?? 'Ảnh đại diện người dùng'}
-            className="object-cover"
-          />
           <AvatarFallback className="rounded-xl bg-muted text-lg font-semibold">
-            {getInitials(account.name)}
+            {getInitials(profile.displayName)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-lg font-semibold tracking-tight">{account.name ?? 'Tài khoản của bạn'}</h2>
-            {account.role ? (
-              <Badge variant={isOwner ? 'default' : 'secondary'}>{roleLabels[account.role] ?? account.role}</Badge>
-            ) : null}
+            <h2 className="truncate text-lg font-semibold tracking-tight">{profile.displayName}</h2>
+            <Badge variant={isOwner ? 'default' : 'secondary'}>{STAFF_ROLE_LABELS[profile.role]}</Badge>
           </div>
-          <p className="truncate text-sm text-muted-foreground">
-            {account.email ?? 'Quản lý tùy chọn cá nhân và bảo mật'}
-          </p>
+          <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
         </div>
       </div>
 

@@ -5,32 +5,25 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { mockCurrentAccount } from '@/constants/mock-data'
-import { MockRole } from '@/constants/type'
+import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { useAuth } from '@/providers/auth-provider'
 import { Lock, ShieldCheck, UserCog } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-const roleLabels: Record<string, string> = {
-  [MockRole.Owner]: 'Chủ quán',
-  [MockRole.Employee]: 'Nhân viên',
-}
-
 export default function ProfileSection() {
-  const account = mockCurrentAccount
-
-  const [name, setName] = useState(account.name)
-  const [avatar, setAvatar] = useState<string | undefined>(account.avatar ?? undefined)
+  const { profile } = useAuth()
+  const [name, setName] = useState(profile.displayName)
+  const [avatar, setAvatar] = useState<string | undefined>(undefined)
   const [nameError, setNameError] = useState<string | null>(null)
   const [avatarKey, setAvatarKey] = useState(0)
 
-  const originalAvatar = account.avatar ?? undefined
-  const isOwner = account.role === MockRole.Owner
+  const isOwner = profile.role === StaffRole.OWNER
 
   const handleResetProfileForm = () => {
-    setName(account.name)
-    setAvatar(originalAvatar)
+    setName(profile.displayName)
+    setAvatar(undefined)
     setNameError(null)
     setAvatarKey((current) => current + 1)
   }
@@ -71,7 +64,7 @@ export default function ProfileSection() {
               key={avatarKey}
               value={avatar}
               onChange={setAvatar}
-              originalValue={originalAvatar}
+              originalValue={undefined}
               fallbackText={name}
             />
           </div>
@@ -101,7 +94,7 @@ export default function ProfileSection() {
                 <Input
                   id="settings-email"
                   type="email"
-                  value={account.email}
+                  value={profile.email}
                   readOnly
                   disabled
                   className="pr-10"
@@ -125,7 +118,7 @@ export default function ProfileSection() {
                 </div>
               </div>
               <Badge variant={isOwner ? 'default' : 'secondary'} className="w-fit">
-                {roleLabels[account.role] ?? account.role}
+                {STAFF_ROLE_LABELS[profile.role]}
               </Badge>
             </div>
           </div>

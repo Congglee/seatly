@@ -20,8 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID  | Task | Status | Updated | Next action |
-| --- | ---- | ------ | ------- | ----------- |
+| ID                | Task                     | Status | Updated    | Next action                                                              |
+| ----------------- | ------------------------ | ------ | ---------- | ------------------------------------------------------------------------ |
+| `identity-tenant` | M1 — Danh tính và tenant | active | 2026-12-16 | Bổ sung test chính thức auth/role/tenant và xác minh 403/404 chéo tenant |
 
 ## Pending
 

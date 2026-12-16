@@ -338,7 +338,7 @@ export interface MockNotification {
   message: string
   timestamp: string
   read: boolean
-  type: 'order' | 'reservation' | 'system'
+  type: 'order' | 'system'
 }
 
 export const mockNotifications: MockNotification[] = [
@@ -349,14 +349,6 @@ export const mockNotifications: MockNotification[] = [
     timestamp: '2 phút trước',
     read: false,
     type: 'order',
-  },
-  {
-    id: 'notif-2',
-    title: 'Đặt bàn mới',
-    message: 'Khách hàng Nguyễn Văn Hùng đặt bàn cho 4 người lúc 19:00 ngày mai',
-    timestamp: '15 phút trước',
-    read: false,
-    type: 'reservation',
   },
   {
     id: 'notif-3',
@@ -373,14 +365,6 @@ export const mockNotifications: MockNotification[] = [
     timestamp: '3 giờ trước',
     read: true,
     type: 'system',
-  },
-  {
-    id: 'notif-5',
-    title: 'Hủy đặt bàn',
-    message: 'Bàn 6 lúc 18:30 đã được khách hàng hủy',
-    timestamp: '5 giờ trước',
-    read: true,
-    type: 'reservation',
   },
 ]
 

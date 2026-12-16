@@ -61,14 +61,14 @@ Bảng dưới đây cho biết thứ tự phase, kết quả chính và điều
 
 Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật trạng thái khi một milestone đạt gate.
 
-| Milestone                         | Trạng thái   | Ghi chú                                                                                                                           |
-| --------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| M0 — Chốt nền tảng                | Hoàn thành   | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass |
-| M1 — Danh tính và tenant          | Chưa bắt đầu | Phụ thuộc M0                                                                                                                      |
-| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu | Phụ thuộc M1                                                                                                                      |
-| M3 — Order và Kitchen             | Chưa bắt đầu | Phụ thuộc M2                                                                                                                      |
-| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                                                                                                      |
-| M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                                                                                                      |
+| Milestone                         | Trạng thái     | Ghi chú                                                                                                                                                                               |
+| --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 — Chốt nền tảng                | Hoàn thành     | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass                                                     |
+| M1 — Danh tính và tenant          | Đang thực hiện | Backend auth + frontend BFF/HttpOnly cookie, staff shell, route guard/menu role đã xong, kiểm chứng cục bộ và UI live cho 3 role; còn test chính thức và xác minh 403/404 chéo tenant |
+| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu   | Phụ thuộc M1                                                                                                                                                                          |
+| M3 — Order và Kitchen             | Chưa bắt đầu   | Phụ thuộc M2                                                                                                                                                                          |
+| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu   | Phụ thuộc M3                                                                                                                                                                          |
+| M5 — Hardening và demo            | Chưa bắt đầu   | Phụ thuộc M4                                                                                                                                                                          |
 
 ### 4.2. Phân loại tính năng theo mức ưu tiên
 
@@ -189,6 +189,7 @@ Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch
 - [Câu hỏi mở nghiệp vụ](domain/open-questions-business.md)
 - [Tổng quan schema](architecture/database/schema-overview.md)
 - [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
+- [Danh sách page và khoảng trống frontend](reference-frontend-pages.md)
 - Nghiên cứu nền cho M0: [monorepo và microservices](../research/analysis-monorepo-microservices-2026-12-09.md), [package manager](../research/analysis-package-managers-2026-12-09.md), [Turborepo](../research/analysis-turborepo-2026-12-09.md); [đánh giá các câu trả lời trước](../research/review-prior-answers-2026-12-09.md).
 - Tài liệu cũ trên `main`: `docs/vi/overview/PROJECT_BRIEF.md`, `PROJECT_ANALYSIS.md`.
 - Tài liệu cũ trên `dev`: `docs/project-management/sprint-01/`, `sprint-02/`.

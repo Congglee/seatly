@@ -18,7 +18,7 @@ export default function SheetMenu() {
         <SheetHeader>
           <SheetTitle className="hidden">Menu quản lý</SheetTitle>
           <Button className="flex items-center justify-center pt-1 pb-2 [&_svg]:size-8" variant="link" asChild>
-            <Link href="/manage/dashboard">
+            <Link href="/">
               <Logo />
             </Link>
           </Button>

@@ -1,5 +1,10 @@
 export const REQUEST_USER_KEY = 'user'
 
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60
+export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000
+export const LOGIN_RATE_LIMIT_WINDOW_MS = 60 * 1000
+export const LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5
+
 export const AuthType = {
   Bearer: 'Bearer',
   None: 'None',

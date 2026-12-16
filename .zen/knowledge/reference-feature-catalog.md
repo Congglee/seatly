@@ -186,6 +186,7 @@ updated: 2026-12-16
 ## 3. Liên kết
 
 - [Lộ trình triển khai](roadmap-implementation.md)
+- [Danh sách page và khoảng trống frontend](reference-frontend-pages.md)
 - [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
 - [Nhật ký quyết định](domain/decisions-business-log.md)
 - [Use case lõi](domain/use-cases-core-flows.md)

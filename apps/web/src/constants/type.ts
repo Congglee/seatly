@@ -1,10 +1,3 @@
-export const MockTokenType = {
-  ForgotPasswordToken: 'ForgotPasswordToken',
-  AccessToken: 'AccessToken',
-  RefreshToken: 'RefreshToken',
-  TableToken: 'TableToken',
-} as const
-
 export const MockRole = {
   Owner: 'Owner',
   Employee: 'Employee',
@@ -54,57 +47,3 @@ export const MockOrderStatusValues = [
 ] as const
 
 export type MockOrderStatusValue = (typeof MockOrderStatusValues)[number]
-
-export const MockPaymentStatus = {
-  Pending: 'Pending',
-  Succeeded: 'Succeeded',
-  Failed: 'Failed',
-  Expired: 'Expired',
-  Cancelled: 'Cancelled',
-  NeedsReview: 'NeedsReview',
-} as const
-
-export const MockPaymentStatusValues = [
-  MockPaymentStatus.Pending,
-  MockPaymentStatus.Succeeded,
-  MockPaymentStatus.Failed,
-  MockPaymentStatus.Expired,
-  MockPaymentStatus.Cancelled,
-  MockPaymentStatus.NeedsReview,
-] as const
-
-export const MockPaymentMethod = {
-  Cash: 'Cash',
-  ManualBankTransfer: 'ManualBankTransfer',
-  BankTransferQr: 'BankTransferQr',
-} as const
-
-export const MockPaymentMethodValues = [
-  MockPaymentMethod.Cash,
-  MockPaymentMethod.ManualBankTransfer,
-  MockPaymentMethod.BankTransferQr,
-] as const
-
-export const MockPaymentProvider = {
-  SePay: 'SePay',
-} as const
-
-export const MockPaymentProviderValues = [MockPaymentProvider.SePay] as const
-
-export const MockPaymentTransactionStatus = {
-  Matched: 'Matched',
-  Unmatched: 'Unmatched',
-  Duplicate: 'Duplicate',
-  AlreadySettled: 'AlreadySettled',
-  NeedsReview: 'NeedsReview',
-  Ignored: 'Ignored',
-} as const
-
-export const MockPaymentTransactionStatusValues = [
-  MockPaymentTransactionStatus.Matched,
-  MockPaymentTransactionStatus.Unmatched,
-  MockPaymentTransactionStatus.Duplicate,
-  MockPaymentTransactionStatus.AlreadySettled,
-  MockPaymentTransactionStatus.NeedsReview,
-  MockPaymentTransactionStatus.Ignored,
-] as const
