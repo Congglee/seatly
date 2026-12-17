@@ -4,7 +4,7 @@
 
 ## Zen knowledge base
 
-Read `.zen/AGENTS.md` first. All project knowledge, placement, and safety rules live there.
+Read `.zen/AGENTS.md` first. All `.zen` knowledge, placement, and safety rules live there.
 <!-- ZEN:END -->
 
 ## Overview
@@ -35,3 +35,19 @@ The MVP goal is for one restaurant to run a complete service cycle on demo data:
 Out of scope: multi-branch ownership, subscription billing or platform administration, payment webhooks/refunds/disputes, inventory/recipes/cost accounting, reservations, delivery, loyalty or marketing, ERP/accounting/HR, POS or kitchen printer integrations, custom domains, advanced analytics/AI, table merging, split bills, and options that change prices.
 
 Accepted product rules and decisions live in `.zen/knowledge/domain/`; business terms are defined in `.zen/knowledge/glossary-seatly.md`.
+
+## Repository conventions
+
+- Do not commit, push, amend, rebase, or rewrite history unless the user explicitly asks.
+
+### Git artifacts
+
+Treat branch names, commit messages, and pull request titles and descriptions as permanent, reviewer-facing records written for someone who has only the repository and the diff. Never include chat or agent references, internal roadmap or priority labels (`M0`, `P0`, `P1`, phase or sprint labels), local machine details (absolute paths, machine names, local-only URLs or ports, environment dumps, credentials, tokens, local-only test data), or notes meant only for the user-agent conversation.
+
+- Branch names use repository prefixes (`feat/`, `fix/`, `hotfix/`, `docs/`, `chore/`, `ci/`, `refactor/`) plus a short descriptive slug, and commit messages follow Conventional Commits with a short English subject and an optional Vietnamese body. Neither encodes priority labels, session IDs, or conversation context.
+- Pull request titles and descriptions are written in English and state what changed, why, how it was verified, and any risks or follow-ups. Keep both factual and self-contained, without chat transcripts, internal notes, or agent-only instructions.
+- Before committing or opening a PR, re-read the branch name, commit message, PR title, and PR description and remove anything that would not make sense to an outside reviewer.
+
+### Source comments
+
+Treat source comments as reviewer-facing records for someone who has only the repository and the diff. Write all comments in English, never Vietnamese; this applies to source comments only, while user-facing UI copy remains Vietnamese. Avoid comment spam: do not comment every line or restate trivial code, and add comments only when they explain non-obvious intent, a tradeoff, or complex logic. Never put local/internal information or notes intended only for the user-agent conversation into source-code comments.

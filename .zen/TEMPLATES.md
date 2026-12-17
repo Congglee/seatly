@@ -127,7 +127,7 @@ Use for every task. Each task is a folder; the entry document uses the task slug
 
 Path: `tasks/<status>/<task-slug>/<task-slug>.md` (save this as the task's entry document; do not add a `README.md`)
 
-Artifacts go beside the entry or in optional `reports/`, `handoffs/`, `evidence/`, and `assets/` subfolders. Create a subfolder only when it contains files.
+Artifacts go beside the entry by default. Create `reports/`, `handoffs/`, `evidence/`, or `assets/` only when the task needs multiple files of that kind or attachments, and only when the subfolder contains files.
 
 > The task entry is written in Vietnamese; keep frontmatter keys, fixed values, IDs, paths, and commands in English.
 
@@ -177,6 +177,8 @@ Out of scope:
 - Recovery:
 
 ## Artifact index
+
+List every task artifact here and link it from the section it supports. Keep the entry as the control sheet; put self-contained detail in separate artifacts.
 
 | File | Type | Date | Notes |
 | ---- | ---- | ---- | ----- |

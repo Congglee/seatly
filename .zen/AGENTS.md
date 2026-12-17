@@ -1,6 +1,8 @@
 # Agent Contract
 
-This file is the operating contract for agents working in this project. Read it before reading any other knowledge-base file.
+This file is the operating contract for working inside `.zen`. Read it before reading any other knowledge-base file.
+
+Repository-wide workflow, code, or tooling rules belong in the project root `AGENTS.md`; package-specific rules belong in the relevant package `AGENTS.md`. Do not add those rules to this file.
 
 ## 1. What `.zen` is
 
@@ -82,7 +84,7 @@ Before creating a file or folder:
    - Every task is a task folder: `tasks/<status>/<task-slug>/<task-slug>.md`. Create optional subfolders (`reports/`, `handoffs/`, `evidence/`, `assets/`) only when they contain files. A task folder is not a topic folder.
 5. Use the naming grammar in `INDEX.md`.
 6. Add the minimal frontmatter.
-7. Register a new folder in `INDEX.md` or the parent area index; register a task folder in `TASKS.md`.
+7. Register task folders in `TASKS.md`; do not add project folders or documents to `INDEX.md`.
 8. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
 
 Never create a new top-level zone. The six zones are fixed.
@@ -95,7 +97,7 @@ Never create a new top-level zone. The six zones are fixed.
 - Maximum depth: three levels below `.zen/` for knowledge, research, shared, evidence, and archive; four levels for task subfolders.
 - Do not create empty folders. Create a folder when the first file is ready.
 - If a folder falls below three files after cleanup, consider flattening it, except a task folder, which always keeps its entry document.
-- Every new folder must be reachable from `INDEX.md` or a parent index; task folders are registered in `TASKS.md`.
+- Register task folders in `TASKS.md`. Do not list project folders or documents in `INDEX.md`; navigate by zone, folder name, naming grammar, and frontmatter.
 
 ## 6. Write rules
 
@@ -116,6 +118,18 @@ Never create a new top-level zone. The six zones are fixed.
 - Do not translate evidence or archive content. Add an English note if context is needed.
 - A `README_VI.md` companion is optional and only for entry points that need it. It does not replace the English README.
 
+### 6.2. Document creation
+
+- Create a document, task dossier, or note in `.zen` only when the user explicitly requests it or approves a specific proposal. A general request to work on a task is not approval to add documents.
+- Check for an existing canonical home first. Prefer updating an existing document. Keep routine progress, short verification notes, and status updates in the task entry or the conversation; use task artifacts for self-contained detail under section 6.3.
+- When a new document would add durable value, propose its zone and path, purpose, why the existing documents are not enough, and what will link to it. Wait for explicit approval before creating any file, including a draft or placeholder. Approval for one document does not cover additional documents.
+
+### 6.3. Task artifacts
+
+- Treat the task entry as the task control sheet for goal, scope, status, `next_action`, blockers, decision summary, validation summary, and the artifact index; keep routine progress and short verification notes there.
+- Proactively propose a task artifact at task start, after a major implementation or review pass, and before closing when the entry exceeds roughly 120 lines, one section exceeds roughly 40 lines, or the task has self-contained detail worth keeping (review findings, follow-ups, implementation notes, tradeoffs, plans, detailed evidence, or a handoff). Do not propose a new file for every small update; update an existing artifact instead of creating dated duplicates.
+- State the artifact path in the task folder, its type and purpose, the content to record or move out of the entry, and the short summary plus link that will replace it. Wait for approval before creating a new artifact or adding a substantial note; after approval, keep detail in the artifact, link it from the entry, and update the artifact index. Keep artifacts beside the entry by default; create `reports/`, `handoffs/`, `evidence/`, or `assets/` only for multiple files of that kind or attachments.
+
 ## 7. README policy
 
 Create a README only at these locations:
@@ -133,40 +147,22 @@ Do not create READMEs for:
 - collections with fewer than ten documents
 - a file whose only content would be two or three links
 
-If a README would be shorter than ten lines or duplicate `INDEX.md`, do not create it. Update the parent index instead.
+If a README would be shorter than ten lines or duplicate `INDEX.md`, do not create it. Use the zone contract, naming grammar, and frontmatter for navigation.
 
 ## 8. Safety
 
 - Never store secrets, tokens, passwords, private keys, or unredacted personal data.
 - Refer to environment variable names or a secret manager, never values.
-- Do not edit files in `evidence/` or `archive/`. Add a note or a new analysis document instead.
+- Do not edit committed files in `evidence/` or `archive/`. Sanitize a handoff before placing it in `archive/handoffs/`, then treat it as immutable; add a note or a new analysis document instead.
 - Do not delete material that may be needed for provenance. Archive it.
 - Ask before destructive or irreversible actions.
 - Redact sensitive values from logs, screenshots, transcripts, and examples.
 
 ### 8.1 Working agreements
 
-- Do not commit, push, amend, rebase, or rewrite history unless the user explicitly asks.
-- Do not create task dossiers, knowledge notes, research notes, handoffs, or other `.zen` documents unless the user explicitly asks. When a document would genuinely help, propose and recommend it with its purpose and placement, and wait for approval before writing.
 - Do not add new root files or top-level zones to `.zen` without explicit approval.
-- Never name internal reference codebases in `.zen` documents. Do not include absolute paths, session IDs, or other machine-specific identifiers in documents intended for the public repository.
+- Never name internal reference codebases in `.zen` documents. Do not include absolute paths, session IDs, or other machine-specific identifiers in documents intended for the public repository. Keep forbidden names and local reference paths in a local `.zen-curator.local.json` outside `.zen` for `zen doctor` and reference lookup.
 - Treat handoffs as historical context, not as the canonical policy. Promote durable working rules to this contract.
-- Treat `apps/web/src/components/ui` as a customized legacy port, not as upstream shadcn/ui. Use the shadcn CLI read-only (`info`, `docs`, `view`, `add --dry-run`, `add --diff`); never run `add`, `apply`, `init --preset` or `--overwrite` there without explicit approval.
-- When porting a registry component, rewrite `import { cn } from "cn"` to `@/lib/utils`, do not install the `cn` package, and align sizes, variants and spacing with the legacy UI before use.
-- `apps/web/components.json` preset values are metadata only. Do not apply the preset font or theme (`jetbrains-mono` in preset `b2Oe`) over the Geist-based design.
-- Do not add `@shadcn` to `components.json`; it is a built-in namespace and makes the config invalid. Add only third-party registries under a non-reserved `@name`.
-
-### 8.2. Git artifact rules
-
-Treat branch names, commit messages, and pull request titles and descriptions as permanent, reviewer-facing records written for someone who has only the repository and the diff. Never include chat or agent references, internal roadmap or priority labels (`M0`, `P0`, `P1`, phase or sprint labels), local machine details (absolute paths, machine names, local-only URLs or ports, environment dumps, credentials, tokens, local-only test data), or notes meant only for the user-agent conversation.
-
-- Branch names use repository prefixes (`feat/`, `fix/`, `hotfix/`, `docs/`, `chore/`, `ci/`, `refactor/`) plus a short descriptive slug, and commit messages follow Conventional Commits with a short English subject and an optional Vietnamese body. Neither encodes priority labels, session IDs, or conversation context.
-- Pull request titles are written in English and describe the change concisely; PR descriptions are written in Vietnamese and state what changed, why, how it was verified, and any risks or follow-ups. Keep both factual and self-contained, without chat transcripts, internal notes, or agent-only instructions.
-- Before committing or opening a PR, re-read the branch name, commit message, PR title, and PR description and remove anything that would not make sense to an outside reviewer.
-
-### 8.3. Source comment rules
-
-Treat source comments as reviewer-facing records for someone who has only the repository and the diff. Write all comments in English, never Vietnamese; this applies to source comments only, while user-facing UI copy remains Vietnamese. Avoid comment spam: do not comment every line or restate trivial code, and add comments only when they explain non-obvious intent, a tradeoff, or complex logic. Never put local/internal information or notes intended only for the user-agent conversation into source-code comments.
 
 ## 9. Task protocol
 
@@ -174,12 +170,12 @@ Treat source comments as reviewer-facing records for someone who has only the re
 - Keep `status`, `next_action`, and `blockers` current.
 - Classify material claims in the task entry; do not present observed behavior as policy.
 - Record missing capabilities and unknowns; do not invent commands or results.
-- Put task-specific artifacts in the task folder.
+- Put task-specific artifacts in the task folder and follow section 6.3 for proposing, splitting, and linking them.
 - Update `TASKS.md` when the task changes status.
 - When the goal is met, record claim-matched verification, move the task to `done/`, and update links. If proof was not run, say so explicitly.
 - When the approach is replaced, move the task to `deprecated/` and record why.
 - When the task is no longer referenced, move it to `archive/tasks/`.
-- Add a handoff if another person or session will continue the work.
+- Propose a handoff when another person or session will continue the work; create it after approval under section 6.3. Put task-local handoffs in the task's `handoffs/` folder and project or session handoffs in `archive/handoffs/`. Sanitize before archiving: remove session IDs, absolute or local paths, internal codebase names, credentials, and machine-specific values, or replace them with placeholders.
 
 ## 10. Token discipline
 
@@ -199,9 +195,11 @@ Before declaring work complete, check:
 - missing capabilities and unknowns are recorded
 - completion proof is claim-matched, or `not run` is explicit
 - no new README was added outside the policy, and every task folder uses `<task-slug>.md` as its entry
+- every new document was explicitly requested or approved before creation
 - no manual catalog or link table was added to a root file or README
-- no secrets or personal data were added
-- new folders are registered in an index; task folders are registered in `TASKS.md`
+- no secrets, personal data, session IDs, or local paths were added; archived handoffs are sanitized
+- no empty directories exist
+- task folders are registered in `TASKS.md`, and no project folder or document inventory was added to `INDEX.md`
 - task status and `TASKS.md` agree
 - volatile documents have `last_verified`
 - optional templates, skills, and tools were explicit-only

@@ -36,3 +36,6 @@ apps/api/src/generated/prisma/
 
 # Uploads
 upload/
+
+# Zen Curator local denylist
+.zen-curator.local.json
