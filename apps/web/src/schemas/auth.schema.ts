@@ -1,10 +1,5 @@
 import type { StaffRoleType } from '@/constants/auth'
 
-export type LoginBodyType = {
-  email: string
-  password: string
-}
-
 export type AuthProfile = {
   id: string
   email: string

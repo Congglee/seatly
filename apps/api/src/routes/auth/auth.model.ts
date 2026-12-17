@@ -1,13 +1,8 @@
+import { loginBodySchema, type LoginBodyType } from '@seatly/shared'
 import { z } from 'zod'
 
-export const LoginBodySchema = z
-  .object({
-    email: z.string().trim().toLowerCase().email().max(254),
-    password: z.string().min(1).max(100),
-  })
-  .strict()
-
-export type LoginBodyType = z.infer<typeof LoginBodySchema>
+export const LoginBodySchema = loginBodySchema
+export type { LoginBodyType }
 
 export const LoginResSchema = z.object({
   accessToken: z.string(),
