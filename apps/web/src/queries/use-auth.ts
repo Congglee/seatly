@@ -1,8 +1,6 @@
-'use client'
-
+import type { LoginBodyType } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import authApi from '@/apis/auth.api'
-import type { LoginBodyType } from '@/schemas/auth.schema'
 
 export const useLoginMutation = () => {
   return useMutation({

@@ -11,7 +11,9 @@ Start with the smallest authoritative surface: this map, then the relevant sourc
 - Use the placement decision tree before creating a file.
 - Follow the naming grammar and README policy.
 
-This index describes zones, rules, and boundaries. It is not a catalog of every document. Navigate by zone name, folder name, and file naming. Do not add manual link tables or directory listings to root files or READMEs; link only when the link carries meaning.
+This index describes zones, rules, and boundaries. It is not a catalog of every document or folder. Navigate by zone name, folder name, file naming, and frontmatter.
+
+Project-specific additions are limited to the Sources of truth table and narrow structural rules such as a folder convention. Do not list project topics, folders, or documents in the zone contracts. Do not add manual link tables or directory listings to root files or READMEs; link only when the link carries meaning.
 
 ## 2. Zone map
 
@@ -39,7 +41,6 @@ This index describes zones, rules, and boundaries. It is not a catalog of every 
 | Raw evidence                       | `.zen/evidence/` or task evidence                                                                         | Provenance                                    |
 | Business decisions and rules       | `.zen/knowledge/domain/`                                                                                  | Canonical explanation of accepted intent      |
 | Legacy implementation (Observed)   | Private maintainer archive; local path via `SEATLY_LEGACY_ARCHIVE` (see `shared/paths-legacy-archive.md`) | Reference only; not in this public repository |
-| Local diagram toolchain            | `.zen/shared/plantuml-toolchain.md`                                                                       | PlantUML, Graphviz commands and env vars      |
 
 The knowledge base is a map, not the live state. Verify changing facts at the source.
 
@@ -58,6 +59,8 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 
 ## 5. Zone contracts
 
+These contracts define allowed structure and boundaries. Keep them free of project-specific topic, folder, or document inventories.
+
 ### knowledge/
 
 - Purpose: stable understanding that should remain useful across tasks.
@@ -68,12 +71,6 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Path: `knowledge/[topic/]<type>-<slug>.md`.
 - Stable documents do not need a date; update in place.
 - State the authority and scope of a rule. Observed behavior is not policy.
-- Project topics in use: `architecture/diagrams/` — design diagrams; ERD sources are DBML, other diagrams are PlantUML, with SVG/PNG beside the sources. `architecture/database/` — database schema reference for the 21-table design, starting at `architecture/database/schema-overview.md`. `nestjs/` — NestJS backend reference for Seatly, starting at `nestjs/reference-nestjs-overview.md`.
-- Cross-cutting glossary: `glossary-seatly.md` for business terms; `glossary-engineering.md` for technical terms.
-- Implementation roadmap: `roadmap-implementation.md` — MVP definition, M0–M5 phases, gates, and scope cuts for the demo.
-- Feature catalog: `reference-feature-catalog.md` — grouped feature inventory with priority tiers (M/P/S/F), phase mapping, and scope notes.
-- Frontend page inventory: `reference-frontend-pages.md` — required pages by phase, current `apps/web` route audit, and missing/removed UI.
-- Authentication mechanism: `architecture/architecture-authentication.md` — end-to-end staff auth across NestJS API, Next.js BFF and HttpOnly cookies, session refresh, role and tenant boundaries.
 
 ### research/
 
@@ -122,6 +119,7 @@ If the answer is still unclear, keep the artifact flat in the closest zone and l
 - Not allowed: active documents, duplicates, a second workspace.
 - Structure: `archive/tasks/` for task dossiers; `archive/handoffs/` for session handoffs; optional `archive/<zone>/` for other archived documents.
 - Path: `archive/tasks/<task-slug>/<task-slug>.md` for an archived task entry, `archive/tasks/<task-slug>/` for its artifacts, `archive/handoffs/<original-name>`, or `archive/<zone>/<original-name>`.
+- Sanitize session handoffs before archiving: remove session IDs, absolute or local paths, internal codebase names, credentials, and machine-specific values, or replace them with placeholders.
 - Record the reason and the replacement.
 
 ## 6. Folder policy

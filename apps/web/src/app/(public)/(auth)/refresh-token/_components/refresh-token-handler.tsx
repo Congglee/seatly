@@ -6,15 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { withAuthRefreshLock } from '@/lib/auth/refresh-lock'
 import { http, HttpError } from '@/lib/http'
 import { getAuthErrorMessage } from '@/lib/utils/auth-error'
+import { getSafeRedirectPath } from '@/lib/utils/redirect'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-const getSafeRedirectPath = (value?: string) => {
-  if (!value || typeof value !== 'string') return '/'
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '/'
-  return value
-}
 
 export default function RefreshTokenHandler({ redirectTo }: { redirectTo?: string }) {
   const router = useRouter()
@@ -33,7 +28,7 @@ export default function RefreshTokenHandler({ redirectTo }: { redirectTo?: strin
       if (!aliveRef.current) return
 
       queryClient.clear()
-      router.replace(getSafeRedirectPath(redirectTo))
+      router.replace(getSafeRedirectPath(redirectTo) ?? '/')
       router.refresh()
     } catch (error) {
       if (!aliveRef.current) return

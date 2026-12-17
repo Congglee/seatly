@@ -2,7 +2,7 @@
 title: Bản đồ workspace gốc Seatly
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-18
 last_verified: 2026-12-16
 ---
 
@@ -87,6 +87,7 @@ seatly/
 ## Ghi chú
 
 - Đây là ảnh chụp cấu trúc root ngày 2026-12-09, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
+- Định hướng tổ chức và tiêu chí tách package mới: [Tổ chức packages trong monorepo Seatly](architecture-monorepo-packages.md).
 - Root `README.md` và `LICENSE` chưa có; cần bổ sung trước khi public.
 - Khi thêm hoặc bớt mục ở root, cập nhật tài liệu này.
 

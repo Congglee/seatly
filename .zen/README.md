@@ -28,7 +28,7 @@ It is not a source-code repository, a deployment console, or a live state store.
 
 1. One canonical home per concept. Link to it instead of copying it.
 2. Knowledge is stable and updated in place. Research is dated and may become outdated. Tasks are lifecycle-managed. Evidence is immutable.
-3. Start flat. Create a topic folder only when a group has at least five documents or three artifacts. Every task is a folder by definition; task folders are not topic folders.
+3. Start flat. Create a topic folder only when a group has at least five documents or three artifacts. Every task is a folder by definition; task folders are not topic folders. Do not create empty folders; create a folder with its first file.
 4. Keep the README budget small: one root README, up to three area READMEs, and an optional `tasks/README.md`. Task folders use `<task-slug>.md` as their entry document, not `README.md`. Do not add READMEs to leaf folders.
 5. Never store secrets, credentials, or unredacted personal data.
 6. Archive instead of deleting. Record why and link the replacement.
@@ -55,13 +55,15 @@ It is not a source-code repository, a deployment console, or a live state store.
 
 ## How to add a document
 
+Create a document only when the user explicitly requests it or approves a specific proposal; see `AGENTS.md` section 6.2 for the proposal gate.
+
 1. Choose the zone by purpose, not by file type or the tool that produced it.
 2. Check whether an existing document already owns the concept.
 3. Copy the closest template from `TEMPLATES.md`.
 4. Use the naming grammar in `INDEX.md`.
 5. Add the minimal frontmatter.
 6. Link the new document only where the link carries meaning: from its task, from the source it supports, or from the zone index if one exists.
-7. If you create a new folder, register it in `INDEX.md`; register a task folder in `TASKS.md`.
+7. Register a task in `TASKS.md`; do not add project folders or documents to `INDEX.md`.
 
 ## Maintenance
 
@@ -69,6 +71,8 @@ It is not a source-code repository, a deployment console, or a live state store.
 - Update knowledge in place when the system changes.
 - Link observed behavior to its source; do not turn it into policy.
 - Move superseded material to `archive/` and link the replacement.
+- Store sanitized session handoffs in `archive/handoffs/`; remove session IDs, local paths, and internal names before archiving.
+- If the project uses Prettier, keep `.zen/**/*.md` in the format and `format:check` scripts (or exclude `.zen/` explicitly and say why).
 - Remove redundant READMEs instead of adding new ones.
 - Review volatile documents (`last_verified`) on a regular cadence.
 
