@@ -1,0 +1,50 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam maxMessageSize 140
+skinparam sequenceArrowColor #333333
+skinparam participantBackgroundColor #E8F0FE
+skinparam actorBackgroundColor #FFF4E5
+skinparam databaseBackgroundColor #E6F4EA
+
+actor Guest
+participant "Web app" as Web
+participant "API" as API
+database "PostgreSQL" as DB
+participant "Staff" as Staff
+participant "Bank" as Bank
+participant "Realtime" as RT
+
+Guest -> Web : Yêu cầu thanh toán
+Web -> API : POST /sessions/{id}/requests\n(type=REQUEST_BILL)
+API -> DB : Tạo ServiceRequest PENDING
+API -> Staff : realtime request
+Staff -> API : GET /sessions/{id}/bill
+API -> DB : Tính bill + món chưa SERVED
+DB --> API : bill + items
+API --> Staff : bill
+opt Còn món chưa SERVED
+  Staff -> API : Chọn huỷ hoặc vẫn tính
+  API -> DB : Cập nhật item + lý do
+end
+alt VietQR
+  Staff -> API : POST /payments/qr
+  API -> DB : Tạo/đổi PaymentQr\n(version, amount)
+  API --> Staff : QR active
+  Staff --> Guest : Hiển thị QR
+  Guest -> Bank : Chuyển khoản
+  Guest -> Web : Báo đã chuyển
+  Web -> API : POST /payment-qrs/{id}/reported
+  Staff -> Bank : Đối chiếu giao dịch
+else Tiền mặt
+  Staff -> Guest : Thu tiền mặt
+end
+Staff -> API : POST /payments/confirm\n(method, amountReceived, reconciliation)
+API -> DB : BEGIN; insert Payment;\ninvalidate QR; close Session; commit
+DB --> API : OK
+API -> RT : emit payment.confirmed / session.closed
+RT --> Guest : Đã thanh toán
+API --> Staff : Hoàn tất
+
+@enduml

@@ -1,0 +1,132 @@
+@startuml
+' Superseded by erd-core.dbml (dbdiagram.io). Kept as fallback.
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam nodesep 35
+skinparam ranksep 45
+
+entity "restaurants" as restaurants #E6F4EA {
+  * id : uuid <<PK>>
+  --
+  name : varchar(120)
+  status : RestaurantStatus
+}
+
+entity "users" as users #E8F0FE {
+  * id : uuid <<PK>>
+  --
+  email : varchar(254)
+  display_name : varchar(100)
+}
+
+entity "memberships" as memberships #E8F0FE {
+  * id : uuid <<PK>>
+  --
+  user_id : uuid <<FK>>
+  restaurant_id : uuid <<FK>>
+  role : StaffRole
+  status : MembershipStatus
+}
+
+entity "dining_tables" as dining_tables #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  name : varchar(40)
+  qr_token : varchar(64)
+  status : DiningTableStatus
+}
+
+entity "menu_items" as menu_items #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  name : varchar(120)
+  price_vnd : integer
+  prep_minutes : integer
+  status : MenuItemStatus
+}
+
+entity "menu_options" as menu_options #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  menu_item_id : uuid <<FK>>
+  name : varchar(80)
+  is_active : boolean
+}
+
+entity "sessions" as sessions #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  table_id : uuid <<FK>>
+  status : SessionStatus
+  payment_reference : varchar(20)
+}
+
+entity "order_batches" as order_batches #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  idempotency_key : uuid
+  created_by_membership_id : uuid <<FK>>
+}
+
+entity "order_items" as order_items #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  batch_id : uuid <<FK>>
+  menu_item_id : uuid <<FK>>
+  status : OrderItemStatus
+  due_at : timestamptz
+}
+
+entity "service_requests" as service_requests #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  session_id : uuid <<FK>>
+  type : ServiceRequestType
+  status : ServiceRequestStatus
+}
+
+entity "payments" as payments #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  session_id : uuid <<FK>>
+  method : PaymentMethod
+  amount_due_vnd : integer
+  amount_received_vnd : integer
+  reconciliation : ReconciliationStatus
+}
+
+entity "payment_qrs" as payment_qrs #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  session_id : uuid <<FK>>
+  version : integer
+  amount_vnd : integer
+  invalidated_at : timestamptz
+}
+
+users ||--o| memberships : "thuộc"
+restaurants ||--o{ memberships : "có"
+restaurants ||--o{ dining_tables : "có"
+restaurants ||--o{ menu_items : "có"
+restaurants ||--o{ sessions : "có"
+menu_items ||--o{ menu_options : "có"
+dining_tables ||--o{ sessions : "mở"
+sessions ||--o{ order_batches : "gồm"
+sessions ||--o{ order_items : "gồm"
+order_batches ||--o{ order_items : "chứa"
+menu_items ||--o{ order_items : "được gọi"
+sessions ||--o{ service_requests : "có"
+sessions ||--o| payments : "thanh toán"
+sessions ||--o{ payment_qrs : "sinh QR"
+
+@enduml

@@ -1,0 +1,496 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RestaurantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum StaffRole {
+  OWNER
+  EMPLOYEE
+  KITCHEN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DiningTableStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MenuItemStatus {
+  ACTIVE
+  SOLD_OUT
+  HIDDEN
+}
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum SessionCloseReason {
+  PAYMENT_CONFIRMED
+  ABANDONED_UNPAID
+  VOIDED
+}
+
+enum OrderItemStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY
+  SERVED
+  REJECTED
+  CANCELLED
+}
+
+enum ServiceRequestType {
+  CALL_STAFF
+  REQUEST_BILL
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  ACKNOWLEDGED
+  DONE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  VIETQR
+}
+
+enum ReconciliationStatus {
+  EXACT
+  UNDERPAID
+  OVERPAID
+}
+
+enum AuditEntityType {
+  RESTAURANT_SETTINGS
+  RESTAURANT_PAYMENT_ACCOUNT
+  MEMBERSHIP
+  DINING_TABLE
+  MENU_CATEGORY
+  MENU_ITEM
+  MENU_OPTION
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  STATUS_CHANGE
+  ROTATE_QR
+}
+
+model User {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String         @unique @db.VarChar(254)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  displayName   String         @map("display_name") @db.VarChar(100)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  membership    Membership?
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  tokenHash         String        @unique @map("token_hash") @db.VarChar(64)
+  expiresAt         DateTime      @map("expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  replacedByTokenId String?       @unique @map("replaced_by_token_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replacedByToken   RefreshToken? @relation("RefreshTokenReplacement", fields: [replacedByTokenId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replacesToken     RefreshToken? @relation("RefreshTokenReplacement")
+
+  @@index([userId, expiresAt], map: "refresh_tokens_user_expiry")
+  @@map("refresh_tokens")
+}
+
+model Restaurant {
+  id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String                    @db.VarChar(120)
+  address         String?                   @db.VarChar(240)
+  phone           String?                   @db.VarChar(20)
+  status          RestaurantStatus          @default(ACTIVE)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  settings        RestaurantSetting?
+  limits          RestaurantLimit?
+  paymentAccount  RestaurantPaymentAccount?
+  memberships     Membership[]
+  diningTables    DiningTable[]
+  menuCategories  MenuCategory[]
+  menuItems       MenuItem[]
+  menuOptions     MenuOption[]
+  sessions        Session[]
+  tableMoves      SessionTableMove[]
+  orderBatches    OrderBatch[]
+  orderItems      OrderItem[]
+  statusHistory   OrderItemStatusHistory[]
+  serviceRequests ServiceRequest[]
+  payments        Payment[]
+  paymentQrs      PaymentQr[]
+  auditLogs       AuditLog[]
+
+  @@map("restaurants")
+}
+
+model RestaurantSetting {
+  restaurantId          String     @id @map("restaurant_id") @db.Uuid
+  kitchenCapacity       Int        @default(2) @map("kitchen_capacity")
+  kitchenBufferMinutes  Int        @default(5) @map("kitchen_buffer_minutes")
+  crowdedItemThreshold  Int        @default(20) @map("crowded_item_threshold")
+  crowdedWaitMinutes    Int        @default(15) @map("crowded_wait_minutes")
+  sessionWarningMinutes Int        @default(90) @map("session_warning_minutes")
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant            Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("restaurant_settings")
+}
+
+model RestaurantLimit {
+  restaurantId String     @id @map("restaurant_id") @db.Uuid
+  maxTables    Int        @default(30) @map("max_tables")
+  maxMenuItems Int        @default(60) @map("max_menu_items")
+  maxStaff     Int        @default(8) @map("max_staff")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("restaurant_limits")
+}
+
+model RestaurantPaymentAccount {
+  restaurantId      String     @id @map("restaurant_id") @db.Uuid
+  bankBin           String     @map("bank_bin") @db.VarChar(6)
+  accountNumber     String     @map("account_number") @db.VarChar(19)
+  accountHolderName String     @map("account_holder_name") @db.VarChar(120)
+  isEnabled         Boolean    @default(false) @map("is_enabled")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant        Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("restaurant_payment_accounts")
+}
+
+model Membership {
+  id                   String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String                   @unique @map("user_id") @db.Uuid
+  restaurantId         String                   @map("restaurant_id") @db.Uuid
+  role                 StaffRole
+  status               MembershipStatus         @default(ACTIVE)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  restaurant           Restaurant               @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  openedSessions       Session[]                @relation("SessionOpenedBy")
+  closedSessions       Session[]                @relation("SessionClosedBy")
+  movedTables          SessionTableMove[]       @relation("SessionTableMoveMovedBy")
+  createdBatches       OrderBatch[]             @relation("OrderBatchCreatedBy")
+  statusHistoryEntries OrderItemStatusHistory[] @relation("StatusHistoryActor")
+  acknowledgedRequests ServiceRequest[]         @relation("ServiceRequestAcknowledgedBy")
+  closedRequests       ServiceRequest[]         @relation("ServiceRequestClosedBy")
+  confirmedPayments    Payment[]                @relation("PaymentConfirmedBy")
+  auditLogs            AuditLog[]               @relation("AuditLogActor")
+
+  @@index([restaurantId, role, status], map: "memberships_tenant_role")
+  @@index([restaurantId, status], map: "memberships_tenant_status")
+  @@map("memberships")
+}
+
+model DiningTable {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId String             @map("restaurant_id") @db.Uuid
+  name         String             @db.VarChar(40)
+  capacity     Int?
+  qrToken      String             @unique @map("qr_token") @db.VarChar(64)
+  status       DiningTableStatus  @default(ACTIVE)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions     Session[]
+  movesFrom    SessionTableMove[] @relation("SessionTableMoveFromTable")
+  movesTo      SessionTableMove[] @relation("SessionTableMoveToTable")
+
+  @@index([restaurantId, status], map: "dining_tables_tenant_status")
+  @@map("dining_tables")
+}
+
+model MenuCategory {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId String     @map("restaurant_id") @db.Uuid
+  name         String     @db.VarChar(80)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  menuItems    MenuItem[]
+
+  @@index([restaurantId], map: "menu_categories_tenant")
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId String         @map("restaurant_id") @db.Uuid
+  categoryId   String         @map("category_id") @db.Uuid
+  name         String         @db.VarChar(120)
+  description  String?        @db.Text
+  imageUrl     String?        @map("image_url") @db.Text
+  priceVnd     Int            @map("price_vnd")
+  prepMinutes  Int            @map("prep_minutes")
+  status       MenuItemStatus @default(ACTIVE)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category     MenuCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  menuOptions  MenuOption[]
+  orderItems   OrderItem[]
+
+  @@index([restaurantId, status], map: "menu_items_tenant_status")
+  @@index([restaurantId, categoryId], map: "menu_items_tenant_category")
+  @@map("menu_items")
+}
+
+model MenuOption {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId     String            @map("restaurant_id") @db.Uuid
+  menuItemId       String            @map("menu_item_id") @db.Uuid
+  name             String            @db.VarChar(80)
+  isActive         Boolean           @default(true) @map("is_active")
+  sortOrder        Int               @default(0) @map("sort_order")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant       Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  menuItem         MenuItem          @relation(fields: [menuItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItemOptions OrderItemOption[]
+
+  @@index([menuItemId, isActive, sortOrder], map: "menu_options_item_active")
+  @@map("menu_options")
+}
+
+model Session {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId         String              @map("restaurant_id") @db.Uuid
+  tableId              String              @map("table_id") @db.Uuid
+  status               SessionStatus       @default(OPEN)
+  guestDisplayName     String?             @map("guest_display_name") @db.VarChar(50)
+  paymentReference     String              @unique @map("payment_reference") @db.VarChar(20)
+  openedAt             DateTime            @default(now()) @map("opened_at") @db.Timestamptz(3)
+  openedByType         String              @map("opened_by_type") @db.VarChar(20)
+  openedByMembershipId String?             @map("opened_by_membership_id") @db.Uuid
+  closedAt             DateTime?           @map("closed_at") @db.Timestamptz(3)
+  closeReason          SessionCloseReason? @map("close_reason")
+  closedByMembershipId String?             @map("closed_by_membership_id") @db.Uuid
+  closeNote            String?             @map("close_note") @db.VarChar(200)
+  updatedAt            DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant           Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  table                DiningTable         @relation(fields: [tableId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  openedByMembership   Membership?         @relation("SessionOpenedBy", fields: [openedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedByMembership   Membership?         @relation("SessionClosedBy", fields: [closedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tableMoves           SessionTableMove[]
+  orderBatches         OrderBatch[]
+  orderItems           OrderItem[]
+  serviceRequests      ServiceRequest[]
+  payment              Payment?
+  paymentQrs           PaymentQr[]
+
+  @@index([restaurantId, status], map: "sessions_tenant_status")
+  @@index([tableId, status], map: "sessions_table_status")
+  @@index([restaurantId, closedAt], map: "sessions_tenant_closed_at")
+  @@map("sessions")
+}
+
+model SessionTableMove {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId        String      @map("restaurant_id") @db.Uuid
+  sessionId           String      @map("session_id") @db.Uuid
+  fromTableId         String      @map("from_table_id") @db.Uuid
+  toTableId           String      @map("to_table_id") @db.Uuid
+  movedAt             DateTime    @default(now()) @map("moved_at") @db.Timestamptz(3)
+  movedByMembershipId String      @map("moved_by_membership_id") @db.Uuid
+  restaurant          Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session             Session     @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fromTable           DiningTable @relation("SessionTableMoveFromTable", fields: [fromTableId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toTable             DiningTable @relation("SessionTableMoveToTable", fields: [toTableId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movedByMembership   Membership  @relation("SessionTableMoveMovedBy", fields: [movedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([sessionId, movedAt], map: "session_table_moves_session_time")
+  @@map("session_table_moves")
+}
+
+model OrderBatch {
+  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId          String      @map("restaurant_id") @db.Uuid
+  sessionId             String      @map("session_id") @db.Uuid
+  idempotencyKey        String      @map("idempotency_key") @db.Uuid
+  createdByMembershipId String?     @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  restaurant            Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session               Session     @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByMembership   Membership? @relation("OrderBatchCreatedBy", fields: [createdByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItems            OrderItem[]
+
+  @@unique([sessionId, idempotencyKey], map: "order_batches_session_idempotency_key")
+  @@index([sessionId, createdAt], map: "order_batches_session_time")
+  @@map("order_batches")
+}
+
+model OrderItem {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId  String                   @map("restaurant_id") @db.Uuid
+  sessionId     String                   @map("session_id") @db.Uuid
+  batchId       String                   @map("batch_id") @db.Uuid
+  menuItemId    String                   @map("menu_item_id") @db.Uuid
+  nameSnapshot  String                   @map("name_snapshot") @db.VarChar(120)
+  unitPriceVnd  Int                      @map("unit_price_vnd")
+  quantity      Int                      @default(1)
+  note          String?                  @db.VarChar(200)
+  optionSetKey  String                   @map("option_set_key") @db.VarChar(64)
+  status        OrderItemStatus          @default(PENDING)
+  prepMinutes   Int                      @map("prep_minutes")
+  dueAt         DateTime                 @map("due_at") @db.Timestamptz(3)
+  isRushed      Boolean                  @default(false) @map("is_rushed")
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant    Restaurant               @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session       Session                  @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  batch         OrderBatch               @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  menuItem      MenuItem                 @relation(fields: [menuItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  options       OrderItemOption[]
+  statusHistory OrderItemStatusHistory[]
+
+  @@index([sessionId, status], map: "order_items_session_status")
+  @@index([batchId], map: "order_items_batch")
+  @@index([menuItemId], map: "order_items_menu_item")
+  @@map("order_items")
+}
+
+model OrderItemOption {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderItemId        String     @map("order_item_id") @db.Uuid
+  optionId           String     @map("option_id") @db.Uuid
+  optionNameSnapshot String     @map("option_name_snapshot") @db.VarChar(80)
+  sortOrder          Int        @default(0) @map("sort_order")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  orderItem          OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  option             MenuOption @relation(fields: [optionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([orderItemId, optionId], map: "order_item_options_item_option_key")
+  @@map("order_item_options")
+}
+
+model OrderItemStatusHistory {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId      String           @map("restaurant_id") @db.Uuid
+  orderItemId       String           @map("order_item_id") @db.Uuid
+  fromStatus        OrderItemStatus? @map("from_status")
+  toStatus          OrderItemStatus  @map("to_status")
+  actorType         String           @map("actor_type") @db.VarChar(20)
+  actorMembershipId String?          @map("actor_membership_id") @db.Uuid
+  occurredAt        DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  note              String?          @db.VarChar(200)
+  restaurant        Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItem         OrderItem        @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorMembership   Membership?      @relation("StatusHistoryActor", fields: [actorMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderItemId, occurredAt], map: "order_item_status_history_item_time")
+  @@index([restaurantId, occurredAt], map: "order_item_status_history_tenant_time")
+  @@map("order_item_status_history")
+}
+
+model ServiceRequest {
+  id                         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId               String               @map("restaurant_id") @db.Uuid
+  sessionId                  String               @map("session_id") @db.Uuid
+  type                       ServiceRequestType
+  status                     ServiceRequestStatus @default(PENDING)
+  createdAt                  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  acknowledgedAt             DateTime?            @map("acknowledged_at") @db.Timestamptz(3)
+  acknowledgedByMembershipId String?              @map("acknowledged_by_membership_id") @db.Uuid
+  closedAt                   DateTime?            @map("closed_at") @db.Timestamptz(3)
+  closedByMembershipId       String?              @map("closed_by_membership_id") @db.Uuid
+  updatedAt                  DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant                 Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session                    Session              @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  acknowledgedByMembership   Membership?          @relation("ServiceRequestAcknowledgedBy", fields: [acknowledgedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedByMembership         Membership?          @relation("ServiceRequestClosedBy", fields: [closedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([restaurantId, status, createdAt], map: "service_requests_open_queue")
+  @@index([sessionId, type, status], map: "service_requests_session_type_status")
+  @@map("service_requests")
+}
+
+model Payment {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId            String               @map("restaurant_id") @db.Uuid
+  sessionId               String               @unique @map("session_id") @db.Uuid
+  method                  PaymentMethod
+  amountDueVnd            Int                  @map("amount_due_vnd")
+  amountReceivedVnd       Int                  @map("amount_received_vnd")
+  reconciliation          ReconciliationStatus
+  reconciliationNote      String?              @map("reconciliation_note") @db.VarChar(200)
+  confirmedAt             DateTime             @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+  confirmedByMembershipId String               @map("confirmed_by_membership_id") @db.Uuid
+  restaurant              Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session                 Session              @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmedByMembership   Membership           @relation("PaymentConfirmedBy", fields: [confirmedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([restaurantId, confirmedAt], map: "payments_revenue_by_day")
+  @@index([restaurantId, reconciliation], map: "payments_tenant_reconciliation")
+  @@map("payments")
+}
+
+model PaymentQr {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId  String     @map("restaurant_id") @db.Uuid
+  sessionId     String     @map("session_id") @db.Uuid
+  version       Int        @default(1)
+  amountVnd     Int        @map("amount_vnd")
+  payload       String     @db.Text
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  invalidatedAt DateTime?  @map("invalidated_at") @db.Timestamptz(3)
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  session       Session    @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([sessionId, version], map: "payment_qrs_session_version_key")
+  @@map("payment_qrs")
+}
+
+model AuditLog {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId      String          @map("restaurant_id") @db.Uuid
+  actorMembershipId String          @map("actor_membership_id") @db.Uuid
+  actorRole         StaffRole       @map("actor_role")
+  entityType        AuditEntityType @map("entity_type")
+  entityId          String          @map("entity_id") @db.Uuid
+  action            AuditAction
+  oldValues         Json?           @map("old_values") @db.JsonB
+  newValues         Json?           @map("new_values") @db.JsonB
+  occurredAt        DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  restaurant        Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorMembership   Membership      @relation("AuditLogActor", fields: [actorMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([restaurantId, occurredAt], map: "audit_logs_tenant_time")
+  @@index([entityType, entityId, occurredAt], map: "audit_logs_entity_time")
+  @@map("audit_logs")
+}

@@ -1,0 +1,14 @@
+import { z } from 'zod'
+
+export * from './auth'
+export * from './menu'
+export * from './sessions'
+export * from './tables'
+
+export const healthResponseSchema = z.object({
+  status: z.literal('ok'),
+  service: z.string(),
+  timestamp: z.iso.datetime(),
+})
+
+export type HealthResponse = z.infer<typeof healthResponseSchema>

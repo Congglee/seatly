@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Seatly</title>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="#C1A875" />
+  <g transform="translate(25.6 25.6) scale(0.8)">
+    <path
+      d="M176 64C176 40 152 32 128 32C96 32 72 48 72 76C72 104 96 116 128 128C160 140 184 152 184 180C184 208 160 224 128 224C104 224 80 216 80 192"
+      fill="none"
+      stroke="#1F1D1A"
+      stroke-width="40"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>

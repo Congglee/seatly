@@ -1,0 +1,189 @@
+@startuml
+' Superseded by erd-full.dbml (dbdiagram.io). Kept as fallback.
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 180
+skinparam nodesep 18
+skinparam ranksep 28
+
+entity "users" as users #E8F0FE {
+  * id : uuid <<PK>>
+  --
+  email : varchar(254)
+}
+entity "refresh_tokens" as refresh_tokens #E8F0FE {
+  * id : uuid <<PK>>
+  --
+  user_id : uuid <<FK>>
+  token_hash : varchar(64)
+}
+
+entity "restaurants" as restaurants #E6F4EA {
+  * id : uuid <<PK>>
+  --
+  name : varchar(120)
+}
+entity "restaurant_settings" as restaurant_settings #E6F4EA {
+  * restaurant_id : uuid <<PK,FK>>
+  --
+  kitchen_capacity : integer
+  session_warning_minutes : integer
+}
+entity "restaurant_limits" as restaurant_limits #E6F4EA {
+  * restaurant_id : uuid <<PK,FK>>
+  --
+  max_tables : integer
+  max_menu_items : integer
+  max_staff : integer
+}
+entity "restaurant_payment_accounts" as restaurant_payment_accounts #E6F4EA {
+  * restaurant_id : uuid <<PK,FK>>
+  --
+  bank_bin : varchar(6)
+  account_number : varchar(19)
+}
+entity "memberships" as memberships #E6F4EA {
+  * id : uuid <<PK>>
+  --
+  user_id : uuid <<FK>>
+  restaurant_id : uuid <<FK>>
+  role : StaffRole
+}
+
+entity "dining_tables" as dining_tables #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  name : varchar(40)
+  qr_token : varchar(64)
+}
+entity "menu_categories" as menu_categories #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  name : varchar(80)
+}
+entity "menu_items" as menu_items #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  category_id : uuid <<FK>>
+  name : varchar(120)
+  status : MenuItemStatus
+}
+entity "menu_options" as menu_options #FFF4E5 {
+  * id : uuid <<PK>>
+  --
+  menu_item_id : uuid <<FK>>
+  name : varchar(80)
+}
+
+entity "sessions" as sessions #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  table_id : uuid <<FK>>
+  status : SessionStatus
+  payment_reference : varchar(20)
+}
+entity "session_table_moves" as session_table_moves #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  session_id : uuid <<FK>>
+  from_table_id : uuid <<FK>>
+  to_table_id : uuid <<FK>>
+}
+entity "order_batches" as order_batches #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  idempotency_key : uuid
+}
+entity "order_items" as order_items #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  batch_id : uuid <<FK>>
+  menu_item_id : uuid <<FK>>
+  status : OrderItemStatus
+}
+entity "order_item_options" as order_item_options #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  order_item_id : uuid <<FK>>
+  option_id : uuid <<FK>>
+}
+entity "order_item_status_history" as order_item_status_history #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  order_item_id : uuid <<FK>>
+  from_status : OrderItemStatus
+  to_status : OrderItemStatus
+}
+
+entity "service_requests" as service_requests #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  type : ServiceRequestType
+  status : ServiceRequestStatus
+}
+entity "payments" as payments #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  method : PaymentMethod
+  amount_received_vnd : integer
+}
+entity "payment_qrs" as payment_qrs #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  version : integer
+  amount_vnd : integer
+}
+
+entity "audit_logs" as audit_logs #F1F3F4 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  actor_membership_id : uuid <<FK>>
+  entity_type : AuditEntityType
+}
+
+users ||--o| memberships : "thuộc"
+users ||--o{ refresh_tokens : "có"
+restaurants ||--|| restaurant_settings : "cấu hình"
+restaurants ||--|| restaurant_limits : "hạn mức"
+restaurants ||--o| restaurant_payment_accounts : "nhận tiền"
+restaurants ||--o{ memberships : "có"
+restaurants ||--o{ dining_tables : "có"
+restaurants ||--o{ menu_categories : "có"
+restaurants ||--o{ menu_items : "có"
+restaurants ||--o{ sessions : "có"
+restaurants ||--o{ audit_logs : "có"
+menu_categories ||--o{ menu_items : "chứa"
+menu_items ||--o{ menu_options : "có"
+dining_tables ||--o{ sessions : "mở"
+sessions ||--o{ session_table_moves : "ghi log"
+sessions ||--o{ order_batches : "gồm"
+sessions ||--o{ order_items : "gồm"
+sessions ||--o{ service_requests : "có"
+sessions ||--o| payments : "thanh toán"
+sessions ||--o{ payment_qrs : "sinh QR"
+order_batches ||--o{ order_items : "chứa"
+menu_items ||--o{ order_items : "được gọi"
+menu_options ||--o{ order_item_options : "nguồn"
+order_items ||--o{ order_item_options : "snapshot"
+order_items ||--o{ order_item_status_history : "lịch sử"
+memberships ||--o{ audit_logs : "thực hiện"
+
+@enduml

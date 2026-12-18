@@ -1,0 +1,36 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam activityBackgroundColor #E8F0FE
+skinparam activityBorderColor #5F6368
+skinparam activityDiamondBackgroundColor #FFF4E5
+skinparam activityDiamondBorderColor #5F6368
+
+start
+:Quét QR tại bàn;
+if (QR hợp lệ?) then (Không)
+  :Báo lỗi;
+  stop
+endif
+if (Bàn có phiên mở?) then (Có)
+  :Vào phiên hiện tại;
+  :Cảnh báo thời lượng\nvà món chưa thanh toán;
+else (Không)
+  :Mở phiên mới;
+endif
+:Hiển thị thực đơn;
+:Chọn món + tuỳ chọn + ghi chú;
+:Gửi lần gọi;
+if (Món còn bán?) then (Không)
+  :Báo món không khả dụng;
+  stop
+endif
+:Tạo batch + item PENDING;
+:Hiển thị trạng thái realtime;
+while (Món chưa SERVED?) is (Có)
+  :Cập nhật trạng thái;
+endwhile (Đã xong)
+stop
+
+@enduml

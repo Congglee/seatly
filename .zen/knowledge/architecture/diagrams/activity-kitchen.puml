@@ -1,0 +1,28 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam dpi 300
+skinparam activityBackgroundColor #E8F0FE
+skinparam activityBorderColor #5F6368
+skinparam activityDiamondBackgroundColor #FFF4E5
+skinparam activityDiamondBorderColor #5F6368
+
+start
+:Hiển thị hàng đợi theo dueAt;
+note right: dueAt = giờ gửi + prep + buffer;\ncờ gấp giảm 5 phút
+:Chọn món PENDING;
+if (Nhận món?) then (Có)
+  :ACCEPTED;
+  :PREPARING;
+  if (Món đạt?) then (Có)
+    :READY;
+    :Nhân viên giao SERVED;
+  else (Không)
+    :Owner/Employee huỷ\nkèm lý do;
+  endif
+else (Không)
+  :REJECTED kèm lý do;
+endif
+stop
+
+@enduml

@@ -1,0 +1,231 @@
+import { ForbiddenException, Injectable } from '@nestjs/common'
+import { MenuService } from '../menu/menu.service'
+import { StaffRole } from '../../shared/constants/role.constant'
+import type { AccessTokenPayload } from '../../shared/types/jwt.type'
+import {
+  GuestQrInvalidException,
+  SessionAlreadyOpenException,
+  SessionClosedException,
+  SessionDomainError,
+  SessionNotFoundException,
+  SessionRestaurantSuspendedException,
+  SessionTableNotFoundException,
+  TableInactiveException,
+} from './sessions.error'
+import type {
+  GuestOpenSessionBodyType,
+  SessionOpenedByType,
+  StaffOpenSessionBodyType,
+  UpdateSessionDisplayNameBodyType,
+} from './sessions.model'
+import { SessionsRepository } from './sessions.repo'
+
+type SessionRecord = NonNullable<Awaited<ReturnType<SessionsRepository['findSessionById']>>>
+
+const DEFAULT_SESSION_WARNING_MINUTES = 90
+
+const normalizeDisplayName = (value: string | null | undefined) => {
+  if (value === null || value === undefined) {
+    return null
+  }
+
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+@Injectable()
+export class SessionsService {
+  constructor(
+    private readonly sessionsRepository: SessionsRepository,
+    private readonly menuService: MenuService,
+  ) {}
+
+  async getGuestTablePreview(qrToken: string) {
+    const table = await this.sessionsRepository.findTableByQrToken(qrToken)
+
+    if (!table) {
+      throw GuestQrInvalidException
+    }
+
+    if (table.restaurant.status !== 'ACTIVE') {
+      throw SessionRestaurantSuspendedException
+    }
+
+    if (table.status !== 'ACTIVE') {
+      throw TableInactiveException
+    }
+
+    const openSession = table.sessions[0] ?? null
+
+    return {
+      table: {
+        id: table.id,
+        name: table.name,
+        capacity: table.capacity,
+      },
+      openSession: openSession
+        ? {
+            id: openSession.id,
+            guestDisplayName: openSession.guestDisplayName,
+            openedAt: openSession.openedAt.toISOString(),
+          }
+        : null,
+    }
+  }
+
+  async openOrJoinGuestSession(body: GuestOpenSessionBodyType) {
+    let result: { sessionId: string }
+
+    try {
+      result = await this.sessionsRepository.openOrJoinGuestSession({
+        qrToken: body.qrToken.trim(),
+        guestDisplayName: normalizeDisplayName(body.guestDisplayName),
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+
+    return this.getGuestSessionDetail(result.sessionId)
+  }
+
+  async getGuestSessionDetail(sessionId: string) {
+    const session = await this.findOpenGuestSession(sessionId)
+    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(session.id)
+    return this.toSessionDetail(session, unpaidItemCount)
+  }
+
+  async getGuestMenu(sessionId: string) {
+    const session = await this.findOpenGuestSession(sessionId)
+    return this.menuService.getGuestMenu(session.restaurantId)
+  }
+
+  async openStaffSession(user: AccessTokenPayload, body: StaffOpenSessionBodyType) {
+    if (user.role !== StaffRole.OWNER && user.role !== StaffRole.EMPLOYEE) {
+      throw new ForbiddenException('Error.Forbidden')
+    }
+
+    let result: { sessionId: string }
+
+    try {
+      result = await this.sessionsRepository.openStaffSession({
+        restaurantId: user.restaurantId,
+        tableId: body.tableId,
+        guestDisplayName: normalizeDisplayName(body.guestDisplayName),
+        openedByType: user.role,
+        openedByMembershipId: user.membershipId,
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+
+    return this.getStaffSessionDetail(user.restaurantId, result.sessionId)
+  }
+
+  async getStaffSessionDetail(restaurantId: string, sessionId: string) {
+    const session = await this.sessionsRepository.findSessionById(restaurantId, sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(session.id)
+    return this.toSessionDetail(session, unpaidItemCount)
+  }
+
+  async updateStaffSessionDisplayName(restaurantId: string, sessionId: string, body: UpdateSessionDisplayNameBodyType) {
+    const session = await this.sessionsRepository.findSessionById(restaurantId, sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    if (session.status !== 'OPEN') {
+      throw SessionClosedException
+    }
+
+    const updated = await this.sessionsRepository.updateSessionDisplayName(
+      restaurantId,
+      sessionId,
+      body.guestDisplayName.trim(),
+    )
+
+    if (!updated) {
+      throw SessionNotFoundException
+    }
+
+    const refreshed = await this.sessionsRepository.findSessionById(restaurantId, sessionId)
+
+    if (!refreshed) {
+      throw SessionNotFoundException
+    }
+
+    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(refreshed.id)
+    return this.toSessionDetail(refreshed, unpaidItemCount)
+  }
+
+  private async findOpenGuestSession(sessionId: string) {
+    const session = await this.sessionsRepository.findSessionById(null, sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    if (session.restaurant.status !== 'ACTIVE') {
+      throw SessionRestaurantSuspendedException
+    }
+
+    if (session.status !== 'OPEN') {
+      throw SessionClosedException
+    }
+
+    return session
+  }
+
+  private rethrowDomainError(error: unknown): never {
+    if (error instanceof SessionDomainError) {
+      switch (error.code) {
+        case 'INVALID_QR':
+          throw GuestQrInvalidException
+        case 'TABLE_INACTIVE':
+          throw TableInactiveException
+        case 'RESTAURANT_SUSPENDED':
+          throw SessionRestaurantSuspendedException
+        case 'TABLE_NOT_FOUND':
+          throw SessionTableNotFoundException
+        case 'SESSION_ALREADY_OPEN':
+          throw SessionAlreadyOpenException
+      }
+    }
+
+    throw error
+  }
+
+  private toSessionDetail(record: SessionRecord, unpaidItemCount: number) {
+    const warningMinutes = record.restaurant.settings?.sessionWarningMinutes ?? DEFAULT_SESSION_WARNING_MINUTES
+    const elapsedMinutes = Math.max(0, Math.floor((Date.now() - record.openedAt.getTime()) / 60_000))
+    const openedByType: SessionOpenedByType =
+      record.openedByType === 'OWNER' || record.openedByType === 'EMPLOYEE' ? record.openedByType : 'GUEST'
+
+    return {
+      id: record.id,
+      restaurant: {
+        id: record.restaurant.id,
+        name: record.restaurant.name,
+        sessionWarningMinutes: warningMinutes,
+      },
+      table: {
+        id: record.table.id,
+        name: record.table.name,
+        capacity: record.table.capacity,
+      },
+      status: record.status,
+      guestDisplayName: record.guestDisplayName,
+      openedAt: record.openedAt.toISOString(),
+      openedByType,
+      elapsedMinutes,
+      isLongSession: elapsedMinutes >= warningMinutes,
+      sessionWarningMinutes: warningMinutes,
+      unpaidItemCount,
+    }
+  }
+}

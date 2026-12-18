@@ -1,69 +1,59 @@
-# Seatly AGENTS Guide
+# Seatly
 
-## Project Snapshot
+<!-- ZEN:BEGIN -->
 
-- Seatly is a two-package app for QR table ordering and restaurant operations.
-- Front-end: `seatly-web/` with Next.js App Router, React 18, TypeScript, Tailwind CSS 3, shadcn/ui, TanStack Query, Zustand, and Zod.
-- Back-end: `seatly-server/` with Fastify 4, TypeScript strict mode, Prisma 5, PostgreSQL, Socket.IO, JWT auth, and Zod validation.
-- Package-specific rules live in the nearest `AGENTS.md`; open the sub-folder guide before editing files there.
+## Zen knowledge base
 
-## Root Setup Commands
+Read `.zen/AGENTS.md` first. All `.zen` knowledge, placement, and safety rules live there.
+<!-- ZEN:END -->
 
-- Install web deps: `cd seatly-web && npm install`
-- Install server deps: `cd seatly-server && npm install`
-- Run web dev server: `cd seatly-web && npm run dev`
-- Run server dev server: `cd seatly-server && npm run dev`
-- Build web: `cd seatly-web && npm run build`
-- Build server: `cd seatly-server && npm run build`
-- Validate Prisma schema: `cd seatly-server && npm run db:validate:dev`
-- Generate Prisma client: `cd seatly-server && npm run db:generate:dev`
+## Overview
 
-## Universal Conventions
+Seatly is a multi-tenant web platform for QR table ordering and real-time table service management. It is designed for family restaurants and drink shops with roughly 15–30 tables, 3–6 staff, 1–2 kitchen workers, and 30–60 minute dining turns where dishes are shared and the table pays one bill.
 
-- Use TypeScript strict-mode patterns; both packages define `@/*` path aliases to their own `src/*`.
-- Prefer small, package-local changes over cross-package abstractions unless the contract is clear.
-- Keep request/response schemas aligned between `seatly-server/src/schemas/**` and `seatly-web/src/schemas/**` when API contracts change.
-- Preserve existing formatting style per package: web currently uses semicolons/double quotes; server uses Prettier with single quotes/no semicolons.
-- Do not introduce a root workspace manager unless explicitly requested; each package currently has its own `package-lock.json` and `node_modules/`.
+Each restaurant is an isolated tenant. Guests scan the QR code on their table to open or join that table's active service session, browse the menu, order in multiple rounds, follow item status, call staff, and request the bill. Staff run the service day to day: the kitchen prepares and updates items, waitstaff serve guests and settle payments, and the owner manages the restaurant and reviews reports.
 
-## Dependency And Documentation Rules
+## Users and roles
 
-- For any task touching both `seatly-web/` and `seatly-server/`, inspect `seatly-web/package.json` and `seatly-server/package.json` first.
-- Check dependency names and versions using semantic versioning before selecting APIs, examples, or generated code.
-- When researching online docs, prefer sources compatible with the versions currently declared in those package files.
-- Do not use examples for incompatible major versions, especially Next.js, React, Tailwind CSS, shadcn/ui, Fastify, Prisma, Socket.IO, TanStack Query, and Zod.
-- If a version range uses `^`, treat the declared package and lockfile as the source of truth when behavior may differ by minor/patch version.
+- **Guest** — diner at a table. Guests have no account; they view the menu, place orders in multiple rounds, follow item status, call staff, and request payment.
+- **Kitchen** — prepares dishes. The kitchen receives orders, can reject items when unavailable, moves items through preparation, and marks them ready; it sees the active kitchen queue and recently completed items.
+- **Employee** — serves guests. Employees manage sessions, orders, item delivery, service requests, and payment; they may update menu items and tables within their permitted scope.
+- **Owner** — runs the restaurant. The owner has full control within the restaurant over the menu, tables, staff accounts, payment settings, usage limits, and reports.
 
-## Security & Secrets
+## Core experience
 
-- Never commit real secrets, tokens, database URLs, JWT secrets, or production credentials.
-- Keep env values in package-local `.env*` files; use `.env.example` only for non-secret templates.
-- Backend env validation is centralized in `seatly-server/src/config/environment.ts`.
-- Frontend public env validation is centralized in `seatly-web/src/config/environment.ts`; browser-safe variables must use `NEXT_PUBLIC_`.
+- **QR ordering and table sessions:** each table has at most one open service session; multiple guests can join the same session and order over several rounds, with one bill for the whole table.
+- **Menu and tables:** categories, dishes, flat options, prices, preparation times, and availability states; tables carry static QR codes. Dishes and tables are never hard-deleted.
+- **Orders and kitchen flow:** each submitted round becomes a batch; each item keeps a snapshot of its name, price, options, and notes. Items move through controlled statuses with history, due times, queue ordering, and rush flags.
+- **Guest service and payment:** guests can call staff or request the bill. Payment is cash or VietQR with manual confirmation; settling the bill closes the session, frees the table, and records the amount actually received, including underpaid and overpaid cases.
+- **Restaurant management and reporting:** staff accounts and permissions, restaurant settings, usage limits, basic audit history, and revenue and operating reports.
 
-## JIT Index
+## Scope
 
-### Package Structure
+The MVP goal is for one restaurant to run a complete service cycle on demo data: from QR entry through ordering, kitchen preparation, service, and payment to session close and daily revenue reporting, with 2–3 isolated test restaurants.
 
-- Web UI: `seatly-web/` -> see `seatly-web/AGENTS.md`
-- API/server: `seatly-server/` -> see `seatly-server/AGENTS.md`
-- Project docs: `docs/` -> see `docs/AGENTS.md`
+Out of scope: multi-branch ownership, subscription billing or platform administration, payment webhooks/refunds/disputes, inventory/recipes/cost accounting, reservations, delivery, loyalty or marketing, ERP/accounting/HR, POS or kitchen printer integrations, custom domains, advanced analytics/AI, table merging, split bills, and options that change prices.
 
-### Quick Find Commands
+Accepted product rules and decisions live in `.zen/knowledge/domain/`; business terms are defined in `.zen/knowledge/glossary-seatly.md`.
 
-- Find web routes/pages: `rg -n "export default function|export const metadata" seatly-web/src/app`
-- Find web API calls: `rg -n "http\.|fetch\(|useQuery|useMutation" seatly-web/src`
-- Find server routes: `rg -n "fastify\.(get|post|put|delete)" seatly-server/src/routes`
-- Find server controllers: `rg -n "export const .*Controller" seatly-server/src/controllers`
-- Find Zod schemas: `rg -n "z\.object|z\.enum|z\.string" seatly-web/src/schemas seatly-server/src/schemas`
-- Find Prisma models: `rg -n "^model " seatly-server/prisma/schema.prisma`
-- Find Socket.IO usage: `rg -n "socket|io\." seatly-web/src seatly-server/src`
-- Find project requirements: `rg -n "Seatly|order|table|guest|staff|dish" docs`
+## Repository conventions
 
-## Definition Of Done
+- Do not commit, push, amend, rebase, or rewrite history unless the user explicitly asks.
 
-- Relevant package `AGENTS.md` rules were followed.
-- Cross-package API/schema changes are reflected in both web and server code.
-- Dependency-sensitive code was checked against current `package.json` versions and compatible docs.
-- No secrets or generated build artifacts were added unintentionally.
-- Run the package-specific Pre-PR commands listed in the nearest `AGENTS.md` before opening a PR.
+### Git artifacts
+
+Treat branch names, commit messages, and pull request titles and descriptions as permanent, reviewer-facing records written for someone who has only the repository and the diff. Never include chat or agent references, internal roadmap or priority labels (`M0`, `P0`, `P1`, phase or sprint labels), local machine details (absolute paths, machine names, local-only URLs or ports, environment dumps, credentials, tokens, local-only test data), or notes meant only for the user-agent conversation.
+
+- Branch names use repository prefixes (`feat/`, `fix/`, `hotfix/`, `docs/`, `chore/`, `ci/`, `refactor/`) plus a short descriptive slug, and commit messages follow Conventional Commits with a short English subject and an optional Vietnamese body. Neither encodes priority labels, session IDs, or conversation context.
+- Pull request titles and descriptions are written in English and state what changed, why, how it was verified, and any risks or follow-ups. Keep both factual and self-contained, without chat transcripts, internal notes, or agent-only instructions.
+- Before committing or opening a PR, re-read the branch name, commit message, PR title, and PR description and remove anything that would not make sense to an outside reviewer.
+
+### Source comments
+
+Treat source comments as reviewer-facing records for someone who has only the repository and the diff. Write all comments in English, never Vietnamese; this applies to source comments only, while user-facing UI copy remains Vietnamese. Avoid comment spam: do not comment every line or restate trivial code, and add comments only when they explain non-obvious intent, a tradeoff, or complex logic. Never put local/internal information or notes intended only for the user-agent conversation into source-code comments.
+
+### TypeScript style
+
+- Prefer arrow functions over `function` declarations for standalone functions, route handlers, and callbacks; use a `function` declaration only when an arrow function cannot express the behavior, such as when dynamic `this` binding is required. Class methods and constructors stay as methods because they rely on `this`, decorators, or dependency-injection metadata.
+- This arrow-function preference does not apply to React components, including Next.js page, layout, shared, and global components. Component definitions follow the convention in `apps/web/AGENTS.md`.
+- Let TypeScript infer function return types instead of annotating every function. Keep an explicit return type only when inference is insufficient or the annotation carries required meaning, such as `never` for control-flow narrowing, recursive functions, or callbacks whose contextual typing depends on the return type.
