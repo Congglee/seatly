@@ -1,10 +1,9 @@
 import ChartTooltip from '@/app/manage/dashboard/_components/chart-tooltip'
 import type { ChartConfig } from '@/app/manage/dashboard/_components/types'
 import type { MockDashboardRevenueByDateType } from '@/schemas/dashboard.schema'
+import { getChartGradientId } from '@/lib/utils/chart'
 import { formatCompactCurrency } from '@/lib/utils/currency'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-
-const getGradientId = (dataKey: string) => `revenue-area-gradient-${dataKey}`
 
 interface RevenueAreaChartProps {
   data: MockDashboardRevenueByDateType[]
@@ -29,7 +28,14 @@ export default function RevenueAreaChart({
         <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
         <defs>
           {configs.map((config) => (
-            <linearGradient key={config.dataKey} id={getGradientId(config.dataKey)} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient
+              key={config.dataKey}
+              id={getChartGradientId('revenue-area', config.dataKey)}
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
               <stop offset="0%" stopColor={config.color} stopOpacity={0.4} />
               <stop offset="60%" stopColor={config.color} stopOpacity={0.15} />
               <stop offset="100%" stopColor={config.color} stopOpacity={0.02} />
@@ -70,7 +76,7 @@ export default function RevenueAreaChart({
             dataKey={config.dataKey}
             stroke={config.color}
             strokeWidth={2}
-            fill={`url(#${getGradientId(config.dataKey)})`}
+            fill={`url(#${getChartGradientId('revenue-area', config.dataKey)})`}
             activeDot={{
               r: 5,
               strokeWidth: 2,

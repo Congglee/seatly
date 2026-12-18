@@ -1,4 +1,4 @@
-import { DishesDialog } from '@/app/manage/orders/_components/dishes-dialog'
+import DishesDialog from '@/app/manage/orders/_components/dishes-dialog'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'

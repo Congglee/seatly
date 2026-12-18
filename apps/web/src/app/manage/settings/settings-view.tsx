@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { getInitials } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
 import { KeyRound, Palette, UserCog } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -17,17 +18,6 @@ const tabs: { value: string; label: string; icon: LucideIcon }[] = [
   { value: 'appearance', label: 'Giao diện', icon: Palette },
 ]
 
-const getInitials = (value?: string) => {
-  if (!value) return 'ST'
-
-  return value
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((item) => item.charAt(0).toUpperCase())
-    .join('')
-}
-
 export default function SettingsView() {
   const { profile } = useAuth()
   const isOwner = profile.role === StaffRole.OWNER
@@ -37,7 +27,7 @@ export default function SettingsView() {
       <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
         <Avatar className="size-16 rounded-xl border border-border/60">
           <AvatarFallback className="rounded-xl bg-muted text-lg font-semibold">
-            {getInitials(profile.displayName)}
+            {getInitials(profile.displayName, 'ST')}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 space-y-1">

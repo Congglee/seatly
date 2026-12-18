@@ -54,5 +54,6 @@ Treat source comments as reviewer-facing records for someone who has only the re
 
 ### TypeScript style
 
-- Prefer arrow functions over `function` declarations for standalone functions, React components, route handlers, and callbacks; use a `function` declaration only when an arrow function cannot express the behavior, such as when dynamic `this` binding is required. Class methods and constructors stay as methods because they rely on `this`, decorators, or dependency-injection metadata.
+- Prefer arrow functions over `function` declarations for standalone functions, route handlers, and callbacks; use a `function` declaration only when an arrow function cannot express the behavior, such as when dynamic `this` binding is required. Class methods and constructors stay as methods because they rely on `this`, decorators, or dependency-injection metadata.
+- This arrow-function preference does not apply to React components, including Next.js page, layout, shared, and global components. Component definitions follow the convention in `apps/web/AGENTS.md`.
 - Let TypeScript infer function return types instead of annotating every function. Keep an explicit return type only when inference is insufficient or the annotation carries required meaning, such as `never` for control-flow narrowing, recursive functions, or callbacks whose contextual typing depends on the return type.

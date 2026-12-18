@@ -4,8 +4,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { MockRole } from '@/constants/type'
-import { formatDateTimeToLocaleString } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
+import { formatDateTimeToLocaleString } from '@/lib/utils/date'
+import { getInitials } from '@/lib/utils/text'
 import type { MockAccountType } from '@/schemas/account.schema'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ArrowUpDown, ShieldCheck, UserCog } from 'lucide-react'
@@ -24,14 +25,6 @@ const roleConfig = {
       'border-amber-500/25 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:border-amber-400/20 dark:text-amber-400',
   },
 } as const
-
-const getInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((item) => item.charAt(0).toUpperCase())
-    .join('')
 
 export interface AccountColumnHandlers {
   onEdit: (account: MockAccountType) => void

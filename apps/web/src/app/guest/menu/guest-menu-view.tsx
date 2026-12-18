@@ -6,17 +6,13 @@ import MenuSkeleton from '@/app/guest/menu/_components/menu-skeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { isMissingGuestSession } from '@/lib/guest/errors'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { HttpError } from '@/lib/http'
 import { useGuestMenuQuery, useGuestSessionQuery } from '@/queries/use-guest'
 import { AlertTriangle, QrCode, RefreshCw, Search, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-const isMissingGuestSession = (error: unknown) => {
-  return error instanceof HttpError && [401, 404, 409].includes(error.status)
-}
-
-const GuestMenuView = () => {
+export default function GuestMenuView() {
   const sessionQuery = useGuestSessionQuery()
   const menuQuery = useGuestMenuQuery()
   const [searchQuery, setSearchQuery] = useState('')
@@ -166,5 +162,3 @@ const GuestMenuView = () => {
     </>
   )
 }
-
-export default GuestMenuView

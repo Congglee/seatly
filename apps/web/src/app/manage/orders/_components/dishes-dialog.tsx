@@ -100,7 +100,7 @@ export const columns: ColumnDef<DishItem>[] = [
   },
 ]
 
-export function DishesDialog({ onDishChoose, onResetDish, canReset = false }: DishesDialogProps) {
+export default function DishesDialog({ onDishChoose, onResetDish, canReset = false }: DishesDialogProps) {
   const [open, setOpen] = useState(false)
 
   const handleDishSelect = (dish: DishItem) => {

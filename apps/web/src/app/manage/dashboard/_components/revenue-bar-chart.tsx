@@ -1,10 +1,9 @@
 import ChartTooltip from '@/app/manage/dashboard/_components/chart-tooltip'
 import type { ChartConfig } from '@/app/manage/dashboard/_components/types'
 import type { MockDashboardRevenueByDateType } from '@/schemas/dashboard.schema'
+import { getChartGradientId } from '@/lib/utils/chart'
 import { formatCompactCurrency } from '@/lib/utils/currency'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-
-const getGradientId = (dataKey: string) => `revenue-bar-gradient-${dataKey}`
 
 interface RevenueBarChartProps {
   data: MockDashboardRevenueByDateType[]
@@ -28,7 +27,14 @@ export default function RevenueBarChart({
       <BarChart data={data}>
         <defs>
           {configs.map((config) => (
-            <linearGradient key={config.dataKey} id={getGradientId(config.dataKey)} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient
+              key={config.dataKey}
+              id={getChartGradientId('revenue-bar', config.dataKey)}
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
               <stop offset="0%" stopColor={config.color} stopOpacity={1} />
               <stop offset="100%" stopColor={config.color} stopOpacity={0.6} />
             </linearGradient>
@@ -67,7 +73,7 @@ export default function RevenueBarChart({
           <Bar
             key={config.dataKey}
             dataKey={config.dataKey}
-            fill={`url(#${getGradientId(config.dataKey)})`}
+            fill={`url(#${getChartGradientId('revenue-bar', config.dataKey)})`}
             radius={[6, 6, 0, 0]}
             animationDuration={600}
             animationEasing="ease-out"

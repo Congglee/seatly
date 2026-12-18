@@ -12,7 +12,9 @@ import { StaffRole } from '@/constants/auth'
 import { tableStatusOptions } from '@/constants/options'
 import { useConfirm } from '@/hooks/use-confirm'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { getTableLink } from '@/lib/utils/table-link'
+import { escapeHtml } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
 import {
   useOpenStaffSessionMutation,
@@ -33,26 +35,7 @@ interface EditTableProps {
   table: StaffTableType | null
 }
 
-const escapeHtml = (value: string) => {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;')
-}
-
-const formatOpenedAt = (value: string) => {
-  return new Date(value).toLocaleString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
-
-const EditTable = ({ open, onOpenChange, table }: EditTableProps) => {
+export default function EditTable({ open, onOpenChange, table }: EditTableProps) {
   const { profile } = useAuth()
   const isOwner = profile.role === StaffRole.OWNER
   const tablesQuery = useTablesQuery()
@@ -400,7 +383,7 @@ const EditTable = ({ open, onOpenChange, table }: EditTableProps) => {
                       {session.guestDisplayName || currentTable.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Mở lúc {formatOpenedAt(session.openedAt)} · Đã {session.elapsedMinutes} phút
+                      Mở lúc {formatDateTimeToShortLocaleString(session.openedAt)} · Đã {session.elapsedMinutes} phút
                     </p>
                   </div>
                   {session.isLongSession ? (
@@ -462,5 +445,3 @@ const EditTable = ({ open, onOpenChange, table }: EditTableProps) => {
     </Sheet>
   )
 }
-
-export default EditTable

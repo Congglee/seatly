@@ -1,27 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Drawer, DrawerContent } from '@/components/ui/drawer'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 interface ResponsiveModalProps {
   children: React.ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
-}
-
-function useMediaQuery(query: string, defaultValue = false) {
-  const [matches, setMatches] = useState(defaultValue)
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(query)
-    const update = () => setMatches(mediaQuery.matches)
-    update()
-    mediaQuery.addEventListener('change', update)
-    return () => mediaQuery.removeEventListener('change', update)
-  }, [query])
-
-  return matches
 }
 
 export default function ResponsiveModal({ open, children, onOpenChange }: ResponsiveModalProps) {

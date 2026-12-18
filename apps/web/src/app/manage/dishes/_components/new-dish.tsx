@@ -32,7 +32,7 @@ const defaultValues: CreateMenuItemBodyType = {
   status: 'ACTIVE',
 }
 
-const NewDish = ({ open, onOpenChange, categories, role }: NewDishProps) => {
+export default function NewDish({ open, onOpenChange, categories, role }: NewDishProps) {
   const createDishMutation = useCreateMenuItemMutation()
   const form = useForm<CreateMenuItemBodyType>({
     resolver: zodResolver(createMenuItemBodySchema),
@@ -248,5 +248,3 @@ const NewDish = ({ open, onOpenChange, categories, role }: NewDishProps) => {
     </Sheet>
   )
 }
-
-export default NewDish

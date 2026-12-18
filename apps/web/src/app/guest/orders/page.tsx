@@ -1,5 +1,5 @@
 import OrdersView from '@/app/guest/orders/orders-view'
 
-export default function GuestOrdersPage() {
+export default function GuestOrders() {
   return <OrdersView />
 }

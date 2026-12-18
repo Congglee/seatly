@@ -4,7 +4,7 @@ import { Geist } from 'next/font/google'
 import { cn } from '@/lib/utils'
 import { Toaster } from '@/components/ui/sonner'
 import QueryProvider from '@/providers/query-provider'
-import { ThemeProvider } from '@/providers/theme-provider'
+import ThemeProvider from '@/providers/theme-provider'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 
@@ -13,11 +13,11 @@ export const metadata: Metadata = {
   description: 'Nền tảng phục vụ tại bàn cho quán ăn và quán nước.',
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
+interface RootLayoutProps {
   children: React.ReactNode
-}>) {
+}
+
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="vi" suppressHydrationWarning className={cn('font-sans', geist.variable)}>
       <body>

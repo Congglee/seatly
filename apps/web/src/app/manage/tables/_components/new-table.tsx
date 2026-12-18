@@ -32,7 +32,7 @@ const defaultValues: FormValues = {
   status: 'ACTIVE',
 }
 
-const NewTable = ({ open, onOpenChange, role }: NewTableProps) => {
+export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
   const createTableMutation = useCreateTableMutation()
   const form = useForm<FormValues>({ defaultValues })
   const [serverError, setServerError] = useState<string | null>(null)
@@ -164,5 +164,3 @@ const NewTable = ({ open, onOpenChange, role }: NewTableProps) => {
     </Sheet>
   )
 }
-
-export default NewTable

@@ -17,7 +17,7 @@ import type { StaffTableType } from '@seatly/shared'
 import { Plus, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 
-const TableTable = () => {
+export default function TableTable() {
   const { profile } = useAuth()
   const tablesQuery = useTablesQuery()
   const [newTableOpen, setNewTableOpen] = useState(false)
@@ -123,5 +123,3 @@ const TableTable = () => {
     </>
   )
 }
-
-export default TableTable

@@ -8,7 +8,7 @@ interface TableActionsProps {
   onEdit: (table: StaffTableType) => void
 }
 
-const TableActions = ({ table, onEdit }: TableActionsProps) => {
+export default function TableActions({ table, onEdit }: TableActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -25,5 +25,3 @@ const TableActions = ({ table, onEdit }: TableActionsProps) => {
     </DropdownMenu>
   )
 }
-
-export default TableActions

@@ -18,7 +18,7 @@ import type { MenuItemType } from '@seatly/shared'
 import { FolderCog, Plus, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 
-const DishTable = () => {
+export default function DishTable() {
   const { profile } = useAuth()
   const itemsQuery = useMenuItemsQuery()
   const categoriesQuery = useMenuCategoriesQuery()
@@ -142,5 +142,3 @@ const DishTable = () => {
     </>
   )
 }
-
-export default DishTable

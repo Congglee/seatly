@@ -10,20 +10,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { getRoleHomePath, STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { getInitials } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
 import { useLogoutMutation } from '@/queries/use-auth'
 import { LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-
-const getInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((item) => item.charAt(0).toUpperCase())
-    .join('') || 'ST'
 
 export default function UserNav() {
   const router = useRouter()
@@ -48,7 +41,7 @@ export default function UserNav() {
       <DropdownMenuTrigger className="relative outline-none">
         <Avatar className="size-9 transition hover:opacity-75">
           <AvatarFallback className="flex items-center justify-center font-medium">
-            {getInitials(profile.displayName)}
+            {getInitials(profile.displayName, 'ST')}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
@@ -56,7 +49,7 @@ export default function UserNav() {
         <div className="flex flex-col items-center justify-center gap-2 px-2.5 py-4">
           <Avatar className="size-[52px]">
             <AvatarFallback className="flex items-center justify-center text-xl font-medium">
-              {getInitials(profile.displayName)}
+              {getInitials(profile.displayName, 'ST')}
             </AvatarFallback>
           </Avatar>
           <div className="flex flex-col items-center justify-center">

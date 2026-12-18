@@ -1,7 +1,11 @@
 import { cn } from '@/lib/utils'
 import type { ThemeOption } from '@/constants/options'
 
-export default function ThemePreview({ variant }: { variant: ThemeOption['preview'] }) {
+interface ThemePreviewProps {
+  variant: ThemeOption['preview']
+}
+
+export default function ThemePreview({ variant }: ThemePreviewProps) {
   const base = 'flex h-16 w-full overflow-hidden rounded-md border border-border/60'
 
   if (variant === 'system') {

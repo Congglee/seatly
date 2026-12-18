@@ -11,7 +11,7 @@ interface DishImageUploadProps {
   altText?: string
 }
 
-const DishImageUpload = ({ value, onChange, altText }: DishImageUploadProps) => {
+export default function DishImageUpload({ value, onChange, altText }: DishImageUploadProps) {
   const previewUrl = value?.trim() || undefined
 
   return (
@@ -60,5 +60,3 @@ const DishImageUpload = ({ value, onChange, altText }: DishImageUploadProps) => 
     </div>
   )
 }
-
-export default DishImageUpload

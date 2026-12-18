@@ -4,11 +4,11 @@ import { getCurrentProfile } from '@/lib/auth/server'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
-interface LoginPageProps {
+interface LoginProps {
   searchParams: Promise<{ redirect?: string }>
 }
 
-export default async function Login({ searchParams }: LoginPageProps) {
+export default async function Login({ searchParams }: LoginProps) {
   const profile = await getCurrentProfile()
 
   if (profile) {

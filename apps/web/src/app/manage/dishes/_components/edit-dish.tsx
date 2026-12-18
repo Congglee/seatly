@@ -29,7 +29,7 @@ interface EditDishProps {
   role: StaffRoleType
 }
 
-const EditDish = ({ open, onOpenChange, dish, categories, role }: EditDishProps) => {
+export default function EditDish({ open, onOpenChange, dish, categories, role }: EditDishProps) {
   const updateDishMutation = useUpdateMenuItemMutation()
   const form = useForm<CreateMenuItemBodyType>({
     resolver: zodResolver(createMenuItemBodySchema),
@@ -270,5 +270,3 @@ const EditDish = ({ open, onOpenChange, dish, categories, role }: EditDishProps)
     </Sheet>
   )
 }
-
-export default EditDish

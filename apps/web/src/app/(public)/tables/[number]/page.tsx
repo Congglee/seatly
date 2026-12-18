@@ -1,12 +1,12 @@
 import Logo from '@/components/logo'
 import { redirect } from 'next/navigation'
 
-interface GuestTableEntryPageProps {
+interface GuestTableEntryProps {
   params: Promise<{ number: string }>
   searchParams: Promise<{ token?: string | string[] }>
 }
 
-const GuestTableEntryPage = async ({ searchParams }: GuestTableEntryPageProps) => {
+export default async function GuestTableEntry({ searchParams }: GuestTableEntryProps) {
   const { token } = await searchParams
   const tokenValue = Array.isArray(token) ? token[0] : token
 
@@ -26,5 +26,3 @@ const GuestTableEntryPage = async ({ searchParams }: GuestTableEntryPageProps) =
     </main>
   )
 }
-
-export default GuestTableEntryPage

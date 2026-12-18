@@ -21,7 +21,7 @@ interface CategoryManagerProps {
   onOpenChange: (open: boolean) => void
 }
 
-const CategoryManager = ({ open, onOpenChange }: CategoryManagerProps) => {
+export default function CategoryManager({ open, onOpenChange }: CategoryManagerProps) {
   const categoriesQuery = useMenuCategoriesQuery()
   const createMutation = useCreateMenuCategoryMutation()
   const updateMutation = useUpdateMenuCategoryMutation()
@@ -161,5 +161,3 @@ const CategoryManager = ({ open, onOpenChange }: CategoryManagerProps) => {
     </Sheet>
   )
 }
-
-export default CategoryManager

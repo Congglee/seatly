@@ -17,7 +17,7 @@ interface GuestEntryFlowProps {
   token: string
 }
 
-const GuestEntryFlow = ({ token }: GuestEntryFlowProps) => {
+export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const previewQuery = useGuestTablePreviewQuery(token)
@@ -149,5 +149,3 @@ const GuestEntryFlow = ({ token }: GuestEntryFlowProps) => {
     </div>
   )
 }
-
-export default GuestEntryFlow

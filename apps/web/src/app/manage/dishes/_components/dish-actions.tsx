@@ -15,7 +15,7 @@ interface DishActionsProps {
   onEdit: (dish: MenuItemType) => void
 }
 
-const DishActions = ({ dish, onEdit }: DishActionsProps) => {
+export default function DishActions({ dish, onEdit }: DishActionsProps) {
   const { profile } = useAuth()
   const updateStatusMutation = useUpdateMenuItemStatusMutation()
   const isOwner = profile.role === StaffRole.OWNER
@@ -85,5 +85,3 @@ const DishActions = ({ dish, onEdit }: DishActionsProps) => {
     </DropdownMenu>
   )
 }
-
-export default DishActions

@@ -21,7 +21,12 @@ export const useAuth = () => {
   return context
 }
 
-export default function AuthProvider({ profile, children }: { profile: AuthProfile; children: React.ReactNode }) {
+interface AuthProviderProps {
+  profile: AuthProfile
+  children: React.ReactNode
+}
+
+export default function AuthProvider({ profile, children }: AuthProviderProps) {
   const queryClient = useQueryClient()
   const router = useRouter()
 

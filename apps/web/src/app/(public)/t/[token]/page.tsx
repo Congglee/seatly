@@ -1,7 +1,11 @@
 import GuestEntryFlow from '@/app/(public)/t/[token]/_components/guest-entry-flow'
 import Logo from '@/components/logo'
 
-const GuestTokenEntryPage = async ({ params }: { params: Promise<{ token: string }> }) => {
+interface GuestTokenEntryProps {
+  params: Promise<{ token: string }>
+}
+
+export default async function GuestTokenEntry({ params }: GuestTokenEntryProps) {
   const { token } = await params
 
   return (
@@ -15,5 +19,3 @@ const GuestTokenEntryPage = async ({ params }: { params: Promise<{ token: string
     </main>
   )
 }
-
-export default GuestTokenEntryPage

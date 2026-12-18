@@ -8,7 +8,7 @@ interface MenuDishCardProps {
   dish: GuestMenuItemType
 }
 
-const MenuDishCard = ({ dish }: MenuDishCardProps) => {
+export default function MenuDishCard({ dish }: MenuDishCardProps) {
   const isUnavailable = dish.status === 'SOLD_OUT' || !dish.isOrderable
 
   return (
@@ -65,5 +65,3 @@ const MenuDishCard = ({ dish }: MenuDishCardProps) => {
     </div>
   )
 }
-
-export default MenuDishCard

@@ -23,7 +23,7 @@ const STATUS_CONFIG: Record<string, { label: string; icon: typeof CircleCheck; c
   },
 }
 
-const TableStatusBadge = ({ status, className, showIcon = true }: TableStatusBadgeProps) => {
+export default function TableStatusBadge({ status, className, showIcon = true }: TableStatusBadgeProps) {
   const config = STATUS_CONFIG[status]
 
   if (!config) {
@@ -42,5 +42,3 @@ const TableStatusBadge = ({ status, className, showIcon = true }: TableStatusBad
     </Badge>
   )
 }
-
-export default TableStatusBadge

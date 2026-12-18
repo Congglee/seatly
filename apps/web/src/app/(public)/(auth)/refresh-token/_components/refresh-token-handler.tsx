@@ -11,7 +11,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export default function RefreshTokenHandler({ redirectTo }: { redirectTo?: string }) {
+interface RefreshTokenHandlerProps {
+  redirectTo?: string
+}
+
+export default function RefreshTokenHandler({ redirectTo }: RefreshTokenHandlerProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const startedRef = useRef(false)

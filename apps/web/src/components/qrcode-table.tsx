@@ -10,7 +10,7 @@ interface QRCodeTableProps {
   width?: number
 }
 
-const QRCodeTable = ({ token, tableName, width = 250 }: QRCodeTableProps) => {
+export default function QRCodeTable({ token, tableName, width = 250 }: QRCodeTableProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -49,5 +49,3 @@ const QRCodeTable = ({ token, tableName, width = 250 }: QRCodeTableProps) => {
     </div>
   )
 }
-
-export default QRCodeTable

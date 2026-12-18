@@ -21,7 +21,7 @@ interface DishOptionsEditorProps {
   options: MenuOptionType[]
 }
 
-const DishOptionsEditor = ({ itemId, options }: DishOptionsEditorProps) => {
+export default function DishOptionsEditor({ itemId, options }: DishOptionsEditorProps) {
   const createOptionMutation = useCreateMenuOptionMutation()
   const updateOptionMutation = useUpdateMenuOptionMutation()
   const deleteOptionMutation = useDeleteMenuOptionMutation()
@@ -182,5 +182,3 @@ const DishOptionsEditor = ({ itemId, options }: DishOptionsEditorProps) => {
     </div>
   )
 }
-
-export default DishOptionsEditor

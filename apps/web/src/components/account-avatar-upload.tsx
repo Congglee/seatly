@@ -1,8 +1,9 @@
 'use client'
 
 import { IMAGE_INPUT_ACCEPT, MAX_AVATAR_IMAGE_FILES } from '@/constants/media'
-import { formatFileSize, validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
 import { cn } from '@/lib/utils'
+import { getInitials } from '@/lib/utils/text'
+import { formatFileSize, validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
 import { ImagePlus, Upload, UserRound, X } from 'lucide-react'
 import Image from 'next/image'
 import { useRef, useState } from 'react'
@@ -14,16 +15,6 @@ interface AccountAvatarUploadProps {
   onFileChange?: (file: File | null) => void
   originalValue?: string
   fallbackText?: string
-}
-
-const getInitials = (value?: string) => {
-  if (!value) return 'AV'
-  return value
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((item) => item.charAt(0).toUpperCase())
-    .join('')
 }
 
 export default function AccountAvatarUpload({
@@ -43,7 +34,7 @@ export default function AccountAvatarUpload({
   const isShowingTemporaryImage = Boolean(file)
   const shouldShowRemoveAction = Boolean(previewUrl)
   const removeActionLabel = isShowingTemporaryImage && hasOriginalImage ? 'Khôi phục ảnh cũ' : 'Xóa'
-  const initials = getInitials(fallbackText)
+  const initials = getInitials(fallbackText, 'AV')
 
   const showUploadError = (message: string) => {
     setUploadError(message)
