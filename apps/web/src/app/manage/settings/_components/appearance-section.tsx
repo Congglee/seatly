@@ -54,7 +54,6 @@ export default function AppearanceSection() {
                     <Check className="size-3" />
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground">{option.description}</p>
               </button>
             )
           })}

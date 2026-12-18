@@ -48,7 +48,6 @@ export const orderStatusOptions: Option[] = [
 export interface ThemeOption {
   value: string
   label: string
-  description: string
   icon: LucideIcon
   preview: 'light' | 'dark' | 'system'
 }
@@ -57,21 +56,18 @@ export const themeOptions: ThemeOption[] = [
   {
     value: 'light',
     label: 'Sáng',
-    description: 'Giao diện sáng, gọn gàng cho ban ngày.',
     icon: Sun,
     preview: 'light',
   },
   {
     value: 'dark',
     label: 'Tối',
-    description: 'Dịu mắt hơn trong môi trường thiếu sáng.',
     icon: MoonStar,
     preview: 'dark',
   },
   {
     value: 'system',
     label: 'Theo hệ thống',
-    description: 'Tự động theo cài đặt của thiết bị.',
     icon: Monitor,
     preview: 'system',
   },

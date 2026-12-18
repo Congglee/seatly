@@ -186,11 +186,6 @@ export default function AccountAvatarUpload({
           </span>
         </div>
       )}
-      {!previewUrl && (
-        <p className="text-xs text-muted-foreground">
-          Ảnh sẽ hiển thị với chữ cái đầu: <span className="font-medium text-foreground">{initials}</span>
-        </p>
-      )}
     </div>
   )
 }

@@ -82,9 +82,6 @@ export default function ProfileSection() {
                   if (nameError) setNameError(null)
                 }}
               />
-              <p className="text-sm text-muted-foreground">
-                Tên này hiển thị với đội ngũ của bạn và trong nhật ký hoạt động.
-              </p>
               {nameError ? <p className="text-sm text-destructive">{nameError}</p> : null}
             </div>
 
@@ -110,12 +107,7 @@ export default function ProfileSection() {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground">
                   <ShieldCheck className="size-4" />
                 </span>
-                <div className="space-y-0.5">
-                  <p className="text-sm font-medium">Vai trò truy cập</p>
-                  <p className="text-xs text-muted-foreground">
-                    Quyết định những gì bạn có thể quản lý trong hệ thống.
-                  </p>
-                </div>
+                <p className="text-sm font-medium">Vai trò truy cập</p>
               </div>
               <Badge variant={isOwner ? 'default' : 'secondary'} className="w-fit">
                 {STAFF_ROLE_LABELS[profile.role]}
