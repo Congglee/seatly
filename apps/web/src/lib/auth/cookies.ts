@@ -1,4 +1,5 @@
 import type { NextResponse } from 'next/server'
+import envConfig from '@/config/environment'
 import { AUTH_COOKIE_ACCESS, AUTH_COOKIE_REFRESH } from '@/constants/auth'
 import type { BackendAuthTokens } from '@/schemas/auth.schema'
 
@@ -6,7 +7,7 @@ import type { BackendAuthTokens } from '@/schemas/auth.schema'
 const getCookieOptions = (expiresAt: Date) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
+  secure: envConfig.NODE_ENV === 'production',
   path: '/',
   expires: expiresAt,
 })

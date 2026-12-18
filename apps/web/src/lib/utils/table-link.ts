@@ -1,17 +1,7 @@
-const getAppBaseUrl = () => {
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '')
+import envConfig from '@/config/environment'
 
-  if (configuredUrl) {
-    return configuredUrl
-  }
-
-  if (typeof window !== 'undefined') {
-    return window.location.origin
-  }
-
-  return 'http://localhost:3000'
-}
+const appBaseUrl = envConfig.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')
 
 export const getTableLink = (token: string) => {
-  return `${getAppBaseUrl()}/t/${encodeURIComponent(token)}`
+  return `${appBaseUrl}/t/${encodeURIComponent(token)}`
 }

@@ -1,11 +1,12 @@
 import type { NextResponse } from 'next/server'
+import envConfig from '@/config/environment'
 import { GUEST_COOKIE_SESSION } from '@/constants/guest'
 
 // The guest cookie is only a pointer to the shared table session, not a device identity.
 const getCookieOptions = (maxAgeSeconds?: number) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
+  secure: envConfig.NODE_ENV === 'production',
   path: '/',
   ...(maxAgeSeconds !== undefined ? { maxAge: maxAgeSeconds } : {}),
 })

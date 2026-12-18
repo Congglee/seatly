@@ -1,10 +1,11 @@
 import { cache } from 'react'
 import { cookies } from 'next/headers'
+import envConfig from '@/config/environment'
 import { AUTH_COOKIE_ACCESS } from '@/constants/auth'
 import type { AuthProfile, BackendAuthTokens } from '@/schemas/auth.schema'
 
 // Server-only NestJS base URL; the browser only calls same-origin Next.js BFF routes.
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_BASE_URL = envConfig.NEXT_PUBLIC_API_URL.replace(/\/$/, '')
 
 export const fetchBackend = (path: string, init: RequestInit = {}) => {
   const headers = new Headers(init.headers)
