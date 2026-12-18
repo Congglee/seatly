@@ -1,0 +1,107 @@
+import { Logger } from '@nestjs/common'
+import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
+import {
+  orderRealtimeEvents,
+  type OrderBatchCreatedEventType,
+  type OrderItemStatusChangedEventType,
+} from '@seatly/shared'
+import type { Server, Socket } from 'socket.io'
+import { TokenService } from '../../shared/services/token.service'
+import type { RealtimeTokenPayload } from '../../shared/types/jwt.type'
+
+const staffRoom = (restaurantId: string) => `restaurant:${restaurantId}:staff`
+const kitchenRoom = (restaurantId: string) => `restaurant:${restaurantId}:kitchen`
+const sessionRoom = (sessionId: string) => `session:${sessionId}`
+
+@WebSocketGateway({
+  cors: {
+    origin: true,
+    credentials: true,
+  },
+})
+export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
+  @WebSocketServer()
+  server!: Server
+
+  private readonly logger = new Logger(RealtimeGateway.name)
+
+  constructor(private readonly tokenService: TokenService) {}
+
+  afterInit(server: Server) {
+    server.use((socket, next) => {
+      const token = typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : undefined
+
+      if (!token) {
+        next(new Error('Unauthorized'))
+        return
+      }
+
+      void this.tokenService
+        .verifyRealtimeToken(token)
+        .then((payload) => {
+          socket.data.realtime = payload
+          next()
+        })
+        .catch(() => {
+          next(new Error('Unauthorized'))
+        })
+    })
+  }
+
+  handleConnection(client: Socket) {
+    const payload = client.data.realtime as RealtimeTokenPayload | undefined
+
+    if (!payload) {
+      client.disconnect(true)
+      return
+    }
+
+    if (payload.role === 'GUEST') {
+      if (payload.sessionId) {
+        void client.join(sessionRoom(payload.sessionId))
+      }
+
+      return
+    }
+
+    if (payload.role === 'OWNER' || payload.role === 'EMPLOYEE') {
+      void client.join(staffRoom(payload.restaurantId))
+    }
+
+    if (payload.role === 'OWNER' || payload.role === 'KITCHEN') {
+      void client.join(kitchenRoom(payload.restaurantId))
+    }
+  }
+
+  emitBatchCreated(params: { restaurantId: string; payload: OrderBatchCreatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server.to(kitchenRoom(restaurantId)).emit(orderRealtimeEvents.batchCreated, payload)
+      this.server.to(staffRoom(restaurantId)).emit(orderRealtimeEvents.batchCreated, payload)
+      this.server.to(sessionRoom(payload.sessionId)).emit(orderRealtimeEvents.batchCreated, payload)
+    })
+  }
+
+  emitItemStatusChanged(params: { restaurantId: string; payload: OrderItemStatusChangedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server.to(kitchenRoom(restaurantId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
+      this.server.to(staffRoom(restaurantId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
+      this.server.to(sessionRoom(payload.sessionId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
+    })
+  }
+
+  private safeEmit(emit: () => void) {
+    try {
+      if (!this.server) {
+        return
+      }
+
+      emit()
+    } catch (error) {
+      this.logger.warn(`Realtime emit failed: ${error instanceof Error ? error.message : 'unknown error'}`)
+    }
+  }
+}

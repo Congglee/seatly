@@ -1,6 +1,5 @@
 import SheetMenu from '@/app/manage/_components/sheet-menu'
 import ModeToggle from '@/components/mode-toggle'
-import Notifications from '@/components/notifications'
 import UserNav from '@/components/user-nav'
 
 export default function ManageNav() {
@@ -11,7 +10,6 @@ export default function ManageNav() {
           <SheetMenu />
         </div>
         <div className="flex flex-1 items-center justify-end space-x-3">
-          <Notifications />
           <ModeToggle />
           <UserNav />
         </div>

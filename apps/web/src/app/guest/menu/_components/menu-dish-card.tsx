@@ -2,20 +2,27 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { GuestMenuItemType } from '@seatly/shared'
-import { ImageOff } from 'lucide-react'
+import { ImageOff, Plus } from 'lucide-react'
 
 interface MenuDishCardProps {
   dish: GuestMenuItemType
+  onSelect: (dish: GuestMenuItemType) => void
 }
 
-export default function MenuDishCard({ dish }: MenuDishCardProps) {
+export default function MenuDishCard({ dish, onSelect }: MenuDishCardProps) {
   const isUnavailable = dish.status === 'SOLD_OUT' || !dish.isOrderable
 
   return (
-    <div
+    <button
+      type="button"
+      disabled={isUnavailable}
+      onClick={() => onSelect(dish)}
+      aria-label={isUnavailable ? `${dish.name} tạm hết` : `Chọn ${dish.name}`}
       className={cn(
-        'flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150',
-        isUnavailable && 'opacity-70',
+        'flex w-full gap-3 rounded-xl border border-border bg-card p-3 text-left transition-all duration-150',
+        isUnavailable
+          ? 'cursor-not-allowed opacity-70'
+          : 'hover:border-primary/35 hover:bg-card/80 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
       )}
     >
       <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:size-28">
@@ -37,7 +44,7 @@ export default function MenuDishCard({ dish }: MenuDishCardProps) {
           </div>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
         <div className="space-y-1">
           <div className="flex items-start justify-between gap-2">
             <h3 className="line-clamp-1 text-sm leading-snug font-semibold text-foreground">{dish.name}</h3>
@@ -61,7 +68,15 @@ export default function MenuDishCard({ dish }: MenuDishCardProps) {
             <span className="text-[10px] text-muted-foreground/70">Chuẩn bị ~{dish.prepMinutes} phút</span>
           </div>
         </div>
+        {!isUnavailable ? (
+          <div className="flex items-center justify-end">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
+              <Plus className="size-3.5" strokeWidth={2.25} />
+              Thêm món
+            </span>
+          </div>
+        ) : null}
       </div>
-    </div>
+    </button>
   )
 }

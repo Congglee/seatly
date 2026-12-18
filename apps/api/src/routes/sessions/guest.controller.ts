@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestj
 import { ZodSerializerDto } from 'nestjs-zod'
 import { IsPublic } from '../../shared/decorators/auth.decorator'
 import { GuestMenuResDTO } from '../menu/menu.dto'
+import { RealtimeTokenResDTO } from '../realtime/realtime.dto'
 import { GuestOpenSessionBodyDTO, GuestTablePreviewDTO, SessionDetailResDTO } from './sessions.dto'
 import { SessionsService } from './sessions.service'
 
@@ -33,5 +34,12 @@ export class GuestController {
   @ZodSerializerDto(GuestMenuResDTO)
   getMenu(@Param('sessionId') sessionId: string) {
     return this.sessionsService.getGuestMenu(sessionId)
+  }
+
+  @Post('sessions/:sessionId/realtime-token')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(RealtimeTokenResDTO)
+  getRealtimeToken(@Param('sessionId') sessionId: string) {
+    return this.sessionsService.getGuestRealtimeToken(sessionId)
   }
 }

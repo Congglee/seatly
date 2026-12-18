@@ -15,7 +15,7 @@ export default async function Orders() {
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
       heading="Đơn hàng"
-      description="Quản lý đơn gọi món"
+      description="Theo dõi đơn đang phục vụ, giao món và xử lý huỷ món"
       hasManageFilters={false}
     >
       <OrdersView />
