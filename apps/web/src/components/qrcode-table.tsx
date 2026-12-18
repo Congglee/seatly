@@ -6,11 +6,11 @@ import { useEffect, useRef } from 'react'
 
 interface QRCodeTableProps {
   token: string
-  tableNumber: number
+  tableName: string
   width?: number
 }
 
-export default function QRCodeTable({ token, tableNumber, width = 250 }: QRCodeTableProps) {
+const QRCodeTable = ({ token, tableName, width = 250 }: QRCodeTableProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -28,19 +28,14 @@ export default function QRCodeTable({ token, tableNumber, width = 250 }: QRCodeT
 
     const virtualCanvas = document.createElement('canvas')
 
-    QRCode.toCanvas(
-      virtualCanvas,
-      getTableLink({ token, tableNumber }),
-      { width, margin: 4 },
-      (error: Error | null | undefined) => {
-        if (error) {
-          console.error(error)
-          return
-        }
-        canvasContext.drawImage(virtualCanvas, 0, 0, width, width)
-      },
-    )
-  }, [token, tableNumber, width])
+    QRCode.toCanvas(virtualCanvas, getTableLink(token), { width, margin: 4 }, (error: Error | null | undefined) => {
+      if (error) {
+        console.error(error)
+        return
+      }
+      canvasContext.drawImage(virtualCanvas, 0, 0, width, width)
+    })
+  }, [token, width])
 
   return (
     <div className="inline-flex flex-col items-center gap-1.5">
@@ -48,9 +43,11 @@ export default function QRCodeTable({ token, tableNumber, width = 250 }: QRCodeT
         <canvas ref={canvasRef} style={{ width, height: width }} className="block rounded-sm" />
       </div>
       <div className="flex flex-col items-center gap-0.5 text-center">
-        <span className="text-xs font-medium leading-tight">Bàn {tableNumber}</span>
+        <span className="text-xs font-medium leading-tight">{tableName}</span>
         <span className="text-[10px] leading-tight text-muted-foreground">Quét mã QR để gọi món</span>
       </div>
     </div>
   )
 }
+
+export default QRCodeTable

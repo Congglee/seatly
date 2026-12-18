@@ -51,3 +51,8 @@ Treat branch names, commit messages, and pull request titles and descriptions as
 ### Source comments
 
 Treat source comments as reviewer-facing records for someone who has only the repository and the diff. Write all comments in English, never Vietnamese; this applies to source comments only, while user-facing UI copy remains Vietnamese. Avoid comment spam: do not comment every line or restate trivial code, and add comments only when they explain non-obvious intent, a tradeoff, or complex logic. Never put local/internal information or notes intended only for the user-agent conversation into source-code comments.
+
+### TypeScript style
+
+- Prefer arrow functions over `function` declarations for standalone functions, React components, route handlers, and callbacks; use a `function` declaration only when an arrow function cannot express the behavior, such as when dynamic `this` binding is required. Class methods and constructors stay as methods because they rely on `this`, decorators, or dependency-injection metadata.
+- Let TypeScript infer function return types instead of annotating every function. Keep an explicit return type only when inference is insufficient or the annotation carries required meaning, such as `never` for control-flow narrowing, recursive functions, or callbacks whose contextual typing depends on the return type.

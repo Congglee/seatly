@@ -1,16 +1,30 @@
 import { Badge } from '@/components/ui/badge'
-import { TABLE_STATUS_CONFIG } from '@/constants/table-status'
 import { cn } from '@/lib/utils'
-import type { MockTableStatusType } from '@/schemas/table.schema'
+import { CircleCheck, CircleX } from 'lucide-react'
 
 interface TableStatusBadgeProps {
-  status: MockTableStatusType | string
+  status: string
   className?: string
   showIcon?: boolean
 }
 
-export default function TableStatusBadge({ status, className, showIcon = true }: TableStatusBadgeProps) {
-  const config = TABLE_STATUS_CONFIG[status]
+const STATUS_CONFIG: Record<string, { label: string; icon: typeof CircleCheck; className: string }> = {
+  ACTIVE: {
+    label: 'Đang hoạt động',
+    icon: CircleCheck,
+    className:
+      'bg-emerald-500/15 text-emerald-700 border-emerald-500/25 hover:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-400/20',
+  },
+  INACTIVE: {
+    label: 'Tạm ngưng',
+    icon: CircleX,
+    className:
+      'bg-zinc-500/10 text-zinc-600 border-zinc-500/20 hover:bg-zinc-500/15 dark:text-zinc-400 dark:border-zinc-400/15',
+  },
+}
+
+const TableStatusBadge = ({ status, className, showIcon = true }: TableStatusBadgeProps) => {
+  const config = STATUS_CONFIG[status]
 
   if (!config) {
     return <span className={cn('text-xs text-muted-foreground', className)}>{status}</span>
@@ -28,3 +42,5 @@ export default function TableStatusBadge({ status, className, showIcon = true }:
     </Badge>
   )
 }
+
+export default TableStatusBadge

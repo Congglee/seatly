@@ -18,3 +18,38 @@ export const loginBodySchema = z
   .strict()
 
 export type LoginBodyType = z.infer<typeof loginBodySchema>
+
+export const loginResSchema = z.object({
+  accessToken: z.string(),
+  refreshToken: z.string(),
+  accessTokenExpiresAt: z.iso.datetime(),
+  refreshTokenExpiresAt: z.iso.datetime(),
+})
+
+export type LoginResType = z.infer<typeof loginResSchema>
+
+export const refreshTokenBodySchema = z.object({ refreshToken: z.string().min(1) }).strict()
+
+export type RefreshTokenBodyType = z.infer<typeof refreshTokenBodySchema>
+
+export const refreshTokenResSchema = loginResSchema
+
+export type RefreshTokenResType = z.infer<typeof refreshTokenResSchema>
+
+export const logoutBodySchema = refreshTokenBodySchema
+
+export type LogoutBodyType = z.infer<typeof logoutBodySchema>
+
+export const meResSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  displayName: z.string(),
+  membershipId: z.string().uuid(),
+  restaurantId: z.string().uuid(),
+  restaurantName: z.string(),
+  role: z.enum(['OWNER', 'EMPLOYEE', 'KITCHEN']),
+})
+
+export type MeResType = z.infer<typeof meResSchema>
+
+export type AuthProfile = MeResType

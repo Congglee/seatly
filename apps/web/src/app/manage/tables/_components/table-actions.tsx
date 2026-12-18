@@ -1,14 +1,14 @@
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import type { MockTableType } from '@/schemas/table.schema'
+import type { StaffTableType } from '@seatly/shared'
 import { Edit, MoreHorizontal } from 'lucide-react'
 
 interface TableActionsProps {
-  table: MockTableType
-  onEdit: (table: MockTableType) => void
+  table: StaffTableType
+  onEdit: (table: StaffTableType) => void
 }
 
-export default function TableActions({ table, onEdit }: TableActionsProps) {
+const TableActions = ({ table, onEdit }: TableActionsProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -17,11 +17,13 @@ export default function TableActions({ table, onEdit }: TableActionsProps) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onClick={() => onEdit(table)} className="cursor-pointer font-medium p-[10px]">
-          <Edit className="size-4 mr-2 stroke-2" />
+        <DropdownMenuItem onClick={() => onEdit(table)} className="cursor-pointer p-[10px] font-medium">
+          <Edit className="mr-2 size-4 stroke-2" />
           Chỉnh sửa bàn
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
+
+export default TableActions

@@ -1,4 +1,4 @@
-import { MockDishStatus, MockOrderStatus, MockRole, MockTableStatus } from '@/constants/type'
+import { MockOrderStatus, MockRole } from '@/constants/type'
 import {
   BadgeCheck,
   Ban,
@@ -22,15 +22,14 @@ export type Option<T = string> = {
 }
 
 export const tableStatusOptions: Option[] = [
-  { label: 'Còn trống', value: MockTableStatus.Available, icon: CircleCheck },
-  { label: 'Đã ẩn', value: MockTableStatus.Hidden, icon: CircleX },
-  { label: 'Đã đặt trước', value: MockTableStatus.Reserved, icon: CircleDot },
+  { label: 'Đang hoạt động', value: 'ACTIVE', icon: CircleCheck },
+  { label: 'Tạm ngưng', value: 'INACTIVE', icon: CircleX },
 ]
 
 export const dishStatusOptions: Option[] = [
-  { label: 'Có sẵn', value: MockDishStatus.Available, icon: CircleCheck },
-  { label: 'Tạm hết', value: MockDishStatus.Unavailable, icon: CircleDot },
-  { label: 'Đã ẩn', value: MockDishStatus.Hidden, icon: CircleX },
+  { label: 'Đang bán', value: 'ACTIVE', icon: CircleCheck },
+  { label: 'Tạm hết', value: 'SOLD_OUT', icon: CircleDot },
+  { label: 'Đã ẩn', value: 'HIDDEN', icon: CircleX },
 ]
 
 export const accountRoleOptions: Option[] = [

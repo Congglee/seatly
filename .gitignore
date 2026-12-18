@@ -11,6 +11,9 @@ coverage/
 # Turborepo
 .turbo/
 
+# Git worktrees
+.worktrees/
+
 # Environment
 .env
 .env.*

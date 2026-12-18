@@ -1,3 +1,6 @@
+'use client'
+
+import CategoryManager from '@/app/manage/dishes/_components/category-manager'
 import { createDishColumns } from '@/app/manage/dishes/_components/columns'
 import DishSkeleton from '@/app/manage/dishes/_components/dish-skeleton'
 import DishStatusFilter from '@/app/manage/dishes/_components/dish-status-filter'
@@ -8,31 +11,58 @@ import DataTable from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DEFAULT_LIMIT } from '@/constants/pagination'
-import { mockDishes } from '@/constants/mock-data'
-import type { MockDishType } from '@/schemas/dish.schema'
-import { Plus, X } from 'lucide-react'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { useAuth } from '@/providers/auth-provider'
+import { useMenuCategoriesQuery, useMenuItemsQuery } from '@/queries/use-menu'
+import type { MenuItemType } from '@seatly/shared'
+import { FolderCog, Plus, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 
-export default function DishTable() {
-  const [dishes, setDishes] = useState<MockDishType[]>(mockDishes)
+const DishTable = () => {
+  const { profile } = useAuth()
+  const itemsQuery = useMenuItemsQuery()
+  const categoriesQuery = useMenuCategoriesQuery()
   const [newDishOpen, setNewDishOpen] = useState(false)
-  const [editingDish, setEditingDish] = useState<MockDishType | null>(null)
-  const [editDishOpen, setEditDishOpen] = useState(false)
+  const [editingDishId, setEditingDishId] = useState<string | null>(null)
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false)
 
-  const handleEditDish = useCallback((dish: MockDishType) => {
-    setEditingDish(dish)
-    setEditDishOpen(true)
-  }, [])
+  const dishes = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data])
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const editingDish = useMemo(
+    () => (editingDishId ? (dishes.find((dish) => dish.id === editingDishId) ?? null) : null),
+    [dishes, editingDishId],
+  )
 
-  const handleCreateDish = useCallback((dish: MockDishType) => {
-    setDishes((current) => [dish, ...current])
-  }, [])
-
-  const handleUpdateDish = useCallback((dish: MockDishType) => {
-    setDishes((current) => current.map((item) => (item.id === dish.id ? dish : item)))
+  const handleEditDish = useCallback((dish: MenuItemType) => {
+    setEditingDishId(dish.id)
   }, [])
 
   const columns = useMemo(() => createDishColumns({ onEdit: handleEditDish }), [handleEditDish])
+  const isLoading = itemsQuery.isLoading || categoriesQuery.isLoading
+  const errorMessage = itemsQuery.isError
+    ? getApiErrorMessage(itemsQuery.error)
+    : categoriesQuery.isError
+      ? getApiErrorMessage(categoriesQuery.error)
+      : null
+
+  if (errorMessage) {
+    return (
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-sm">
+        <p className="font-medium text-destructive">{errorMessage}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-4"
+          onClick={() => {
+            void itemsQuery.refetch()
+            void categoriesQuery.refetch()
+          }}
+        >
+          Thử lại
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -40,11 +70,11 @@ export default function DishTable() {
         columns={columns}
         tableData={dishes}
         pageSize={DEFAULT_LIMIT}
+        loading={isLoading}
         loadingFallback={<DishSkeleton />}
         onRenderToolbar={(table) => {
           const isFiltered = table.getState().columnFilters.length > 0
           const allColumns = table.getAllColumns()
-
           const hasStatusColumn = allColumns.find((column) => column.id === 'status')
 
           return (
@@ -64,10 +94,16 @@ export default function DishTable() {
                   </Button>
                 )}
               </div>
-              <Button size="sm" className="h-9 gap-1" onClick={() => setNewDishOpen(true)}>
-                <Plus className="size-4" />
-                Thêm món
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className="h-9 gap-1" onClick={() => setCategoryManagerOpen(true)}>
+                  <FolderCog className="size-4" />
+                  Danh mục
+                </Button>
+                <Button size="sm" className="h-9 gap-1" onClick={() => setNewDishOpen(true)}>
+                  <Plus className="size-4" />
+                  Thêm món
+                </Button>
+              </div>
             </div>
           )
         }}
@@ -92,8 +128,19 @@ export default function DishTable() {
           </div>
         )}
       />
-      <NewDish open={newDishOpen} onOpenChange={setNewDishOpen} onCreate={handleCreateDish} />
-      <EditDish open={editDishOpen} onOpenChange={setEditDishOpen} dish={editingDish} onUpdate={handleUpdateDish} />
+      <NewDish open={newDishOpen} onOpenChange={setNewDishOpen} categories={categories} role={profile.role} />
+      <EditDish
+        open={Boolean(editingDish)}
+        onOpenChange={(open) => {
+          if (!open) setEditingDishId(null)
+        }}
+        dish={editingDish}
+        categories={categories}
+        role={profile.role}
+      />
+      <CategoryManager open={categoryManagerOpen} onOpenChange={setCategoryManagerOpen} />
     </>
   )
 }
+
+export default DishTable

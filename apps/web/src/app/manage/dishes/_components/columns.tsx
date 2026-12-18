@@ -2,12 +2,11 @@ import DishActions from '@/app/manage/dishes/_components/dish-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { MockDishStatus } from '@/constants/type'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
-import type { MockDishType } from '@/schemas/dish.schema'
+import type { MenuItemStatus, MenuItemType } from '@seatly/shared'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ArrowUpDown, CircleCheck, CircleDot, CircleX, type LucideIcon } from 'lucide-react'
+import { ArrowUpDown, CircleCheck, CircleDot, CircleX, ImageOff, type LucideIcon } from 'lucide-react'
 
 interface DishStatusConfig {
   label: string
@@ -15,20 +14,20 @@ interface DishStatusConfig {
   className: string
 }
 
-const statusConfig: Record<string, DishStatusConfig> = {
-  [MockDishStatus.Available]: {
-    label: 'Có sẵn',
+const statusConfig: Record<MenuItemStatus, DishStatusConfig> = {
+  ACTIVE: {
+    label: 'Đang bán',
     icon: CircleCheck,
     className:
       'bg-emerald-500/15 text-emerald-700 border-emerald-500/25 hover:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-400/20',
   },
-  [MockDishStatus.Unavailable]: {
+  SOLD_OUT: {
     label: 'Tạm hết',
     icon: CircleDot,
     className:
       'bg-amber-500/15 text-amber-700 border-amber-500/25 hover:bg-amber-500/20 dark:text-amber-400 dark:border-amber-400/20',
   },
-  [MockDishStatus.Hidden]: {
+  HIDDEN: {
     label: 'Đã ẩn',
     icon: CircleX,
     className:
@@ -37,10 +36,10 @@ const statusConfig: Record<string, DishStatusConfig> = {
 }
 
 interface CreateDishColumnsOptions {
-  onEdit: (dish: MockDishType) => void
+  onEdit: (dish: MenuItemType) => void
 }
 
-export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnDef<MockDishType>[] {
+export const createDishColumns = ({ onEdit }: CreateDishColumnsOptions): ColumnDef<MenuItemType>[] => {
   return [
     {
       id: 'select',
@@ -62,20 +61,24 @@ export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnD
       enableHiding: false,
     },
     {
-      accessorKey: 'image',
+      accessorKey: 'imageUrl',
       header: 'Ảnh',
       cell: ({ row }) => {
-        const imageUrl = row.getValue('image') as string
+        const imageUrl = row.getValue('imageUrl') as string | null
         const dishName = row.getValue('name') as string
 
         return (
-          <div className="h-12 w-12 overflow-hidden rounded-md border border-border/60 bg-muted">
-            <div
-              role="img"
-              aria-label={`Ảnh ${dishName}`}
-              className="h-full w-full bg-cover bg-center"
-              style={{ backgroundImage: `url(${imageUrl})` }}
-            />
+          <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-md border border-border/60 bg-muted">
+            {imageUrl ? (
+              <div
+                role="img"
+                aria-label={`Ảnh ${dishName}`}
+                className="h-full w-full bg-cover bg-center"
+                style={{ backgroundImage: `url(${imageUrl})` }}
+              />
+            ) : (
+              <ImageOff className="size-4 text-muted-foreground" />
+            )}
           </div>
         )
       },
@@ -94,12 +97,19 @@ export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnD
       cell: ({ row }) => (
         <div className="space-y-0.5">
           <p className="font-medium leading-snug">{row.getValue('name')}</p>
-          <p className="text-xs text-muted-foreground">ID: {row.original.id}</p>
+          <p className="text-xs text-muted-foreground">
+            {row.original.prepMinutes} phút chuẩn bị · {row.original.options.length} tuỳ chọn
+          </p>
         </div>
       ),
     },
     {
-      accessorKey: 'price',
+      accessorKey: 'categoryName',
+      header: 'Danh mục',
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.getValue('categoryName')}</span>,
+    },
+    {
+      accessorKey: 'priceVnd',
       header: ({ column }) => {
         return (
           <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
@@ -108,7 +118,7 @@ export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnD
           </Button>
         )
       },
-      cell: ({ row }) => <span className="tabular-nums">{formatCurrency(row.getValue('price') as number)}</span>,
+      cell: ({ row }) => <span className="tabular-nums">{formatCurrency(row.getValue('priceVnd') as number)}</span>,
     },
     {
       accessorKey: 'status',
@@ -121,7 +131,7 @@ export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnD
         )
       },
       cell: ({ row }) => {
-        const status = row.getValue('status') as string
+        const status = row.getValue('status') as MenuItemStatus
         const config = statusConfig[status]
 
         if (!config) {
@@ -149,12 +159,12 @@ export function createDishColumns({ onEdit }: CreateDishColumnsOptions): ColumnD
       accessorKey: 'description',
       header: 'Mô tả',
       cell: ({ row }) => {
-        const description = row.getValue('description') as string
-        const preview = description.length > 96 ? `${description.slice(0, 93)}...` : description
+        const description = (row.getValue('description') as string | null) ?? ''
+        const preview = description.length > 72 ? `${description.slice(0, 69)}...` : description
 
         return (
-          <p className="max-w-[22rem] text-sm text-muted-foreground" title={description}>
-            {preview}
+          <p className="max-w-[20rem] text-sm text-muted-foreground" title={description}>
+            {preview || '—'}
           </p>
         )
       },

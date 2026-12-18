@@ -1,21 +1,9 @@
-import type { StaffRoleType } from '@/constants/auth'
+import type { AuthProfile, LoginResType as BackendLoginResType } from '@seatly/shared'
 
-export type AuthProfile = {
-  id: string
-  email: string
-  displayName: string
-  membershipId: string
-  restaurantId: string
-  restaurantName: string
-  role: StaffRoleType
-}
+export type { AuthProfile } from '@seatly/shared'
 
-export type BackendAuthTokens = {
-  accessToken: string
-  refreshToken: string
-  accessTokenExpiresAt: string
-  refreshTokenExpiresAt: string
-}
+// Backend token payload shares the contract schema; BFF keeps its own response envelopes.
+export type BackendAuthTokens = BackendLoginResType
 
 export type LoginResType = {
   data: AuthProfile
