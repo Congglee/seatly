@@ -2,12 +2,12 @@
 title: Schema nhóm thực đơn và bàn
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Schema nhóm thực đơn và bàn
 
-> TL;DR: Bốn bảng quản lý bàn, danh mục, món và tuỳ chọn. Món và bàn không bị xoá cứng; món có ba trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; tuỳ chọn là danh sách phẳng gắn trực tiếp vào món và không đổi giá.
+> TL;DR: Bốn bảng quản lý bàn, danh mục, món và tuỳ chọn. Món và bàn không bị xoá cứng; món có ba trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; tuỳ chọn là danh sách phẳng gắn trực tiếp vào món và không đổi giá. Danh mục và tuỳ chọn chỉ xoá được khi chưa có dữ liệu tham chiếu.
 
 Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
 
@@ -128,6 +128,14 @@ Tuỳ chọn phẳng của món, ví dụ "Ít cay", "Không hành". Không có 
 - Thay đổi tuỳ chọn thuộc `AuditEntityType.MENU_OPTION`.
 - `sort_order` có trong brief rev2 nhưng thiếu trong DBML; phải bổ sung khi materialize.
 - Chưa có `created_at`; bổ sung nếu cần audit.
+
+## 5. Quy ước xoá và thay thế trong M2
+
+- Không có `DELETE` cho `menu_items` và `dining_tables`: `BR-030`/`D-011` cấm xoá cứng để bảo toàn lịch sử đơn, báo cáo; FK `Restrict` từ `order_items`/`sessions` cũng chặn xoá về mặt dữ liệu.
+- Thay thế: món đổi trạng thái `ACTIVE`/`SOLD_OUT`/`HIDDEN` (chỉ Owner được `HIDDEN`, `BR-102`); bàn đổi `ACTIVE`/`INACTIVE` (chỉ Owner; không ngưng bàn đang có phiên mở).
+- `menu_categories`: có `DELETE` khi danh mục rỗng; trả `409` nếu còn món. `menu_options`: có `DELETE` khi chưa dùng trong `order_item_options`; trả `409` nếu đã dùng, hoặc tắt `isActive` thay thế.
+- Trên web: xoá danh mục nằm trong nút `Danh mục` ở `/manage/dishes`; xoá/tắt tuỳ chọn nằm trong sheet `Chỉnh sửa món`; món và bàn chỉ có hành động trạng thái, không có nút xoá cứng.
+- QR bàn là token tĩnh gắn bàn, không có xoá/rotation ở M2; phiên phục vụ đóng theo luồng thanh toán ở M4, không xoá.
 
 ## Tổng hợp khoảng trống của nhóm
 

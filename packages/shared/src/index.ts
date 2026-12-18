@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
 export * from './auth'
+export * from './menu'
+export * from './sessions'
+export * from './tables'
 
 export const healthResponseSchema = z.object({
   status: z.literal('ok'),

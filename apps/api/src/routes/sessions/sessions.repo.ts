@@ -1,0 +1,241 @@
+import { Injectable } from '@nestjs/common'
+import { randomBytes } from 'node:crypto'
+import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { PrismaService } from '../../shared/services/prisma.service'
+import { SessionDomainError } from './sessions.error'
+
+const sessionDetailInclude = {
+  restaurant: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      settings: {
+        select: {
+          sessionWarningMinutes: true,
+        },
+      },
+    },
+  },
+  table: {
+    select: {
+      id: true,
+      name: true,
+      capacity: true,
+    },
+  },
+} as const
+
+const guestTableInclude = {
+  restaurant: {
+    select: {
+      id: true,
+      status: true,
+    },
+  },
+  sessions: {
+    where: { status: 'OPEN' as const },
+    select: {
+      id: true,
+      guestDisplayName: true,
+      openedAt: true,
+    },
+    orderBy: { openedAt: 'desc' as const },
+    take: 1,
+  },
+} as const
+
+const generatePaymentReference = () => `SL${randomBytes(6).toString('hex').toUpperCase()}`
+
+@Injectable()
+export class SessionsRepository {
+  constructor(private readonly prismaService: PrismaService) {}
+
+  findSessionById(restaurantId: string | null, id: string) {
+    return this.prismaService.session.findFirst({
+      where: {
+        id,
+        ...(restaurantId ? { restaurantId } : {}),
+      },
+      include: sessionDetailInclude,
+    })
+  }
+
+  findTableByQrToken(qrToken: string) {
+    return this.prismaService.diningTable.findUnique({
+      where: { qrToken },
+      include: guestTableInclude,
+    })
+  }
+
+  countUnpaidItems(sessionId: string) {
+    return this.prismaService.orderItem.count({
+      where: {
+        sessionId,
+        status: {
+          notIn: ['CANCELLED', 'REJECTED'],
+        },
+      },
+    })
+  }
+
+  async openOrJoinGuestSession(params: { qrToken: string; guestDisplayName: string | null }) {
+    try {
+      return await this.prismaService.$transaction(async (tx) => {
+        const table = await tx.diningTable.findUnique({
+          where: { qrToken: params.qrToken },
+          select: {
+            id: true,
+            name: true,
+            restaurantId: true,
+            status: true,
+            restaurant: {
+              select: {
+                status: true,
+              },
+            },
+          },
+        })
+
+        if (!table) {
+          throw new SessionDomainError('INVALID_QR')
+        }
+
+        if (table.status !== 'ACTIVE') {
+          throw new SessionDomainError('TABLE_INACTIVE')
+        }
+
+        if (table.restaurant.status !== 'ACTIVE') {
+          throw new SessionDomainError('RESTAURANT_SUSPENDED')
+        }
+
+        // Lock the table row so simultaneous first scans cannot both create an OPEN session.
+        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
+
+        const openSession = await tx.session.findFirst({
+          where: {
+            tableId: table.id,
+            status: 'OPEN',
+          },
+          select: { id: true },
+        })
+
+        if (openSession) {
+          return { sessionId: openSession.id }
+        }
+
+        const session = await tx.session.create({
+          data: {
+            restaurantId: table.restaurantId,
+            tableId: table.id,
+            status: 'OPEN',
+            guestDisplayName: params.guestDisplayName?.trim() || table.name.slice(0, 50),
+            paymentReference: generatePaymentReference(),
+            openedByType: 'GUEST',
+            openedByMembershipId: null,
+          },
+          select: { id: true },
+        })
+
+        return { sessionId: session.id }
+      })
+    } catch (error) {
+      if (isConstraintError(error, 'sessions_one_open_per_table') || isPrismaErrorCode(error, 'P2002')) {
+        const openSession = await this.prismaService.session.findFirst({
+          where: {
+            table: { qrToken: params.qrToken },
+            status: 'OPEN',
+          },
+          select: { id: true },
+        })
+
+        if (openSession) {
+          return { sessionId: openSession.id }
+        }
+      }
+
+      throw error
+    }
+  }
+
+  async openStaffSession(params: {
+    restaurantId: string
+    tableId: string
+    guestDisplayName: string | null
+    openedByType: 'OWNER' | 'EMPLOYEE'
+    openedByMembershipId: string
+  }) {
+    try {
+      return await this.prismaService.$transaction(async (tx) => {
+        const table = await tx.diningTable.findFirst({
+          where: {
+            id: params.tableId,
+            restaurantId: params.restaurantId,
+          },
+          select: {
+            id: true,
+            name: true,
+            status: true,
+          },
+        })
+
+        if (!table) {
+          throw new SessionDomainError('TABLE_NOT_FOUND')
+        }
+
+        if (table.status !== 'ACTIVE') {
+          throw new SessionDomainError('TABLE_INACTIVE')
+        }
+
+        // Lock the table row before checking for an OPEN session to serialize staff/guest openers.
+        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
+
+        const openSession = await tx.session.findFirst({
+          where: {
+            tableId: table.id,
+            status: 'OPEN',
+          },
+          select: { id: true },
+        })
+
+        if (openSession) {
+          throw new SessionDomainError('SESSION_ALREADY_OPEN')
+        }
+
+        const session = await tx.session.create({
+          data: {
+            restaurantId: params.restaurantId,
+            tableId: table.id,
+            status: 'OPEN',
+            guestDisplayName: params.guestDisplayName?.trim() || table.name.slice(0, 50),
+            paymentReference: generatePaymentReference(),
+            openedByType: params.openedByType,
+            openedByMembershipId: params.openedByMembershipId,
+          },
+          select: { id: true },
+        })
+
+        return { sessionId: session.id }
+      })
+    } catch (error) {
+      if (isConstraintError(error, 'sessions_one_open_per_table') || isPrismaErrorCode(error, 'P2002')) {
+        throw new SessionDomainError('SESSION_ALREADY_OPEN')
+      }
+
+      throw error
+    }
+  }
+
+  async updateSessionDisplayName(restaurantId: string, id: string, guestDisplayName: string) {
+    const result = await this.prismaService.session.updateMany({
+      where: {
+        id,
+        restaurantId,
+        status: 'OPEN',
+      },
+      data: { guestDisplayName },
+    })
+
+    return result.count === 1
+  }
+}

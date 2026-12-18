@@ -65,7 +65,7 @@ Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật 
 | --------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M0 — Chốt nền tảng                | Hoàn thành   | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass                                                                                                                                                                                 |
 | M1 — Danh tính và tenant          | Hoàn thành   | Đạt gate 2026-12-16: backend auth + frontend BFF/HttpOnly cookie, staff shell, route guard/menu role; test HTTP e2e auth/role/tenant pass (13/13 e2e) và Next.js production build pass. Xác minh 403/404 chéo tenant trên resource nghiệp vụ thuộc M2 khi có endpoint đầu tiên; follow-up `medium` ghi trong task |
-| M2 — Thực đơn, bàn, QR            | Chưa bắt đầu | Phụ thuộc M1                                                                                                                                                                                                                                                                                                      |
+| M2 — Thực đơn, bàn, QR            | Hoàn thành   | Đạt gate 2026-12-18: CRUD danh mục/món/tuỳ chọn, bàn + QR tĩnh, mở/join phiên theo QR/staff, guest menu lọc `HIDDEN`/đánh dấu `SOLD_OUT`, cảnh báo phiên dài; e2e 21/21 (M2 8/8) gồm cross-tenant 404, Next build 27 pages và UI live Chrome DevTools. Chuyển bàn (P) và chặn order `SOLD_OUT` thuộc M3/M4        |
 | M3 — Order và Kitchen             | Chưa bắt đầu | Phụ thuộc M2                                                                                                                                                                                                                                                                                                      |
 | M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                                                                                                                                                                                                                                                                                      |
 | M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                                                                                                                                                                                                                                                                                      |
@@ -179,7 +179,9 @@ Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch
 1. [x] Chốt `business-analysis`, các `OQ-DB`/khoảng trống DBML, tạo `apps/api/prisma/schema.prisma` và chạy `prisma validate` (2026-12-16).
 2. [x] Chạy migration SQL đã chuẩn bị trên Neon database `seatly_db` (branch `development`) ngày 2026-12-16; `prisma migrate status` up to date.
 3. [x] Viết và chạy seed 3 quán (A/C 30 bàn, B demo 10 bàn) cùng integration test tenant skeleton; 4 test pass.
-4. Bắt đầu M1: auth staff và tenant guard.
+4. [x] Hoàn tất M1 — Auth staff, BFF/HttpOnly cookie, role guard và tenant scoping (2026-12-16).
+5. [x] Hoàn tất M2 — Thực đơn, bàn, QR, mở/join phiên và guest menu; e2e 21/21, Next build và UI live pass (2026-12-18).
+6. Bắt đầu M3 — Order và Kitchen.
 
 ## 10. Nguồn
 

@@ -1,0 +1,103 @@
+import { HttpError } from '@/lib/http'
+
+const API_ERROR_MESSAGES: Record<string, string> = {
+  'Error.InvalidQrToken': 'Mã QR không hợp lệ hoặc bàn đã ngừng hoạt động.',
+  'Error.TableInactive': 'Bàn này đang tạm ngưng hoạt động.',
+  'Error.RestaurantSuspended': 'Quán đang tạm ngưng hoạt động.',
+  'Error.SessionNotFound': 'Phiên phục vụ không tồn tại.',
+  'Error.SessionClosed': 'Phiên phục vụ đã đóng.',
+  'Error.SessionAlreadyOpen': 'Bàn này đã có phiên đang mở.',
+  'Error.TableNotFound': 'Không tìm thấy bàn.',
+  'Error.TableNameExists': 'Tên bàn đã được sử dụng cho một bàn đang hoạt động.',
+  'Error.TableStatusForbidden': 'Chỉ chủ quán mới có thể ngưng hoặc kích hoạt bàn.',
+  'Error.TableHasOpenSession': 'Không thể ngưng bàn đang có phiên mở.',
+  'Error.MenuCategoryNotFound': 'Không tìm thấy danh mục.',
+  'Error.MenuCategoryNotEmpty': 'Không thể xoá danh mục đang có món.',
+  'Error.MenuItemNotFound': 'Không tìm thấy món.',
+  'Error.MenuOptionNotFound': 'Không tìm thấy tuỳ chọn.',
+  'Error.MenuOptionInUse': 'Không thể xoá tuỳ chọn đã được sử dụng trong đơn.',
+  'Error.MenuItemVisibilityForbidden': 'Chỉ chủ quán mới có thể ẩn hoặc hiện món.',
+  'Error.Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
+  'Error.InvalidAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.MissingAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Session expired.': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Session refresh conflict.': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
+  'Guest session not found.': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
+  'Invalid request body.': 'Dữ liệu gửi lên không hợp lệ.',
+  'Unable to reach the backend service. Please try again.': 'Không thể kết nối máy chủ. Vui lòng thử lại.',
+  'Unable to reach the authentication service. Please try again.': 'Không thể kết nối máy chủ. Vui lòng thử lại.',
+  'Unable to open table session.': 'Không thể mở phiên cho bàn. Vui lòng thử lại.',
+  'Unable to load guest session.': 'Không thể tải thông tin phiên. Vui lòng thử lại.',
+  'Unable to load table information.': 'Không thể tải thông tin bàn. Vui lòng thử lại.',
+}
+
+const VIETNAMESE_PATTERN = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
+
+const getPayloadMessage = (payload: unknown): string | null => {
+  if (typeof payload === 'string') {
+    if (API_ERROR_MESSAGES[payload]) {
+      return API_ERROR_MESSAGES[payload]
+    }
+
+    if (payload.startsWith('Error.')) {
+      return null
+    }
+
+    return VIETNAMESE_PATTERN.test(payload) ? payload : null
+  }
+
+  if (Array.isArray(payload)) {
+    for (const item of payload) {
+      const message = getPayloadMessage(item)
+      if (message) return message
+    }
+    return null
+  }
+
+  if (payload && typeof payload === 'object') {
+    if ('message' in payload) {
+      const message = getPayloadMessage((payload as { message?: unknown }).message)
+      if (message) return message
+    }
+
+    if ('errors' in payload) {
+      return getPayloadMessage((payload as { errors?: unknown }).errors)
+    }
+  }
+
+  return null
+}
+
+export const getApiErrorMessage = (error: unknown) => {
+  if (error instanceof HttpError) {
+    const mapped = getPayloadMessage(error.payload)
+
+    if (mapped) {
+      return mapped
+    }
+
+    if (error.status === 0 || error.status >= 500) {
+      return 'Không thể kết nối máy chủ. Vui lòng thử lại.'
+    }
+
+    if (error.status === 401) {
+      return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+    }
+
+    if (error.status === 403) {
+      return 'Bạn không có quyền thực hiện thao tác này.'
+    }
+
+    if (error.status === 404) {
+      return 'Không tìm thấy dữ liệu.'
+    }
+
+    if (error.status === 422) {
+      return 'Dữ liệu nhập vào không hợp lệ.'
+    }
+
+    return 'Đã xảy ra lỗi. Vui lòng thử lại.'
+  }
+
+  return 'Đã xảy ra lỗi. Vui lòng thử lại.'
+}

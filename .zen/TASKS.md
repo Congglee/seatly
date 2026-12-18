@@ -34,7 +34,7 @@ Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Cl
 
 Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
 
-Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16).
+Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16); `menu-tables-qr` (2026-12-18).
 Deprecated: `public-release` (2026-12-09) — replaced by the `dev`-based branch workflow; dossier lives in `tasks/deprecated/`.
 
 ## Archived

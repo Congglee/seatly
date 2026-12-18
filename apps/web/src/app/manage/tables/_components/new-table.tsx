@@ -1,87 +1,104 @@
+'use client'
+
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { StaffRole, type StaffRoleType } from '@/constants/auth'
 import { tableStatusOptions } from '@/constants/options'
-import { MockTableStatus } from '@/constants/type'
-import type { MockCreateTableBodyType, MockTableStatusType, MockTableType } from '@/schemas/table.schema'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { useCreateTableMutation } from '@/queries/use-tables'
+import type { CreateTableBodyType, DiningTableStatus } from '@seatly/shared'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
 interface NewTableProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreate: (table: MockTableType) => void
+  role: StaffRoleType
 }
 
-export default function NewTable({ open, onOpenChange, onCreate }: NewTableProps) {
-  const form = useForm<MockCreateTableBodyType>({
-    defaultValues: {
-      number: 0,
-      capacity: 2,
-      status: MockTableStatus.Hidden,
-    },
-  })
+interface FormValues {
+  name: string
+  capacity: number
+  status: DiningTableStatus
+}
 
-  const handleResetAddTableForm = () => {
-    form.reset()
-  }
+const defaultValues: FormValues = {
+  name: '',
+  capacity: 4,
+  status: 'ACTIVE',
+}
 
-  const handleNewTableSheetOpenChange = (value: boolean) => {
+const NewTable = ({ open, onOpenChange, role }: NewTableProps) => {
+  const createTableMutation = useCreateTableMutation()
+  const form = useForm<FormValues>({ defaultValues })
+  const [serverError, setServerError] = useState<string | null>(null)
+  const isOwner = role === StaffRole.OWNER
+  const statusOptions = useMemo(() => tableStatusOptions, [])
+
+  const handleOpenChange = (value: boolean) => {
     if (!value) {
-      handleResetAddTableForm()
+      form.reset(defaultValues)
+      setServerError(null)
     }
     onOpenChange(value)
   }
 
-  const onSubmit = form.handleSubmit((values) => {
-    const timestamp = new Date().toISOString()
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (createTableMutation.isPending) return
 
-    onCreate({
-      number: values.number,
-      capacity: values.capacity,
-      status: values.status ?? MockTableStatus.Hidden,
-      token: `table-${values.number}-token`,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      isOccupied: false,
-    })
+    const name = values.name.trim()
 
-    toast.success('Thêm bàn mới thành công')
+    if (!name) {
+      form.setError('name', { message: 'Vui lòng nhập tên bàn' })
+      return
+    }
 
-    handleResetAddTableForm()
-    onOpenChange(false)
+    if (values.capacity <= 0) {
+      form.setError('capacity', { message: 'Sức chứa phải lớn hơn 0' })
+      return
+    }
+
+    setServerError(null)
+
+    try {
+      const body: CreateTableBodyType = {
+        name,
+        capacity: values.capacity,
+        ...(isOwner ? { status: values.status } : {}),
+      }
+      await createTableMutation.mutateAsync(body)
+      toast.success('Thêm bàn mới thành công')
+      form.reset(defaultValues)
+      onOpenChange(false)
+    } catch (error) {
+      const message = getApiErrorMessage(error)
+      setServerError(message)
+      toast.error(message)
+    }
   })
 
   return (
-    <Sheet open={open} onOpenChange={handleNewTableSheetOpenChange}>
-      <SheetContent className="space-y-4 w-full sm:max-w-lg overflow-y-auto scroll">
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent className="scroll w-full space-y-4 overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Thêm bàn mới</SheetTitle>
           <SheetDescription>Tạo bàn mới để theo dõi và phục vụ khách.</SheetDescription>
         </SheetHeader>
         <Form {...form}>
-          <form onSubmit={onSubmit} className="space-y-4 pt-4" onReset={handleResetAddTableForm} noValidate>
+          <form onSubmit={onSubmit} className="space-y-4 pt-4" onReset={() => handleOpenChange(false)} noValidate>
             <FormField
-              name="number"
+              name="name"
               control={form.control}
-              rules={{ validate: (value) => value > 0 || 'Số bàn phải lớn hơn 0' }}
+              rules={{ required: 'Tên bàn là bắt buộc' }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel htmlFor="number">Số bàn</FormLabel>
+                  <FormLabel htmlFor="name">Tên bàn</FormLabel>
                   <FormControl>
-                    <Input
-                      id="number"
-                      name={field.name}
-                      ref={field.ref}
-                      onBlur={field.onBlur}
-                      type="number"
-                      min={1}
-                      placeholder="Nhập số bàn"
-                      value={field.value}
-                      onChange={(event) => field.onChange(Number(event.target.value))}
-                    />
+                    <Input {...field} id="name" placeholder="Ví dụ: Bàn 11" maxLength={40} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -102,6 +119,7 @@ export default function NewTable({ open, onOpenChange, onCreate }: NewTableProps
                       onBlur={field.onBlur}
                       type="number"
                       min={1}
+                      max={100}
                       placeholder="Nhập sức chứa"
                       value={field.value}
                       onChange={(event) => field.onChange(Number(event.target.value))}
@@ -111,29 +129,40 @@ export default function NewTable({ open, onOpenChange, onCreate }: NewTableProps
                 </FormItem>
               )}
             />
-            <FormField
-              name="status"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel htmlFor="status">Trạng thái</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      value={field.value}
-                      options={tableStatusOptions}
-                      onChange={(value) => field.onChange(value as MockTableStatusType)}
-                      placeholder="Chọn trạng thái"
-                      emptyText="Không tìm thấy trạng thái"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <SubmitButton className="!mt-6 w-full">Tạo bàn</SubmitButton>
+            {isOwner ? (
+              <FormField
+                name="status"
+                control={form.control}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel htmlFor="status">Trạng thái</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        value={field.value}
+                        options={statusOptions}
+                        onChange={(value) => field.onChange(value as DiningTableStatus)}
+                        placeholder="Chọn trạng thái"
+                        emptyText="Không tìm thấy trạng thái"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : null}
+            {serverError ? (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                {serverError}
+              </p>
+            ) : null}
+            <SubmitButton className="!mt-6 w-full" isLoading={createTableMutation.isPending}>
+              Tạo bàn
+            </SubmitButton>
           </form>
         </Form>
       </SheetContent>
     </Sheet>
   )
 }
+
+export default NewTable

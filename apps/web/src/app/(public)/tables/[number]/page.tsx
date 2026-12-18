@@ -1,22 +1,30 @@
-import { Suspense } from 'react'
 import Logo from '@/components/logo'
-import GuestEntryForm from '@/app/(public)/tables/[number]/_components/guest-entry-form'
-import GuestEntryFallback from '@/app/(public)/tables/[number]/_components/guest-entry-fallback'
+import { redirect } from 'next/navigation'
 
-export default async function GuestTableEntryPage({ params }: { params: Promise<{ number: string }> }) {
-  const { number } = await params
-  const tableNumber = Number(number) || 1
+interface GuestTableEntryPageProps {
+  params: Promise<{ number: string }>
+  searchParams: Promise<{ token?: string | string[] }>
+}
+
+const GuestTableEntryPage = async ({ searchParams }: GuestTableEntryPageProps) => {
+  const { token } = await searchParams
+  const tokenValue = Array.isArray(token) ? token[0] : token
+
+  if (tokenValue) {
+    redirect(`/t/${encodeURIComponent(tokenValue)}`)
+  }
 
   return (
-    <main className="flex min-h-[100dvh] flex-col bg-background">
-      <header className="flex items-center justify-center px-4 py-6 sm:py-12">
-        <Logo wrapperClassName="pointer-events-none select-none" logoClassName="size-7" textClassName="text-xl" />
-      </header>
-      <div className="flex flex-1 items-start justify-center pb-8">
-        <Suspense fallback={<GuestEntryFallback />}>
-          <GuestEntryForm tableNumber={tableNumber} />
-        </Suspense>
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+      <Logo wrapperClassName="pointer-events-none select-none" logoClassName="size-7" textClassName="text-xl" />
+      <div className="max-w-sm space-y-1.5">
+        <h1 className="text-lg font-semibold text-foreground">Mã QR không hợp lệ</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Vui lòng quét mã QR mới trên bàn hoặc nhờ nhân viên hỗ trợ để bắt đầu.
+        </p>
       </div>
     </main>
   )
 }
+
+export default GuestTableEntryPage
