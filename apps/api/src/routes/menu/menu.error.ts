@@ -6,3 +6,4 @@ export const MenuItemNotFoundException = new NotFoundException('Error.MenuItemNo
 export const MenuOptionNotFoundException = new NotFoundException('Error.MenuOptionNotFound')
 export const MenuOptionInUseException = new ConflictException('Error.MenuOptionInUse')
 export const MenuItemVisibilityForbiddenException = new ForbiddenException('Error.MenuItemVisibilityForbidden')
+export const MenuItemStatusConflictException = new ConflictException('Error.MenuItemStatusConflict')

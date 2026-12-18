@@ -36,6 +36,7 @@ Out of scope:
 ## Status
 
 - Done: Backend M2 (`apps/api/src/routes/menu|tables|sessions`, shared schema `packages/shared/src/menu|tables|sessions.ts`), BFF + UI M2 (`apps/web/src/app/api/menu|tables|sessions|guest`, `/manage/dishes`, `/manage/tables`, `/t/[token]`, `/guest/menu`), test HTTP e2e `apps/api/test/menu-tables.e2e-spec.ts`, kiểm chứng UI live bằng Chrome DevTools MCP.
+- Review follow-up (2026-12-18): Đã xử lý `F-001`/`F-002`/`M-001` trong PR #22 bằng transaction/lock và điều kiện trạng thái; các follow-up `F-003`/`F-004`/`F-005` ghi tại report review PR #22.
 - In progress: Không.
 - Pending: Không trong phạm vi M2; order chặn `SOLD_OUT` chính thức thuộc M3; chuyển bàn (P) và audit/quota thuộc M4.
 - Not run: CI chưa chạy e2e; chưa commit/push/PR (chờ người dùng yêu cầu); chưa kiểm thử upload ảnh (ngoài phạm vi).
@@ -63,13 +64,14 @@ Out of scope:
 
 ## Artifact index
 
-| File                                                                              | Type      | Date       | Notes                                   |
-| --------------------------------------------------------------------------------- | --------- | ---------- | --------------------------------------- |
-| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)         | knowledge | 2026-12-18 | Trạng thái milestone M2                 |
-| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)   | knowledge | 2026-12-18 | Phạm vi và mức ưu tiên M2               |
-| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)     | knowledge | 2026-12-18 | Page inventory và khoảng trống frontend |
-| [schema-menu.md](../../../knowledge/architecture/database/schema-menu.md)         | knowledge | 2026-12-18 | Schema thực đơn/bàn                     |
-| [schema-sessions.md](../../../knowledge/architecture/database/schema-sessions.md) | knowledge | 2026-12-18 | Schema phiên phục vụ                    |
+| File                                                                                     | Type      | Date       | Notes                                   |
+| ---------------------------------------------------------------------------------------- | --------- | ---------- | --------------------------------------- |
+| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)                | knowledge | 2026-12-18 | Trạng thái milestone M2                 |
+| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)          | knowledge | 2026-12-18 | Phạm vi và mức ưu tiên M2               |
+| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)            | knowledge | 2026-12-18 | Page inventory và khoảng trống frontend |
+| [schema-menu.md](../../../knowledge/architecture/database/schema-menu.md)                | knowledge | 2026-12-18 | Schema thực đơn/bàn                     |
+| [schema-sessions.md](../../../knowledge/architecture/database/schema-sessions.md)        | knowledge | 2026-12-18 | Schema phiên phục vụ                    |
+| [report-review-pr22-followups-2026-12-18.md](report-review-pr22-followups-2026-12-18.md) | report    | 2026-12-18 | Review PR #22: fix và follow-up còn lại |
 
 ## Validation and proof
 

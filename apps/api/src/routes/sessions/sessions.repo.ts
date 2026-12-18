@@ -84,6 +84,18 @@ export class SessionsRepository {
       return await this.prismaService.$transaction(async (tx) => {
         const table = await tx.diningTable.findUnique({
           where: { qrToken: params.qrToken },
+          select: { id: true },
+        })
+
+        if (!table) {
+          throw new SessionDomainError('INVALID_QR')
+        }
+
+        // Lock before re-reading table state so session open and table deactivation serialize on one row lock.
+        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
+
+        const lockedTable = await tx.diningTable.findUnique({
+          where: { id: table.id },
           select: {
             id: true,
             name: true,
@@ -97,24 +109,21 @@ export class SessionsRepository {
           },
         })
 
-        if (!table) {
+        if (!lockedTable) {
           throw new SessionDomainError('INVALID_QR')
         }
 
-        if (table.status !== 'ACTIVE') {
+        if (lockedTable.status !== 'ACTIVE') {
           throw new SessionDomainError('TABLE_INACTIVE')
         }
 
-        if (table.restaurant.status !== 'ACTIVE') {
+        if (lockedTable.restaurant.status !== 'ACTIVE') {
           throw new SessionDomainError('RESTAURANT_SUSPENDED')
         }
 
-        // Lock the table row so simultaneous first scans cannot both create an OPEN session.
-        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
-
         const openSession = await tx.session.findFirst({
           where: {
-            tableId: table.id,
+            tableId: lockedTable.id,
             status: 'OPEN',
           },
           select: { id: true },
@@ -126,10 +135,10 @@ export class SessionsRepository {
 
         const session = await tx.session.create({
           data: {
-            restaurantId: table.restaurantId,
-            tableId: table.id,
+            restaurantId: lockedTable.restaurantId,
+            tableId: lockedTable.id,
             status: 'OPEN',
-            guestDisplayName: params.guestDisplayName?.trim() || table.name.slice(0, 50),
+            guestDisplayName: params.guestDisplayName?.trim() || lockedTable.name.slice(0, 50),
             paymentReference: generatePaymentReference(),
             openedByType: 'GUEST',
             openedByMembershipId: null,
@@ -172,6 +181,21 @@ export class SessionsRepository {
             id: params.tableId,
             restaurantId: params.restaurantId,
           },
+          select: { id: true },
+        })
+
+        if (!table) {
+          throw new SessionDomainError('TABLE_NOT_FOUND')
+        }
+
+        // Lock before re-reading table state so session open and table deactivation serialize on one row lock.
+        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
+
+        const lockedTable = await tx.diningTable.findFirst({
+          where: {
+            id: params.tableId,
+            restaurantId: params.restaurantId,
+          },
           select: {
             id: true,
             name: true,
@@ -179,20 +203,17 @@ export class SessionsRepository {
           },
         })
 
-        if (!table) {
+        if (!lockedTable) {
           throw new SessionDomainError('TABLE_NOT_FOUND')
         }
 
-        if (table.status !== 'ACTIVE') {
+        if (lockedTable.status !== 'ACTIVE') {
           throw new SessionDomainError('TABLE_INACTIVE')
         }
 
-        // Lock the table row before checking for an OPEN session to serialize staff/guest openers.
-        await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${table.id}::uuid FOR UPDATE`
-
         const openSession = await tx.session.findFirst({
           where: {
-            tableId: table.id,
+            tableId: lockedTable.id,
             status: 'OPEN',
           },
           select: { id: true },
@@ -205,9 +226,9 @@ export class SessionsRepository {
         const session = await tx.session.create({
           data: {
             restaurantId: params.restaurantId,
-            tableId: table.id,
+            tableId: lockedTable.id,
             status: 'OPEN',
-            guestDisplayName: params.guestDisplayName?.trim() || table.name.slice(0, 50),
+            guestDisplayName: params.guestDisplayName?.trim() || lockedTable.name.slice(0, 50),
             paymentReference: generatePaymentReference(),
             openedByType: params.openedByType,
             openedByMembershipId: params.openedByMembershipId,

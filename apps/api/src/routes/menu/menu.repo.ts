@@ -136,9 +136,14 @@ export class MenuRepository {
       prepMinutes?: number
       status?: 'ACTIVE' | 'SOLD_OUT' | 'HIDDEN'
     },
+    expectedStatus?: 'ACTIVE' | 'SOLD_OUT' | 'HIDDEN',
   ) {
     const result = await this.prismaService.menuItem.updateMany({
-      where: { id, restaurantId },
+      where: {
+        id,
+        restaurantId,
+        ...(expectedStatus ? { status: expectedStatus } : {}),
+      },
       data,
     })
 

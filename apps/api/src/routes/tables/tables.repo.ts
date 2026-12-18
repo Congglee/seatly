@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import type { Prisma } from '../../generated/prisma/client'
 import { PrismaService } from '../../shared/services/prisma.service'
 
 const tableInclude = {
@@ -68,12 +69,47 @@ export class TablesRepository {
     })
   }
 
-  async updateTable(
+  withLockedTable<T>(restaurantId: string, id: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.prismaService.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${id}::uuid AND restaurant_id = ${restaurantId}::uuid FOR UPDATE`
+      return run(tx)
+    })
+  }
+
+  findTableByIdInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    return tx.diningTable.findFirst({
+      where: { id, restaurantId },
+      include: tableInclude,
+    })
+  }
+
+  findActiveTableByNameInTransaction(
+    tx: Prisma.TransactionClient,
+    restaurantId: string,
+    name: string,
+    excludeId?: string,
+  ) {
+    return tx.diningTable.findFirst({
+      where: {
+        restaurantId,
+        status: 'ACTIVE',
+        name: {
+          equals: name,
+          mode: 'insensitive',
+        },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    })
+  }
+
+  async updateTableInTransaction(
+    tx: Prisma.TransactionClient,
     restaurantId: string,
     id: string,
     data: { name?: string; capacity?: number | null; status?: 'ACTIVE' | 'INACTIVE' },
   ) {
-    const result = await this.prismaService.diningTable.updateMany({
+    const result = await tx.diningTable.updateMany({
       where: { id, restaurantId },
       data,
     })
@@ -82,6 +118,6 @@ export class TablesRepository {
       return null
     }
 
-    return this.findTableById(restaurantId, id)
+    return this.findTableByIdInTransaction(tx, restaurantId, id)
   }
 }

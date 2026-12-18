@@ -79,51 +79,59 @@ export class TablesService {
   }
 
   async updateTable(restaurantId: string, id: string, body: UpdateTableBodyType, role: StaffRoleType) {
-    const existingTable = await this.tablesRepository.findTableById(restaurantId, id)
-
-    if (!existingTable) {
-      throw TableNotFoundException
-    }
-
-    if (body.status !== undefined && body.status !== existingTable.status && role !== StaffRole.OWNER) {
-      throw TableStatusForbiddenException
-    }
-
-    const nextStatus = body.status ?? existingTable.status
-
-    if (nextStatus === 'INACTIVE' && existingTable.status === 'ACTIVE' && existingTable.sessions.length > 0) {
-      throw TableHasOpenSessionException
-    }
-
-    const nextName = body.name !== undefined ? body.name.trim() : existingTable.name
-
-    if (nextStatus === 'ACTIVE' && (body.name !== undefined || body.status !== undefined)) {
-      const duplicate = await this.tablesRepository.findActiveTableByName(restaurantId, nextName, id)
-
-      if (duplicate) {
-        throw TableNameExistsException
-      }
-    }
-
-    const data: { name?: string; capacity?: number | null; status?: DiningTableStatus } = {}
-
-    if (body.name !== undefined) data.name = nextName
-
-    if (body.capacity !== undefined) data.capacity = body.capacity
-
-    if (body.status !== undefined) data.status = body.status
-
-    if (Object.keys(data).length === 0) {
-      const warningMinutes = await this.getWarningMinutes(restaurantId)
-      return this.toTable(existingTable, warningMinutes)
-    }
-
     try {
-      const table = await this.tablesRepository.updateTable(restaurantId, id, data)
+      const table = await this.tablesRepository.withLockedTable(restaurantId, id, async (tx) => {
+        const existingTable = await this.tablesRepository.findTableByIdInTransaction(tx, restaurantId, id)
 
-      if (!table) {
-        throw TableNotFoundException
-      }
+        if (!existingTable) {
+          throw TableNotFoundException
+        }
+
+        if (body.status !== undefined && body.status !== existingTable.status && role !== StaffRole.OWNER) {
+          throw TableStatusForbiddenException
+        }
+
+        const nextStatus = body.status ?? existingTable.status
+
+        if (nextStatus === 'INACTIVE' && existingTable.status === 'ACTIVE' && existingTable.sessions.length > 0) {
+          throw TableHasOpenSessionException
+        }
+
+        const nextName = body.name !== undefined ? body.name.trim() : existingTable.name
+
+        if (nextStatus === 'ACTIVE' && (body.name !== undefined || body.status !== undefined)) {
+          const duplicate = await this.tablesRepository.findActiveTableByNameInTransaction(
+            tx,
+            restaurantId,
+            nextName,
+            id,
+          )
+
+          if (duplicate) {
+            throw TableNameExistsException
+          }
+        }
+
+        const data: { name?: string; capacity?: number | null; status?: DiningTableStatus } = {}
+
+        if (body.name !== undefined) data.name = nextName
+
+        if (body.capacity !== undefined) data.capacity = body.capacity
+
+        if (body.status !== undefined && body.status !== existingTable.status) data.status = body.status
+
+        if (Object.keys(data).length === 0) {
+          return existingTable
+        }
+
+        const updatedTable = await this.tablesRepository.updateTableInTransaction(tx, restaurantId, id, data)
+
+        if (!updatedTable) {
+          throw TableNotFoundException
+        }
+
+        return updatedTable
+      })
 
       const warningMinutes = await this.getWarningMinutes(restaurantId)
       return this.toTable(table, warningMinutes)

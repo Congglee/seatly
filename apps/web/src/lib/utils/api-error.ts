@@ -17,6 +17,7 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.MenuOptionNotFound': 'Không tìm thấy tuỳ chọn.',
   'Error.MenuOptionInUse': 'Không thể xoá tuỳ chọn đã được sử dụng trong đơn.',
   'Error.MenuItemVisibilityForbidden': 'Chỉ chủ quán mới có thể ẩn hoặc hiện món.',
+  'Error.MenuItemStatusConflict': 'Món vừa được người khác cập nhật trạng thái. Vui lòng tải lại và thử lại.',
   'Error.Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'Error.InvalidAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Error.MissingAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',

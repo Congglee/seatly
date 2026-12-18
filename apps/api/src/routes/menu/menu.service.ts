@@ -5,6 +5,7 @@ import {
   MenuCategoryNotEmptyException,
   MenuCategoryNotFoundException,
   MenuItemNotFoundException,
+  MenuItemStatusConflictException,
   MenuItemVisibilityForbiddenException,
   MenuOptionInUseException,
   MenuOptionNotFoundException,
@@ -180,10 +181,17 @@ export class MenuService {
       return this.toItem(existingItem)
     }
 
-    const item = await this.menuRepository.updateItem(restaurantId, id, data)
+    const expectedStatus = body.status !== undefined && role !== StaffRole.OWNER ? existingItem.status : undefined
+    const item = await this.menuRepository.updateItem(restaurantId, id, data, expectedStatus)
 
     if (!item) {
-      throw MenuItemNotFoundException
+      const currentItem = await this.menuRepository.findItemById(restaurantId, id)
+
+      if (!currentItem) {
+        throw MenuItemNotFoundException
+      }
+
+      throw MenuItemStatusConflictException
     }
 
     return this.toItem(item)
@@ -198,10 +206,17 @@ export class MenuService {
 
     this.assertStatusChangeAllowed(existingItem.status, body.status, role)
 
-    const item = await this.menuRepository.updateItem(restaurantId, id, { status: body.status })
+    const expectedStatus = role === StaffRole.OWNER ? undefined : existingItem.status
+    const item = await this.menuRepository.updateItem(restaurantId, id, { status: body.status }, expectedStatus)
 
     if (!item) {
-      throw MenuItemNotFoundException
+      const currentItem = await this.menuRepository.findItemById(restaurantId, id)
+
+      if (!currentItem) {
+        throw MenuItemNotFoundException
+      }
+
+      throw MenuItemStatusConflictException
     }
 
     return this.toItem(item)
