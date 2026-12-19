@@ -101,21 +101,24 @@ flowchart LR
 
 - `middleware.ts` chỉ chạy trên `/`, `/manage`, `/manage/:path*`: vào vùng `/manage` mà không có cookie refresh thì chuyển `/login?redirect=<pathname>`; có refresh nhưng thiếu access thì chuyển `/refresh-token?redirect=<pathname>`; có cả hai thì cho qua. Vào `/` khi có refresh mà thiếu access thì chuyển `/refresh-token?redirect=/`; còn lại cho Next xử lý.
 - `/refresh-token` là trang client: gọi `POST /api/auth/refresh-token` qua Web Lock; thành công xóa cache TanStack Query rồi chuyển tới path an toàn (mặc định `/`, từ chối `//` và `/\`); `401/403` xóa cache và chuyển `/login`; lỗi mạng/`5xx`/`409` ở lại trang, hiển thị card lỗi tiếng Việt với `Thử lại` và `Đăng nhập lại` (gọi logout để xóa cookie rồi về `/login`), không tự chuyển hướng để tránh vòng lặp.
-- `requireStaffProfile(allowedRoles?)` ở `lib/auth/guards.ts`: lấy profile từ `getCurrentProfile`; không có profile thì chuyển `/refresh-token?redirect=/manage/dashboard` nếu còn refresh cookie, ngược lại `/login`; sai role thì chuyển về `getRoleHomePath(role)` (`KITCHEN` → `/manage/kitchen`, còn lại `/manage/dashboard`).
+- `requireStaffProfile(allowedRoles?)` ở `lib/auth/guards.ts`: lấy profile từ `getCurrentProfile`; không có profile thì chuyển `/refresh-token?redirect=/manage/dashboard` nếu còn refresh cookie, ngược lại `/login`; sai role thì chuyển về `getRoleHomePath(role)` (`OWNER` → `/manage/dashboard`, `EMPLOYEE` → `/manage/orders`, `KITCHEN` → `/manage/kitchen`).
 - `app/manage/layout.tsx` gọi `requireStaffProfile()`, bọc `AuthProvider` với profile và render panel. `/` lấy profile rồi điều hướng về trang chủ theo role hoặc `/login`; `/login` nếu đã có profile thì về trang chủ theo role, nếu thiếu access mà có refresh cookie thì sang `/refresh-token?redirect=/`.
 
-| Trang quản trị                                                                                | Role được phép ở server guard |
-| --------------------------------------------------------------------------------------------- | ----------------------------- |
-| `/manage/dashboard`, `/manage/orders`, `/manage/tables`, `/manage/dishes`, `/manage/settings` | `OWNER`, `EMPLOYEE`           |
-| `/manage/kitchen`                                                                             | `OWNER`, `KITCHEN`            |
-| `/manage/accounts`                                                                            | `OWNER`                       |
+| Trang quản trị                                                           | Role được phép ở server guard |
+| ------------------------------------------------------------------------ | ----------------------------- |
+| `/manage/dashboard`                                                      | `OWNER`                       |
+| `/manage/orders`, `/manage/tables`, `/manage/dishes`, `/manage/settings` | `OWNER`, `EMPLOYEE`           |
+| `/manage/kitchen`                                                        | `OWNER`, `KITCHEN`            |
+| `/manage/accounts`                                                       | `OWNER`                       |
+
+- Backend báo cáo M4 (`GET /reports/overview`) chỉ cho `OWNER`; `EMPLOYEE`/`KITCHEN` nhận `403`, dữ liệu lọc theo `restaurantId` của membership.
 
 ### 6.3. Client auth state và HTTP
 
 - `AuthProvider` chỉ cung cấp `profile` từ server layout, không giữ token. Khi `http` nhận `401` ở endpoint không nằm trong danh sách login/logout/refresh, nó phát event `seatly:unauthorized`; `AuthProvider` nghe event, gọi `queryClient.clear()`, `router.replace('/login')`, `router.refresh()`.
 - `http.ts` gọi same-origin (`credentials: 'same-origin'`, `cache: 'no-store'`), tự gắn JSON body; không tự gắn `Authorization`, không đọc/ghi `localStorage`. `HttpError` giữ `status` và payload để `auth-error.ts` map message server sang tiếng Việt.
 - `QueryProvider` tắt retry với `401/403/422`, retry tối đa một lần với lỗi khác, không refetch khi focus, mutation không retry. `authApi` có `login`, `logout`, `me`; `useLogoutMutation` clear cache khi thành công; `useMeQuery` (gọi `/api/auth/me` có lock) đã định nghĩa nhưng shell hiện dùng profile từ server layout.
-- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan, Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`; Tài khoản chỉ `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
+- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan chỉ `OWNER`; Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`; Tài khoản chỉ `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
 - Đăng nhập ở `login-card.tsx` kiểm tra email/password phía UI, gọi `useLoginMutation` → `/api/auth/login`, chỉ nhận redirect nội bộ bắt đầu bằng `/manage` nếu có query `redirect`, nếu không về trang chủ theo role; đăng xuất ở menu/user nav gọi mutation logout rồi về `/login`.
 
 ## 7. Tenant scoping và phân quyền

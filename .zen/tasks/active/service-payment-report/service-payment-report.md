@@ -4,7 +4,7 @@ title: 'M4 — Dịch vụ, thanh toán, báo cáo'
 status: active
 created: 2026-12-20
 updated: 2026-12-20
-next_action: 'Triển khai đợt 4 — Báo cáo Owner trên nhánh feat/service-payment-report; commit theo đợt, một PR tổng sau khi hoàn tất M4'
+next_action: 'Triển khai đợt 5 — Audit, quota & hoàn tất M4 trên nhánh feat/service-payment-report; commit theo đợt, một PR tổng sau khi hoàn tất M4'
 blockers: []
 risk: high
 ---
@@ -48,7 +48,7 @@ Ngoài phạm vi:
 - **VietQR:** thêm migration cột nullable `payment_qrs.transfer_reported_at`; tạo migration và chạy trên Neon khi có xác nhận ở đợt 3.
 - **Cách chia đợt & Git:** chia M4 thành 5 đợt vertical slice tuần tự trên một nhánh chung `feat/service-payment-report` tách từ `dev`; commit theo từng đợt, không tạo PR riêng từng đợt và chưa push cho đến khi có yêu cầu; sau khi hoàn tất M4 mới tạo một PR tổng vào `dev`, chạy `/review-change` rồi dùng `$ai-review-arbiter` đánh giá/đề xuất xử lý finding trước khi merge. Đợt sau chỉ bắt đầu sau khi đợt trước đã kiểm chứng và được người dùng ổn.
 - **Định hướng UI (đề xuất, chốt khi vào từng đợt):** checkout đặt trong `/manage/orders` dùng chung cho bàn/phiên; hàng đợi yêu cầu là panel/section cho Owner/Employee; Guest gọi nhân viên/yêu cầu bill và xem bill/QR trong `/guest/orders`; báo cáo chỉ Owner và Employee về trang chủ `/manage/orders`.
-- **Giả định cần chốt ở đầu đợt 4:** định nghĩa chính xác "top món" (số lượng hay doanh thu) và phạm vi thời gian của số phiên/top món; mặc định đề xuất: phiên `CLOSED` trong khoảng ngày, top món theo tổng số lượng món không bị huỷ/từ chối trong các phiên đó.
+- **Định nghĩa báo cáo đã áp dụng ở đợt 4:** doanh thu ghi nhận tại `payments.confirmedAt` theo `amountReceivedVnd`, biên ngày theo `Asia/Ho_Chi_Minh`; số phiên và top món tính trên phiên `CLOSED` có `closedAt` trong khoảng ngày (gồm cả `ABANDONED_UNPAID`); top món xếp theo tổng `quantity` của món không `CANCELLED`/`REJECTED`; phiên đang mở và món chờ bếp là snapshot hiện tại (món `PENDING`/`ACCEPTED`/`PREPARING` trong phiên `OPEN`).
 
 ## Kế hoạch 5 đợt
 
@@ -104,7 +104,10 @@ Mỗi đợt đi theo thứ tự: chốt chi tiết UI/API nếu còn mơ hồ �
 - **Đợt 3 — VietQR thủ công (2026-12-20):** đã triển khai migration `20261220000000_add_payment_qr_transfer_reported_at` (đã chạy `prisma migrate deploy` trên Neon), API cấu hình tài khoản nhận tiền Owner-only, sinh/reuse/regenerate QR VietQR với version + vô hiệu QR khi bill đổi/đóng phiên, báo chuyển khoản phía Guest, xác nhận thanh toán `VIETQR`, realtime `payment.qr.changed`, BFF/query hooks, UI tab “Nhận tiền” trong `/manage/settings`, chọn phương thức/VietQR trong `CheckoutSessionDialog`, panel QR + nút báo chuyển phía Guest. Chưa commit — để working tree cho người dùng xem diff.
   - Kiểm chứng: `pnpm --filter @seatly/shared build` pass; API/web lint/typecheck pass; API unit 1/1; web unit 7/7; e2e `checkout.e2e-spec.ts` pass 7/7 (gồm cấu hình nhận tiền, tạo/reuse/regenerate QR, báo chuyển, realtime event, xác nhận VIETQR); regression e2e `order-kitchen.e2e-spec.ts` + `service-requests.e2e-spec.ts` pass 8/8. UI live Chrome DevTools: Owner Quán B mở tab Nhận tiền thấy cấu hình seed; Staff tạo QR VietQR trong checkout (130.000đ, nội dung `SLC7064641F7C4`), Guest thấy QR trong `/guest/orders` và báo đã chuyển khoản, Staff thấy trạng thái đã báo và xác nhận chuyển khoản đóng phiên, Bàn 3 biến mất khỏi danh sách đang phục vụ. Đã dọn 1 QR + 1 payment + 1 session thử nghiệm khỏi dữ liệu demo.
   - Rà soát `$impeccable` (polish): giữ layout Card/divider, cải thiện header panel QR Guest để badge không rơi dòng, dùng trạng thái chọn phương thức tương phản tốt hơn thay vì nền primary chữ trắng, giữ hệ token/radius/typography hiện có; detector lần cuối trả về rỗng.
-- **Not run cho các đợt 4–5:** full e2e, web production build, các kiểm chứng báo cáo/audit/quota. Sẽ ghi bằng chứng claim-matched sau từng đợt.
+- **Đợt 4 — Báo cáo Owner (2026-12-20):** đã triển khai shared schema `reports` + module API `GET /reports/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` chỉ Owner, BFF `/api/reports/overview`, query hook, thay dashboard mock bằng dữ liệu thật (lọc khoảng ngày theo giờ Việt Nam, summary thực nhận/phiên đóng/phiên mở/món chờ bếp, đối soát `EXACT`/`UNDERPAID`/`OVERPAID`/`ABANDONED_UNPAID`, biểu đồ doanh thu ngày và top món, loading/empty/error/refresh); chuyển home Employee sang `/manage/orders`, ẩn Tổng quan khỏi menu Employee và siết `/manage/dashboard` chỉ Owner. Chưa commit — để working tree cho người dùng xem diff.
+  - Kiểm chứng: `pnpm --filter @seatly/shared build` pass; API/web lint/typecheck pass; API unit 1/1; web unit 7/7; e2e mới `reports.e2e-spec.ts` pass 6/6 (chặn chưa đăng nhập/Employee/Kitchen, số liệu khớp fixture exact/under/over/abandoned, biên ngày `Asia/Ho_Chi_Minh` lúc 00:00 và 23:59:59.999, tenant isolation, kỳ rỗng, query lỗi 422). UI live Chrome DevTools: Owner Quán B thấy trạng thái rỗng hôm nay, chọn “7 ngày qua” thấy doanh thu thực nhận 100.000đ, 1 phiên đóng, 1 phiên mở, 1 món chờ bếp, đối soát, biểu đồ doanh thu 16/12 và top món Trà chanh/Phở bò; kiểm tra desktop/mobile, light/dark; Employee `/` và `/manage/dashboard` đều chuyển `/manage/orders`, menu không còn Tổng quan.
+  - Rà soát `$impeccable`: giữ token/radius/typography Seatly (The Table Order Slip), gom 4 chỉ số vào một summary band có hairline thay vì 4 card rời, đối soát dùng `<dl>` theo nhãn rõ nghĩa, sửa tooltip top món sang tiếng Việt và định dạng trục tiền gọn (`100k ₫`), đóng date picker sau khi chọn preset; detector toàn bộ file dashboard trả về rỗng.
+- **Not run cho đợt 5 / cuối M4:** full e2e, web production build, các kiểm chứng audit/quota. Sẽ ghi bằng chứng claim-matched sau từng đợt.
 - **Kế hoạch kiểm chứng mỗi đợt:** `pnpm --filter @seatly/shared build` (khi sửa shared), `pnpm --filter @seatly/api lint`, `typecheck`, `test`, e2e đúng file/target của đợt; `pnpm --filter @seatly/web lint`, `typecheck`; UI live Chrome DevTools cho luồng Guest/Staff/Owner liên quan; dọn fixture sau khi chạy.
 - **Kế hoạch kiểm chứng cuối M4:** full e2e `pnpm --filter @seatly/api test:e2e --runInBand` (baseline 26/26), `pnpm --filter @seatly/web build` (baseline 32 static pages), Prettier; cập nhật roadmap, task dossier và `TASKS.md`.
 
@@ -133,10 +136,11 @@ Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiế
 
 ## Lịch sử trạng thái
 
-| Ngày       | Từ     | Đến    | Lý do                                                                                                                                                                 |
-| ---------- | ------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-20 | —      | active | Tạo dossier sau khi thống nhất phạm vi M + P cốt lõi, quota bàn/món, migration `transfer_reported_at`, chia 5 đợt và nhịp nhánh + PR riêng từng đợt                   |
-| 2026-12-20 | active | active | Hoàn tất đợt 1 — Service request & realtime trên nhánh `feat/service-requests` (API/UI/realtime/test/UI live); chờ review/merge trước đợt 2                           |
-| 2026-12-20 | active | active | Chuyển sang nhịp Git một nhánh M4 `feat/service-payment-report`, commit theo đợt, một PR tổng cuối M4 rồi chạy `/review-change` + `$ai-review-arbiter`; bắt đầu đợt 2 |
-| 2026-12-20 | active | active | Hoàn tất đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & `ABANDONED_UNPAID` (API/UI/realtime/e2e/UI live); chuyển sang đợt 3 — VietQR thủ công                        |
-| 2026-12-20 | active | active | Hoàn tất đợt 3 — VietQR thủ công (migration, API/UI/realtime/e2e/UI live/`$impeccable`); chưa commit để người dùng xem diff; chuyển sang đợt 4 — Báo cáo Owner        |
+| Ngày       | Từ     | Đến    | Lý do                                                                                                                                                                       |
+| ---------- | ------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 | —      | active | Tạo dossier sau khi thống nhất phạm vi M + P cốt lõi, quota bàn/món, migration `transfer_reported_at`, chia 5 đợt và nhịp nhánh + PR riêng từng đợt                         |
+| 2026-12-20 | active | active | Hoàn tất đợt 1 — Service request & realtime trên nhánh `feat/service-requests` (API/UI/realtime/test/UI live); chờ review/merge trước đợt 2                                 |
+| 2026-12-20 | active | active | Chuyển sang nhịp Git một nhánh M4 `feat/service-payment-report`, commit theo đợt, một PR tổng cuối M4 rồi chạy `/review-change` + `$ai-review-arbiter`; bắt đầu đợt 2       |
+| 2026-12-20 | active | active | Hoàn tất đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & `ABANDONED_UNPAID` (API/UI/realtime/e2e/UI live); chuyển sang đợt 3 — VietQR thủ công                              |
+| 2026-12-20 | active | active | Hoàn tất đợt 3 — VietQR thủ công (migration, API/UI/realtime/e2e/UI live/`$impeccable`); chưa commit để người dùng xem diff; chuyển sang đợt 4 — Báo cáo Owner              |
+| 2026-12-20 | active | active | Hoàn tất đợt 4 — Báo cáo Owner (API/UI/e2e/UI live/`$impeccable`, chuyển home Employee); chưa commit để người dùng xem diff; chuyển sang đợt 5 — Audit, quota & hoàn tất M4 |

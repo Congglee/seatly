@@ -1,16 +1,15 @@
 import ChartTooltip from '@/app/manage/dashboard/_components/chart-tooltip'
-import type { ChartConfig } from '@/app/manage/dashboard/_components/types'
-import type { MockDashboardRevenueByDateType } from '@/schemas/dashboard.schema'
+import type { ChartConfig, RevenueChartPoint } from '@/app/manage/dashboard/_components/types'
 import { formatCompactCurrency } from '@/lib/utils/currency'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 interface RevenueLineChartProps {
-  data: MockDashboardRevenueByDateType[]
+  data: RevenueChartPoint[]
   xAxisKey: string
   configs: ChartConfig[]
   height?: number
   xAxisFormatter?: (value: string) => string
-  valueFormatter?: (value: number, dataKey: string) => string
+  valueFormatter?: (value: number) => string
 }
 
 export default function RevenueLineChart({
