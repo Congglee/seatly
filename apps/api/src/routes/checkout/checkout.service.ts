@@ -148,8 +148,20 @@ export class CheckoutService {
   }
 
   async updatePaymentAccount(restaurantId: string, body: UpdatePaymentAccountBodyType): Promise<PaymentAccountResType> {
-    const account = await this.checkoutRepository.upsertPaymentAccount(restaurantId, body)
-    return { account: toPaymentAccount(account) }
+    const result = await this.checkoutRepository.upsertPaymentAccount(restaurantId, body)
+
+    for (const qr of result.invalidatedQrs) {
+      this.realtimeGateway.emitPaymentQrChanged({
+        restaurantId,
+        payload: {
+          sessionId: qr.sessionId,
+          qrId: qr.id,
+          change: 'invalidated',
+        },
+      })
+    }
+
+    return { account: toPaymentAccount(result.account) }
   }
 
   async getStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {

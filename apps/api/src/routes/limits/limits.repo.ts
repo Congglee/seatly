@@ -11,7 +11,7 @@ export class LimitsRepository {
       await tx.$queryRaw`
         SELECT id FROM restaurants
         WHERE id = ${restaurantId}::uuid
-        FOR UPDATE
+        FOR NO KEY UPDATE
       `
       return run(tx)
     })

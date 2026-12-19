@@ -139,23 +139,72 @@ export class CheckoutRepository {
     })
   }
 
-  upsertPaymentAccount(restaurantId: string, body: UpdatePaymentAccountBodyType) {
-    const data = {
-      bankBin: body.bankBin,
-      accountNumber: body.accountNumber,
-      accountHolderName: body.accountHolderName,
-      isEnabled: body.isEnabled,
-    }
+  async upsertPaymentAccount(restaurantId: string, body: UpdatePaymentAccountBodyType) {
+    return this.prismaService.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
 
-    return this.prismaService.restaurantPaymentAccount.upsert({
-      where: {
-        restaurantId,
-      },
-      update: data,
-      create: {
-        restaurantId,
-        ...data,
-      },
+      const existing = await tx.restaurantPaymentAccount.findUnique({
+        where: {
+          restaurantId,
+        },
+      })
+      const data = {
+        bankBin: body.bankBin,
+        accountNumber: body.accountNumber,
+        accountHolderName: body.accountHolderName,
+        isEnabled: body.isEnabled,
+      }
+      const account = await tx.restaurantPaymentAccount.upsert({
+        where: {
+          restaurantId,
+        },
+        update: data,
+        create: {
+          restaurantId,
+          ...data,
+        },
+      })
+      const configurationChanged =
+        existing !== null &&
+        (existing.bankBin !== data.bankBin ||
+          existing.accountNumber !== data.accountNumber ||
+          existing.accountHolderName !== data.accountHolderName ||
+          existing.isEnabled !== data.isEnabled)
+
+      if (!configurationChanged) {
+        return { account, invalidatedQrs: [] as Array<{ id: string; sessionId: string }> }
+      }
+
+      const activeQrs = await tx.paymentQr.findMany({
+        where: {
+          restaurantId,
+          invalidatedAt: null,
+        },
+        select: {
+          id: true,
+          sessionId: true,
+        },
+      })
+
+      if (activeQrs.length === 0) {
+        return { account, invalidatedQrs: activeQrs }
+      }
+
+      await tx.paymentQr.updateMany({
+        where: {
+          restaurantId,
+          invalidatedAt: null,
+        },
+        data: {
+          invalidatedAt: new Date(),
+        },
+      })
+
+      return { account, invalidatedQrs: activeQrs }
     })
   }
 
@@ -170,6 +219,12 @@ export class CheckoutRepository {
       if (lockedSessions.length === 0) {
         throw new CheckoutDomainError('SESSION_NOT_FOUND')
       }
+
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${params.restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
 
       const session = await tx.session.findUnique({
         where: {
@@ -192,6 +247,23 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_AMOUNT_INVALID')
       }
 
+      const account = await tx.restaurantPaymentAccount.findUnique({
+        where: {
+          restaurantId: params.restaurantId,
+        },
+      })
+
+      if (!account || !account.isEnabled) {
+        throw new CheckoutDomainError('PAYMENT_ACCOUNT_UNAVAILABLE')
+      }
+
+      const payload = buildVietQrPayload({
+        bankBin: account.bankBin,
+        accountNumber: account.accountNumber,
+        accountHolderName: account.accountHolderName,
+        amountVnd: amountDueVnd,
+        paymentReference: session.paymentReference,
+      })
       const activeQr = await tx.paymentQr.findFirst({
         where: {
           sessionId: session.id,
@@ -202,22 +274,12 @@ export class CheckoutRepository {
         },
       })
 
-      if (activeQr && activeQr.amountVnd === amountDueVnd) {
+      if (activeQr && activeQr.amountVnd === amountDueVnd && activeQr.payload === payload) {
         return {
           qr: activeQr,
           paymentReference: session.paymentReference,
           created: false,
         }
-      }
-
-      const account = await tx.restaurantPaymentAccount.findUnique({
-        where: {
-          restaurantId: params.restaurantId,
-        },
-      })
-
-      if (!account || !account.isEnabled) {
-        throw new CheckoutDomainError('PAYMENT_ACCOUNT_UNAVAILABLE')
       }
 
       if (activeQr) {
@@ -243,13 +305,6 @@ export class CheckoutRepository {
         },
       })
       const version = (latestQr?.version ?? 0) + 1
-      const payload = buildVietQrPayload({
-        bankBin: account.bankBin,
-        accountNumber: account.accountNumber,
-        accountHolderName: account.accountHolderName,
-        amountVnd: amountDueVnd,
-        paymentReference: session.paymentReference,
-      })
 
       const qr = await tx.paymentQr.create({
         data: {
@@ -377,6 +432,12 @@ export class CheckoutRepository {
           throw new CheckoutDomainError('SESSION_NOT_FOUND')
         }
 
+        await tx.$queryRaw`
+          SELECT id FROM restaurants
+          WHERE id = ${params.restaurantId}::uuid
+          FOR NO KEY UPDATE
+        `
+
         const session = await tx.session.findUnique({
           where: {
             id: params.sessionId,
@@ -425,6 +486,16 @@ export class CheckoutRepository {
 
           if (activeQr.amountVnd !== amountDueVnd) {
             throw new CheckoutDomainError('PAYMENT_QR_INVALID')
+          }
+
+          const account = await tx.restaurantPaymentAccount.findUnique({
+            where: {
+              restaurantId: params.restaurantId,
+            },
+          })
+
+          if (!account || !account.isEnabled) {
+            throw new CheckoutDomainError('PAYMENT_ACCOUNT_UNAVAILABLE')
           }
         }
 

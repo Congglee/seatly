@@ -16,6 +16,7 @@ import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { getTableLink } from '@/lib/utils/table-link'
 import { escapeHtml } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
+import { useAbandonSessionMutation } from '@/queries/use-checkout'
 import {
   useOpenStaffSessionMutation,
   useTablesQuery,
@@ -23,7 +24,7 @@ import {
   useUpdateTableMutation,
 } from '@/queries/use-tables'
 import type { DiningTableStatus, StaffTableType } from '@seatly/shared'
-import { AlertTriangle, Check, Copy, ExternalLink, Printer, QrCode, UserPlus } from 'lucide-react'
+import { AlertTriangle, Check, Copy, ExternalLink, Loader2, Printer, QrCode, UserPlus, XCircle } from 'lucide-react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -42,9 +43,15 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
   const updateTableMutation = useUpdateTableMutation()
   const openSessionMutation = useOpenStaffSessionMutation()
   const updateDisplayNameMutation = useUpdateSessionDisplayNameMutation()
+  const abandonSessionMutation = useAbandonSessionMutation()
   const [ConfirmationDialog, confirm] = useConfirm(
     'Ngưng bàn',
     'Bàn đang hoạt động sẽ bị chuyển sang trạng thái tạm ngưng và mã QR sẽ không mở được phiên mới. Bạn có chắc không?',
+    'destructive',
+  )
+  const [CloseSessionDialog, confirmCloseSession] = useConfirm(
+    'Đóng phiên không thu tiền',
+    'Phiên sẽ đóng với lý do khách bỏ về và không ghi nhận doanh thu. Bạn có chắc muốn đóng phiên này?',
     'destructive',
   )
 
@@ -253,6 +260,18 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
     }
   }
 
+  const handleAbandonSession = async () => {
+    if (!currentTable?.currentSession || abandonSessionMutation.isPending) return
+    if (!(await confirmCloseSession())) return
+
+    try {
+      await abandonSessionMutation.mutateAsync(currentTable.currentSession.id)
+      toast.success('Đã đóng phiên')
+    } catch (error) {
+      toast.error(getApiErrorMessage(error))
+    }
+  }
+
   const session = currentTable?.currentSession ?? null
   const qrUrl = currentTable ? getTableLink(currentTable.qrToken) : ''
 
@@ -408,6 +427,21 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       Lưu tên
                     </SubmitButton>
                   </form>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={abandonSessionMutation.isPending}
+                    onClick={() => void handleAbandonSession()}
+                  >
+                    {abandonSessionMutation.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <XCircle className="size-3.5" />
+                    )}
+                    Đóng phiên không thu tiền
+                  </Button>
                 </div>
               ) : currentTable.status === 'ACTIVE' ? (
                 <div className="space-y-3 rounded-xl border border-border/60 bg-muted/30 p-4">
@@ -441,6 +475,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
           </>
         ) : null}
         <ConfirmationDialog />
+        <CloseSessionDialog />
       </SheetContent>
     </Sheet>
   )

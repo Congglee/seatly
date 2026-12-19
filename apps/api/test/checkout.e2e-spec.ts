@@ -968,6 +968,77 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(staffReportedQr.body.qr.transferReportedAt).toBe(reportResponse.body.transferReportedAt)
   })
 
+  it('invalidates active QRs and emits invalidation when payment account details change', async () => {
+    const fixture = await createCheckoutFixture(tenantB)
+
+    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    expect(qrResponse.status).toBe(200)
+    const originalQrId = qrResponse.body.qr.id as string
+    const originalPayload = qrResponse.body.qr.payload as string
+
+    const reportResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${originalQrId}/report-transfer`)
+      .set(guestAuth(fixture))
+    expect(reportResponse.status).toBe(200)
+
+    const ownerToken = await getRealtimeToken('/realtime/token', tenantB.tokens.owner)
+    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const ownerSocket = await createSocket(ownerToken)
+    const guestSocket = await createSocket(guestToken)
+    await wait(100)
+
+    const ownerInvalidatedPromise = waitForEvent<PaymentQrChangedEventType>(
+      ownerSocket,
+      paymentQrRealtimeEvents.changed,
+    )
+    const guestInvalidatedPromise = waitForEvent<PaymentQrChangedEventType>(
+      guestSocket,
+      paymentQrRealtimeEvents.changed,
+    )
+
+    const accountResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+      bankBin: '970422',
+      accountNumber: '9876543210',
+      accountHolderName: 'NGUYEN VAN B',
+      isEnabled: true,
+    })
+    expect(accountResponse.status).toBe(200)
+
+    const [ownerInvalidated, guestInvalidated] = await Promise.all([ownerInvalidatedPromise, guestInvalidatedPromise])
+    expect(ownerInvalidated).toEqual({
+      sessionId: fixture.sessionId,
+      qrId: originalQrId,
+      change: 'invalidated',
+    })
+    expect(guestInvalidated).toEqual(ownerInvalidated)
+
+    const invalidatedQr = await prisma.paymentQr.findUniqueOrThrow({
+      where: {
+        id: originalQrId,
+      },
+    })
+    expect(invalidatedQr.invalidatedAt).not.toBeNull()
+    expect(invalidatedQr.transferReportedAt).not.toBeNull()
+
+    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    expect(guestQrResponse.status).toBe(200)
+    expect(guestQrResponse.body.qr).toBeNull()
+
+    const regeneratedQrResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantB, 'employee'))
+    expect(regeneratedQrResponse.status).toBe(200)
+    expect(regeneratedQrResponse.body.qr).toMatchObject({
+      version: 2,
+      amountVnd: 145_000,
+      invalidatedAt: null,
+      transferReportedAt: null,
+    })
+    expect(regeneratedQrResponse.body.qr.id).not.toBe(originalQrId)
+    expect(regeneratedQrResponse.body.qr.payload).not.toBe(originalPayload)
+    expect(regeneratedQrResponse.body.qr.payload).toContain('9876543210')
+  })
+
   it('requires an enabled payment account and active QR before confirming a VietQR payment', async () => {
     const fixture = await createCheckoutFixture(tenantB)
 

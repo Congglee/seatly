@@ -173,6 +173,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
           },
         })
         await prisma.orderItem.deleteMany({ where })
+        await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
         await prisma.menuItem.deleteMany({ where })
         await prisma.menuCategory.deleteMany({ where })
@@ -500,6 +501,49 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     expect(activeMenuItems).toBe(1)
     expect(tableAuditLogs).toBe(1)
     expect(menuAuditLogs).toBe(1)
+  })
+
+  it('serializes table updates and guest session opening without lock conflicts', async () => {
+    const tenant = await createTenantFixture('lock-order', {
+      maxTables: 2,
+      maxMenuItems: 10,
+      maxStaff: 8,
+    })
+    const tableResponse = await http().post('/tables').set(auth(tenant, 'owner')).send({
+      name: 'Bàn lock',
+      capacity: 4,
+    })
+    expect(tableResponse.status).toBe(201)
+    const tableId = tableResponse.body.id as string
+    const qrToken = tableResponse.body.qrToken as string
+
+    const [updateResponse, openSessionResponse] = await Promise.all([
+      http().patch(`/tables/${tableId}`).set(auth(tenant, 'owner')).send({
+        name: 'Bàn lock mới',
+        capacity: 6,
+      }),
+      http().post('/guest/sessions').send({
+        qrToken,
+        guestDisplayName: 'Khách lock',
+      }),
+    ])
+
+    expect(updateResponse.status).toBe(200)
+    expect(updateResponse.body.name).toBe('Bàn lock mới')
+    expect(openSessionResponse.status).toBe(200)
+
+    const [storedTable, openSession] = await Promise.all([
+      prisma.diningTable.findUniqueOrThrow({ where: { id: tableId } }),
+      prisma.session.findFirst({
+        where: {
+          tableId,
+          status: 'OPEN',
+        },
+        select: { id: true },
+      }),
+    ])
+    expect(storedTable.name).toBe('Bàn lock mới')
+    expect(openSession).not.toBeNull()
   })
 
   it('records menu, option and table audits with actor and before/after values in the mutation transaction', async () => {

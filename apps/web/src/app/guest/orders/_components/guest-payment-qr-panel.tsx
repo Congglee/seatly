@@ -18,7 +18,7 @@ export default function GuestPaymentQrPanel() {
   const qr = paymentQrQuery.data?.qr
   const paymentReference = paymentQrQuery.data?.paymentReference
 
-  if (paymentQrQuery.isLoading || paymentQrQuery.isError || !qr) {
+  if (paymentQrQuery.isLoading || paymentQrQuery.isFetching || paymentQrQuery.isError || !qr) {
     return null
   }
 

@@ -1,10 +1,10 @@
-import type { UpdatePaymentAccountBodyType } from '@seatly/shared'
+import type { PaymentQrResType, UpdatePaymentAccountBodyType } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import checkoutApi from '@/apis/checkout.api'
 
 export const paymentQrQueryKeys = {
   root: ['payment-qr'] as const,
-  guest: ['guest', 'payment-qr'] as const,
+  guest: ['payment-qr', 'guest'] as const,
   staff: (sessionId: string) => ['payment-qr', 'staff', sessionId] as const,
   account: ['settings', 'payment-account'] as const,
 }
@@ -22,8 +22,11 @@ export const useReportGuestPaymentQrTransferMutation = () => {
 
   return useMutation({
     mutationFn: (qrId: string) => checkoutApi.guest.reportTransfer(qrId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+    onSuccess: (qr) => {
+      queryClient.setQueryData<PaymentQrResType>(paymentQrQueryKeys.guest, (current) =>
+        current ? { ...current, qr } : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
 }
@@ -63,6 +66,7 @@ export const useUpdatePaymentAccountMutation = () => {
     mutationFn: (body: UpdatePaymentAccountBodyType) => checkoutApi.account.update(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.account })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
     },
   })
 }

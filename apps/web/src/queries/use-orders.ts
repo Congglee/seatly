@@ -33,7 +33,7 @@ export const useCreateGuestOrderBatchMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
-      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
 }
@@ -46,7 +46,7 @@ export const useCancelGuestOrderItemMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
-      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
 }

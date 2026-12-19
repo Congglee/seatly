@@ -25,7 +25,7 @@ import { useAbandonSessionMutation, useConfirmPaymentMutation, useSessionBillQue
 import { useEnsureSessionPaymentQrMutation, useSessionPaymentQrQuery } from '@/queries/use-vietqr'
 import type { BillItemType, PaymentMethod } from '@seatly/shared'
 import { AlertCircle, Banknote, CheckCircle2, Loader2, QrCode, RefreshCw, TriangleAlert, XCircle } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 interface CheckoutSessionDialogProps {
@@ -54,12 +54,13 @@ export default function CheckoutSessionDialog({
   const [receivedInput, setReceivedInput] = useState('')
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const initializedBillSessionRef = useRef<string | null>(null)
   const paymentQrQuery = useSessionPaymentQrQuery(sessionId, open && paymentMethod === 'VIETQR')
 
   const bill = billQuery.data
   const billSessionId = bill?.sessionId
   const billAmountDueVnd = bill?.amountDueVnd
-  const activeQr = paymentQrQuery.data?.qr ?? null
+  const activeQr = paymentQrQuery.isFetching || paymentQrQuery.isError ? null : (paymentQrQuery.data?.qr ?? null)
 
   useEffect(() => {
     if (!open) return
@@ -68,9 +69,16 @@ export default function CheckoutSessionDialog({
   }, [open, billSessionId])
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      initializedBillSessionRef.current = null
+      return
+    }
 
-    setReceivedInput(billAmountDueVnd !== undefined ? String(billAmountDueVnd) : '')
+    if (!billSessionId || billAmountDueVnd === undefined) return
+    if (initializedBillSessionRef.current === billSessionId) return
+
+    initializedBillSessionRef.current = billSessionId
+    setReceivedInput(String(billAmountDueVnd))
     setNote('')
     setFormError(null)
   }, [open, billSessionId, billAmountDueVnd])
@@ -337,7 +345,7 @@ export default function CheckoutSessionDialog({
 
                   {paymentMethod === 'VIETQR' ? (
                     <div className="rounded-lg border border-border/60 bg-background p-3">
-                      {paymentQrQuery.isLoading ? (
+                      {paymentQrQuery.isLoading || paymentQrQuery.isFetching ? (
                         <div className="flex flex-col items-center gap-2" aria-hidden="true">
                           <Skeleton className="size-44 rounded-lg" />
                           <Skeleton className="h-3 w-32" />
