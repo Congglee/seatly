@@ -1,7 +1,12 @@
 'use client'
 
-import type { OrderBatchCreatedEventType, OrderItemStatusChangedEventType } from '@seatly/shared'
-import { orderRealtimeEvents } from '@seatly/shared'
+import type {
+  OrderBatchCreatedEventType,
+  OrderItemStatusChangedEventType,
+  ServiceRequestCreatedEventType,
+  ServiceRequestUpdatedEventType,
+} from '@seatly/shared'
+import { orderRealtimeEvents, serviceRequestRealtimeEvents } from '@seatly/shared'
 import { useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import ordersApi from '@/apis/orders.api'
@@ -23,6 +28,14 @@ export type OrderRealtimeEvent =
   | {
       type: 'item.status_changed'
       payload: OrderItemStatusChangedEventType
+    }
+  | {
+      type: 'service_request.created'
+      payload: ServiceRequestCreatedEventType
+    }
+  | {
+      type: 'service_request.updated'
+      payload: ServiceRequestUpdatedEventType
     }
 
 interface UseOrderRealtimeOptions {
@@ -74,6 +87,22 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
           return
         }
 
+        if (type === 'service_request.created') {
+          callbacksRef.current.onEvent?.({
+            type: 'service_request.created',
+            payload: payload as ServiceRequestCreatedEventType,
+          })
+          return
+        }
+
+        if (type === 'service_request.updated') {
+          callbacksRef.current.onEvent?.({
+            type: 'service_request.updated',
+            payload: payload as ServiceRequestUpdatedEventType,
+          })
+          return
+        }
+
         callbacksRef.current.onEvent?.({
           type: 'item.status_changed',
           payload: payload as OrderItemStatusChangedEventType,
@@ -81,6 +110,8 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       },
       batchCreatedEvent: orderRealtimeEvents.batchCreated,
       itemStatusChangedEvent: orderRealtimeEvents.itemStatusChanged,
+      serviceRequestCreatedEvent: serviceRequestRealtimeEvents.created,
+      serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
     })
   }, [enabled, mode])
 

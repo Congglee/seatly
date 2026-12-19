@@ -20,8 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID  | Task | Status | Updated | Next action |
-| --- | ---- | ------ | ------- | ----------- |
+| ID                       | Task                                                      | Status | Updated    | Next action                                                                                                                                 |
+| ------------------------ | --------------------------------------------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service-payment-report` | Deliver service requests, payments, and reports (5 waves) | active | 2026-12-20 | Commit per wave on `feat/service-payment-report`; continue wave 2 — Cash checkout and session closing; one final M4 PR with review workflow |
 
 ## Pending
 

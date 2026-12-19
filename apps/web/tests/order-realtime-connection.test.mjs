@@ -196,3 +196,35 @@ test('cancels a pending retry when stopped', async () => {
 
   assert.equal(tokenCalls, 1)
 })
+
+test('forwards service request realtime events when configured', async () => {
+  const events = []
+  const sockets = []
+
+  const stop = startOrderRealtimeConnection({
+    getToken: async () => ({ token: 'token-1' }),
+    createSocket: (token) => {
+      const socket = new FakeSocket(token)
+      sockets.push(socket)
+      return socket
+    },
+    onStatusChange: () => {},
+    onEvent: (type, payload) => events.push({ type, payload }),
+    batchCreatedEvent: 'order.batch.created',
+    itemStatusChangedEvent: 'order.item.status_changed',
+    serviceRequestCreatedEvent: 'service_request.created',
+    serviceRequestUpdatedEvent: 'service_request.updated',
+  })
+
+  await waitFor(() => sockets.length === 1)
+  sockets[0].emit('connect')
+  sockets[0].emit('service_request.created', { requestId: 'request-1' })
+  sockets[0].emit('service_request.updated', { requestId: 'request-1' })
+
+  assert.deepEqual(events, [
+    { type: 'service_request.created', payload: { requestId: 'request-1' } },
+    { type: 'service_request.updated', payload: { requestId: 'request-1' } },
+  ])
+
+  stop()
+})

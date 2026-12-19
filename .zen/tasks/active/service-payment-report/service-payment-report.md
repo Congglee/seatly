@@ -1,0 +1,135 @@
+---
+id: service-payment-report
+title: 'M4 — Dịch vụ, thanh toán, báo cáo'
+status: active
+created: 2026-12-20
+updated: 2026-12-20
+next_action: 'Triển khai đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & ABANDONED_UNPAID trên nhánh feat/service-payment-report; commit theo đợt, một PR tổng sau khi hoàn tất M4'
+blockers: []
+risk: high
+---
+
+# M4 — Dịch vụ, thanh toán, báo cáo
+
+## Mục tiêu
+
+Hoàn tất M4 theo [roadmap](../../../knowledge/roadmap-implementation.md): khách gọi nhân viên/yêu cầu bill; nhân viên lập bill, thu tiền mặt hoặc VietQR thủ công và đóng phiên; Owner xem báo cáo doanh thu mỏng theo số thực nhận; bổ sung audit tối thiểu và quota cơ bản. Điều kiện thoát là một lượt phục vụ chạy trọn từ QR → gọi món → bếp → yêu cầu dịch vụ → thanh toán/đóng phiên → xem doanh thu, có test cho các invariant trọng yếu.
+
+## Căn cứ và hiện trạng
+
+- **Authoritative:** [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md) (BR-055..059, BR-065..073, BR-080..086, BR-095..100, BR-103), [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md) (UC-03, UC-04, UC-05, UC-07), [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md) (D-019, D-021, D-029, D-031, D-035), [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md) (M4).
+- **Observed (2026-12-20, `dev` tại `05bb72c`):** schema đã có `service_requests`, `payments`, `payment_qrs`, `audit_logs`, `restaurant_settings`, `restaurant_payment_accounts`, `restaurant_limits`; `sessions.payment_reference` đã sinh đúng format `^SL[0-9A-F]{12}$` khi mở phiên; migration init đã có partial unique `service_requests_one_open_per_type` và `payment_qrs_one_active` nhưng Prisma schema không khai báo partial unique.
+- **Khoảng trống:** chưa có API/UI service request, bill/checkout, payment, báo cáo thật, audit, quota, cấu hình tài khoản nhận tiền; `/guest/orders` chưa có gọi nhân viên/yêu cầu bill; dashboard còn mock và đang cho cả `OWNER`/`EMPLOYEE` vào; `/manage/accounts` chỉ là mock, chưa có API; `payment_qrs` chưa có cột lưu thời điểm khách báo đã chuyển khoản.
+
+## Phạm vi
+
+Trong phạm vi:
+
+- **Service request:** `CALL_STAFF`/`REQUEST_BILL`; tối đa một yêu cầu mở mỗi loại/phiên, bấm lại trả yêu cầu hiện có, chống race bằng unique constraint; `PENDING → ACKNOWLEDGED → DONE`, `CANCELLED`; Guest huỷ khi `PENDING`, sau đó chỉ Owner/Employee đóng; lưu timestamp tạo/nhận/xong; không chat/ghi chú; realtime cho staff + guest; chỉ Owner/Employee xử lý.
+- **Bill & đóng phiên:** bill từ mọi món chưa `CANCELLED`/`REJECTED`; cảnh báo món chưa `SERVED` khi đóng, cho phép huỷ có lý do (hao hụt suy ra từ lịch sử trạng thái) hoặc vẫn tính; một khoản thanh toán mỗi phiên; chỉ Owner/Employee xác nhận; Kitchen bị chặn; nhập số thực nhận, phân loại `EXACT`/`UNDERPAID`/`OVERPAID`, lý do bắt buộc khi thiếu/thừa, `NULL` khi đủ; không có hoàn tiền; xác nhận thanh toán đóng phiên, trả bàn trống, chặn món mới, khóa mutation món còn mở và tự đóng service request còn mở; `ABANDONED_UNPAID` đóng phiên không tạo payment, bill vẫn ghi đủ món.
+- **VietQR thủ công:** Owner cấu hình tài khoản nhận tiền (bank BIN, số tài khoản, chủ tài khoản, bật/tắt); Employee không được cấu hình; sinh QR với đúng số tiền và `payment_reference` của phiên; versioning và vô hiệu QR cũ khi bill đổi/sinh lại; Guest xem QR và báo đã chuyển (lưu `payment_qrs.transfer_reported_at`, idempotent); Staff đối chiếu và xác nhận `VIETQR`; không webhook/đối soát tự động.
+- **Báo cáo:** dashboard thật chỉ cho Owner: doanh thu theo ngày theo số thực nhận (`Asia/Ho_Chi_Minh`), số phiên, top món, phiên đang mở, đơn chờ; tách `EXACT`/`UNDERPAID`/`OVERPAID`/`ABANDONED_UNPAID`; Employee/Kitchen bị chặn khỏi báo cáo.
+- **Audit & quota:** audit tối thiểu thay đổi món/bàn (ai, lúc nào, giá trị trước/sau) trong cùng transaction; quota cứng bàn/món tính mục đang hoạt động (`bàn != INACTIVE`, `món != HIDDEN` — gồm `ACTIVE` và `SOLD_OUT`), kiểm tra trong transaction, thông báo nêu số cụ thể; Owner xem hạn mức read-only. Quota nhân viên để sau cùng hạng mục quản lý tài khoản (P).
+- **Realtime/BFF/UI:** mở rộng shared schema/realtime event cho service request, payment/session close, QR/báo chuyển; BFF Next.js, query hooks, trạng thái loading/empty/error/offline trung thực; UI Guest gọi nhân viên/yêu cầu bill/xem bill & QR/trạng thái phiên đóng; UI Staff xử lý yêu cầu, checkout, xác nhận thanh toán; UI Owner cấu hình nhận tiền, dashboard, hạn mức/audit.
+- **Kiểm chứng:** test quy tắc trọng yếu ngay trong từng đợt; cập nhật `.zen` và bằng chứng sau mỗi đợt; full e2e và web production build ở cuối M4.
+
+Ngoài phạm vi:
+
+- Quản lý tài khoản nhân viên và quota 8 nhân viên (mức `P`, chưa có API; làm cùng hạng mục accounts sau).
+- UI chỉnh sửa ngưỡng nghiệp vụ/capacity/crowded/session warning nâng cao (mức `P` để sau; dùng cấu hình mặc định/seed hiện có).
+- Huỷ phiên `VOIDED` có lý do (mức `S`), webhook/đối soát tự động/hoàn tiền/tranh chấp, tách bill, công nợ khách bỏ về.
+- Báo cáo nâng cao 8 nhóm chỉ số (tỷ lệ từ chối, thời gian chế biến, đúng hẹn, phản hồi yêu cầu, phân bố theo giờ), audit before/after cho phiên/đơn/thanh toán.
+- Các mục `P` còn nợ của M3 (ETA, cảnh báo quán đông, cờ gấp, Employee tạo đơn hộ, bổ sung `/manage/tables`).
+
+## Quyết định đã chốt
+
+- **Phạm vi:** làm đủ mức `M` + `P` cốt lõi: thêm `ABANDONED_UNPAID`, tách thiếu/thừa/bỏ về trong báo cáo; xử lý versioning/vô hiệu QR như phần bắt buộc của luồng VietQR; cấu hình ngưỡng nâng cao để sau.
+- **Quota:** M4 chỉ thực thi quota bàn/món; quota nhân viên đi cùng quản lý tài khoản (P) sau.
+- **VietQR:** thêm migration cột nullable `payment_qrs.transfer_reported_at`; tạo migration và chạy trên Neon khi có xác nhận ở đợt 3.
+- **Cách chia đợt & Git:** chia M4 thành 5 đợt vertical slice tuần tự trên một nhánh chung `feat/service-payment-report` tách từ `dev`; commit theo từng đợt, không tạo PR riêng từng đợt và chưa push cho đến khi có yêu cầu; sau khi hoàn tất M4 mới tạo một PR tổng vào `dev`, chạy `/review-change` rồi dùng `$ai-review-arbiter` đánh giá/đề xuất xử lý finding trước khi merge. Đợt sau chỉ bắt đầu sau khi đợt trước đã kiểm chứng và được người dùng ổn.
+- **Định hướng UI (đề xuất, chốt khi vào từng đợt):** checkout đặt trong `/manage/orders` dùng chung cho bàn/phiên; hàng đợi yêu cầu là panel/section cho Owner/Employee; Guest gọi nhân viên/yêu cầu bill và xem bill/QR trong `/guest/orders`; báo cáo chỉ Owner và Employee về trang chủ `/manage/orders`.
+- **Giả định cần chốt ở đầu đợt 4:** định nghĩa chính xác "top món" (số lượng hay doanh thu) và phạm vi thời gian của số phiên/top món; mặc định đề xuất: phiên `CLOSED` trong khoảng ngày, top món theo tổng số lượng món không bị huỷ/từ chối trong các phiên đó.
+
+## Kế hoạch 5 đợt
+
+Mỗi đợt đi theo thứ tự: chốt chi tiết UI/API nếu còn mơ hồ → backend/shared → BFF/UI → realtime (nếu có) → test/kiểm chứng → báo cáo checkpoint. Không mở song song nhiều đợt.
+
+### Đợt 1 — Service request & realtime
+
+- API Guest: tạo yêu cầu theo phiên (idempotent, trả yêu cầu mở hiện có), xem yêu cầu của phiên, huỷ khi `PENDING`; API Staff: hàng đợi yêu cầu, nhận (`ACKNOWLEDGED`), đóng (`DONE`) với quyền Owner/Employee; chặn phiên đóng/tenant chéo/Kitchen; timestamp và state machine đúng BR-055..059.
+- Shared schema + BFF + query hooks + realtime event cho service request; Guest UI nút gọi nhân viên/yêu cầu bill, trạng thái yêu cầu và huỷ khi `PENDING`; Staff UI panel yêu cầu realtime + thao tác nhận/đóng.
+- Exit: test tạo trùng không sinh bản ghi mới, race tạo đồng thời, quyền/tenant, trạng thái/huỷ, phiên đóng, realtime room; UI live Guest/Staff chạy được; lint/typecheck/test đợt pass.
+
+### Đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & `ABANDONED_UNPAID`
+
+- API bill/checkout: lập bill từ món chưa `CANCELLED`/`REJECTED`, danh sách món chưa `SERVED`, huỷ món có lý do (hao hụt qua lịch sử) hoặc giữ tính tiền; xác nhận `CASH` với `EXACT`/`UNDERPAID`/`OVERPAID`, lý do bắt buộc khi thiếu/thừa; xác nhận `ABANDONED_UNPAID`; transaction khóa session, tạo `Payment` unique theo phiên và đóng phiên (`closedAt`, `closeReason`, `closedByMembershipId`, `closeNote`), tự đóng service request còn mở.
+- Gia cố khóa session trong tạo món/đổi trạng thái/huỷ món để không có mutation chen ngang sau khi đóng; chặn món mới sau đóng; mở rộng realtime event phiên đóng/thanh toán (không gửi dữ liệu tiền cho Kitchen); Guest xử lý trạng thái phiên đã đóng; Staff UI checkout + xử lý món chưa giao.
+- Exit: test thanh toán đóng phiên, một payment/phiên, không nhận món sau đóng, race đóng phiên với tạo/đổi món, lý do thiếu/thừa, Kitchen bị chặn, `ABANDONED_UNPAID` không tạo payment; UI live checkout Guest/Staff chạy được; lint/typecheck/test đợt pass.
+
+### Đợt 3 — VietQR thủ công
+
+- Migration nullable `payment_qrs.transfer_reported_at` + cập nhật Prisma schema/client (chạy migration trên Neon khi có xác nhận); API cấu hình `restaurant_payment_accounts` Owner-only; sinh QR đúng số tiền + `payment_reference`, versioning/vô hiệu QR cũ khi bill đổi trong transaction; Guest xem QR và báo đã chuyển (idempotent, lưu timestamp); Staff đối chiếu, xác nhận `VIETQR` dùng cùng luồng đóng phiên; realtime cập nhật trạng thái QR/báo chuyển.
+- UI Owner cấu hình tài khoản nhận tiền trong `/manage/settings`; UI Guest hiển thị QR + trạng thái chờ xác nhận; UI Staff hiển thị QR/báo chuyển và xác nhận.
+- Exit: test quyền cấu hình (Employee bị chặn), QR đúng amount/reference, sinh lại vô hiệu QR cũ, báo chuyển lưu bền sau reload, xác nhận `VIETQR` đóng phiên, QR không hợp lệ/không có tài khoản bị chặn; UI live chạy được; lint/typecheck/test đợt pass.
+
+### Đợt 4 — Báo cáo Owner
+
+- API báo cáo read-only chỉ Owner: doanh thu theo ngày theo `amount_received_vnd` và múi giờ `Asia/Ho_Chi_Minh`, tổng doanh thu, số phiên, top món, phiên đang mở/đơn chờ, tách `EXACT`/`UNDERPAID`/`OVERPAID`/`ABANDONED_UNPAID`; phân quyền Owner-only ở backend, chặn Employee/Kitchen khỏi dashboard báo cáo và chuyển home Employee sang `/manage/orders`.
+- Thay dashboard mock bằng query/API thật, giữ loading/empty/error state, bộ lọc khoảng ngày; chốt định nghĩa top món/số phiên ở đầu đợt nếu cần.
+- Exit: test phân quyền (Employee/Kitchen bị chặn, tenant isolation), số liệu khớp fixture exact/under/over/abandoned, biên ngày theo `Asia/Ho_Chi_Minh`, trạng thái rỗng; UI live Owner dashboard chạy được; lint/typecheck/test đợt pass.
+
+### Đợt 5 — Audit, quota & hoàn tất M4
+
+- Ghi `audit_logs` cho thay đổi món/bàn (ai, lúc nào, trước/sau) trong cùng transaction với mutation; API/UI xem audit tối thiểu cho Owner (panel/tab lịch sử, chốt vị trí khi vào đợt).
+- Quota cứng bàn/món: đếm mục đang hoạt động theo BR-083, đọc `restaurant_limits` (mặc định 30 bàn/60 món), kiểm tra trong transaction khi tạo hoặc kích hoạt lại, chặn và thông báo số cụ thể; Owner xem hạn mức read-only; Employee không xem hạn mức.
+- Exit: test quota tại biên, kích hoạt lại mục `HIDDEN`/`INACTIVE`, race tạo đồng thời, thông báo số cụ thể, audit ghi đủ old/new và quyền xem; chạy full e2e (`--runInBand`, baseline hiện 26/26), web production build (baseline 32 pages), lint/typecheck/Prettier; cập nhật `.zen` và tổng kết M4.
+
+## Rủi ro và cách xử lý
+
+- **Rủi ro transaction tiền/đóng phiên:** race giữa xác nhận thanh toán và tạo/đổi/huỷ món hoặc service request để lại dữ liệu sai. Giảm thiểu: khóa session `FOR UPDATE` trong mọi mutation liên quan, kiểm tra lại trạng thái phiên trong transaction, unique `payments.session_id`, tính `amountDueVnd` server-side và chốt snapshot; test race ở đợt 2.
+- **Rủi ro trùng yêu cầu/QR:** partial unique đã có trong migration nhưng chưa khai báo trong Prisma schema nên dễ tạo lỗi thô hoặc bản ghi trùng khi bấm nhanh. Giảm thiểu: vẫn dựa vào DB unique, bắt lỗi constraint và trả bản ghi hiện có/`409` đúng ngữ cảnh; test race tạo đồng thời; transaction khi sinh QR/version.
+- **Rủi ro bảo mật/phân quyền:** lộ doanh thu/thanh toán cho Kitchen, lộ dữ liệu chéo tenant, Guest thao tác phiên khác. Giảm thiểu: kiểm tra role/tenant ở service/repo, dùng `GuestSessionGuard`, không emit payment cho kitchen room, ẩn báo cáo/hạn mức khỏi role không phù hợp, test HTTP và realtime.
+- **Rủi ro tiền và múi giờ:** sai số thực nhận, làm tròn, hoặc lệch ngày do UTC. Giảm thiểu: tiền `integer` VND, phân loại và lý do kiểm tra server-side, mọi biên ngày dùng `Asia/Ho_Chi_Minh`, test mốc nửa đêm.
+- **Rủi ro migration:** thêm cột vào bảng đang dùng; migration additive nullable, cần xác nhận trước khi chạy Neon, cập nhật Prisma client và tài liệu schema nếu lệch. Khôi phục: cột nullable không ảnh hưởng dữ liệu cũ.
+- **Rủi ro scope creep:** M4 nhiều mục P/S dễ phình. Giảm thiểu: khóa phạm vi đã chốt, đợt nào chỉ làm đợt đó, không gộp accounts CRUD/cấu hình ngưỡng/báo cáo nâng cao.
+- **Rủi ro dữ liệu/e2e:** Neon có thể lỗi 500 tạm thời; fixture phải random và cleanup sau suite; chạy `--runInBand`, không để lại phiên mở chặn suite.
+
+## Kiểm chứng và bằng chứng
+
+- **Đợt 1 — Service request & realtime (2026-12-20):** đã triển khai trên nhánh `feat/service-payment-report` (commit local theo đợt, chưa push; một PR tổng sau khi xong M4): shared schema/event realtime; API guest/staff service requests với unique constraint idempotent, state machine, timestamps, tenant/role guard; BFF/query hooks/realtime client; panel Guest trong `/guest/orders` và panel Staff trong `/manage/orders`; test e2e `service-requests.e2e-spec.ts`.
+  - Kiểm chứng: `pnpm --filter @seatly/shared build` pass; `pnpm --filter @seatly/api lint`, `typecheck`, `test` pass (unit 1/1); `pnpm --filter @seatly/web lint`, `typecheck`, `test` pass (web unit 5/5); `pnpm --filter @seatly/api test:e2e --runTestsByPath test/service-requests.e2e-spec.ts --runInBand` pass 3/3 sau lần rerun (lần đầu gặp Neon `ErrorEvent` 500 tạm thời khi mở phiên, giống lỗi transient đã ghi nhận ở M3); UI live Chrome DevTools pass luồng Guest Bàn 3 mở phiên/gửi/cập nhật/huỷ yêu cầu và Staff Owner Quán B thấy queue realtime/nhận/hoàn tất; đã dọn 2 service request và 1 session thử nghiệm khỏi dữ liệu demo.
+  - Rà soát `$impeccable` (context + polish): bỏ shadow tùy ý/ghost card ở panel Guest, chuyển panel Staff sang Card + divider thay vì các card lồng nhau, thêm loading skeleton và empty/error state rõ nghĩa, gộp tên khách trùng tên bàn bằng `getGuestDisplayLabel`, cập nhật copy mô tả trang Đơn hàng; chuẩn hoá badge/timestamp về `text-xs` theo DESIGN.md sau khi detector chỉ báo advisory font-size ngoài type ramp; đã kiểm tra lại desktop/mobile, light/dark, loading/active/acknowledged trên Chrome DevTools.
+- **Not run cho các đợt 2–5:** full e2e, web production build, các kiểm chứng thanh toán/QR/báo cáo/audit/quota. Sẽ ghi bằng chứng claim-matched sau từng đợt.
+- **Kế hoạch kiểm chứng mỗi đợt:** `pnpm --filter @seatly/shared build` (khi sửa shared), `pnpm --filter @seatly/api lint`, `typecheck`, `test`, e2e đúng file/target của đợt; `pnpm --filter @seatly/web lint`, `typecheck`; UI live Chrome DevTools cho luồng Guest/Staff/Owner liên quan; dọn fixture sau khi chạy.
+- **Kế hoạch kiểm chứng cuối M4:** full e2e `pnpm --filter @seatly/api test:e2e --runInBand` (baseline 26/26), `pnpm --filter @seatly/web build` (baseline 32 static pages), Prettier; cập nhật roadmap, task dossier và `TASKS.md`.
+
+## Danh mục artifact
+
+Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiến thức được task tham chiếu.
+
+| File                                                                                                        | Loại      | Ngày       | Ghi chú                                                    |
+| ----------------------------------------------------------------------------------------------------------- | --------- | ---------- | ---------------------------------------------------------- |
+| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)                                   | knowledge | 2026-12-20 | Phạm vi và điều kiện thoát M4                              |
+| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)                             | knowledge | 2026-12-20 | Mức ưu tiên `M`/`P`/`S` cho M4                             |
+| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)                               | knowledge | 2026-12-20 | Hiện trạng và khoảng trống page M4                         |
+| [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md)                                | knowledge | 2026-12-20 | BR-055..059, BR-065..073, BR-080..086, BR-095..100, BR-103 |
+| [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md)                                | knowledge | 2026-12-20 | UC-03, UC-04, UC-05, UC-07                                 |
+| [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md)                            | knowledge | 2026-12-20 | D-019, D-021, D-029, D-031, D-035                          |
+| [schema-service-payment-audit.md](../../../knowledge/architecture/database/schema-service-payment-audit.md) | knowledge | 2026-12-20 | Schema service request, payment, QR, audit, quota          |
+| [schema-sessions.md](../../../knowledge/architecture/database/schema-sessions.md)                           | knowledge | 2026-12-20 | `payment_reference`, trạng thái/lý do đóng phiên           |
+| [schema-identity-tenancy.md](../../../knowledge/architecture/database/schema-identity-tenancy.md)           | knowledge | 2026-12-20 | Tài khoản nhận tiền, settings, limits                      |
+| [pattern-nestjs-websockets.md](../../../knowledge/nestjs/pattern-nestjs-websockets.md)                      | knowledge | 2026-12-20 | Pattern gateway, room, auth Socket.IO                      |
+
+## Liên kết
+
+- Kiến thức (`knowledge/`): [Roadmap](../../../knowledge/roadmap-implementation.md), [Feature catalog](../../../knowledge/reference-feature-catalog.md), [Frontend pages](../../../knowledge/reference-frontend-pages.md), [Business rules](../../../knowledge/domain/rules-business-rules.md), [Use cases](../../../knowledge/domain/use-cases-core-flows.md), [Schema service/payment/audit](../../../knowledge/architecture/database/schema-service-payment-audit.md)
+- Nghiên cứu (`research/`): không
+- Tài nguyên dùng chung (`shared/`): không
+
+## Lịch sử trạng thái
+
+| Ngày       | Từ     | Đến    | Lý do                                                                                                                                                                 |
+| ---------- | ------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 | —      | active | Tạo dossier sau khi thống nhất phạm vi M + P cốt lõi, quota bàn/món, migration `transfer_reported_at`, chia 5 đợt và nhịp nhánh + PR riêng từng đợt                   |
+| 2026-12-20 | active | active | Hoàn tất đợt 1 — Service request & realtime trên nhánh `feat/service-requests` (API/UI/realtime/test/UI live); chờ review/merge trước đợt 2                           |
+| 2026-12-20 | active | active | Chuyển sang nhịp Git một nhánh M4 `feat/service-payment-report`, commit theo đợt, một PR tổng cuối M4 rồi chạy `/review-change` + `$ai-review-arbiter`; bắt đầu đợt 2 |

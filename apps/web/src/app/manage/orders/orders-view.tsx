@@ -4,6 +4,7 @@ import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-
 import OrderBatchCard from '@/app/manage/orders/_components/order-batch-card'
 import OrderFilters from '@/app/manage/orders/_components/order-filters'
 import OrderItemDetailSheet from '@/app/manage/orders/_components/order-item-detail-sheet'
+import ServiceRequestQueue from '@/app/manage/orders/_components/service-request-queue'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +20,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getDefaultDateRange } from '@/lib/utils/date'
 import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/utils/order'
 import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
+import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
 import type { OrderItemType, StaffOrdersQueryType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ClipboardList, RefreshCw, Search } from 'lucide-react'
@@ -53,13 +55,27 @@ export default function OrdersView() {
   const ordersQuery = useStaffOrdersQuery(queryParams)
   const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
   const syncAfterConnect = async () => {
-    await queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
-    await ordersQuery.refetch()
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot }),
+      queryClient.cancelQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
+    ])
+    await Promise.all([
+      ordersQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
+    ])
   }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'staff',
     onEvent: (event) => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+
+      if (event.type === 'service_request.created' || event.type === 'service_request.updated') {
+        void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot })
+      }
+
+      if (event.type === 'service_request.created') {
+        toast.info(event.payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán')
+      }
 
       if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {
         toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
@@ -166,7 +182,7 @@ export default function OrdersView() {
           </Tabs>
           <span
             className={cn(
-              'text-[11px] font-medium',
+              'text-xs font-medium',
               realtimeStatus === 'connected'
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-amber-600 dark:text-amber-400',
@@ -208,16 +224,19 @@ export default function OrdersView() {
       ) : null}
 
       {view === 'active' ? (
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {stats.map((stat) => (
-            <Card key={stat.label}>
-              <CardHeader className="gap-1 space-y-0 p-4">
-                <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
-                <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        <>
+          <ServiceRequestQueue />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {stats.map((stat) => (
+              <Card key={stat.label}>
+                <CardHeader className="gap-1 space-y-0 p-4">
+                  <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
+                  <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+                </CardHeader>
+              </Card>
+            ))}
+          </div>
+        </>
       ) : null}
 
       <ToggleGroup

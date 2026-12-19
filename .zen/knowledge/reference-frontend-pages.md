@@ -3,7 +3,7 @@ title: Danh sách page và khoảng trống frontend Seatly
 type: knowledge
 status: active
 updated: 2026-12-20
-last_verified: 2026-12-19
+last_verified: 2026-12-20
 ---
 
 # Danh sách page và khoảng trống frontend Seatly
@@ -35,8 +35,8 @@ last_verified: 2026-12-19
 | `/manage/orders`                                        | Owner/Employee                            | M3    | Đơn/món theo phiên, bàn, trạng thái; giao món, huỷ có lý do, lịch sử trạng thái                                            | Đã làm lại theo `OrderBatch`/`OrderItem`: view Đang phục vụ + Lịch sử, giao món, huỷ có lý do, lịch sử trạng thái; realtime                                              |
 | `/manage/tables/[id]` hoặc `/manage/sessions/[id]`      | Owner/Employee                            | M2–M4 | Chi tiết bàn/phiên: phiên mở, mở phiên thay khách, tên hiển thị, cảnh báo >90 phút, chuyển bàn (P)                         | M2 đã có trong sheet sửa bàn: mở phiên, đổi tên, cảnh báo phiên dài; chưa có trang chi tiết phiên/bill; chuyển bàn (P) chưa làm                                          |
 | Bill & checkout trong session detail                    | Owner/Employee                            | M4    | Bill từ món chưa huỷ/từ chối, cảnh báo món chưa giao, tiền mặt/VietQR thủ công, số thực nhận, lý do thiếu/thừa, đóng phiên | Chưa có; flow cũ gắn thanh toán vào từng order và QR tự xác nhận                                                                                                         |
-| `/manage/service-requests` hoặc panel                   | Owner/Employee                            | M4    | Hàng đợi `CALL_STAFF`/`REQUEST_BILL`, nhận/xong/huỷ, timestamp, realtime                                                   | Chưa có                                                                                                                                                                  |
-| Gọi nhân viên / yêu cầu bill / xem bill & QR phía guest | Guest                                     | M4    | Nút gọi nhân viên, yêu cầu bill, xem bill, QR thanh toán chờ nhân viên xác nhận                                            | Chưa có; QR mock cũ đã gỡ khỏi `/guest/orders` ở M3                                                                                                                      |
+| `/manage/service-requests` hoặc panel                   | Owner/Employee                            | M4    | Hàng đợi `CALL_STAFF`/`REQUEST_BILL`, nhận/xong/huỷ, timestamp, realtime                                                   | Đợt 1 M4: panel `ServiceRequestQueue` trong `/manage/orders` (hàng đợi realtime, nhận/hoàn tất/huỷ); chưa có page riêng                                                  |
+| Gọi nhân viên / yêu cầu bill / xem bill & QR phía guest | Guest                                     | M4    | Nút gọi nhân viên, yêu cầu bill, xem bill, QR thanh toán chờ nhân viên xác nhận                                            | Đợt 1 M4: panel `GuestServiceRequestPanel` trong `/guest/orders` gọi nhân viên/yêu cầu thanh toán, xem trạng thái, huỷ khi `PENDING`; bill/QR thanh toán làm ở đợt 2–3   |
 | `/manage/dashboard`                                     | Owner                                     | M4    | Doanh thu ngày theo thực nhận (`Asia/Ho_Chi_Minh`), số phiên, top món; phiên mở, đơn chờ                                   | Có UI mock chart; thiếu số liệu thực nhận, vận hành mỏng, phân quyền Owner                                                                                               |
 | `/manage/settings` + cấu hình quán/thanh toán           | Owner                                     | M4/P  | Thông tin quán, tài khoản nhận tiền/VietQR, ngưỡng cảnh báo phiên, buffer, ngưỡng đông, capacity (P)                       | Có page mock chỉ gồm hồ sơ/mật khẩu/giao diện; thiếu cấu hình nghiệp vụ                                                                                                  |
 | `/manage/limits` hoặc tab Hạn mức                       | Owner                                     | M4    | Xem read-only 30 bàn/60 món/8 nhân viên và mức đang dùng; cảnh báo khi vượt quota                                          | Chưa có                                                                                                                                                                  |
@@ -63,21 +63,21 @@ last_verified: 2026-12-19
 
 ## 4. Hiện trạng `apps/web` sau dọn dẹp
 
-| Route hiện tại      | Đang thể hiện                              | Đánh giá                                                                                                   |
-| ------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `/`                 | Redirect trang chủ theo role hoặc `/login` | Ổn cho MVP; dùng `getRoleHomePath`                                                                         |
-| `/login`            | Form đăng nhập + BFF `/api/auth/login`     | Đã nối API thật, set cookie HttpOnly; đã bỏ nút ngoài phạm vi                                              |
-| `/t/[token]`        | Preview bàn + mở/join phiên theo QR        | Đã nối API thật qua BFF `/api/guest/*`; hiển thị phiên đang mở, tên tuỳ chọn cho người mở                  |
-| `/tables/[number]`  | Alias redirect sang `/t/[token]`           | Giữ tương thích link cũ; thiếu token hiển thị hướng dẫn quét lại QR                                        |
-| `/guest/menu`       | Menu thật theo phiên + tìm kiếm + giỏ      | Đã nối API thật; danh mục, tuỳ chọn, `SOLD_OUT`/`HIDDEN`, cảnh báo phiên dài; giỏ/gửi món nhiều đợt        |
-| `/guest/orders`     | Theo dõi đơn thật theo đợt                 | Đã nối API thật: trạng thái mới, realtime/refetch, huỷ `PENDING`; chưa có thanh toán/gọi nhân viên (M4)    |
-| `/manage/dashboard` | Dashboard chart mock                       | Tái sử dụng layout chart; thay metrics, thực nhận, phân quyền Owner                                        |
-| `/manage/orders`    | Đơn đang phục vụ + lịch sử theo batch/item | Đã nối API thật: lọc theo trạng thái/từ khoá, giao món, huỷ có lý do, lịch sử trạng thái; bỏ mock order cũ |
-| `/manage/kitchen`   | Hàng đợi bếp thật                          | Đã nối API thật: `dueAt`, nhãn trễ, thao tác state machine, từ chối có lý do, món vừa xong, realtime       |
-| `/manage/tables`    | CRUD bàn thật + QR + phiên                 | Đã nối API thật: trạng thái `ACTIVE`/`INACTIVE`, bận/trống, QR + in QR, mở phiên, đổi tên                  |
-| `/manage/dishes`    | CRUD món thật + danh mục + tuỳ chọn        | Đã nối API thật: danh mục, món, tuỳ chọn phẳng, ảnh URL, trạng thái `ACTIVE`/`SOLD_OUT`/`HIDDEN`           |
-| `/manage/accounts`  | CRUD tài khoản mock                        | Mức `P`; nếu giữ phải thêm Kitchen, dùng `INACTIVE` thay xoá                                               |
-| `/manage/settings`  | Tab hồ sơ, bảo mật, giao diện              | Chuyển thành cấu hình quán/thanh toán/hạn mức; tab giao diện là polish S                                   |
+| Route hiện tại      | Đang thể hiện                              | Đánh giá                                                                                                                                   |
+| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                 | Redirect trang chủ theo role hoặc `/login` | Ổn cho MVP; dùng `getRoleHomePath`                                                                                                         |
+| `/login`            | Form đăng nhập + BFF `/api/auth/login`     | Đã nối API thật, set cookie HttpOnly; đã bỏ nút ngoài phạm vi                                                                              |
+| `/t/[token]`        | Preview bàn + mở/join phiên theo QR        | Đã nối API thật qua BFF `/api/guest/*`; hiển thị phiên đang mở, tên tuỳ chọn cho người mở                                                  |
+| `/tables/[number]`  | Alias redirect sang `/t/[token]`           | Giữ tương thích link cũ; thiếu token hiển thị hướng dẫn quét lại QR                                                                        |
+| `/guest/menu`       | Menu thật theo phiên + tìm kiếm + giỏ      | Đã nối API thật; danh mục, tuỳ chọn, `SOLD_OUT`/`HIDDEN`, cảnh báo phiên dài; giỏ/gửi món nhiều đợt                                        |
+| `/guest/orders`     | Theo dõi đơn thật theo đợt                 | Đã nối API thật: trạng thái mới, realtime/refetch, huỷ `PENDING`; đợt 1 M4 có gọi nhân viên/yêu cầu thanh toán; chưa có bill/QR thanh toán |
+| `/manage/dashboard` | Dashboard chart mock                       | Tái sử dụng layout chart; thay metrics, thực nhận, phân quyền Owner                                                                        |
+| `/manage/orders`    | Đơn đang phục vụ + lịch sử theo batch/item | Đã nối API thật: lọc theo trạng thái/từ khoá, giao món, huỷ có lý do, lịch sử trạng thái; bỏ mock order cũ                                 |
+| `/manage/kitchen`   | Hàng đợi bếp thật                          | Đã nối API thật: `dueAt`, nhãn trễ, thao tác state machine, từ chối có lý do, món vừa xong, realtime                                       |
+| `/manage/tables`    | CRUD bàn thật + QR + phiên                 | Đã nối API thật: trạng thái `ACTIVE`/`INACTIVE`, bận/trống, QR + in QR, mở phiên, đổi tên                                                  |
+| `/manage/dishes`    | CRUD món thật + danh mục + tuỳ chọn        | Đã nối API thật: danh mục, món, tuỳ chọn phẳng, ảnh URL, trạng thái `ACTIVE`/`SOLD_OUT`/`HIDDEN`                                           |
+| `/manage/accounts`  | CRUD tài khoản mock                        | Mức `P`; nếu giữ phải thêm Kitchen, dùng `INACTIVE` thay xoá                                                                               |
+| `/manage/settings`  | Tab hồ sơ, bảo mật, giao diện              | Chuyển thành cấu hình quán/thanh toán/hạn mức; tab giao diện là polish S                                                                   |
 
 ## 5. Đã loại bỏ khỏi `apps/web` ngày 2026-12-16
 

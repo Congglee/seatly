@@ -2,8 +2,11 @@ import { Logger } from '@nestjs/common'
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
 import {
   orderRealtimeEvents,
+  serviceRequestRealtimeEvents,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
+  type ServiceRequestCreatedEventType,
+  type ServiceRequestUpdatedEventType,
 } from '@seatly/shared'
 import type { Server, Socket } from 'socket.io'
 import { TokenService } from '../../shared/services/token.service'
@@ -108,6 +111,28 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(staffRoom(restaurantId))
         .to(sessionRoom(payload.sessionId))
         .emit(orderRealtimeEvents.itemStatusChanged, payload)
+    })
+  }
+
+  emitServiceRequestCreated(params: { restaurantId: string; payload: ServiceRequestCreatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(serviceRequestRealtimeEvents.created, payload)
+    })
+  }
+
+  emitServiceRequestUpdated(params: { restaurantId: string; payload: ServiceRequestUpdatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(serviceRequestRealtimeEvents.updated, payload)
     })
   }
 

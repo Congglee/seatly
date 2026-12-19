@@ -26,6 +26,8 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.OrderItemNotFound': 'Không tìm thấy món trong đơn.',
   'Error.OrderItemStatusConflict': 'Món vừa được người khác cập nhật trạng thái. Vui lòng tải lại và thử lại.',
   'Error.OrderItemReasonRequired': 'Vui lòng nhập lý do từ chối hoặc huỷ món.',
+  'Error.ServiceRequestNotFound': 'Không tìm thấy yêu cầu.',
+  'Error.ServiceRequestStatusConflict': 'Yêu cầu vừa được cập nhật. Vui lòng tải lại và thử lại.',
   'Error.Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'Error.InvalidAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Error.MissingAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',

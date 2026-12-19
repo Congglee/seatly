@@ -4,6 +4,7 @@ export * from './auth'
 export * from './menu'
 export * from './orders'
 export * from './realtime'
+export * from './service-requests'
 export * from './sessions'
 export * from './tables'
 

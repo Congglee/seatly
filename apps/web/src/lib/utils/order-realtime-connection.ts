@@ -1,6 +1,7 @@
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected'
 
-export type RealtimeEventType = 'batch.created' | 'item.status_changed'
+export type RealtimeEventType =
+  'batch.created' | 'item.status_changed' | 'service_request.created' | 'service_request.updated'
 
 export interface RealtimeSocketLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown
@@ -17,6 +18,8 @@ export interface OrderRealtimeConnectionOptions {
   onEvent?: (type: RealtimeEventType, payload: unknown) => void
   batchCreatedEvent: string
   itemStatusChangedEvent: string
+  serviceRequestCreatedEvent?: string
+  serviceRequestUpdatedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
   initialRetryDelayMs?: number
   maxRetryDelayMs?: number
@@ -113,6 +116,18 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       if (disposed || socket !== nextSocket) return
       options.onEvent?.('item.status_changed', payload)
     })
+    if (options.serviceRequestCreatedEvent) {
+      nextSocket.on(options.serviceRequestCreatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('service_request.created', payload)
+      })
+    }
+    if (options.serviceRequestUpdatedEvent) {
+      nextSocket.on(options.serviceRequestUpdatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('service_request.updated', payload)
+      })
+    }
     nextSocket.connect()
   }
 
