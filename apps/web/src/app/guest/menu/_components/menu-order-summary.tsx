@@ -1,15 +1,16 @@
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { formatCurrency } from '@/lib/utils/currency'
-import { ArrowRight, ShoppingBag } from 'lucide-react'
+import { ArrowRight, RotateCcw, ShoppingBag } from 'lucide-react'
 
 interface MenuOrderSummaryProps {
   totalItems: number
   totalPrice: number
   onOpenCart: () => void
+  onReset: () => void
 }
 
-export default function MenuOrderSummary({ totalItems, totalPrice, onOpenCart }: MenuOrderSummaryProps) {
+export default function MenuOrderSummary({ totalItems, totalPrice, onOpenCart, onReset }: MenuOrderSummaryProps) {
   if (totalItems === 0) return null
 
   return (
@@ -25,15 +26,28 @@ export default function MenuOrderSummary({ totalItems, totalPrice, onOpenCart }:
           <span className="font-semibold text-foreground tabular-nums">{formatCurrency(totalPrice)}</span>
         </div>
         <Separator className="bg-border/60" />
-        <Button
-          type="button"
-          size="lg"
-          onClick={onOpenCart}
-          className="h-12 w-full justify-between rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:translate-y-[1px] active:scale-[0.98]"
-        >
-          <span>Xem giỏ & gửi món</span>
-          <ArrowRight className="size-4" />
-        </Button>
+        <div className="flex h-12 items-stretch gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={onReset}
+            aria-label="Đặt lại lựa chọn món"
+            className="h-full min-h-0 shrink-0 rounded-xl border-border/70 bg-muted/30 px-3 py-0 text-sm font-medium text-muted-foreground shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+          >
+            <RotateCcw className="size-4" />
+            Đặt lại
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            onClick={onOpenCart}
+            className="h-full min-h-0 flex-1 justify-between rounded-xl bg-primary px-4 py-0 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:translate-y-[1px] active:scale-[0.98]"
+          >
+            <span>Xem giỏ & gửi món</span>
+            <ArrowRight className="size-4" />
+          </Button>
+        </div>
       </div>
     </div>
   )

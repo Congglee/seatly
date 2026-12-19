@@ -1,6 +1,5 @@
 'use client'
 
-import DishOrderSheet from '@/app/guest/menu/_components/dish-order-sheet'
 import GuestCartSheet from '@/app/guest/menu/_components/guest-cart-sheet'
 import MenuDishCard from '@/app/guest/menu/_components/menu-dish-card'
 import MenuEmptyState from '@/app/guest/menu/_components/menu-empty-state'
@@ -11,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useGuestCart } from '@/app/guest/menu/hooks/use-guest-cart'
+import { useConfirm } from '@/hooks/use-confirm'
 import { isMissingGuestSession } from '@/lib/guest/errors'
 import { HttpError } from '@/lib/http'
 import { cn } from '@/lib/utils'
@@ -27,9 +27,25 @@ export default function GuestMenuView() {
   const sessionQuery = useGuestSessionQuery()
   const menuQuery = useGuestMenuQuery()
   const createBatchMutation = useCreateGuestOrderBatchMutation()
-  const { lines, totalItems, totalPrice, addLine, updateQuantity, removeLine, clearCart } = useGuestCart()
+  const {
+    lines,
+    totalItems,
+    totalPrice,
+    changeDishQuantity,
+    setDishOptionIds,
+    setLineNote,
+    updateQuantity,
+    removeLine,
+    clearCart,
+    getDishQuantity,
+    getDishOptionIds,
+  } = useGuestCart()
+  const [ConfirmationDialog, confirm] = useConfirm(
+    'Đặt lại lựa chọn?',
+    'Bạn có chắc muốn xoá toàn bộ món, tuỳ chọn và ghi chú đã chọn?',
+    'destructive',
+  )
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedDish, setSelectedDish] = useState<GuestMenuItemType | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const idempotencyKeyRef = useRef<string | null>(null)
 
@@ -55,10 +71,19 @@ export default function GuestMenuView() {
 
   const totalVisibleItems = visibleCategories.reduce((total, category) => total + category.items.length, 0)
 
-  const handleAddToCart = (input: { dish: GuestMenuItemType; optionIds: string[]; note: string; quantity: number }) => {
-    addLine(input)
+  const handleDishQuantityChange = (dish: GuestMenuItemType, delta: number) => {
+    changeDishQuantity(dish, delta)
     idempotencyKeyRef.current = null
-    toast.success('Đã thêm món vào giỏ')
+  }
+
+  const handleDishOptionIdsChange = (dish: GuestMenuItemType, optionIds: string[]) => {
+    setDishOptionIds(dish, optionIds)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleNoteChange = (key: string, note: string) => {
+    setLineNote(key, note)
+    idempotencyKeyRef.current = null
   }
 
   const handleUpdateQuantity = (key: string, quantity: number) => {
@@ -69,6 +94,14 @@ export default function GuestMenuView() {
   const handleRemoveLine = (key: string) => {
     removeLine(key)
     idempotencyKeyRef.current = null
+  }
+
+  const handleResetSelection = async () => {
+    if (!(await confirm())) return
+
+    clearCart()
+    idempotencyKeyRef.current = null
+    toast.success('Đã đặt lại lựa chọn món')
   }
 
   const handleSubmitCart = async () => {
@@ -84,7 +117,7 @@ export default function GuestMenuView() {
         items: lines.map((line) => ({
           menuItemId: line.menuItemId,
           quantity: line.quantity,
-          note: line.note || undefined,
+          note: line.note.trim() || undefined,
           optionIds: line.options.map((option) => option.id),
         })),
       })
@@ -231,7 +264,15 @@ export default function GuestMenuView() {
                 <h2 className="text-sm font-semibold tracking-tight text-foreground">{category.name}</h2>
                 <div className="space-y-3">
                   {category.items.map((dish) => (
-                    <MenuDishCard key={dish.id} dish={dish} onSelect={setSelectedDish} />
+                    <MenuDishCard
+                      key={dish.id}
+                      dish={dish}
+                      quantity={getDishQuantity(dish.id)}
+                      selectedOptionIds={getDishOptionIds(dish.id)}
+                      onIncrement={(target) => handleDishQuantityChange(target, 1)}
+                      onDecrement={(target) => handleDishQuantityChange(target, -1)}
+                      onOptionIdsChange={handleDishOptionIdsChange}
+                    />
                   ))}
                 </div>
               </section>
@@ -239,14 +280,11 @@ export default function GuestMenuView() {
           </div>
         )}
       </div>
-      <MenuOrderSummary totalItems={totalItems} totalPrice={totalPrice} onOpenCart={() => setCartOpen(true)} />
-      <DishOrderSheet
-        open={selectedDish !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedDish(null)
-        }}
-        dish={selectedDish}
-        onAdd={handleAddToCart}
+      <MenuOrderSummary
+        totalItems={totalItems}
+        totalPrice={totalPrice}
+        onOpenCart={() => setCartOpen(true)}
+        onReset={() => void handleResetSelection()}
       />
       <GuestCartSheet
         open={cartOpen}
@@ -256,9 +294,11 @@ export default function GuestMenuView() {
         totalPrice={totalPrice}
         isSubmitting={createBatchMutation.isPending}
         onUpdateQuantity={handleUpdateQuantity}
+        onNoteChange={handleNoteChange}
         onRemove={handleRemoveLine}
         onSubmit={() => void handleSubmitCart()}
       />
+      <ConfirmationDialog />
     </>
   )
 }

@@ -1,28 +1,35 @@
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { GuestMenuItemType } from '@seatly/shared'
-import { ImageOff, Plus } from 'lucide-react'
+import { Check, ImageOff, Minus, Plus } from 'lucide-react'
 
 interface MenuDishCardProps {
   dish: GuestMenuItemType
-  onSelect: (dish: GuestMenuItemType) => void
+  quantity: number
+  selectedOptionIds: string[]
+  onIncrement: (dish: GuestMenuItemType) => void
+  onDecrement: (dish: GuestMenuItemType) => void
+  onOptionIdsChange: (dish: GuestMenuItemType, optionIds: string[]) => void
 }
 
-export default function MenuDishCard({ dish, onSelect }: MenuDishCardProps) {
+export default function MenuDishCard({
+  dish,
+  quantity,
+  selectedOptionIds,
+  onIncrement,
+  onDecrement,
+  onOptionIdsChange,
+}: MenuDishCardProps) {
   const isUnavailable = dish.status === 'SOLD_OUT' || !dish.isOrderable
 
   return (
-    <button
-      type="button"
-      disabled={isUnavailable}
-      onClick={() => onSelect(dish)}
-      aria-label={isUnavailable ? `${dish.name} tạm hết` : `Chọn ${dish.name}`}
+    <div
       className={cn(
-        'flex w-full gap-3 rounded-xl border border-border bg-card p-3 text-left transition-all duration-150',
-        isUnavailable
-          ? 'cursor-not-allowed opacity-70'
-          : 'hover:border-primary/35 hover:bg-card/80 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        'flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150',
+        isUnavailable && 'opacity-70',
       )}
     >
       <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:size-28">
@@ -55,28 +62,85 @@ export default function MenuDishCard({ dish, onSelect }: MenuDishCardProps) {
           {dish.description ? (
             <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{dish.description}</p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            {dish.options.map((option) => (
-              <Badge
-                key={option.id}
+          {dish.options.length > 0 ? (
+            isUnavailable ? (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {dish.options.map((option) => (
+                  <Badge
+                    key={option.id}
+                    variant="outline"
+                    className="border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                  >
+                    {option.name}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <ToggleGroup
+                type="multiple"
                 variant="outline"
-                className="border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                size="sm"
+                value={selectedOptionIds}
+                onValueChange={(value) => onOptionIdsChange(dish, value)}
+                aria-label={`Tuỳ chọn cho ${dish.name}`}
+                className="flex w-full flex-wrap gap-1.5 pt-0.5"
               >
-                {option.name}
-              </Badge>
-            ))}
-            <span className="text-[10px] text-muted-foreground/70">Chuẩn bị ~{dish.prepMinutes} phút</span>
-          </div>
+                {dish.options.map((option) => {
+                  const isSelected = selectedOptionIds.includes(option.id)
+
+                  return (
+                    <ToggleGroupItem
+                      key={option.id}
+                      value={option.id}
+                      className="h-7 gap-1 rounded-full border-border/60 bg-muted/30 px-2.5 text-[11px] font-medium text-muted-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                    >
+                      {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
+                      {option.name}
+                    </ToggleGroupItem>
+                  )
+                })}
+              </ToggleGroup>
+            )
+          ) : null}
+          <p className="pt-0.5 text-[10px] text-muted-foreground/70">Chuẩn bị ~{dish.prepMinutes} phút</p>
         </div>
         {!isUnavailable ? (
-          <div className="flex items-center justify-end">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
-              <Plus className="size-3.5" strokeWidth={2.25} />
-              Thêm món
+          <div className="flex items-center justify-end gap-1 pt-0.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              onClick={() => onDecrement(dish)}
+              aria-label={`Giảm số lượng ${dish.name}`}
+              className={cn(
+                'size-7 rounded-lg border-border/60 transition-transform duration-100 active:scale-95',
+                quantity === 0 && 'invisible',
+              )}
+            >
+              <Minus className="size-3.5" strokeWidth={2} />
+            </Button>
+            <span
+              className={cn(
+                'w-7 text-center text-sm font-semibold text-foreground tabular-nums transition-opacity duration-100',
+                quantity === 0 && 'invisible',
+              )}
+            >
+              {quantity}
             </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              onClick={() => onIncrement(dish)}
+              disabled={quantity >= 99}
+              aria-label={`Tăng số lượng ${dish.name}`}
+              className="size-7 rounded-lg border-border/60 transition-transform duration-100 active:scale-95"
+            >
+              <Plus className="size-3.5" strokeWidth={2} />
+            </Button>
           </div>
         ) : null}
       </div>
-    </button>
+    </div>
   )
 }

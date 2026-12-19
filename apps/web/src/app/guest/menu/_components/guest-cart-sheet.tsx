@@ -1,9 +1,9 @@
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { GuestCartLine } from '@/app/guest/menu/hooks/use-guest-cart'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Loader2, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { Loader2, MessageSquarePlus, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 
 interface GuestCartSheetProps {
   open: boolean
@@ -13,6 +13,7 @@ interface GuestCartSheetProps {
   totalPrice: number
   isSubmitting: boolean
   onUpdateQuantity: (key: string, quantity: number) => void
+  onNoteChange: (key: string, note: string) => void
   onRemove: (key: string) => void
   onSubmit: () => void
 }
@@ -25,6 +26,7 @@ export default function GuestCartSheet({
   totalPrice,
   isSubmitting,
   onUpdateQuantity,
+  onNoteChange,
   onRemove,
   onSubmit,
 }: GuestCartSheetProps) {
@@ -41,48 +43,61 @@ export default function GuestCartSheet({
             <SheetTitle className="text-base">Món đã chọn</SheetTitle>
           </div>
           <SheetDescription className="text-xs leading-relaxed">
-            Kiểm tra lại món, tuỳ chọn và ghi chú trước khi gửi tới bếp. Mỗi lần gửi là một đợt món mới.
+            Thêm ghi chú cho từng món nếu cần, kiểm tra lại rồi gửi tới bếp. Mỗi lần gửi là một đợt món mới.
           </SheetDescription>
         </SheetHeader>
 
         {lines.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-muted-foreground">Giỏ món đang trống.</div>
         ) : (
-          <ScrollArea className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border">
             <div className="divide-y divide-border/50 px-5">
               {lines.map((line) => (
                 <div key={line.key} className="space-y-2.5 py-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-semibold leading-snug text-foreground">{line.name}</p>
-                      {line.options.length > 0 ? (
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {line.options.map((option) => option.name).join(' · ')}
-                        </p>
-                      ) : null}
-                      {line.note ? (
-                        <p className="rounded-md bg-amber-500/10 px-2 py-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-                          Ghi chú: {line.note}
-                        </p>
-                      ) : null}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 text-sm leading-snug font-semibold text-foreground">{line.name}</p>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground tabular-nums">
+                          {formatCurrency(line.priceVnd * line.quantity)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => onRemove(line.key)}
+                          disabled={isSubmitting}
+                          aria-label={`Xoá ${line.name}`}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground tabular-nums">
-                        {formatCurrency(line.priceVnd * line.quantity)}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => onRemove(line.key)}
-                        disabled={isSubmitting}
-                        aria-label={`Xoá ${line.name}`}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
+                    {line.options.length > 0 ? (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {line.options.map((option) => option.name).join(' · ')}
+                      </p>
+                    ) : null}
                   </div>
+
+                  <div className="relative">
+                    <MessageSquarePlus
+                      className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/70"
+                      strokeWidth={1.75}
+                    />
+                    <Input
+                      type="text"
+                      value={line.note}
+                      onChange={(event) => onNoteChange(line.key, event.target.value)}
+                      placeholder="Ghi chú cho bếp (không hành, ít đá...)"
+                      maxLength={200}
+                      disabled={isSubmitting}
+                      aria-label={`Ghi chú cho ${line.name}`}
+                      className="h-8 rounded-lg border-border/50 bg-muted/30 py-1 pr-2.5 pl-8 text-xs placeholder:text-muted-foreground/60 focus-visible:border-primary/50 focus-visible:ring-primary/30 disabled:opacity-60 md:text-xs"
+                    />
+                  </div>
+
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {formatCurrency(line.priceVnd)} / món
@@ -114,7 +129,7 @@ export default function GuestCartSheet({
                 </div>
               ))}
             </div>
-          </ScrollArea>
+          </div>
         )}
 
         <div className="border-t border-border/60 bg-card px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
