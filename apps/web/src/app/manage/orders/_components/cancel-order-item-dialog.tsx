@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 interface CancelOrderItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  item: OrderItemType | null
+  item: Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'> | null
   contextLabel: string
   onSubmit: (note: string) => Promise<void>
 }

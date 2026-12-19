@@ -5,6 +5,7 @@ export const MenuOptionUnavailableException = new UnprocessableEntityException('
 export const OrderItemNotFoundException = new NotFoundException('Error.OrderItemNotFound')
 export const OrderItemStatusConflictException = new ConflictException('Error.OrderItemStatusConflict')
 export const OrderItemReasonRequiredException = new UnprocessableEntityException('Error.OrderItemReasonRequired')
+export const OrderAmountLimitExceededException = new UnprocessableEntityException('Error.OrderAmountLimitExceeded')
 
 export type OrderDomainErrorCode =
   | 'SESSION_NOT_FOUND'
@@ -15,6 +16,7 @@ export type OrderDomainErrorCode =
   | 'ITEM_NOT_FOUND'
   | 'ITEM_STATUS_CONFLICT'
   | 'REASON_REQUIRED'
+  | 'AMOUNT_LIMIT_EXCEEDED'
 
 export class OrderDomainError extends Error {
   constructor(public readonly code: OrderDomainErrorCode) {

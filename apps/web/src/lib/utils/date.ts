@@ -36,6 +36,37 @@ export const getDefaultDateRange = () => ({
   toDate: endOfDay(new Date()),
 })
 
+const hcmDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export const getTodayDateKeyInHcm = () => {
+  const parts = hcmDateFormatter.formatToParts(new Date())
+  const getPart = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
+
+  return `${getPart('year')}-${getPart('month')}-${getPart('day')}`
+}
+
+export const getDefaultHcmDateRange = () => {
+  const [year, month, day] = getTodayDateKeyInHcm().split('-').map(Number)
+  const today = new Date(year, month - 1, day)
+
+  return {
+    fromDate: startOfDay(today),
+    toDate: endOfDay(today),
+  }
+}
+
+export const toDateKey = (date: Date) => format(date, 'yyyy-MM-dd')
+
+export const formatDateKeyLabel = (dateKey: string, options?: { short?: boolean }) => {
+  const [year, month, day] = dateKey.split('-')
+  return options?.short ? `${day}/${month}` : `${day}/${month}/${year}`
+}
+
 export const parseDateInput = (value: string, fallback: Date) => {
   const nextDate = new Date(value)
   return Number.isNaN(nextDate.getTime()) ? fallback : nextDate

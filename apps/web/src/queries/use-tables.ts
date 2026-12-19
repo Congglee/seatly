@@ -2,8 +2,19 @@ import type { StaffOpenSessionBodyType, UpdateSessionDisplayNameBodyType } from 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import sessionsApi from '@/apis/sessions.api'
 import tablesApi from '@/apis/tables.api'
+import { guardrailsQueryKeys } from '@/queries/use-guardrails'
 
 const TABLES_KEY = ['tables'] as const
+
+const useInvalidateTables = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+      queryClient.invalidateQueries({ queryKey: guardrailsQueryKeys.limits }),
+      queryClient.invalidateQueries({ queryKey: guardrailsQueryKeys.auditRoot }),
+    ])
+}
 
 export const useTablesQuery = () => {
   return useQuery({
@@ -13,19 +24,19 @@ export const useTablesQuery = () => {
 }
 
 export const useCreateTableMutation = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateTables()
   return useMutation({
     mutationFn: tablesApi.create,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+    onSuccess: invalidate,
   })
 }
 
 export const useUpdateTableMutation = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateTables()
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Parameters<typeof tablesApi.update>[1] }) =>
       tablesApi.update(id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+    onSuccess: invalidate,
   })
 }
 

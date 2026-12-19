@@ -1,4 +1,5 @@
 export {
+  MAX_VND_AMOUNT,
   createOrderBatchBodySchema,
   createOrderItemBodySchema,
   guestOrdersResSchema,

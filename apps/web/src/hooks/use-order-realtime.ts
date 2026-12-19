@@ -1,7 +1,21 @@
 'use client'
 
-import type { OrderBatchCreatedEventType, OrderItemStatusChangedEventType } from '@seatly/shared'
-import { orderRealtimeEvents } from '@seatly/shared'
+import type {
+  OrderBatchCreatedEventType,
+  OrderItemStatusChangedEventType,
+  PaymentConfirmedEventType,
+  PaymentQrChangedEventType,
+  ServiceRequestCreatedEventType,
+  ServiceRequestUpdatedEventType,
+  SessionClosedEventType,
+} from '@seatly/shared'
+import {
+  orderRealtimeEvents,
+  paymentQrRealtimeEvents,
+  paymentRealtimeEvents,
+  serviceRequestRealtimeEvents,
+  sessionRealtimeEvents,
+} from '@seatly/shared'
 import { useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import ordersApi from '@/apis/orders.api'
@@ -24,12 +38,33 @@ export type OrderRealtimeEvent =
       type: 'item.status_changed'
       payload: OrderItemStatusChangedEventType
     }
+  | {
+      type: 'service_request.created'
+      payload: ServiceRequestCreatedEventType
+    }
+  | {
+      type: 'service_request.updated'
+      payload: ServiceRequestUpdatedEventType
+    }
+  | {
+      type: 'payment.confirmed'
+      payload: PaymentConfirmedEventType
+    }
+  | {
+      type: 'session.closed'
+      payload: SessionClosedEventType
+    }
+  | {
+      type: 'payment.qr.changed'
+      payload: PaymentQrChangedEventType
+    }
 
 interface UseOrderRealtimeOptions {
   mode: 'guest' | 'staff' | 'kitchen'
   enabled?: boolean
   onEvent?: (event: OrderRealtimeEvent) => void
   onConnect?: () => void
+  onTerminalTokenError?: (error: unknown) => void
 }
 
 const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
@@ -38,13 +73,19 @@ const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
   return ordersApi.staff.getRealtimeToken()
 }
 
-export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: UseOrderRealtimeOptions) => {
+export const useOrderRealtime = ({
+  mode,
+  enabled = true,
+  onEvent,
+  onConnect,
+  onTerminalTokenError,
+}: UseOrderRealtimeOptions) => {
   const [status, setStatus] = useState<RealtimeConnectionStatus>(enabled ? 'connecting' : 'disconnected')
-  const callbacksRef = useRef({ onEvent, onConnect })
+  const callbacksRef = useRef({ onEvent, onConnect, onTerminalTokenError })
 
   useEffect(() => {
-    callbacksRef.current = { onEvent, onConnect }
-  }, [onEvent, onConnect])
+    callbacksRef.current = { onEvent, onConnect, onTerminalTokenError }
+  }, [onEvent, onConnect, onTerminalTokenError])
 
   useEffect(() => {
     if (!enabled) {
@@ -65,11 +106,52 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       getTokenErrorStatus: (error) => (error instanceof HttpError ? error.status : undefined),
       onStatusChange: setStatus,
       onConnect: () => callbacksRef.current.onConnect?.(),
+      onTerminalTokenError: (error) => callbacksRef.current.onTerminalTokenError?.(error),
       onEvent: (type, payload) => {
         if (type === 'batch.created') {
           callbacksRef.current.onEvent?.({
             type: 'batch.created',
             payload: payload as OrderBatchCreatedEventType,
+          })
+          return
+        }
+
+        if (type === 'service_request.created') {
+          callbacksRef.current.onEvent?.({
+            type: 'service_request.created',
+            payload: payload as ServiceRequestCreatedEventType,
+          })
+          return
+        }
+
+        if (type === 'service_request.updated') {
+          callbacksRef.current.onEvent?.({
+            type: 'service_request.updated',
+            payload: payload as ServiceRequestUpdatedEventType,
+          })
+          return
+        }
+
+        if (type === 'payment.confirmed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.confirmed',
+            payload: payload as PaymentConfirmedEventType,
+          })
+          return
+        }
+
+        if (type === 'session.closed') {
+          callbacksRef.current.onEvent?.({
+            type: 'session.closed',
+            payload: payload as SessionClosedEventType,
+          })
+          return
+        }
+
+        if (type === 'payment.qr.changed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.qr.changed',
+            payload: payload as PaymentQrChangedEventType,
           })
           return
         }
@@ -81,6 +163,11 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       },
       batchCreatedEvent: orderRealtimeEvents.batchCreated,
       itemStatusChangedEvent: orderRealtimeEvents.itemStatusChanged,
+      serviceRequestCreatedEvent: serviceRequestRealtimeEvents.created,
+      serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
+      paymentConfirmedEvent: paymentRealtimeEvents.confirmed,
+      sessionClosedEvent: sessionRealtimeEvents.closed,
+      paymentQrChangedEvent: paymentQrRealtimeEvents.changed,
     })
   }, [enabled, mode])
 

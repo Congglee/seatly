@@ -7,6 +7,8 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ordersApi from '@/apis/orders.api'
 import { guestQueryKeys } from '@/queries/use-guest'
+import { checkoutQueryKeys } from '@/queries/use-checkout'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 
 export const orderQueryKeys = {
   guestOrders: ['guest', 'orders'] as const,
@@ -31,6 +33,7 @@ export const useCreateGuestOrderBatchMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
 }
@@ -43,6 +46,7 @@ export const useCancelGuestOrderItemMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
 }
@@ -63,6 +67,7 @@ export const useUpdateKitchenItemStatusMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
     },
   })
 }
@@ -83,6 +88,8 @@ export const useUpdateStaffItemStatusMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
     },
   })
 }
