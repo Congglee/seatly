@@ -26,3 +26,16 @@ export interface RealtimeTokenPayload extends RealtimeTokenPayloadCreate {
   exp?: number
   iat?: number
 }
+
+export interface GuestSessionTokenPayloadCreate {
+  role: 'GUEST'
+  sessionId: string
+  restaurantId: string
+}
+
+export interface GuestSessionTokenPayload extends GuestSessionTokenPayloadCreate {
+  scope: 'guest_session'
+  uuid: string
+  exp?: number
+  iat?: number
+}

@@ -10,15 +10,26 @@ import { Loader2, XCircle } from 'lucide-react'
 
 interface KitchenQueueCardProps {
   item: KitchenQueueItemType
+  now: number
   isPending: boolean
   isBusy: boolean
+  actionsDisabled: boolean
   onAdvance: (item: KitchenQueueItemType) => void
   onReject: (item: KitchenQueueItemType) => void
 }
 
-export default function KitchenQueueCard({ item, isPending, isBusy, onAdvance, onReject }: KitchenQueueCardProps) {
-  const dueState = getDueState(item.dueAt)
-  const dueLabel = getDueLabel(item.dueAt)
+export default function KitchenQueueCard({
+  item,
+  now,
+  isPending,
+  isBusy,
+  actionsDisabled,
+  onAdvance,
+  onReject,
+}: KitchenQueueCardProps) {
+  const dueState = getDueState(item.dueAt, now)
+  const dueLabel = getDueLabel(item.dueAt, now)
+  const isActionDisabled = isPending || isBusy || actionsDisabled
   const primaryAction = KITCHEN_PRIMARY_ACTIONS[item.status]
   const PrimaryIcon = primaryAction?.icon
   const canReject = item.status === 'PENDING' || item.status === 'ACCEPTED'
@@ -87,7 +98,7 @@ export default function KitchenQueueCard({ item, isPending, isBusy, onAdvance, o
             <Button
               type="button"
               size="lg"
-              disabled={isPending || isBusy}
+              disabled={isActionDisabled}
               onClick={() => onAdvance(item)}
               className="h-11 min-w-36 justify-center"
             >
@@ -100,7 +111,7 @@ export default function KitchenQueueCard({ item, isPending, isBusy, onAdvance, o
               type="button"
               variant="outline"
               size="sm"
-              disabled={isPending || isBusy}
+              disabled={isActionDisabled}
               onClick={() => onReject(item)}
               className="h-10 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
             >

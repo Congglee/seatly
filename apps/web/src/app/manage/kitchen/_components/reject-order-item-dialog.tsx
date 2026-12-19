@@ -18,10 +18,17 @@ interface RejectOrderItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   item: KitchenQueueItemType | null
+  disabled?: boolean
   onSubmit: (note: string) => Promise<void>
 }
 
-export default function RejectOrderItemDialog({ open, onOpenChange, item, onSubmit }: RejectOrderItemDialogProps) {
+export default function RejectOrderItemDialog({
+  open,
+  onOpenChange,
+  item,
+  disabled = false,
+  onSubmit,
+}: RejectOrderItemDialogProps) {
   const [note, setNote] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,7 +46,7 @@ export default function RejectOrderItemDialog({ open, onOpenChange, item, onSubm
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (isSubmitting) return
+    if (isSubmitting || disabled) return
 
     const trimmedNote = note.trim()
 
@@ -82,6 +89,7 @@ export default function RejectOrderItemDialog({ open, onOpenChange, item, onSubm
               maxLength={200}
               rows={3}
               className="resize-none"
+              disabled={disabled}
               autoFocus
             />
             <div className="flex items-center justify-between gap-2">
@@ -89,6 +97,10 @@ export default function RejectOrderItemDialog({ open, onOpenChange, item, onSubm
                 <p className="text-xs font-medium text-destructive" role="alert">
                   {errorMessage}
                 </p>
+              ) : disabled ? (
+                <span className="text-xs text-muted-foreground">
+                  Đang đồng bộ lại hàng đợi, vui lòng chờ trước khi thao tác tiếp.
+                </span>
               ) : (
                 <span className="text-xs text-muted-foreground">Bắt buộc nhập lý do để báo lại cho nhân viên.</span>
               )}
@@ -99,7 +111,7 @@ export default function RejectOrderItemDialog({ open, onOpenChange, item, onSubm
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
               Quay lại
             </Button>
-            <Button type="submit" variant="destructive" disabled={isSubmitting}>
+            <Button type="submit" variant="destructive" disabled={isSubmitting || disabled}>
               {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Từ chối món
             </Button>

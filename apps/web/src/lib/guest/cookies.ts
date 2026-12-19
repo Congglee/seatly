@@ -1,8 +1,10 @@
 import type { NextResponse } from 'next/server'
 import envConfig from '@/config/environment'
-import { GUEST_COOKIE_SESSION } from '@/constants/guest'
+import { GUEST_COOKIE_SESSION, GUEST_COOKIE_TOKEN } from '@/constants/guest'
 
-// The guest cookie is only a pointer to the shared table session, not a device identity.
+const GUEST_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24
+
+// The session cookie points to the shared table session; the token proves Guest access to that session.
 const getCookieOptions = (maxAgeSeconds?: number) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
@@ -11,10 +13,12 @@ const getCookieOptions = (maxAgeSeconds?: number) => ({
   ...(maxAgeSeconds !== undefined ? { maxAge: maxAgeSeconds } : {}),
 })
 
-export const setGuestSessionCookie = (response: NextResponse, sessionId: string) => {
-  response.cookies.set(GUEST_COOKIE_SESSION, sessionId, getCookieOptions(60 * 60 * 24))
+export const setGuestSessionCookies = (response: NextResponse, sessionId: string, token: string) => {
+  response.cookies.set(GUEST_COOKIE_SESSION, sessionId, getCookieOptions(GUEST_COOKIE_MAX_AGE_SECONDS))
+  response.cookies.set(GUEST_COOKIE_TOKEN, token, getCookieOptions(GUEST_COOKIE_MAX_AGE_SECONDS))
 }
 
-export const clearGuestSessionCookie = (response: NextResponse) => {
+export const clearGuestSessionCookies = (response: NextResponse) => {
   response.cookies.set(GUEST_COOKIE_SESSION, '', { ...getCookieOptions(0), maxAge: 0 })
+  response.cookies.set(GUEST_COOKIE_TOKEN, '', { ...getCookieOptions(0), maxAge: 0 })
 }

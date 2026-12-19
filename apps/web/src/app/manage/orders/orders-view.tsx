@@ -52,6 +52,10 @@ export default function OrdersView() {
   )
   const ordersQuery = useStaffOrdersQuery(queryParams)
   const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
+  const syncAfterConnect = async () => {
+    await queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+    await ordersQuery.refetch()
+  }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'staff',
     onEvent: (event) => {
@@ -61,8 +65,8 @@ export default function OrdersView() {
         toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
       }
     },
-    onReconnect: () => {
-      void ordersQuery.refetch()
+    onConnect: () => {
+      void syncAfterConnect()
     },
   })
 

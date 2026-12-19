@@ -51,10 +51,24 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   handleConnection(client: Socket) {
     const payload = client.data.realtime as RealtimeTokenPayload | undefined
 
-    if (!payload) {
+    if (!payload || typeof payload.exp !== 'number') {
       client.disconnect(true)
       return
     }
+
+    const remainingMs = payload.exp * 1000 - Date.now()
+
+    if (remainingMs <= 0) {
+      client.disconnect(true)
+      return
+    }
+
+    const expiryTimer = setTimeout(() => {
+      client.disconnect(true)
+    }, remainingMs)
+    client.once('disconnect', () => {
+      clearTimeout(expiryTimer)
+    })
 
     if (payload.role === 'GUEST') {
       if (payload.sessionId) {
@@ -77,9 +91,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
 
-      this.server.to(kitchenRoom(restaurantId)).emit(orderRealtimeEvents.batchCreated, payload)
-      this.server.to(staffRoom(restaurantId)).emit(orderRealtimeEvents.batchCreated, payload)
-      this.server.to(sessionRoom(payload.sessionId)).emit(orderRealtimeEvents.batchCreated, payload)
+      this.server
+        .to(kitchenRoom(restaurantId))
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(orderRealtimeEvents.batchCreated, payload)
     })
   }
 
@@ -87,9 +103,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
 
-      this.server.to(kitchenRoom(restaurantId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
-      this.server.to(staffRoom(restaurantId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
-      this.server.to(sessionRoom(payload.sessionId)).emit(orderRealtimeEvents.itemStatusChanged, payload)
+      this.server
+        .to(kitchenRoom(restaurantId))
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(orderRealtimeEvents.itemStatusChanged, payload)
     })
   }
 

@@ -87,7 +87,18 @@ export class SessionsService {
       this.rethrowDomainError(error)
     }
 
-    return this.getGuestSessionDetail(result.sessionId)
+    const session = await this.getGuestSessionDetail(result.sessionId)
+    const credential = this.tokenService.signGuestSessionToken({
+      role: 'GUEST',
+      sessionId: session.id,
+      restaurantId: session.restaurant.id,
+    })
+
+    return {
+      ...session,
+      guestSessionToken: credential.token,
+      guestSessionTokenExpiresAt: credential.expiresAt,
+    }
   }
 
   async getGuestSessionDetail(sessionId: string) {

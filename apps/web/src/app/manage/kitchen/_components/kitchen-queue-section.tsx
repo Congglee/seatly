@@ -5,12 +5,21 @@ import { ChefHat } from 'lucide-react'
 
 interface KitchenQueueSectionProps {
   items: KitchenQueueItemType[]
+  now: number
   pendingItemId: string | null
+  actionsDisabled: boolean
   onAdvance: (item: KitchenQueueItemType) => void
   onReject: (item: KitchenQueueItemType) => void
 }
 
-export default function KitchenQueueSection({ items, pendingItemId, onAdvance, onReject }: KitchenQueueSectionProps) {
+export default function KitchenQueueSection({
+  items,
+  now,
+  pendingItemId,
+  actionsDisabled,
+  onAdvance,
+  onReject,
+}: KitchenQueueSectionProps) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
@@ -29,8 +38,10 @@ export default function KitchenQueueSection({ items, pendingItemId, onAdvance, o
             <KitchenQueueCard
               key={item.id}
               item={item}
+              now={now}
               isPending={pendingItemId === item.id}
               isBusy={pendingItemId !== null}
+              actionsDisabled={actionsDisabled}
               onAdvance={onAdvance}
               onReject={onReject}
             />

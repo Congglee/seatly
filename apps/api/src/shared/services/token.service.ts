@@ -2,10 +2,17 @@ import { Injectable } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import envConfig from '../config'
-import { ACCESS_TOKEN_TTL_SECONDS, REALTIME_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_MS } from '../constants/auth.constant'
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  GUEST_SESSION_TOKEN_TTL_SECONDS,
+  REALTIME_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_MS,
+} from '../constants/auth.constant'
 import {
   AccessTokenPayload,
   AccessTokenPayloadCreate,
+  GuestSessionTokenPayload,
+  GuestSessionTokenPayloadCreate,
   RealtimeTokenPayload,
   RealtimeTokenPayloadCreate,
 } from '../types/jwt.type'
@@ -31,8 +38,11 @@ export class TokenService {
     })
   }
 
-  signRealtimeToken(payload: RealtimeTokenPayloadCreate): { token: string; expiresAt: string } {
-    const expiresAt = new Date(Date.now() + REALTIME_TOKEN_TTL_SECONDS * 1000)
+  signRealtimeToken(
+    payload: RealtimeTokenPayloadCreate,
+    ttlSeconds = REALTIME_TOKEN_TTL_SECONDS,
+  ): { token: string; expiresAt: string } {
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000)
     const token = this.jwtService.sign(
       {
         ...payload,
@@ -41,7 +51,7 @@ export class TokenService {
       },
       {
         secret: this.getRealtimeTokenSecret(),
-        expiresIn: REALTIME_TOKEN_TTL_SECONDS,
+        expiresIn: ttlSeconds,
         algorithm: 'HS256',
       },
     )
@@ -54,7 +64,7 @@ export class TokenService {
       secret: this.getRealtimeTokenSecret(),
     })
 
-    if (payload.scope !== 'realtime') {
+    if (payload.scope !== 'realtime' || typeof payload.exp !== 'number') {
       throw new Error('Invalid realtime token')
     }
 
@@ -63,6 +73,40 @@ export class TokenService {
 
   private getRealtimeTokenSecret() {
     return createHash('sha256').update(`${envConfig.ACCESS_TOKEN_SECRET}:realtime`).digest('hex')
+  }
+
+  signGuestSessionToken(payload: GuestSessionTokenPayloadCreate): { token: string; expiresAt: string } {
+    const expiresAt = new Date(Date.now() + GUEST_SESSION_TOKEN_TTL_SECONDS * 1000)
+    const token = this.jwtService.sign(
+      {
+        ...payload,
+        scope: 'guest_session',
+        uuid: randomUUID(),
+      },
+      {
+        secret: this.getGuestSessionTokenSecret(),
+        expiresIn: GUEST_SESSION_TOKEN_TTL_SECONDS,
+        algorithm: 'HS256',
+      },
+    )
+
+    return { token, expiresAt: expiresAt.toISOString() }
+  }
+
+  async verifyGuestSessionToken(token: string): Promise<GuestSessionTokenPayload> {
+    const payload = await this.jwtService.verifyAsync<GuestSessionTokenPayload>(token, {
+      secret: this.getGuestSessionTokenSecret(),
+    })
+
+    if (payload.scope !== 'guest_session' || payload.role !== 'GUEST') {
+      throw new Error('Invalid guest session token')
+    }
+
+    return payload
+  }
+
+  private getGuestSessionTokenSecret() {
+    return createHash('sha256').update(`${envConfig.ACCESS_TOKEN_SECRET}:guest-session`).digest('hex')
   }
 
   generateRefreshToken(): { token: string; tokenHash: string; expiresAt: Date } {

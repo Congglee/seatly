@@ -27,6 +27,13 @@ export default function OrdersContent() {
     'destructive',
   )
   const session = sessionQuery.data
+  const syncAfterConnect = async () => {
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: orderQueryKeys.guestOrders }),
+      queryClient.cancelQueries({ queryKey: guestQueryKeys.session }),
+    ])
+    await Promise.all([ordersQuery.refetch(), sessionQuery.refetch()])
+  }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'guest',
     enabled: Boolean(session),
@@ -34,9 +41,8 @@ export default function OrdersContent() {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
     },
-    onReconnect: () => {
-      void ordersQuery.refetch()
-      void sessionQuery.refetch()
+    onConnect: () => {
+      void syncAfterConnect()
     },
   })
 

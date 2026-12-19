@@ -7,6 +7,7 @@ import KitchenReadySection from '@/app/manage/kitchen/_components/kitchen-ready-
 import KitchenStats from '@/app/manage/kitchen/_components/kitchen-stats'
 import KitchenToolbar from '@/app/manage/kitchen/_components/kitchen-toolbar'
 import RejectOrderItemDialog from '@/app/manage/kitchen/_components/reject-order-item-dialog'
+import { useNow } from '@/app/manage/kitchen/hooks/use-now'
 import { KITCHEN_PRIMARY_ACTIONS } from '@/constants/order-item-status'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
@@ -23,6 +24,18 @@ export default function KitchenContent() {
   const updateMutation = useUpdateKitchenItemStatusMutation()
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
   const [rejectItem, setRejectItem] = useState<KitchenQueueItemType | null>(null)
+  const [isSyncing, setIsSyncing] = useState(true)
+  const now = useNow()
+  const syncAfterConnect = async () => {
+    setIsSyncing(true)
+
+    try {
+      await queryClient.cancelQueries({ queryKey: orderQueryKeys.kitchenQueue })
+      await queueQuery.refetch()
+    } finally {
+      setIsSyncing(false)
+    }
+  }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'kitchen',
     onEvent: (event) => {
@@ -32,10 +45,11 @@ export default function KitchenContent() {
         toast.info('Có đợt món mới vừa gửi tới bếp')
       }
     },
-    onReconnect: () => {
-      void queueQuery.refetch()
+    onConnect: () => {
+      void syncAfterConnect()
     },
   })
+  const actionsLocked = realtimeStatus !== 'connected' || isSyncing || queueQuery.isError
 
   const queue = queueQuery.data
   const activeItems = queue?.active ?? []
@@ -43,12 +57,12 @@ export default function KitchenContent() {
   const recentlyDone = queue?.recentlyDone ?? []
   const pendingCount = activeItems.filter((item) => item.status === 'PENDING').length
   const inProgressCount = activeItems.filter((item) => item.status === 'ACCEPTED' || item.status === 'PREPARING').length
-  const attentionCount = activeItems.filter((item) => getDueState(item.dueAt) !== 'normal').length
+  const attentionCount = activeItems.filter((item) => getDueState(item.dueAt, now) !== 'normal').length
 
   const handleAdvance = async (item: KitchenQueueItemType) => {
     const action = KITCHEN_PRIMARY_ACTIONS[item.status]
 
-    if (!action || pendingItemId) return
+    if (!action || pendingItemId || actionsLocked) return
 
     setPendingItemId(item.id)
 
@@ -70,6 +84,10 @@ export default function KitchenContent() {
 
   const handleRejectSubmit = async (note: string) => {
     if (!rejectItem) return
+
+    if (actionsLocked) {
+      throw new Error('Realtime connection is not ready')
+    }
 
     setPendingItemId(rejectItem.id)
 
@@ -115,7 +133,9 @@ export default function KitchenContent() {
         <>
           <KitchenQueueSection
             items={activeItems}
+            now={now}
             pendingItemId={pendingItemId}
+            actionsDisabled={actionsLocked}
             onAdvance={(item) => void handleAdvance(item)}
             onReject={setRejectItem}
           />
@@ -130,6 +150,7 @@ export default function KitchenContent() {
           if (!open) setRejectItem(null)
         }}
         item={rejectItem}
+        disabled={actionsLocked}
         onSubmit={handleRejectSubmit}
       />
     </div>

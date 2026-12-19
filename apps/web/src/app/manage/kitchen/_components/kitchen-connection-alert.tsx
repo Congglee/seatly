@@ -7,7 +7,8 @@ export default function KitchenConnectionAlert() {
       <WifiOff />
       <AlertTitle>Mất kết nối tới hệ thống</AlertTitle>
       <AlertDescription className="text-amber-800/90 dark:text-amber-300/90">
-        Bếp vẫn xem được dữ liệu đã tải; khi có mạng lại, hàng đợi sẽ được tải lại trước khi tiếp tục thao tác.
+        Bếp vẫn xem được dữ liệu đã tải nhưng thao tác thay đổi trạng thái món đang tạm khoá cho tới khi kết nối lại và
+        hàng đợi được đồng bộ.
       </AlertDescription>
     </Alert>
   )

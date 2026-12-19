@@ -56,6 +56,13 @@ export const sessionDetailSchema = z.object({
 
 export type SessionDetailType = z.infer<typeof sessionDetailSchema>
 
+export const guestOpenSessionResSchema = sessionDetailSchema.extend({
+  guestSessionToken: z.string(),
+  guestSessionTokenExpiresAt: z.iso.datetime(),
+})
+
+export type GuestOpenSessionResType = z.infer<typeof guestOpenSessionResSchema>
+
 export const staffOpenSessionBodySchema = z
   .object({
     tableId: z.string().uuid('Bàn không hợp lệ'),

@@ -7,6 +7,7 @@ import { App } from 'supertest/types'
 import { AppModule } from '../src/app.module'
 import { HashingService } from '../src/shared/services/hashing.service'
 import { PrismaService } from '../src/shared/services/prisma.service'
+import { TokenService } from '../src/shared/services/token.service'
 
 jest.setTimeout(60_000)
 
@@ -41,6 +42,7 @@ interface OrderFixture {
   hiddenItemId: string
   soldOutItemId: string
   sessionId: string
+  guestToken: string
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -64,6 +66,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
   let app: INestApplication<App>
   let prisma: PrismaService
   let hashingService: HashingService
+  let tokenService: TokenService
   let baseUrl: string
   const fixtureRestaurantIds: string[] = []
   const fixtureUserIds: string[] = []
@@ -255,8 +258,13 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       hiddenItemId: hiddenItem.id,
       soldOutItemId: soldOutItem.id,
       sessionId: openSessionResponse.body.id as string,
+      guestToken: openSessionResponse.body.guestSessionToken as string,
     } satisfies OrderFixture
   }
+
+  const guestAuth = (fixture: OrderFixture) => ({
+    Authorization: `Bearer ${fixture.guestToken}`,
+  })
 
   const createBatch = async (
     fixture: OrderFixture,
@@ -264,6 +272,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
   ) => {
     return http()
       .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(guestAuth(fixture))
       .send({
         idempotencyKey: overrides.idempotencyKey ?? randomUUID(),
         items: overrides.items ?? [
@@ -326,6 +335,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     await app.listen(0)
     prisma = app.get(PrismaService)
     hashingService = app.get(HashingService)
+    tokenService = app.get(TokenService)
     const httpServer = app.getHttpServer() as import('node:http').Server
     const address = httpServer.address()
 
@@ -419,6 +429,16 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
   it('creates batches with snapshots and idempotency, and blocks unavailable items or options', async () => {
     const fixture = await createOrderFixture(tenantA)
+    const missingGuestCredential = await http().get(`/guest/sessions/${fixture.sessionId}/orders`)
+    expect(missingGuestCredential.status).toBe(401)
+    expect(missingGuestCredential.body.message).toBe('Error.MissingGuestSessionToken')
+
+    const staffCredentialRejected = await http()
+      .get(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(auth(tenantA, 'kitchen'))
+    expect(staffCredentialRejected.status).toBe(401)
+    expect(staffCredentialRejected.body.message).toBe('Error.InvalidGuestSessionToken')
+
     const idempotencyKey = randomUUID()
     const beforeSubmit = Date.now()
     const firstResponse = await createBatch(fixture, { idempotencyKey })
@@ -524,7 +544,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     expect(wrongOptionResponse.status).toBe(422)
     expect(wrongOptionResponse.body.message).toBe('Error.MenuOptionUnavailable')
 
-    const ordersResponse = await http().get(`/guest/sessions/${fixture.sessionId}/orders`)
+    const ordersResponse = await http().get(`/guest/sessions/${fixture.sessionId}/orders`).set(guestAuth(fixture))
 
     expect(ordersResponse.status).toBe(200)
     expect(ordersResponse.body).toMatchObject({
@@ -535,6 +555,10 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
         }),
       ]),
     })
+
+    const sessionResponse = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
+    expect(sessionResponse.status).toBe(200)
+    expect(sessionResponse.body.unpaidItemCount).toBe(4)
   })
 
   it('enforces the item state machine, role boundaries and concurrent accept', async () => {
@@ -592,9 +616,9 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       }),
     ).toBe(1)
 
-    const guestCancelAccepted = await http().post(
-      `/guest/sessions/${fixture.sessionId}/order-items/${firstItem.id}/cancel`,
-    )
+    const guestCancelAccepted = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/order-items/${firstItem.id}/cancel`)
+      .set(guestAuth(fixture))
     expect(guestCancelAccepted.status).toBe(409)
     expect(guestCancelAccepted.body.message).toBe('Error.OrderItemStatusConflict')
 
@@ -636,9 +660,9 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       actorType: 'EMPLOYEE',
     })
 
-    const cancelPendingByGuest = await http().post(
-      `/guest/sessions/${fixture.sessionId}/order-items/${secondItem.id}/cancel`,
-    )
+    const cancelPendingByGuest = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/order-items/${secondItem.id}/cancel`)
+      .set(guestAuth(fixture))
     expect(cancelPendingByGuest.status).toBe(200)
     expect(cancelPendingByGuest.body.status).toBe('CANCELLED')
     expect(cancelPendingByGuest.body.statusHistory.at(-1)).toMatchObject({
@@ -675,20 +699,40 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
   it('emits realtime events only to the matching tenant and session rooms', async () => {
     const fixtureA = await createOrderFixture(tenantA)
     const fixtureB = await createOrderFixture(tenantB)
-    const guestTokenA = await getRealtimeToken(`/guest/sessions/${fixtureA.sessionId}/realtime-token`)
-    const guestTokenB = await getRealtimeToken(`/guest/sessions/${fixtureB.sessionId}/realtime-token`)
+    const crossSessionGuestOrders = await http()
+      .get(`/guest/sessions/${fixtureA.sessionId}/orders`)
+      .set(guestAuth(fixtureB))
+    expect(crossSessionGuestOrders.status).toBe(401)
+    expect(crossSessionGuestOrders.body.message).toBe('Error.InvalidGuestSessionToken')
+
+    const missingGuestRealtimeCredential = await http().post(`/guest/sessions/${fixtureA.sessionId}/realtime-token`)
+    expect(missingGuestRealtimeCredential.status).toBe(401)
+    expect(missingGuestRealtimeCredential.body.message).toBe('Error.MissingGuestSessionToken')
+
+    const guestTokenA = await getRealtimeToken(
+      `/guest/sessions/${fixtureA.sessionId}/realtime-token`,
+      fixtureA.guestToken,
+    )
+    const guestTokenB = await getRealtimeToken(
+      `/guest/sessions/${fixtureB.sessionId}/realtime-token`,
+      fixtureB.guestToken,
+    )
     const staffTokenA = await getRealtimeToken('/realtime/token', tenantA.tokens.employee)
     const staffTokenB = await getRealtimeToken('/realtime/token', tenantB.tokens.employee)
     const kitchenTokenA = await getRealtimeToken('/realtime/token', tenantA.tokens.kitchen)
     const kitchenTokenB = await getRealtimeToken('/realtime/token', tenantB.tokens.kitchen)
+    const ownerTokenA = await getRealtimeToken('/realtime/token', tenantA.tokens.owner)
+    const ownerTokenB = await getRealtimeToken('/realtime/token', tenantB.tokens.owner)
 
-    const [guestA, guestB, staffA, staffB, kitchenA, kitchenB] = await Promise.all([
+    const [guestA, guestB, staffA, staffB, kitchenA, kitchenB, ownerA, ownerB] = await Promise.all([
       createSocket(guestTokenA),
       createSocket(guestTokenB),
       createSocket(staffTokenA),
       createSocket(staffTokenB),
       createSocket(kitchenTokenA),
       createSocket(kitchenTokenB),
+      createSocket(ownerTokenA),
+      createSocket(ownerTokenB),
     ])
 
     const foreignEvents = { count: 0 }
@@ -699,13 +743,24 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     guestB.on('order.batch.created', markForeign)
     staffB.on('order.batch.created', markForeign)
     kitchenB.on('order.batch.created', markForeign)
+    ownerB.on('order.batch.created', markForeign)
     guestB.on('order.item.status_changed', markForeign)
     staffB.on('order.item.status_changed', markForeign)
     kitchenB.on('order.item.status_changed', markForeign)
+    ownerB.on('order.item.status_changed', markForeign)
+
+    const ownerEventCounts = { batchCreated: 0, statusChanged: 0 }
+    ownerA.on('order.batch.created', () => {
+      ownerEventCounts.batchCreated += 1
+    })
+    ownerA.on('order.item.status_changed', () => {
+      ownerEventCounts.statusChanged += 1
+    })
 
     const guestBatchEvent = waitForEvent<{ batchId: string; sessionId: string }>(guestA, 'order.batch.created')
     const staffBatchEvent = waitForEvent<{ batchId: string; sessionId: string }>(staffA, 'order.batch.created')
     const kitchenBatchEvent = waitForEvent<{ batchId: string; sessionId: string }>(kitchenA, 'order.batch.created')
+    const ownerBatchEvent = waitForEvent<{ batchId: string; sessionId: string }>(ownerA, 'order.batch.created')
 
     const createdResponse = await createBatch(fixtureA)
 
@@ -713,10 +768,11 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     const batchId = createdResponse.body.id as string
     const itemId = createdResponse.body.orderItems[0].id as string
 
-    const [guestBatch, staffBatch, kitchenBatch] = await Promise.all([
+    const [guestBatch, staffBatch, kitchenBatch, ownerBatch] = await Promise.all([
       guestBatchEvent,
       staffBatchEvent,
       kitchenBatchEvent,
+      ownerBatchEvent,
     ])
 
     expect(guestBatch).toMatchObject({
@@ -731,10 +787,15 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       batchId,
       sessionId: fixtureA.sessionId,
     })
+    expect(ownerBatch).toMatchObject({
+      batchId,
+      sessionId: fixtureA.sessionId,
+    })
 
     const guestStatusEvent = waitForEvent<{ itemId: string; toStatus: string }>(guestA, 'order.item.status_changed')
     const staffStatusEvent = waitForEvent<{ itemId: string; toStatus: string }>(staffA, 'order.item.status_changed')
     const kitchenStatusEvent = waitForEvent<{ itemId: string; toStatus: string }>(kitchenA, 'order.item.status_changed')
+    const ownerStatusEvent = waitForEvent<{ itemId: string; toStatus: string }>(ownerA, 'order.item.status_changed')
 
     const acceptResponse = await http()
       .patch(`/kitchen/items/${itemId}/status`)
@@ -743,10 +804,11 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
     expect(acceptResponse.status).toBe(200)
 
-    const [guestStatus, staffStatus, kitchenStatus] = await Promise.all([
+    const [guestStatus, staffStatus, kitchenStatus, ownerStatus] = await Promise.all([
       guestStatusEvent,
       staffStatusEvent,
       kitchenStatusEvent,
+      ownerStatusEvent,
     ])
 
     expect(guestStatus).toMatchObject({
@@ -761,9 +823,14 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       itemId,
       toStatus: 'ACCEPTED',
     })
+    expect(ownerStatus).toMatchObject({
+      itemId,
+      toStatus: 'ACCEPTED',
+    })
 
     await wait(250)
     expect(foreignEvents.count).toBe(0)
+    expect(ownerEventCounts).toEqual({ batchCreated: 1, statusChanged: 1 })
 
     const unauthorizedSocket = io(baseUrl, {
       auth: {
@@ -790,8 +857,81 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
     expect(unauthorizedError.message).toBeTruthy()
 
-    const guestBOrders = await http().get(`/guest/sessions/${fixtureB.sessionId}/orders`)
+    const guestBOrders = await http().get(`/guest/sessions/${fixtureB.sessionId}/orders`).set(guestAuth(fixtureB))
     expect(guestBOrders.status).toBe(200)
     expect(guestBOrders.body.batches).toHaveLength(0)
+  })
+
+  it('disconnects realtime sockets when the token expires and accepts a fresh token afterwards', async () => {
+    const shortLivedToken = tokenService.signRealtimeToken(
+      {
+        role: 'KITCHEN',
+        restaurantId: tenantA.restaurantId,
+        membershipId: tenantA.membershipIds.kitchen,
+      },
+      2,
+    ).token
+    const socket = await createSocket(shortLivedToken)
+    const disconnectReason = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Expected server disconnect after token expiry')), 5000)
+
+      socket.once('disconnect', (reason) => {
+        clearTimeout(timer)
+        resolve(reason)
+      })
+    })
+
+    expect(disconnectReason).toBe('io server disconnect')
+
+    const freshTokenResponse = await http().post('/realtime/token').set(auth(tenantA, 'kitchen'))
+    expect(freshTokenResponse.status).toBe(200)
+
+    const reconnectedSocket = await createSocket(freshTokenResponse.body.token as string)
+    expect(reconnectedSocket.connected).toBe(true)
+    reconnectedSocket.disconnect()
+  })
+
+  it('rejects realtime tokens when the membership changed, is inactive, or the restaurant is suspended', async () => {
+    try {
+      await prisma.membership.update({
+        where: { id: tenantA.membershipIds.employee },
+        data: { status: 'INACTIVE' },
+      })
+
+      const inactiveResponse = await http().post('/realtime/token').set(auth(tenantA, 'employee'))
+      expect(inactiveResponse.status).toBe(403)
+      expect(inactiveResponse.body.message).toBe('Error.InactiveMembership')
+
+      await prisma.membership.update({
+        where: { id: tenantA.membershipIds.employee },
+        data: { status: 'ACTIVE', role: 'KITCHEN' },
+      })
+
+      const changedRoleResponse = await http().post('/realtime/token').set(auth(tenantA, 'employee'))
+      expect(changedRoleResponse.status).toBe(403)
+      expect(changedRoleResponse.body.message).toBe('Error.InactiveMembership')
+
+      await prisma.membership.update({
+        where: { id: tenantA.membershipIds.employee },
+        data: { role: 'EMPLOYEE' },
+      })
+      await prisma.restaurant.update({
+        where: { id: tenantA.restaurantId },
+        data: { status: 'SUSPENDED' },
+      })
+
+      const suspendedResponse = await http().post('/realtime/token').set(auth(tenantA, 'owner'))
+      expect(suspendedResponse.status).toBe(403)
+      expect(suspendedResponse.body.message).toBe('Error.RestaurantSuspended')
+    } finally {
+      await prisma.membership.update({
+        where: { id: tenantA.membershipIds.employee },
+        data: { status: 'ACTIVE', role: 'EMPLOYEE' },
+      })
+      await prisma.restaurant.update({
+        where: { id: tenantA.restaurantId },
+        data: { status: 'ACTIVE' },
+      })
+    }
   })
 })

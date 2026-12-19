@@ -3,11 +3,17 @@
 import type { OrderBatchCreatedEventType, OrderItemStatusChangedEventType } from '@seatly/shared'
 import { orderRealtimeEvents } from '@seatly/shared'
 import { useEffect, useRef, useState } from 'react'
-import { io, type Socket } from 'socket.io-client'
+import { io } from 'socket.io-client'
 import ordersApi from '@/apis/orders.api'
 import envConfig from '@/config/environment'
+import { HttpError } from '@/lib/http'
+import {
+  startOrderRealtimeConnection,
+  type RealtimeConnectionStatus,
+  type RealtimeSocketLike,
+} from '@/lib/utils/order-realtime-connection'
 
-export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected'
+export type { RealtimeConnectionStatus } from '@/lib/utils/order-realtime-connection'
 
 export type OrderRealtimeEvent =
   | {
@@ -23,16 +29,22 @@ interface UseOrderRealtimeOptions {
   mode: 'guest' | 'staff' | 'kitchen'
   enabled?: boolean
   onEvent?: (event: OrderRealtimeEvent) => void
-  onReconnect?: () => void
+  onConnect?: () => void
 }
 
-export const useOrderRealtime = ({ mode, enabled = true, onEvent, onReconnect }: UseOrderRealtimeOptions) => {
-  const [status, setStatus] = useState<RealtimeConnectionStatus>('connecting')
-  const callbacksRef = useRef({ onEvent, onReconnect })
+const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
+  if (mode === 'guest') return ordersApi.guest.getRealtimeToken()
+  if (mode === 'kitchen') return ordersApi.kitchen.getRealtimeToken()
+  return ordersApi.staff.getRealtimeToken()
+}
+
+export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: UseOrderRealtimeOptions) => {
+  const [status, setStatus] = useState<RealtimeConnectionStatus>(enabled ? 'connecting' : 'disconnected')
+  const callbacksRef = useRef({ onEvent, onConnect })
 
   useEffect(() => {
-    callbacksRef.current = { onEvent, onReconnect }
-  }, [onEvent, onReconnect])
+    callbacksRef.current = { onEvent, onConnect }
+  }, [onEvent, onConnect])
 
   useEffect(() => {
     if (!enabled) {
@@ -40,61 +52,36 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onReconnect }:
       return
     }
 
-    let cancelled = false
-    let hasConnected = false
-    let socket: Socket | null = null
+    return startOrderRealtimeConnection({
+      getToken: () => getRealtimeToken(mode),
+      createSocket: (token) =>
+        io(envConfig.NEXT_PUBLIC_API_URL, {
+          transports: ['websocket'],
+          reconnection: false,
+          forceNew: true,
+          autoConnect: false,
+          auth: { token },
+        }) as unknown as RealtimeSocketLike,
+      getTokenErrorStatus: (error) => (error instanceof HttpError ? error.status : undefined),
+      onStatusChange: setStatus,
+      onConnect: () => callbacksRef.current.onConnect?.(),
+      onEvent: (type, payload) => {
+        if (type === 'batch.created') {
+          callbacksRef.current.onEvent?.({
+            type: 'batch.created',
+            payload: payload as OrderBatchCreatedEventType,
+          })
+          return
+        }
 
-    setStatus('connecting')
-    socket = io(envConfig.NEXT_PUBLIC_API_URL, {
-      transports: ['websocket'],
-      reconnection: true,
-      auth: (callback) => {
-        const tokenRequest =
-          mode === 'guest'
-            ? ordersApi.guest.getRealtimeToken()
-            : mode === 'kitchen'
-              ? ordersApi.kitchen.getRealtimeToken()
-              : ordersApi.staff.getRealtimeToken()
-
-        void tokenRequest.then(({ token }) => callback({ token })).catch(() => callback({}))
+        callbacksRef.current.onEvent?.({
+          type: 'item.status_changed',
+          payload: payload as OrderItemStatusChangedEventType,
+        })
       },
+      batchCreatedEvent: orderRealtimeEvents.batchCreated,
+      itemStatusChangedEvent: orderRealtimeEvents.itemStatusChanged,
     })
-
-    socket.on('connect', () => {
-      if (cancelled) return
-
-      setStatus('connected')
-
-      if (hasConnected) {
-        callbacksRef.current.onReconnect?.()
-      }
-
-      hasConnected = true
-    })
-    socket.on('disconnect', () => {
-      if (!cancelled) setStatus('disconnected')
-    })
-    socket.on('connect_error', () => {
-      if (!cancelled) setStatus('disconnected')
-    })
-    socket.on(orderRealtimeEvents.batchCreated, (payload: OrderBatchCreatedEventType) => {
-      callbacksRef.current.onEvent?.({
-        type: 'batch.created',
-        payload,
-      })
-    })
-    socket.on(orderRealtimeEvents.itemStatusChanged, (payload: OrderItemStatusChangedEventType) => {
-      callbacksRef.current.onEvent?.({
-        type: 'item.status_changed',
-        payload,
-      })
-    })
-
-    return () => {
-      cancelled = true
-      socket?.disconnect()
-      socket = null
-    }
   }, [enabled, mode])
 
   return { status }

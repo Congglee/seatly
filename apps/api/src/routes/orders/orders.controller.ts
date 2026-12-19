@@ -1,9 +1,22 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 import { ZodSerializerDto } from 'nestjs-zod'
 import { StaffRole } from '../../shared/constants/role.constant'
 import { ActiveUser } from '../../shared/decorators/active-user.decorator'
 import { IsPublic } from '../../shared/decorators/auth.decorator'
 import { Roles } from '../../shared/decorators/roles.decorator'
+import { GuestSessionGuard } from '../../shared/guards/guest-session.guard'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   CreateOrderBatchBodyDTO,
@@ -20,6 +33,7 @@ import { OrdersService } from './orders.service'
 
 @Controller('guest/sessions')
 @IsPublic()
+@UseGuards(GuestSessionGuard)
 export class GuestOrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
