@@ -13,12 +13,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { StaffRole } from '@/constants/auth'
 import { tableStatusOptions } from '@/constants/options'
 import { useConfirm } from '@/hooks/use-confirm'
+import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { getTableLink } from '@/lib/utils/table-link'
 import { escapeHtml } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
+import { checkoutQueryKeys } from '@/queries/use-checkout'
 import { useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import {
   useOpenStaffSessionMutation,
   useTablesQuery,
@@ -26,6 +29,7 @@ import {
   useUpdateTableMutation,
 } from '@/queries/use-tables'
 import type { BillItemType, DiningTableStatus, StaffTableType } from '@seatly/shared'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Banknote, Check, Copy, ExternalLink, Printer, QrCode, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
@@ -40,6 +44,7 @@ interface EditTableProps {
 
 export default function EditTable({ open, onOpenChange, table }: EditTableProps) {
   const { profile } = useAuth()
+  const queryClient = useQueryClient()
   const isOwner = profile.role === StaffRole.OWNER
   const tablesQuery = useTablesQuery()
   const updateTableMutation = useUpdateTableMutation()
@@ -71,6 +76,28 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
   } | null>(null)
   const loadedTableIdRef = useRef<string | null>(null)
   const loadedSessionKeyRef = useRef<string | null>(null)
+
+  useOrderRealtime({
+    mode: 'staff',
+    enabled: open && Boolean(currentTable?.currentSession),
+    onEvent: (event) => {
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+
+      if (event.type === 'payment.confirmed' || event.type === 'session.closed') {
+        void queryClient.invalidateQueries({ queryKey: ['tables'] })
+      }
+
+      if (event.type === 'payment.qr.changed' && event.payload.change === 'reported') {
+        toast.info('Khách đã báo chuyển khoản')
+      }
+    },
+    onConnect: () => {
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      void queryClient.invalidateQueries({ queryKey: ['tables'] })
+    },
+  })
 
   useEffect(() => {
     if (!open || !currentTable) {

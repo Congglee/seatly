@@ -41,7 +41,7 @@ export default function CheckoutSessionDialog({
   onOpenChange,
   onRequestCancelItem,
 }: CheckoutSessionDialogProps) {
-  const billQuery = useSessionBillQuery(sessionId)
+  const billQuery = useSessionBillQuery(open ? sessionId : null)
   const confirmPaymentMutation = useConfirmPaymentMutation()
   const abandonMutation = useAbandonSessionMutation()
   const ensurePaymentQrMutation = useEnsureSessionPaymentQrMutation()
@@ -56,6 +56,8 @@ export default function CheckoutSessionDialog({
   const [formError, setFormError] = useState<string | null>(null)
   const initializedBillSessionRef = useRef<string | null>(null)
   const paymentQrQuery = useSessionPaymentQrQuery(sessionId, open && paymentMethod === 'VIETQR')
+  const { refetch: refetchBill } = billQuery
+  const { refetch: refetchPaymentQr } = paymentQrQuery
 
   const bill = billQuery.data
   const billSessionId = bill?.sessionId
@@ -69,19 +71,32 @@ export default function CheckoutSessionDialog({
   }, [open, billSessionId])
 
   useEffect(() => {
+    if (!open || !sessionId) return
+
+    void refetchBill()
+  }, [open, sessionId, refetchBill])
+
+  useEffect(() => {
+    if (!open || !sessionId || paymentMethod !== 'VIETQR') return
+
+    void refetchPaymentQr()
+  }, [open, sessionId, paymentMethod, refetchPaymentQr])
+
+  useEffect(() => {
     if (!open) {
       initializedBillSessionRef.current = null
       return
     }
 
     if (!billSessionId || billAmountDueVnd === undefined) return
+    if (billQuery.isFetching) return
     if (initializedBillSessionRef.current === billSessionId) return
 
     initializedBillSessionRef.current = billSessionId
     setReceivedInput(String(billAmountDueVnd))
     setNote('')
     setFormError(null)
-  }, [open, billSessionId, billAmountDueVnd])
+  }, [open, billSessionId, billAmountDueVnd, billQuery.isFetching])
 
   const parsedReceived = receivedInput === '' ? null : Number(receivedInput)
   const isReceivedValid = parsedReceived !== null && Number.isSafeInteger(parsedReceived) && parsedReceived >= 0
