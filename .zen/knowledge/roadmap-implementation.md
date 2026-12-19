@@ -2,7 +2,7 @@
 title: Lộ trình triển khai Seatly
 type: knowledge
 status: active
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Lộ trình triển khai Seatly
@@ -66,8 +66,8 @@ Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật 
 | M0 — Chốt nền tảng                | Hoàn thành   | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass                                                                                                                                                                                                                                                                                     |
 | M1 — Danh tính và tenant          | Hoàn thành   | Đạt gate 2026-12-16: backend auth + frontend BFF/HttpOnly cookie, staff shell, route guard/menu role; test HTTP e2e auth/role/tenant pass (13/13 e2e) và Next.js production build pass. Xác minh 403/404 chéo tenant trên resource nghiệp vụ thuộc M2 khi có endpoint đầu tiên; follow-up `medium` ghi trong task                                                                                                     |
 | M2 — Thực đơn, bàn, QR            | Hoàn thành   | Đạt gate 2026-12-18: CRUD danh mục/món/tuỳ chọn, bàn + QR tĩnh, mở/join phiên theo QR/staff, guest menu lọc `HIDDEN`/đánh dấu `SOLD_OUT`, cảnh báo phiên dài; e2e 21/21 (M2 8/8) gồm cross-tenant 404, Next build 27 pages và UI live Chrome DevTools. Chuyển bàn (P) và chặn order `SOLD_OUT` thuộc M3/M4                                                                                                            |
-| M3 — Order và Kitchen             | Hoàn thành   | Đạt gate 2026-12-19: order batch/item snapshot + idempotency, state machine + lịch sử + lock, hàng đợi bếp theo `dueAt`, Socket.IO room theo tenant/session, guest tracking/reconnect; UI `/guest/menu`, `/guest/orders`, `/manage/kitchen`, `/manage/orders`; e2e M3 3/3, lint/typecheck/unit pass, UI live Chrome DevTools. Chưa chạy web production build/full e2e; các mục `P` và bổ sung `/manage/tables` để sau |
-| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Phụ thuộc M3                                                                                                                                                                                                                                                                                                                                                                                                          |
+| M3 — Order và Kitchen             | Hoàn thành   | Đạt gate 2026-12-19: order batch/item snapshot + idempotency, state machine + lịch sử + lock, hàng đợi bếp theo `dueAt`, Socket.IO room theo tenant/session, guest tracking/reconnect; UI `/guest/menu`, `/guest/orders`, `/manage/kitchen`, `/manage/orders`; web production build 32 pages, full e2e 26/26 (5 suites), lint/typecheck/unit pass, UI live Chrome DevTools; review PR #23 đã xử lý F-001..F-006/M-001/M-002 và merge vào `dev` tại `f0c4ed0` (2026-12-20). Các mục `P` và bổ sung `/manage/tables` để sau |
+| M4 — Dịch vụ, thanh toán, báo cáo | Chưa bắt đầu | Sẵn sàng bắt đầu; M3 đã hoàn thành và merge vào `dev`                                                                                                                                                                                                                                                                                                                                                                  |
 | M5 — Hardening và demo            | Chưa bắt đầu | Phụ thuộc M4                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### 4.2. Phân loại tính năng theo mức ưu tiên
@@ -181,7 +181,7 @@ Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch
 3. [x] Viết và chạy seed 3 quán (A/C 30 bàn, B demo 10 bàn) cùng integration test tenant skeleton; 4 test pass.
 4. [x] Hoàn tất M1 — Auth staff, BFF/HttpOnly cookie, role guard và tenant scoping (2026-12-16).
 5. [x] Hoàn tất M2 — Thực đơn, bàn, QR, mở/join phiên và guest menu; e2e 21/21, Next build và UI live pass (2026-12-18).
-6. [x] Hoàn tất M3 — Order và Kitchen: backend/UI/realtime, e2e M3 3/3 và UI live pass (2026-12-19).
+6. [x] Hoàn tất M3 — Order và Kitchen: backend/UI/realtime, web production build 32 pages, full e2e 26/26, UI live pass; review fixes đã merge vào `dev` tại `f0c4ed0` (2026-12-20).
 
 ## 10. Nguồn
 

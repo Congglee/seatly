@@ -2,7 +2,7 @@
 title: Danh sách page và khoảng trống frontend Seatly
 type: knowledge
 status: active
-updated: 2026-12-19
+updated: 2026-12-20
 last_verified: 2026-12-19
 ---
 
@@ -36,7 +36,7 @@ last_verified: 2026-12-19
 | `/manage/tables/[id]` hoặc `/manage/sessions/[id]`      | Owner/Employee                            | M2–M4 | Chi tiết bàn/phiên: phiên mở, mở phiên thay khách, tên hiển thị, cảnh báo >90 phút, chuyển bàn (P)                         | M2 đã có trong sheet sửa bàn: mở phiên, đổi tên, cảnh báo phiên dài; chưa có trang chi tiết phiên/bill; chuyển bàn (P) chưa làm                                          |
 | Bill & checkout trong session detail                    | Owner/Employee                            | M4    | Bill từ món chưa huỷ/từ chối, cảnh báo món chưa giao, tiền mặt/VietQR thủ công, số thực nhận, lý do thiếu/thừa, đóng phiên | Chưa có; flow cũ gắn thanh toán vào từng order và QR tự xác nhận                                                                                                         |
 | `/manage/service-requests` hoặc panel                   | Owner/Employee                            | M4    | Hàng đợi `CALL_STAFF`/`REQUEST_BILL`, nhận/xong/huỷ, timestamp, realtime                                                   | Chưa có                                                                                                                                                                  |
-| Gọi nhân viên / yêu cầu bill / xem bill & QR phía guest | Guest                                     | M4    | Nút gọi nhân viên, yêu cầu bill, xem bill, QR thanh toán chờ nhân viên xác nhận                                            | Chưa có đúng flow; `guest/orders` chỉ có QR mock tự xác nhận                                                                                                             |
+| Gọi nhân viên / yêu cầu bill / xem bill & QR phía guest | Guest                                     | M4    | Nút gọi nhân viên, yêu cầu bill, xem bill, QR thanh toán chờ nhân viên xác nhận                                            | Chưa có; QR mock cũ đã gỡ khỏi `/guest/orders` ở M3                                                                                                                      |
 | `/manage/dashboard`                                     | Owner                                     | M4    | Doanh thu ngày theo thực nhận (`Asia/Ho_Chi_Minh`), số phiên, top món; phiên mở, đơn chờ                                   | Có UI mock chart; thiếu số liệu thực nhận, vận hành mỏng, phân quyền Owner                                                                                               |
 | `/manage/settings` + cấu hình quán/thanh toán           | Owner                                     | M4/P  | Thông tin quán, tài khoản nhận tiền/VietQR, ngưỡng cảnh báo phiên, buffer, ngưỡng đông, capacity (P)                       | Có page mock chỉ gồm hồ sơ/mật khẩu/giao diện; thiếu cấu hình nghiệp vụ                                                                                                  |
 | `/manage/limits` hoặc tab Hạn mức                       | Owner                                     | M4    | Xem read-only 30 bàn/60 món/8 nhân viên và mức đang dùng; cảnh báo khi vượt quota                                          | Chưa có                                                                                                                                                                  |

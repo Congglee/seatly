@@ -2,17 +2,17 @@
 title: Cơ chế xác thực trong web app Seatly
 type: knowledge
 status: active
-updated: 2026-12-18
-last_verified: 2026-12-16
+updated: 2026-12-20
+last_verified: 2026-12-20
 ---
 
 # Cơ chế xác thực trong web app Seatly
 
-> TL;DR: Staff đăng nhập bằng email + mật khẩu qua Next.js BFF; token chỉ nằm trong cookie `HttpOnly` (`accessToken`, `refreshToken`). Backend NestJS cấp access JWT 15 phút và refresh token opaque lưu SHA-256 trong DB, TTL trượt 7 ngày, rotate atomic bằng transaction. Tenant và role lấy từ membership gắn với user, không tin `restaurantId` client gửi. M2 bổ sung phiên guest theo QR qua BFF `/api/guest/*` (không có tài khoản guest, cookie chỉ trỏ tới phiên bàn) cùng các endpoint staff dùng `@Roles(...)` và tenant scoping.
+> TL;DR: Staff đăng nhập bằng email + mật khẩu qua Next.js BFF; token chỉ nằm trong cookie `HttpOnly` (`accessToken`, `refreshToken`). Backend NestJS cấp access JWT 15 phút và refresh token opaque lưu SHA-256 trong DB, TTL trượt 7 ngày, rotate atomic bằng transaction. Tenant và role lấy từ membership gắn với user, không tin `restaurantId` client gửi. M2 bổ sung phiên guest theo QR qua BFF `/api/guest/*`; M3 tách guest credential thành JWT riêng (`scope: guest_session`, TTL 24h) lưu trong cookie HttpOnly `guestSessionToken` (không có tài khoản guest), BFF forward Bearer và strip token khỏi response browser. Các endpoint staff dùng `@Roles(...)` và tenant scoping.
 
 ## 1. Phạm vi và nguyên tắc
 
-- Đối tượng của tài liệu: `OWNER`, `EMPLOYEE`, `KITCHEN` đăng nhập web app; mô tả implementation đang có tại ngày `2026-12-16` (Observed), không phải quyết định nghiệp vụ mới.
+- Đối tượng của tài liệu: `OWNER`, `EMPLOYEE`, `KITCHEN` đăng nhập web app; mô tả implementation đang có cập nhật đến M3 (`2026-12-20`, Observed), không phải quyết định nghiệp vụ mới.
 - Quyết định/quy tắc nền: `D-001`, `D-010`, `D-032`, `OQ-DB-08`, `BR-080`, `BR-081`, `BR-100`; chi tiết schema ở [Schema nhóm danh tính và tenant](./database/schema-identity-tenancy.md).
 - Chưa làm và không nằm trong M1: đăng ký, quên mật khẩu/OTP, 2FA, Google OAuth, bảng Role/Permission động, `Device`, revoke cả họ refresh token, tài khoản guest.
 - Ba lớp chính: browser chỉ giữ profile hiển thị; Next.js BFF giữ cookie phiên và gọi NestJS API; NestJS kiểm tra token, quyền, tenant và ghi DB qua Prisma + Neon.
@@ -107,7 +107,7 @@ flowchart LR
 | Trang quản trị                                                                                | Role được phép ở server guard |
 | --------------------------------------------------------------------------------------------- | ----------------------------- |
 | `/manage/dashboard`, `/manage/orders`, `/manage/tables`, `/manage/dishes`, `/manage/settings` | `OWNER`, `EMPLOYEE`           |
-| `/manage/kitchen` (placeholder M3)                                                            | `OWNER`, `KITCHEN`            |
+| `/manage/kitchen`                                                                             | `OWNER`, `KITCHEN`            |
 | `/manage/accounts`                                                                            | `OWNER`                       |
 
 ### 6.3. Client auth state và HTTP
@@ -123,14 +123,15 @@ flowchart LR
 - Tenant của request staff được xác định bởi membership gắn với `userId` đã xác thực: `login`/`refresh`/`me` đọc `membership.restaurant` và `membership.role` từ DB rồi đưa `restaurantId`, `role` vào token hoặc profile. Không có request auth nào nhận `restaurantId` hay `role` từ client để quyết định tenant/quyền.
 - Membership hoặc quán phải `ACTIVE` ở login, refresh và `/auth/me`; access token stateless không kiểm tra lại DB nên thay đổi trạng thái membership có thể trễ tối đa 15 phút trên endpoint chỉ dựa vào `AccessTokenGuard`.
 - `RolesGuard` + `@Roles(...)` đã gắn vào các endpoint nghiệp vụ M2 (`/menu`, `/tables`, `/sessions`); service/repository luôn lọc theo `restaurantId` trong token và trả `404` cho resource chéo tenant (category/món/tuỳ chọn/bàn/phiên). Các trang web vẫn chặn role/menu ở server guard; backend là lớp kiểm quyền cuối.
-- Kiểm thử hiện có: `apps/api/test/auth.e2e-spec.ts` gọi HTTP qua Nest app + `supertest` cho login/refresh/logout/`/auth/me`, role guard, rate limit, trạng thái membership/quán; `apps/api/test/menu-tables.e2e-spec.ts` kiểm tra role M2, resource chéo tenant trả `404`, QR đúng bàn, một phiên mở mỗi bàn và guest menu; `apps/api/test/tenant-isolation.e2e-spec.ts` kiểm tra dữ liệu seed và truy vấn SQL theo `restaurant_id`; `apps/api/test/app.e2e-spec.ts` kiểm tra `/health`. Tổng e2e hiện tại 21/21 pass, fixture/token test được dọn sau khi chạy.
+- Kiểm thử hiện có: `apps/api/test/auth.e2e-spec.ts` gọi HTTP qua Nest app + `supertest` cho login/refresh/logout/`/auth/me`, role guard, rate limit, trạng thái membership/quán; `apps/api/test/menu-tables.e2e-spec.ts` kiểm tra role M2, resource chéo tenant trả `404`, QR đúng bàn, một phiên mở mỗi bàn và guest menu; `apps/api/test/order-kitchen.e2e-spec.ts` kiểm tra order/kitchen, quyền, realtime room theo tenant/session, token realtime hết hạn và membership/quán không hợp lệ; `apps/api/test/tenant-isolation.e2e-spec.ts` kiểm tra dữ liệu seed và truy vấn SQL theo `restaurant_id`; `apps/api/test/app.e2e-spec.ts` kiểm tra `/health`. Tổng e2e hiện tại 26/26 pass (5 suites, 2026-12-20), fixture/token test được dọn sau khi chạy.
 
 ## 8. Hiện trạng và khoảng trống cần biết
 
-- Đã triển khai backend auth M1, frontend BFF/cookie/session, route guard/menu theo role, placeholder `/manage/kitchen`, seed hash mật khẩu thật; đã kiểm chứng bằng `pnpm lint`, `pnpm typecheck`, unit test 1/1, e2e 13/13 (gồm `auth.e2e-spec.ts` 8/8), script runtime BFF/API + UI live cho 3 role và Next.js production build (chi tiết trong task entry).
+- Đã triển khai backend auth M1, frontend BFF/cookie/session, route guard/menu theo role, `/manage/kitchen` (đã nối API thật ở M3), seed hash mật khẩu thật; đã kiểm chứng bằng `pnpm lint`, `pnpm typecheck`, unit test 1/1, e2e 13/13 (gồm `auth.e2e-spec.ts` 8/8), script runtime BFF/API + UI live cho 3 role và Next.js production build (chi tiết trong task entry).
 - Đã xử lý hai finding `high` của review PR về refresh phiên: phân biệt conflict `409` với token hết hạn/không hợp lệ `401`, BFF không xóa cookie khi conflict, giữ cookie mới khi `/api/auth/me` lỗi sau rotation, khóa refresh giữa các tab; trang `/refresh-token` có trạng thái lỗi/thử lại thay vì lặp chuyển hướng.
 - Còn nợ đã ghi nhận cho follow-up (không chặn demo/MVP nhưng cần trước production): logout luôn trả `200` dù backend chưa xác nhận revoke; rate limit đăng nhập/global throttler đang thấy IP của BFF thay vì IP client; `LoginRateLimitGuard` giữ `Map` bucket hết hạn không giới hạn. BFF M2 đã có helper chung `apps/web/src/lib/auth/backend-proxy.ts` cho endpoint nghiệp vụ staff (refresh một lần khi `401`, giữ cookie khi conflict, xóa cookie khi phiên hết hạn).
-- Next.js production build pass (2026-12-18, 27 pages); e2e tổng 21/21 gồm `auth.e2e-spec.ts` 8/8 và `menu-tables.e2e-spec.ts` 8/8. Xác minh `403/404` chéo tenant trên resource nghiệp vụ M2 đã hoàn tất bằng HTTP test và UI live; follow-up `medium` của M1 vẫn theo dõi tại [Ghi chú follow-up review](../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
+- M3 bổ sung guest credential JWT riêng (`scope: guest_session`, TTL 24h) trả từ `POST /guest/sessions`; BFF lưu cookie HttpOnly `guestSessionToken`, forward Bearer lên API và strip token khỏi response browser; realtime token kiểm tra membership/restaurant, socket ngắt theo `exp`, client retry/backoff và refetch REST sau mỗi lần connect (review fix F-001, F-002, F-003, F-005).
+- Next.js production build pass (2026-12-20, 32 pages); full e2e 26/26 (5 suites) gồm `auth.e2e-spec.ts` 8/8, `menu-tables.e2e-spec.ts` 8/8, `order-kitchen.e2e-spec.ts` 5/5, `tenant-isolation.e2e-spec.ts` 4/4 và `app.e2e-spec.ts` 1/1; UI live Chrome DevTools pass. Xác minh `403/404` chéo tenant trên resource nghiệp vụ M2 đã hoàn tất bằng HTTP test và UI live; follow-up `medium` của M1 vẫn theo dõi tại [Ghi chú follow-up review](../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
 
 ## Liên kết
 
