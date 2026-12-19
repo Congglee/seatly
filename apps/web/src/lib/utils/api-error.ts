@@ -32,6 +32,8 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.ReconciliationNoteNotAllowed': 'Không nhập lý do điều chỉnh khi thanh toán đủ.',
   'Error.PaymentAlreadyExists': 'Phiên này đã có thanh toán.',
   'Error.PaymentAccountUnavailable': 'Quán chưa bật hoặc chưa cấu hình tài khoản nhận tiền VietQR.',
+  'Error.PaymentQrTransferPending':
+    'Còn giao dịch VietQR khách đã báo chuyển khoản đang chờ đối chiếu. Vui lòng xử lý trước khi thay đổi tài khoản nhận tiền.',
   'Error.PaymentQrRequired': 'Vui lòng tạo mã QR VietQR trước khi xác nhận thanh toán.',
   'Error.PaymentQrInvalid': 'Mã QR thanh toán không còn hiệu lực. Vui lòng tạo lại mã QR.',
   'Error.PaymentQrNotFound': 'Không tìm thấy mã QR thanh toán.',

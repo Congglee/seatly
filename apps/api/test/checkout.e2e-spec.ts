@@ -969,19 +969,22 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
   })
 
   it('invalidates active QRs and emits invalidation when payment account details change', async () => {
-    const fixture = await createCheckoutFixture(tenantB)
+    const tenant = await createTenantFixture('checkout-e2e-qr-change')
+    const accountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(accountResponse.status).toBe(200)
 
-    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    const fixture = await createCheckoutFixture(tenant)
+    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(qrResponse.status).toBe(200)
     const originalQrId = qrResponse.body.qr.id as string
     const originalPayload = qrResponse.body.qr.payload as string
 
-    const reportResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${originalQrId}/report-transfer`)
-      .set(guestAuth(fixture))
-    expect(reportResponse.status).toBe(200)
-
-    const ownerToken = await getRealtimeToken('/realtime/token', tenantB.tokens.owner)
+    const ownerToken = await getRealtimeToken('/realtime/token', tenant.tokens.owner)
     const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
     const ownerSocket = await createSocket(ownerToken)
     const guestSocket = await createSocket(guestToken)
@@ -996,13 +999,13 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       paymentQrRealtimeEvents.changed,
     )
 
-    const accountResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+    const updatedAccountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
       bankBin: '970422',
       accountNumber: '9876543210',
       accountHolderName: 'NGUYEN VAN B',
       isEnabled: true,
     })
-    expect(accountResponse.status).toBe(200)
+    expect(updatedAccountResponse.status).toBe(200)
 
     const [ownerInvalidated, guestInvalidated] = await Promise.all([ownerInvalidatedPromise, guestInvalidatedPromise])
     expect(ownerInvalidated).toEqual({
@@ -1018,7 +1021,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       },
     })
     expect(invalidatedQr.invalidatedAt).not.toBeNull()
-    expect(invalidatedQr.transferReportedAt).not.toBeNull()
+    expect(invalidatedQr.transferReportedAt).toBeNull()
 
     const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
@@ -1026,7 +1029,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     const regeneratedQrResponse = await http()
       .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantB, 'employee'))
+      .set(auth(tenant, 'employee'))
     expect(regeneratedQrResponse.status).toBe(200)
     expect(regeneratedQrResponse.body.qr).toMatchObject({
       version: 2,
@@ -1037,6 +1040,66 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(regeneratedQrResponse.body.qr.id).not.toBe(originalQrId)
     expect(regeneratedQrResponse.body.qr.payload).not.toBe(originalPayload)
     expect(regeneratedQrResponse.body.qr.payload).toContain('9876543210')
+  })
+
+  it('blocks payment account changes while a reported transfer is awaiting reconciliation', async () => {
+    const tenant = await createTenantFixture('checkout-e2e-transfer-pending')
+    const accountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(accountResponse.status).toBe(200)
+
+    const fixture = await createCheckoutFixture(tenant)
+    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    expect(qrResponse.status).toBe(200)
+    const qrId = qrResponse.body.qr.id as string
+
+    const reportResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${qrId}/report-transfer`)
+      .set(guestAuth(fixture))
+    expect(reportResponse.status).toBe(200)
+
+    const blockedAccountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970422',
+      accountNumber: '9876543210',
+      accountHolderName: 'NGUYEN VAN B',
+      isEnabled: true,
+    })
+    expect(blockedAccountResponse.status).toBe(409)
+    expect(blockedAccountResponse.body.message).toBe('Error.PaymentQrTransferPending')
+
+    const activeQr = await prisma.paymentQr.findUniqueOrThrow({
+      where: {
+        id: qrId,
+      },
+    })
+    expect(activeQr.invalidatedAt).toBeNull()
+    expect(activeQr.transferReportedAt).not.toBeNull()
+
+    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    expect(guestQrResponse.status).toBe(200)
+    expect(guestQrResponse.body.qr.id).toBe(qrId)
+
+    const paymentResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment`)
+      .set(auth(tenant, 'employee'))
+      .send({
+        method: 'VIETQR',
+        amountReceivedVnd: 145_000,
+      })
+    expect(paymentResponse.status).toBe(200)
+
+    const updatedAccountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970422',
+      accountNumber: '9876543210',
+      accountHolderName: 'NGUYEN VAN B',
+      isEnabled: true,
+    })
+    expect(updatedAccountResponse.status).toBe(200)
+    expect(updatedAccountResponse.body.account.accountNumber).toBe('9876543210')
   })
 
   it('requires an enabled payment account and active QR before confirming a VietQR payment', async () => {

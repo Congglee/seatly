@@ -179,6 +179,23 @@ export class CheckoutRepository {
         return { account, invalidatedQrs: [] as Array<{ id: string; sessionId: string }> }
       }
 
+      const pendingTransferQr = await tx.paymentQr.findFirst({
+        where: {
+          restaurantId,
+          invalidatedAt: null,
+          transferReportedAt: {
+            not: null,
+          },
+        },
+        select: {
+          id: true,
+        },
+      })
+
+      if (pendingTransferQr) {
+        throw new CheckoutDomainError('PAYMENT_QR_TRANSFER_PENDING')
+      }
+
       const activeQrs = await tx.paymentQr.findMany({
         where: {
           restaurantId,
@@ -362,6 +379,12 @@ export class CheckoutRepository {
       if (session.status !== 'OPEN') {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
+
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${session.restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
 
       const lockedQrs = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM payment_qrs

@@ -6,6 +6,7 @@ export const ReconciliationNoteNotAllowedException = new UnprocessableEntityExce
 )
 export const PaymentAlreadyExistsException = new ConflictException('Error.PaymentAlreadyExists')
 export const PaymentAccountUnavailableException = new UnprocessableEntityException('Error.PaymentAccountUnavailable')
+export const PaymentQrTransferPendingException = new ConflictException('Error.PaymentQrTransferPending')
 export const PaymentQrRequiredException = new UnprocessableEntityException('Error.PaymentQrRequired')
 export const PaymentQrInvalidException = new ConflictException('Error.PaymentQrInvalid')
 export const PaymentQrNotFoundException = new NotFoundException('Error.PaymentQrNotFound')
@@ -19,6 +20,7 @@ export type CheckoutDomainErrorCode =
   | 'RECONCILIATION_NOTE_NOT_ALLOWED'
   | 'PAYMENT_ALREADY_EXISTS'
   | 'PAYMENT_ACCOUNT_UNAVAILABLE'
+  | 'PAYMENT_QR_TRANSFER_PENDING'
   | 'PAYMENT_QR_REQUIRED'
   | 'PAYMENT_QR_INVALID'
   | 'PAYMENT_QR_NOT_FOUND'

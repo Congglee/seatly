@@ -14,6 +14,7 @@ import {
   PaymentQrInvalidException,
   PaymentQrNotFoundException,
   PaymentQrRequiredException,
+  PaymentQrTransferPendingException,
   ReconciliationNoteNotAllowedException,
   ReconciliationNoteRequiredException,
 } from './checkout.error'
@@ -148,20 +149,24 @@ export class CheckoutService {
   }
 
   async updatePaymentAccount(restaurantId: string, body: UpdatePaymentAccountBodyType): Promise<PaymentAccountResType> {
-    const result = await this.checkoutRepository.upsertPaymentAccount(restaurantId, body)
+    try {
+      const result = await this.checkoutRepository.upsertPaymentAccount(restaurantId, body)
 
-    for (const qr of result.invalidatedQrs) {
-      this.realtimeGateway.emitPaymentQrChanged({
-        restaurantId,
-        payload: {
-          sessionId: qr.sessionId,
-          qrId: qr.id,
-          change: 'invalidated',
-        },
-      })
+      for (const qr of result.invalidatedQrs) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId,
+          payload: {
+            sessionId: qr.sessionId,
+            qrId: qr.id,
+            change: 'invalidated',
+          },
+        })
+      }
+
+      return { account: toPaymentAccount(result.account) }
+    } catch (error) {
+      this.rethrowDomainError(error)
     }
-
-    return { account: toPaymentAccount(result.account) }
   }
 
   async getStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {
@@ -350,6 +355,8 @@ export class CheckoutService {
           throw PaymentAlreadyExistsException
         case 'PAYMENT_ACCOUNT_UNAVAILABLE':
           throw PaymentAccountUnavailableException
+        case 'PAYMENT_QR_TRANSFER_PENDING':
+          throw PaymentQrTransferPendingException
         case 'PAYMENT_QR_REQUIRED':
           throw PaymentQrRequiredException
         case 'PAYMENT_QR_INVALID':
