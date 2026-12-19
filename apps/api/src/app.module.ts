@@ -17,6 +17,7 @@ import { ReportsModule } from './routes/reports/reports.module'
 import { ServiceRequestsModule } from './routes/service-requests/service-requests.module'
 import { SessionsModule } from './routes/sessions/sessions.module'
 import { TablesModule } from './routes/tables/tables.module'
+import { UploadsModule } from './routes/uploads/uploads.module'
 import envConfig from './shared/config'
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter'
 import { ThrottlerBehindProxyGuard } from './shared/guards/throttler-behind-proxy.guard'
@@ -75,6 +76,7 @@ import { SharedModule } from './shared/shared.module'
     OrdersModule,
     ReportsModule,
     ServiceRequestsModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [
