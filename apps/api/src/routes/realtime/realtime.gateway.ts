@@ -2,11 +2,15 @@ import { Logger } from '@nestjs/common'
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
 import {
   orderRealtimeEvents,
+  paymentRealtimeEvents,
   serviceRequestRealtimeEvents,
+  sessionRealtimeEvents,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
+  type PaymentConfirmedEventType,
   type ServiceRequestCreatedEventType,
   type ServiceRequestUpdatedEventType,
+  type SessionClosedEventType,
 } from '@seatly/shared'
 import type { Server, Socket } from 'socket.io'
 import { TokenService } from '../../shared/services/token.service'
@@ -133,6 +137,29 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(staffRoom(restaurantId))
         .to(sessionRoom(payload.sessionId))
         .emit(serviceRequestRealtimeEvents.updated, payload)
+    })
+  }
+
+  emitSessionClosed(params: { restaurantId: string; payload: SessionClosedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .to(kitchenRoom(restaurantId))
+        .emit(sessionRealtimeEvents.closed, payload)
+    })
+  }
+
+  emitPaymentConfirmed(params: { restaurantId: string; payload: PaymentConfirmedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(paymentRealtimeEvents.confirmed, payload)
     })
   }
 

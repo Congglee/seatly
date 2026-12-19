@@ -1,7 +1,12 @@
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected'
 
 export type RealtimeEventType =
-  'batch.created' | 'item.status_changed' | 'service_request.created' | 'service_request.updated'
+  | 'batch.created'
+  | 'item.status_changed'
+  | 'service_request.created'
+  | 'service_request.updated'
+  | 'payment.confirmed'
+  | 'session.closed'
 
 export interface RealtimeSocketLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown
@@ -20,6 +25,8 @@ export interface OrderRealtimeConnectionOptions {
   itemStatusChangedEvent: string
   serviceRequestCreatedEvent?: string
   serviceRequestUpdatedEvent?: string
+  paymentConfirmedEvent?: string
+  sessionClosedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
   initialRetryDelayMs?: number
   maxRetryDelayMs?: number
@@ -126,6 +133,18 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       nextSocket.on(options.serviceRequestUpdatedEvent, (payload: unknown) => {
         if (disposed || socket !== nextSocket) return
         options.onEvent?.('service_request.updated', payload)
+      })
+    }
+    if (options.paymentConfirmedEvent) {
+      nextSocket.on(options.paymentConfirmedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.confirmed', payload)
+      })
+    }
+    if (options.sessionClosedEvent) {
+      nextSocket.on(options.sessionClosedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('session.closed', payload)
       })
     }
     nextSocket.connect()

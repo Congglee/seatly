@@ -7,6 +7,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ordersApi from '@/apis/orders.api'
 import { guestQueryKeys } from '@/queries/use-guest'
+import { checkoutQueryKeys } from '@/queries/use-checkout'
 
 export const orderQueryKeys = {
   guestOrders: ['guest', 'orders'] as const,
@@ -83,6 +84,7 @@ export const useUpdateStaffItemStatusMutation = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
     },
   })
 }

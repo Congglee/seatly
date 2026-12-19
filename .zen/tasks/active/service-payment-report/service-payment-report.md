@@ -4,7 +4,7 @@ title: 'M4 — Dịch vụ, thanh toán, báo cáo'
 status: active
 created: 2026-12-20
 updated: 2026-12-20
-next_action: 'Triển khai đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & ABANDONED_UNPAID trên nhánh feat/service-payment-report; commit theo đợt, một PR tổng sau khi hoàn tất M4'
+next_action: 'Triển khai đợt 3 — VietQR thủ công trên nhánh feat/service-payment-report; commit theo đợt, một PR tổng sau khi hoàn tất M4'
 blockers: []
 risk: high
 ---
@@ -99,7 +99,9 @@ Mỗi đợt đi theo thứ tự: chốt chi tiết UI/API nếu còn mơ hồ �
 - **Đợt 1 — Service request & realtime (2026-12-20):** đã triển khai trên nhánh `feat/service-payment-report` (commit local theo đợt, chưa push; một PR tổng sau khi xong M4): shared schema/event realtime; API guest/staff service requests với unique constraint idempotent, state machine, timestamps, tenant/role guard; BFF/query hooks/realtime client; panel Guest trong `/guest/orders` và panel Staff trong `/manage/orders`; test e2e `service-requests.e2e-spec.ts`.
   - Kiểm chứng: `pnpm --filter @seatly/shared build` pass; `pnpm --filter @seatly/api lint`, `typecheck`, `test` pass (unit 1/1); `pnpm --filter @seatly/web lint`, `typecheck`, `test` pass (web unit 5/5); `pnpm --filter @seatly/api test:e2e --runTestsByPath test/service-requests.e2e-spec.ts --runInBand` pass 3/3 sau lần rerun (lần đầu gặp Neon `ErrorEvent` 500 tạm thời khi mở phiên, giống lỗi transient đã ghi nhận ở M3); UI live Chrome DevTools pass luồng Guest Bàn 3 mở phiên/gửi/cập nhật/huỷ yêu cầu và Staff Owner Quán B thấy queue realtime/nhận/hoàn tất; đã dọn 2 service request và 1 session thử nghiệm khỏi dữ liệu demo.
   - Rà soát `$impeccable` (context + polish): bỏ shadow tùy ý/ghost card ở panel Guest, chuyển panel Staff sang Card + divider thay vì các card lồng nhau, thêm loading skeleton và empty/error state rõ nghĩa, gộp tên khách trùng tên bàn bằng `getGuestDisplayLabel`, cập nhật copy mô tả trang Đơn hàng; chuẩn hoá badge/timestamp về `text-xs` theo DESIGN.md sau khi detector chỉ báo advisory font-size ngoài type ramp; đã kiểm tra lại desktop/mobile, light/dark, loading/active/acknowledged trên Chrome DevTools.
-- **Not run cho các đợt 2–5:** full e2e, web production build, các kiểm chứng thanh toán/QR/báo cáo/audit/quota. Sẽ ghi bằng chứng claim-matched sau từng đợt.
+- **Đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & `ABANDONED_UNPAID` (2026-12-20):** đã triển khai `routes/checkout` + shared schema/realtime event (`payment.confirmed`, `session.closed`), khóa session trong `orders.repo.ts` `transitionItem`, BFF/query hooks, dialog `CheckoutSessionDialog` trong `/manage/orders`, trạng thái phiên đóng phía Guest; commit local theo đợt.
+  - Kiểm chứng: `pnpm --filter @seatly/shared build` pass; API lint/typecheck/test pass; web lint/typecheck/test pass (6/6); e2e `checkout.e2e-spec.ts` pass 4/4 sau rerun (lần đầu gặp Neon `ErrorEvent` 500 tạm thời); regression e2e `order-kitchen.e2e-spec.ts` + `service-requests.e2e-spec.ts` pass 8/8; UI live Chrome DevTools pass luồng Staff mở dialog Thanh toán & đóng phiên cho Bàn 3 (bill 2 món/185.000đ, cảnh báo 3 món chưa giao, nested dialog huỷ món mở đúng, nhập 180.000đ hiện thiếu 5.000đ và bắt buộc lý do, xác nhận UNDERPAID đóng phiên) và Guest `/guest/orders` hiển thị “Phiên bàn đã kết thúc”; đã dọn 1 payment và 1 session thử nghiệm khỏi dữ liệu demo.
+- **Not run cho các đợt 3–5:** full e2e, web production build, các kiểm chứng VietQR/báo cáo/audit/quota. Sẽ ghi bằng chứng claim-matched sau từng đợt.
 - **Kế hoạch kiểm chứng mỗi đợt:** `pnpm --filter @seatly/shared build` (khi sửa shared), `pnpm --filter @seatly/api lint`, `typecheck`, `test`, e2e đúng file/target của đợt; `pnpm --filter @seatly/web lint`, `typecheck`; UI live Chrome DevTools cho luồng Guest/Staff/Owner liên quan; dọn fixture sau khi chạy.
 - **Kế hoạch kiểm chứng cuối M4:** full e2e `pnpm --filter @seatly/api test:e2e --runInBand` (baseline 26/26), `pnpm --filter @seatly/web build` (baseline 32 static pages), Prettier; cập nhật roadmap, task dossier và `TASKS.md`.
 
@@ -133,3 +135,4 @@ Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiế
 | 2026-12-20 | —      | active | Tạo dossier sau khi thống nhất phạm vi M + P cốt lõi, quota bàn/món, migration `transfer_reported_at`, chia 5 đợt và nhịp nhánh + PR riêng từng đợt                   |
 | 2026-12-20 | active | active | Hoàn tất đợt 1 — Service request & realtime trên nhánh `feat/service-requests` (API/UI/realtime/test/UI live); chờ review/merge trước đợt 2                           |
 | 2026-12-20 | active | active | Chuyển sang nhịp Git một nhánh M4 `feat/service-payment-report`, commit theo đợt, một PR tổng cuối M4 rồi chạy `/review-change` + `$ai-review-arbiter`; bắt đầu đợt 2 |
+| 2026-12-20 | active | active | Hoàn tất đợt 2 — Bill, thanh toán tiền mặt, đóng phiên & `ABANDONED_UNPAID` (API/UI/realtime/e2e/UI live); chuyển sang đợt 3 — VietQR thủ công                        |

@@ -13,7 +13,7 @@ import {
   LIVE_ORDER_ITEM_STATUSES,
 } from '@/lib/utils/order'
 import type { OrderItemType, StaffOrderBatchType } from '@seatly/shared'
-import { History, Loader2, Truck, XCircle } from 'lucide-react'
+import { History, Loader2, Receipt, Truck, XCircle } from 'lucide-react'
 
 interface OrderBatchCardProps {
   batch: StaffOrderBatchType
@@ -21,6 +21,7 @@ interface OrderBatchCardProps {
   onServe: (item: OrderItemType) => void
   onCancel: (item: OrderItemType) => void
   onViewDetails: (item: OrderItemType) => void
+  onCheckout?: () => void
 }
 
 export default function OrderBatchCard({
@@ -29,6 +30,7 @@ export default function OrderBatchCard({
   onServe,
   onCancel,
   onViewDetails,
+  onCheckout,
 }: OrderBatchCardProps) {
   const isBusy = pendingItemId !== null
   const guestLabel = getGuestDisplayLabel(batch.session.tableName, batch.session.guestDisplayName)
@@ -42,14 +44,26 @@ export default function OrderBatchCard({
           </Badge>
           {guestLabel ? <span className="truncate text-sm font-medium text-foreground">{guestLabel}</span> : null}
           {batch.session.status === 'CLOSED' ? (
-            <Badge variant="outline" className="text-[11px] text-muted-foreground">
+            <Badge variant="outline" className="text-xs text-muted-foreground">
               Phiên đã đóng
             </Badge>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
           <span>Đợt lúc {formatDateTimeToShortLocaleString(batch.createdAt)}</span>
           <span>Người gửi: {batch.createdByName ?? 'Khách'}</span>
+          {onCheckout ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+              onClick={onCheckout}
+            >
+              <Receipt className="size-3.5" />
+              Thanh toán
+            </Button>
+          ) : null}
         </div>
       </CardHeader>
 

@@ -317,6 +317,30 @@ export class OrdersRepository {
     note: string | null
   }) {
     return this.prismaService.$transaction(async (tx) => {
+      const existingItem = await tx.orderItem.findFirst({
+        where: {
+          id: params.itemId,
+          restaurantId: params.restaurantId,
+          ...(params.expectedSessionId ? { sessionId: params.expectedSessionId } : {}),
+        },
+        select: {
+          id: true,
+          sessionId: true,
+        },
+      })
+
+      if (!existingItem) {
+        throw new OrderDomainError('ITEM_NOT_FOUND')
+      }
+
+      const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM sessions WHERE id = ${existingItem.sessionId}::uuid FOR UPDATE
+      `
+
+      if (lockedSessions.length === 0) {
+        throw new OrderDomainError('SESSION_NOT_FOUND')
+      }
+
       const lockedItems = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM order_items
         WHERE id = ${params.itemId}::uuid AND restaurant_id = ${params.restaurantId}::uuid

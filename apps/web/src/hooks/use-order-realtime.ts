@@ -3,10 +3,17 @@
 import type {
   OrderBatchCreatedEventType,
   OrderItemStatusChangedEventType,
+  PaymentConfirmedEventType,
   ServiceRequestCreatedEventType,
   ServiceRequestUpdatedEventType,
+  SessionClosedEventType,
 } from '@seatly/shared'
-import { orderRealtimeEvents, serviceRequestRealtimeEvents } from '@seatly/shared'
+import {
+  orderRealtimeEvents,
+  paymentRealtimeEvents,
+  serviceRequestRealtimeEvents,
+  sessionRealtimeEvents,
+} from '@seatly/shared'
 import { useEffect, useRef, useState } from 'react'
 import { io } from 'socket.io-client'
 import ordersApi from '@/apis/orders.api'
@@ -36,6 +43,14 @@ export type OrderRealtimeEvent =
   | {
       type: 'service_request.updated'
       payload: ServiceRequestUpdatedEventType
+    }
+  | {
+      type: 'payment.confirmed'
+      payload: PaymentConfirmedEventType
+    }
+  | {
+      type: 'session.closed'
+      payload: SessionClosedEventType
     }
 
 interface UseOrderRealtimeOptions {
@@ -103,6 +118,22 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
           return
         }
 
+        if (type === 'payment.confirmed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.confirmed',
+            payload: payload as PaymentConfirmedEventType,
+          })
+          return
+        }
+
+        if (type === 'session.closed') {
+          callbacksRef.current.onEvent?.({
+            type: 'session.closed',
+            payload: payload as SessionClosedEventType,
+          })
+          return
+        }
+
         callbacksRef.current.onEvent?.({
           type: 'item.status_changed',
           payload: payload as OrderItemStatusChangedEventType,
@@ -112,6 +143,8 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       itemStatusChangedEvent: orderRealtimeEvents.itemStatusChanged,
       serviceRequestCreatedEvent: serviceRequestRealtimeEvents.created,
       serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
+      paymentConfirmedEvent: paymentRealtimeEvents.confirmed,
+      sessionClosedEvent: sessionRealtimeEvents.closed,
     })
   }, [enabled, mode])
 

@@ -7,6 +7,7 @@ import path from 'path'
 import pino from 'pino'
 import { AppController } from './app.controller'
 import { AuthModule } from './routes/auth/auth.module'
+import { CheckoutModule } from './routes/checkout/checkout.module'
 import { MenuModule } from './routes/menu/menu.module'
 import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
@@ -61,6 +62,7 @@ import { SharedModule } from './shared/shared.module'
     }),
     SharedModule,
     AuthModule,
+    CheckoutModule,
     MenuModule,
     TablesModule,
     SessionsModule,
