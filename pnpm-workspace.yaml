@@ -8,3 +8,6 @@ allowBuilds:
   '@scarf/scarf': false
   esbuild: true
   prisma: true
+
+minimumReleaseAgeExclude:
+  - resend@6.50.0
