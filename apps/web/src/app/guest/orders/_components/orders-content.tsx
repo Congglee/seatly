@@ -1,3 +1,5 @@
+import GuestPaymentQrPanel from '@/app/guest/orders/_components/guest-payment-qr-panel'
+import GuestServiceRequestPanel from '@/app/guest/orders/_components/guest-service-request-panel'
 import OrdersBatchList from '@/app/guest/orders/_components/orders-batch-list'
 import OrdersHeader from '@/app/guest/orders/_components/orders-header'
 import OrdersSummaryFooter from '@/app/guest/orders/_components/orders-summary-footer'
@@ -10,6 +12,8 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getGuestOrdersSummary } from '@/lib/utils/order'
 import { orderQueryKeys, useCancelGuestOrderItemMutation, useGuestOrdersQuery } from '@/queries/use-orders'
 import { guestQueryKeys, useGuestSessionQuery } from '@/queries/use-guest'
+import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { OrderItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -31,8 +35,15 @@ export default function OrdersContent() {
     await Promise.all([
       queryClient.cancelQueries({ queryKey: orderQueryKeys.guestOrders }),
       queryClient.cancelQueries({ queryKey: guestQueryKeys.session }),
+      queryClient.cancelQueries({ queryKey: serviceRequestQueryKeys.guest }),
+      queryClient.cancelQueries({ queryKey: paymentQrQueryKeys.guest }),
     ])
-    await Promise.all([ordersQuery.refetch(), sessionQuery.refetch()])
+    await Promise.all([
+      ordersQuery.refetch(),
+      sessionQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.guest }),
+      queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest }),
+    ])
   }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'guest',
@@ -40,8 +51,13 @@ export default function OrdersContent() {
     onEvent: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.guest })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
     onConnect: () => {
+      void syncAfterConnect()
+    },
+    onTerminalTokenError: () => {
       void syncAfterConnect()
     },
   })
@@ -92,6 +108,8 @@ export default function OrdersContent() {
   return (
     <>
       <OrdersHeader session={session} hasOrders={batches.length > 0} realtimeStatus={realtimeStatus} />
+      <GuestPaymentQrPanel />
+      <GuestServiceRequestPanel />
       <Separator className="bg-border/40" />
       <OrdersBatchList
         batches={batches}

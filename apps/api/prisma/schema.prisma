@@ -467,9 +467,10 @@ model PaymentQr {
   version       Int        @default(1)
   amountVnd     Int        @map("amount_vnd")
   payload       String     @db.Text
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  invalidatedAt DateTime?  @map("invalidated_at") @db.Timestamptz(3)
-  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  invalidatedAt      DateTime?  @map("invalidated_at") @db.Timestamptz(3)
+  transferReportedAt DateTime?  @map("transfer_reported_at") @db.Timestamptz(3)
+  restaurant         Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   session       Session    @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([sessionId, version], map: "payment_qrs_session_version_key")

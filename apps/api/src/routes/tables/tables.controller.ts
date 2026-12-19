@@ -29,13 +29,13 @@ export class TablesController {
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(StaffTableResDTO)
   createTable(@ActiveUser() user: AccessTokenPayload, @Body() body: CreateTableBodyDTO) {
-    return this.tablesService.createTable(user.restaurantId, body, user.role)
+    return this.tablesService.createTable(user, body)
   }
 
   @Patch(':id')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(StaffTableResDTO)
   updateTable(@ActiveUser() user: AccessTokenPayload, @Param('id') id: string, @Body() body: UpdateTableBodyDTO) {
-    return this.tablesService.updateTable(user.restaurantId, id, body, user.role)
+    return this.tablesService.updateTable(user, id, body)
   }
 }

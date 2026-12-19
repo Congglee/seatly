@@ -6,10 +6,15 @@ import { ZodSerializerInterceptor } from 'nestjs-zod'
 import path from 'path'
 import pino from 'pino'
 import { AppController } from './app.controller'
+import { AuditModule } from './routes/audit/audit.module'
 import { AuthModule } from './routes/auth/auth.module'
+import { CheckoutModule } from './routes/checkout/checkout.module'
+import { LimitsModule } from './routes/limits/limits.module'
 import { MenuModule } from './routes/menu/menu.module'
 import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
+import { ReportsModule } from './routes/reports/reports.module'
+import { ServiceRequestsModule } from './routes/service-requests/service-requests.module'
 import { SessionsModule } from './routes/sessions/sessions.module'
 import { TablesModule } from './routes/tables/tables.module'
 import envConfig from './shared/config'
@@ -59,12 +64,17 @@ import { SharedModule } from './shared/shared.module'
       ],
     }),
     SharedModule,
+    AuditModule,
     AuthModule,
+    CheckoutModule,
+    LimitsModule,
     MenuModule,
     TablesModule,
     SessionsModule,
     RealtimeModule,
     OrdersModule,
+    ReportsModule,
+    ServiceRequestsModule,
   ],
   controllers: [AppController],
   providers: [

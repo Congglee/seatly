@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const MAX_VND_AMOUNT = 2_147_483_647
+
 export const orderItemStatusValues = [
   'PENDING',
   'ACCEPTED',

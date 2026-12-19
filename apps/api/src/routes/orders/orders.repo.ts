@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { PrismaService } from '../../shared/services/prisma.service'
 import type { Prisma } from '../../generated/prisma/client'
-import type { CreateOrderBatchBodyType, OrderItemStatus, StaffOrdersQueryType } from './orders.model'
+import {
+  MAX_VND_AMOUNT,
+  type CreateOrderBatchBodyType,
+  type OrderItemStatus,
+  type StaffOrdersQueryType,
+} from './orders.model'
 import { OrderDomainError } from './orders.error'
 
 const orderItemInclude = {
@@ -204,12 +209,31 @@ export class OrdersRepository {
         const menuItemById = new Map(menuItems.map((item) => [item.id, item]))
         const submittedAt = new Date()
         const bufferMinutes = session.restaurant.settings?.kitchenBufferMinutes ?? 5
+        const existingBillItems = await tx.orderItem.findMany({
+          where: {
+            sessionId: session.id,
+            status: {
+              notIn: ['CANCELLED', 'REJECTED'],
+            },
+          },
+          select: {
+            quantity: true,
+            unitPriceVnd: true,
+          },
+        })
+        let sessionTotalVnd = existingBillItems.reduce((total, item) => total + item.quantity * item.unitPriceVnd, 0)
 
         const itemCreates = body.items.map((line) => {
           const menuItem = menuItemById.get(line.menuItemId)
 
           if (!menuItem || menuItem.status !== 'ACTIVE') {
             throw new OrderDomainError('ITEM_UNAVAILABLE')
+          }
+
+          sessionTotalVnd += menuItem.priceVnd * line.quantity
+
+          if (sessionTotalVnd > MAX_VND_AMOUNT) {
+            throw new OrderDomainError('AMOUNT_LIMIT_EXCEEDED')
           }
 
           const selectedOptionIds = [...new Set(line.optionIds ?? [])]
@@ -279,6 +303,16 @@ export class OrdersRepository {
           include: batchInclude,
         })
 
+        await tx.paymentQr.updateMany({
+          where: {
+            sessionId: session.id,
+            invalidatedAt: null,
+          },
+          data: {
+            invalidatedAt: submittedAt,
+          },
+        })
+
         return { batch, created: true }
       })
     } catch (error) {
@@ -317,6 +351,30 @@ export class OrdersRepository {
     note: string | null
   }) {
     return this.prismaService.$transaction(async (tx) => {
+      const existingItem = await tx.orderItem.findFirst({
+        where: {
+          id: params.itemId,
+          restaurantId: params.restaurantId,
+          ...(params.expectedSessionId ? { sessionId: params.expectedSessionId } : {}),
+        },
+        select: {
+          id: true,
+          sessionId: true,
+        },
+      })
+
+      if (!existingItem) {
+        throw new OrderDomainError('ITEM_NOT_FOUND')
+      }
+
+      const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM sessions WHERE id = ${existingItem.sessionId}::uuid FOR UPDATE
+      `
+
+      if (lockedSessions.length === 0) {
+        throw new OrderDomainError('SESSION_NOT_FOUND')
+      }
+
       const lockedItems = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM order_items
         WHERE id = ${params.itemId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
@@ -379,6 +437,20 @@ export class OrdersRepository {
         },
       })
 
+      const billChanged = params.toStatus === 'CANCELLED' || params.toStatus === 'REJECTED'
+
+      if (billChanged) {
+        await tx.paymentQr.updateMany({
+          where: {
+            sessionId: item.sessionId,
+            invalidatedAt: null,
+          },
+          data: {
+            invalidatedAt: occurredAt,
+          },
+        })
+      }
+
       const updatedItem = await tx.orderItem.findUniqueOrThrow({
         where: {
           id: item.id,
@@ -391,6 +463,7 @@ export class OrdersRepository {
         batchId: item.batchId,
         sessionId: item.sessionId,
         fromStatus: item.status,
+        billChanged,
       }
     })
   }

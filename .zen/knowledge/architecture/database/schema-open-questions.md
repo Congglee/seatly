@@ -2,7 +2,7 @@
 title: Câu hỏi mở và khoảng trống của schema
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Câu hỏi mở và khoảng trống của schema
@@ -39,7 +39,7 @@ Tài liệu này ban đầu là danh sách gap trước materialize. Sau khi ch�
 - Bàn/thực đơn: `dining_tables.capacity` nullable; `menu_options.sort_order`; timestamps mutable; chưa thêm `menu_categories.sort_order`/`is_active`.
 - Phiên/đơn: `sessions.opened_at`, `opened_by_type`, `opened_by_membership_id`, `closed_by_membership_id`, `close_note`; `updated_at`; `order_items.created_at`/`updated_at`; snapshot option có `sort_order`; unique `(order_item_id, option_id)`.
 - Lịch sử món: `order_item_status_history.note`, `actor_membership_id`, `actor_type`; CHECK cặp actor và lý do sẽ bổ sung trong SQL migration.
-- Yêu cầu/thanh toán/audit: `service_requests` có actor nhận/đóng, không có `cancelled_reason`; `payments` có `reconciliation_note`, `confirmed_by_membership_id`; `audit_logs` có `old_values`/`new_values` JSONB; `payment_qrs` có version/active unique ở migration.
+- Yêu cầu/thanh toán/audit: `service_requests` có actor nhận/đóng, không có `cancelled_reason`; `payments` có `reconciliation_note`, `confirmed_by_membership_id`; `audit_logs` có `old_values`/`new_values` JSONB; `payment_qrs` có version/active unique ở migration và `transfer_reported_at` nullable (migration 2026-12-20).
 - Tất cả timestamp dùng `@db.Timestamptz(3)`; ID `uuid` default `gen_random_uuid()`.
 - Prisma schema: `apps/api/prisma/schema.prisma`; generator `prisma-client` xuất vào `apps/api/src/generated/prisma` (ignored), `moduleFormat = "cjs"`; cấu hình CLI ở `apps/api/prisma.config.ts`.
 
@@ -56,7 +56,7 @@ Phần Prisma schema không biểu diễn trực tiếp gồm:
 
 - Composite tenant FK/RLS (giữ D-025: service scoping + integration test).
 - `kitchen_shifts`; `menu_categories.sort_order`/`is_active`; rush workflow (`is_rushed` reason); audit mở rộng phiên/đơn/thanh toán; audit before/after đầy đủ.
-- `order_batches.request_hash`; `payment_qrs.transfer_reported_at`; `payment_qrs.expires_at`; unique tên món/danh mục/tuỳ chọn; refresh-chain traversal/family revoke.
+- `order_batches.request_hash`; `payment_qrs.expires_at`; unique tên món/danh mục/tuỳ chọn; refresh-chain traversal/family revoke.
 - `AuditEntityType.RESTAURANT`; bảng permission/device/payment gateway của schema tham chiếu.
 
 ## 6. Checklist materialize

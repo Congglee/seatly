@@ -139,7 +139,7 @@ Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn, nhân viên và t�
 
 - Mọi thay đổi món và bàn ghi ai, lúc nào, giá trị trước và sau (BR-082).
 - Phạm vi enum hiện tại: settings, payment account, membership, bàn, danh mục, món, tuỳ chọn.
-- **Thiếu `old_values`/`new_values` hoặc payload before/after**; DBML chỉ có loại, ID, action, actor. Đây là khoảng trống lớn so với BR-082. Phải bổ sung cột JSONB hoặc bảng con trước khi materialize.
+- Đã materialize `old_values`/`new_values` JSONB trong Prisma schema và migration init (`audit_logs_tenant_time`, `audit_logs_entity_time`); đợt 5 M4 ghi audit cho món/tuỳ chọn/bàn trong cùng transaction và API/UI chỉ Owner xem. Các thay đổi phiên/đơn/thanh toán vẫn ngoài phạm vi audit tối thiểu.
 - **Thiếu audit cho phiên/đơn/thanh toán** trong enum; nếu muốn truy vết các thay đổi đó, mở rộng enum hoặc dùng bảng lịch sử riêng.
 - `actor_membership_id` not null nghĩa là không ghi được thao tác của Guest hoặc system; nếu cần, thêm `actor_type` hoặc cho phép null.
 - `action` chưa có `DELETE` vì không xoá cứng; nếu có ngoại lệ, bổ sung.

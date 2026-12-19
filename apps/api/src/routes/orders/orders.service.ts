@@ -11,6 +11,7 @@ import {
   MenuOptionUnavailableException,
   OrderDomainError,
   OrderItemNotFoundException,
+  OrderAmountLimitExceededException,
   OrderItemReasonRequiredException,
   OrderItemStatusConflictException,
 } from './orders.error'
@@ -151,6 +152,14 @@ export class OrdersService {
             createdAt: batch.createdAt,
           },
         })
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId: result.batch.restaurantId,
+          payload: {
+            sessionId: batch.sessionId,
+            qrId: null,
+            change: 'invalidated',
+          },
+        })
       }
 
       return batch
@@ -196,6 +205,17 @@ export class OrdersService {
           updatedAt: item.updatedAt,
         },
       })
+
+      if (result.billChanged) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId: session.restaurantId,
+          payload: {
+            sessionId: result.sessionId,
+            qrId: null,
+            change: 'invalidated',
+          },
+        })
+      }
 
       return item
     } catch (error) {
@@ -245,6 +265,17 @@ export class OrdersService {
         },
       })
 
+      if (result.billChanged) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId: user.restaurantId,
+          payload: {
+            sessionId: result.sessionId,
+            qrId: null,
+            change: 'invalidated',
+          },
+        })
+      }
+
       return item
     } catch (error) {
       this.rethrowDomainError(error)
@@ -292,6 +323,17 @@ export class OrdersService {
         },
       })
 
+      if (result.billChanged) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId: user.restaurantId,
+          payload: {
+            sessionId: result.sessionId,
+            qrId: null,
+            change: 'invalidated',
+          },
+        })
+      }
+
       return item
     } catch (error) {
       this.rethrowDomainError(error)
@@ -335,6 +377,8 @@ export class OrdersService {
           throw OrderItemStatusConflictException
         case 'REASON_REQUIRED':
           throw OrderItemReasonRequiredException
+        case 'AMOUNT_LIMIT_EXCEEDED':
+          throw OrderAmountLimitExceededException
       }
     }
 
