@@ -574,8 +574,13 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     const openResponse = await http().post('/guest/sessions').send({ qrToken: table.qrToken })
     expect(openResponse.status).toBe(200)
     const sessionId = openResponse.body.id as string
+    const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
 
-    const menuResponse = await http().get(`/guest/sessions/${sessionId}/menu`)
+    const missingGuestCredentialResponse = await http().get(`/guest/sessions/${sessionId}/menu`)
+    expect(missingGuestCredentialResponse.status).toBe(401)
+    expect(missingGuestCredentialResponse.body.message).toBe('Error.MissingGuestSessionToken')
+
+    const menuResponse = await http().get(`/guest/sessions/${sessionId}/menu`).set(guestAuth)
     expect(menuResponse.status).toBe(200)
 
     const returnedCategory = (
@@ -614,11 +619,11 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       },
     })
 
-    const closedSessionResponse = await http().get(`/guest/sessions/${sessionId}`)
+    const closedSessionResponse = await http().get(`/guest/sessions/${sessionId}`).set(guestAuth)
     expect(closedSessionResponse.status).toBe(409)
     expect(closedSessionResponse.body.message).toBe('Error.SessionClosed')
 
-    const closedMenuResponse = await http().get(`/guest/sessions/${sessionId}/menu`)
+    const closedMenuResponse = await http().get(`/guest/sessions/${sessionId}/menu`).set(guestAuth)
     expect(closedMenuResponse.status).toBe(409)
     expect(closedMenuResponse.body.message).toBe('Error.SessionClosed')
   })
@@ -634,13 +639,14 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       const openResponse = await http().post('/guest/sessions').send({ qrToken: table.qrToken })
       expect(openResponse.status).toBe(200)
       const sessionId = openResponse.body.id as string
+      const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
 
       await prisma.session.update({
         where: { id: sessionId },
         data: { openedAt: new Date(Date.now() - 40 * 60_000) },
       })
 
-      const detailResponse = await http().get(`/guest/sessions/${sessionId}`)
+      const detailResponse = await http().get(`/guest/sessions/${sessionId}`).set(guestAuth)
       expect(detailResponse.status).toBe(200)
       expect(detailResponse.body).toMatchObject({
         sessionWarningMinutes: 30,

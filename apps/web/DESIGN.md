@@ -150,7 +150,7 @@ The base radius is `lg`. Buttons and inputs use slightly tighter `md` corners. D
 
 [Card](src/components/ui/card.tsx) gives the header 1.5rem of padding. The content and footer omit top padding to avoid doubling the gap between sections.
 
-[MenuDishCard](src/app/guest/menu/_components/menu-dish-card.tsx) places a square photo on the left, 0.75rem from the text. The photo fills a 6rem frame that grows to 7rem at `sm` (40rem). Long names truncate before they displace the price. Quantity controls sit below the price. An unavailable dish uses a grayscale photo, a dimmed card, and the label “Tạm hết” (temporarily unavailable) over the image.
+[MenuDishCard](src/app/guest/menu/_components/menu-dish-card.tsx) places a square photo on the left, 0.75rem from the text. The photo fills a 6rem frame that grows to 7rem at `sm` (40rem). Long names truncate before they displace the price. Flat options render as inline toggle chips. Quantity controls sit below the price, with the minus button and count appearing after the dish is selected. Diners add notes directly on each line in the cart sheet, keeping the menu cards uncluttered. An unavailable dish uses a grayscale photo, a dimmed card, and the label “Tạm hết” (temporarily unavailable) over the image.
 
 ## Do's and Don'ts
 

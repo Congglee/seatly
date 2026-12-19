@@ -1,16 +1,96 @@
 'use client'
 
+import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-item-dialog'
+import OrderBatchCard from '@/app/manage/orders/_components/order-batch-card'
 import OrderFilters from '@/app/manage/orders/_components/order-filters'
-import OrderTable from '@/app/manage/orders/_components/order-table'
+import OrderItemDetailSheet from '@/app/manage/orders/_components/order-item-detail-sheet'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { STAFF_ORDER_FILTER_OPTIONS, type StaffOrderStatusFilter } from '@/constants/order-item-status'
+import { useOrderRealtime } from '@/hooks/use-order-realtime'
+import { cn } from '@/lib/utils'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getDefaultDateRange } from '@/lib/utils/date'
-import { useState } from 'react'
+import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/utils/order'
+import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
+import type { OrderItemType, StaffOrdersQueryType } from '@seatly/shared'
+import { useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, ClipboardList, RefreshCw, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
+
+type OrdersViewMode = 'active' | 'history'
 
 export default function OrdersView() {
+  const queryClient = useQueryClient()
+  const [view, setView] = useState<OrdersViewMode>('active')
   const [fromDate, setFromDate] = useState(() => getDefaultDateRange().fromDate)
   const [toDate, setToDate] = useState(() => getDefaultDateRange().toDate)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StaffOrderStatusFilter>('ALL')
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null)
+  const [detailItem, setDetailItem] = useState<OrderItemType | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ item: OrderItemType; tableName: string } | null>(null)
+
+  const queryParams = useMemo<StaffOrdersQueryType>(
+    () => ({
+      view,
+      ...(view === 'history'
+        ? {
+            from: fromDate.toISOString(),
+            to: toDate.toISOString(),
+          }
+        : {}),
+    }),
+    [fromDate, toDate, view],
+  )
+  const ordersQuery = useStaffOrdersQuery(queryParams)
+  const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
+  const syncAfterConnect = async () => {
+    await queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+    await ordersQuery.refetch()
+  }
+  const { status: realtimeStatus } = useOrderRealtime({
+    mode: 'staff',
+    onEvent: (event) => {
+      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+
+      if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {
+        toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
+      }
+    },
+    onConnect: () => {
+      void syncAfterConnect()
+    },
+  })
+
+  const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])
+  const statusCounts = useMemo(() => countStaffOrderItemsByStatus(batches), [batches])
+  const filteredBatches = useMemo(
+    () =>
+      filterStaffOrderBatches(batches, {
+        query: searchQuery,
+        status: statusFilter,
+      }),
+    [batches, searchQuery, statusFilter],
+  )
+  const inProgressCount = statusCounts.ACCEPTED + statusCounts.PREPARING
+  const stats = [
+    { label: 'Chờ bếp', value: statusCounts.PENDING, tone: 'text-amber-700 dark:text-amber-300' },
+    { label: 'Đang làm', value: inProgressCount, tone: 'text-sky-700 dark:text-sky-300' },
+    { label: 'Sẵn sàng giao', value: statusCounts.READY, tone: 'text-emerald-700 dark:text-emerald-300' },
+    { label: 'Đã giao', value: statusCounts.SERVED, tone: 'text-muted-foreground' },
+  ]
 
   const handleResetDateFilter = () => {
     const nextRange = getDefaultDateRange()
+
     setFromDate(nextRange.fromDate)
     setToDate(nextRange.toDate)
   }
@@ -20,15 +100,226 @@ export default function OrdersView() {
     setToDate(to)
   }
 
+  const handleServeItem = async (item: OrderItemType) => {
+    if (pendingItemId) return
+
+    setPendingItemId(item.id)
+
+    try {
+      await updateItemStatusMutation.mutateAsync({
+        itemId: item.id,
+        body: {
+          status: 'SERVED',
+        },
+      })
+      toast.success('Đã đánh dấu món đã giao')
+    } catch (error) {
+      toast.error(getApiErrorMessage(error))
+      void ordersQuery.refetch()
+    } finally {
+      setPendingItemId(null)
+    }
+  }
+
+  const handleCancelSubmit = async (note: string) => {
+    if (!cancelTarget) return
+
+    setPendingItemId(cancelTarget.item.id)
+
+    try {
+      await updateItemStatusMutation.mutateAsync({
+        itemId: cancelTarget.item.id,
+        body: {
+          status: 'CANCELLED',
+          note,
+        },
+      })
+      toast.success('Đã huỷ món')
+    } catch (error) {
+      void ordersQuery.refetch()
+      throw error
+    } finally {
+      setPendingItemId(null)
+    }
+  }
+
+  const realtimeLabel =
+    realtimeStatus === 'connected'
+      ? 'Đang cập nhật trực tiếp'
+      : realtimeStatus === 'connecting'
+        ? 'Đang kết nối...'
+        : 'Mất kết nối · đang thử lại'
+
   return (
-    <div className="mt-4 space-y-6">
-      <OrderFilters
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateRangeChange={handleDateRangeChange}
-        onReset={handleResetDateFilter}
+    <div className="mt-5 space-y-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <Tabs value={view} onValueChange={(value) => setView(value as OrdersViewMode)}>
+            <TabsList className="h-9">
+              <TabsTrigger value="active" className="text-xs">
+                Đang phục vụ
+              </TabsTrigger>
+              <TabsTrigger value="history" className="text-xs">
+                Lịch sử
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <span
+            className={cn(
+              'text-[11px] font-medium',
+              realtimeStatus === 'connected'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-amber-600 dark:text-amber-400',
+            )}
+          >
+            {realtimeLabel}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:w-64">
+            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Lọc theo bàn, tên khách hoặc món"
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            onClick={() => void ordersQuery.refetch()}
+            disabled={ordersQuery.isFetching}
+            aria-label="Tải lại danh sách đơn"
+          >
+            <RefreshCw className={cn('size-3.5', ordersQuery.isFetching && 'animate-spin')} />
+          </Button>
+        </div>
+      </div>
+
+      {view === 'history' ? (
+        <OrderFilters
+          fromDate={fromDate}
+          toDate={toDate}
+          onDateRangeChange={handleDateRangeChange}
+          onReset={handleResetDateFilter}
+        />
+      ) : null}
+
+      {view === 'active' ? (
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {stats.map((stat) => (
+            <Card key={stat.label}>
+              <CardHeader className="gap-1 space-y-0 p-4">
+                <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
+                <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+
+      <ToggleGroup
+        type="single"
+        value={statusFilter}
+        variant="outline"
+        size="sm"
+        className="flex flex-wrap"
+        onValueChange={(value) => {
+          if (value) setStatusFilter(value as StaffOrderStatusFilter)
+        }}
+      >
+        {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
+          <ToggleGroupItem key={option.value} value={option.value}>
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+
+      {ordersQuery.isLoading ? (
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Card key={index}>
+              <CardContent className="flex flex-col gap-2 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-5 w-36" />
+                  <Skeleton className="h-4 w-40" />
+                </div>
+                <div className="mt-2 flex flex-col gap-2">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-8 w-32" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : ordersQuery.isError ? (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Không thể tải danh sách đơn</AlertTitle>
+          <AlertDescription>{getApiErrorMessage(ordersQuery.error)}</AlertDescription>
+          <AlertAction>
+            <Button type="button" variant="outline" size="sm" onClick={() => void ordersQuery.refetch()}>
+              <RefreshCw data-icon="inline-start" />
+              Thử lại
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : filteredBatches.length === 0 ? (
+        <Empty className="border border-dashed border-border bg-card/60">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ClipboardList />
+            </EmptyMedia>
+            <EmptyTitle>
+              {batches.length > 0
+                ? 'Không có món phù hợp với bộ lọc'
+                : view === 'active'
+                  ? 'Chưa có món nào đang phục vụ'
+                  : 'Chưa có đơn trong khoảng thời gian này'}
+            </EmptyTitle>
+            <EmptyDescription>
+              {batches.length > 0
+                ? 'Thử đổi từ khoá tìm kiếm hoặc chọn trạng thái khác.'
+                : view === 'active'
+                  ? 'Khi khách gửi món hoặc bạn mở đơn mới, đơn sẽ xuất hiện tại đây.'
+                  : 'Chọn khoảng ngày khác để xem các đơn đã đóng.'}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="space-y-4">
+          {filteredBatches.map((batch) => (
+            <OrderBatchCard
+              key={batch.id}
+              batch={batch}
+              pendingItemId={pendingItemId}
+              onServe={(item) => void handleServeItem(item)}
+              onCancel={(item) => setCancelTarget({ item, tableName: batch.session.tableName })}
+              onViewDetails={setDetailItem}
+            />
+          ))}
+        </div>
+      )}
+
+      <CancelOrderItemDialog
+        open={cancelTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null)
+        }}
+        item={cancelTarget?.item ?? null}
+        contextLabel={cancelTarget?.tableName ?? ''}
+        onSubmit={handleCancelSubmit}
       />
-      <OrderTable fromDate={fromDate} toDate={toDate} />
+      <OrderItemDetailSheet
+        open={detailItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetailItem(null)
+        }}
+        item={detailItem}
+      />
     </div>
   )
 }

@@ -12,3 +12,30 @@ export interface AccessTokenPayload extends AccessTokenPayloadCreate {
   exp?: number
   iat?: number
 }
+
+export interface RealtimeTokenPayloadCreate {
+  role: StaffRoleType | 'GUEST'
+  restaurantId: string
+  membershipId?: string
+  sessionId?: string
+}
+
+export interface RealtimeTokenPayload extends RealtimeTokenPayloadCreate {
+  scope: 'realtime'
+  uuid: string
+  exp?: number
+  iat?: number
+}
+
+export interface GuestSessionTokenPayloadCreate {
+  role: 'GUEST'
+  sessionId: string
+  restaurantId: string
+}
+
+export interface GuestSessionTokenPayload extends GuestSessionTokenPayloadCreate {
+  scope: 'guest_session'
+  uuid: string
+  exp?: number
+  iat?: number
+}

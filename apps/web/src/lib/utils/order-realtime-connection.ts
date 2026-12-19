@@ -1,0 +1,132 @@
+export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected'
+
+export type RealtimeEventType = 'batch.created' | 'item.status_changed'
+
+export interface RealtimeSocketLike {
+  on(event: string, listener: (...args: unknown[]) => void): unknown
+  removeAllListeners(): unknown
+  disconnect(): unknown
+  connect(): unknown
+}
+
+export interface OrderRealtimeConnectionOptions {
+  getToken: () => Promise<{ token: string }>
+  createSocket: (token: string) => RealtimeSocketLike
+  onStatusChange: (status: RealtimeConnectionStatus) => void
+  onConnect?: () => void
+  onEvent?: (type: RealtimeEventType, payload: unknown) => void
+  batchCreatedEvent: string
+  itemStatusChangedEvent: string
+  getTokenErrorStatus?: (error: unknown) => number | undefined
+  initialRetryDelayMs?: number
+  maxRetryDelayMs?: number
+}
+
+const DEFAULT_INITIAL_RETRY_DELAY_MS = 1_000
+const DEFAULT_MAX_RETRY_DELAY_MS = 30_000
+const NON_RETRYABLE_TOKEN_ERROR_STATUSES = [401, 403, 404, 409]
+
+export const isRetryableRealtimeTokenError = (
+  error: unknown,
+  getStatus: (error: unknown) => number | undefined = () => undefined,
+) => {
+  const status = getStatus(error)
+
+  return status === undefined || !NON_RETRYABLE_TOKEN_ERROR_STATUSES.includes(status)
+}
+
+export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOptions) => {
+  const initialRetryDelayMs = options.initialRetryDelayMs ?? DEFAULT_INITIAL_RETRY_DELAY_MS
+  const maxRetryDelayMs = options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS
+  let disposed = false
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  let socket: RealtimeSocketLike | null = null
+  let attempt = 0
+
+  const cleanupSocket = () => {
+    const activeSocket = socket
+    socket = null
+
+    if (activeSocket) {
+      activeSocket.removeAllListeners()
+      activeSocket.disconnect()
+    }
+  }
+
+  const scheduleRetry = () => {
+    if (disposed || retryTimer) return
+
+    const delay = Math.min(initialRetryDelayMs * 2 ** Math.min(attempt, 5), maxRetryDelayMs)
+    attempt += 1
+    retryTimer = setTimeout(() => {
+      retryTimer = null
+      void connect()
+    }, delay)
+  }
+
+  const connect = async () => {
+    if (disposed) return
+
+    let token: string
+
+    try {
+      const response = await options.getToken()
+      if (disposed) return
+      token = response.token
+    } catch (error) {
+      if (disposed) return
+      options.onStatusChange('disconnected')
+
+      if (!isRetryableRealtimeTokenError(error, options.getTokenErrorStatus)) {
+        return
+      }
+
+      scheduleRetry()
+      return
+    }
+
+    if (disposed) return
+
+    const nextSocket = options.createSocket(token)
+    socket = nextSocket
+
+    const handleConnectionFailure = () => {
+      if (disposed || socket !== nextSocket) return
+      options.onStatusChange('disconnected')
+      cleanupSocket()
+      scheduleRetry()
+    }
+
+    nextSocket.on('connect', () => {
+      if (disposed || socket !== nextSocket) return
+      attempt = 0
+      options.onStatusChange('connected')
+      options.onConnect?.()
+    })
+    nextSocket.on('disconnect', handleConnectionFailure)
+    nextSocket.on('connect_error', handleConnectionFailure)
+    nextSocket.on(options.batchCreatedEvent, (payload: unknown) => {
+      if (disposed || socket !== nextSocket) return
+      options.onEvent?.('batch.created', payload)
+    })
+    nextSocket.on(options.itemStatusChangedEvent, (payload: unknown) => {
+      if (disposed || socket !== nextSocket) return
+      options.onEvent?.('item.status_changed', payload)
+    })
+    nextSocket.connect()
+  }
+
+  options.onStatusChange('connecting')
+  void connect()
+
+  return () => {
+    disposed = true
+
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
+
+    cleanupSocket()
+  }
+}
