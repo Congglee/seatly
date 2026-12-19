@@ -1,21 +1,53 @@
 'use client'
 
+import GuestCartSheet from '@/app/guest/menu/_components/guest-cart-sheet'
 import MenuDishCard from '@/app/guest/menu/_components/menu-dish-card'
 import MenuEmptyState from '@/app/guest/menu/_components/menu-empty-state'
+import MenuOrderSummary from '@/app/guest/menu/_components/menu-order-summary'
 import MenuSkeleton from '@/app/guest/menu/_components/menu-skeleton'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { useGuestCart } from '@/app/guest/menu/hooks/use-guest-cart'
+import { useConfirm } from '@/hooks/use-confirm'
 import { isMissingGuestSession } from '@/lib/guest/errors'
+import { HttpError } from '@/lib/http'
+import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { useCreateGuestOrderBatchMutation } from '@/queries/use-orders'
 import { useGuestMenuQuery, useGuestSessionQuery } from '@/queries/use-guest'
-import { AlertTriangle, QrCode, RefreshCw, Search, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import type { GuestMenuItemType } from '@seatly/shared'
+import { AlertTriangle, ClipboardList, QrCode, RefreshCw, Search } from 'lucide-react'
+import Link from 'next/link'
+import { useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 export default function GuestMenuView() {
   const sessionQuery = useGuestSessionQuery()
   const menuQuery = useGuestMenuQuery()
+  const createBatchMutation = useCreateGuestOrderBatchMutation()
+  const {
+    lines,
+    totalItems,
+    totalPrice,
+    changeDishQuantity,
+    setDishOptionIds,
+    setLineNote,
+    updateQuantity,
+    removeLine,
+    clearCart,
+    getDishQuantity,
+    getDishOptionIds,
+  } = useGuestCart()
+  const [ConfirmationDialog, confirm] = useConfirm(
+    'Đặt lại lựa chọn?',
+    'Bạn có chắc muốn xoá toàn bộ món, tuỳ chọn và ghi chú đã chọn?',
+    'destructive',
+  )
   const [searchQuery, setSearchQuery] = useState('')
+  const [cartOpen, setCartOpen] = useState(false)
+  const idempotencyKeyRef = useRef<string | null>(null)
 
   const categories = useMemo(() => menuQuery.data?.categories ?? [], [menuQuery.data?.categories])
   const session = sessionQuery.data
@@ -38,6 +70,74 @@ export default function GuestMenuView() {
   }, [categories, searchQuery])
 
   const totalVisibleItems = visibleCategories.reduce((total, category) => total + category.items.length, 0)
+
+  const handleDishQuantityChange = (dish: GuestMenuItemType, delta: number) => {
+    changeDishQuantity(dish, delta)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleDishOptionIdsChange = (dish: GuestMenuItemType, optionIds: string[]) => {
+    setDishOptionIds(dish, optionIds)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleNoteChange = (key: string, note: string) => {
+    setLineNote(key, note)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleUpdateQuantity = (key: string, quantity: number) => {
+    updateQuantity(key, quantity)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleRemoveLine = (key: string) => {
+    removeLine(key)
+    idempotencyKeyRef.current = null
+  }
+
+  const handleResetSelection = async () => {
+    if (!(await confirm())) return
+
+    clearCart()
+    idempotencyKeyRef.current = null
+    toast.success('Đã đặt lại lựa chọn món')
+  }
+
+  const handleSubmitCart = async () => {
+    if (lines.length === 0 || createBatchMutation.isPending) return
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = crypto.randomUUID()
+    }
+
+    try {
+      await createBatchMutation.mutateAsync({
+        idempotencyKey: idempotencyKeyRef.current,
+        items: lines.map((line) => ({
+          menuItemId: line.menuItemId,
+          quantity: line.quantity,
+          note: line.note.trim() || undefined,
+          optionIds: line.options.map((option) => option.id),
+        })),
+      })
+      const sentCount = totalItems
+
+      clearCart()
+      idempotencyKeyRef.current = null
+      setCartOpen(false)
+      toast.success(`Đã gửi ${sentCount} món tới bếp`, {
+        description: 'Bạn có thể theo dõi trạng thái trong mục Đơn của bạn.',
+      })
+    } catch (error) {
+      toast.error(getApiErrorMessage(error))
+
+      if (error instanceof HttpError && [409, 422].includes(error.status)) {
+        void menuQuery.refetch()
+        void sessionQuery.refetch()
+      }
+    }
+  }
 
   if (sessionQuery.isLoading || menuQuery.isLoading) {
     return (
@@ -95,29 +195,42 @@ export default function GuestMenuView() {
     <>
       <div className="mx-auto w-full max-w-lg space-y-4 px-4 pt-5 pb-3">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <h1 className="text-lg font-semibold tracking-tight text-foreground">Thực đơn</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {session.guestDisplayName || session.table.name} · Đã {session.elapsedMinutes} phút
             </p>
           </div>
-          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
-            <Users className="size-3.5" strokeWidth={1.5} />
-            {session.table.name}
-          </div>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
+          >
+            <Link href="/guest/orders">
+              <ClipboardList className="size-3.5" strokeWidth={1.75} />
+              Đơn của bạn
+              {session.unpaidItemCount > 0 ? (
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary tabular-nums">
+                  {session.unpaidItemCount}
+                </span>
+              ) : null}
+            </Link>
+          </Button>
         </div>
         {session.unpaidItemCount > 0 || session.isLongSession ? (
-          <div className="space-y-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-            {session.unpaidItemCount > 0 ? (
-              <p className="font-medium">Bạn còn {session.unpaidItemCount} món chưa thanh toán trong phiên này.</p>
-            ) : null}
-            {session.isLongSession ? (
-              <p className="flex items-start gap-1.5">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                Phiên đã kéo dài {session.elapsedMinutes} phút. Vui lòng liên hệ nhân viên nếu cần hỗ trợ.
-              </p>
-            ) : null}
-          </div>
+          <Alert className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+            <AlertTriangle />
+            <AlertTitle>Lưu ý phiên phục vụ</AlertTitle>
+            <AlertDescription className="flex flex-col gap-1 text-xs text-amber-700/90 dark:text-amber-400/90 [&_p:not(:last-child)]:mb-0">
+              {session.unpaidItemCount > 0 ? (
+                <p className="font-medium">Bạn còn {session.unpaidItemCount} món trong phiên này.</p>
+              ) : null}
+              {session.isLongSession ? (
+                <p>Phiên đã kéo dài {session.elapsedMinutes} phút. Vui lòng liên hệ nhân viên nếu cần hỗ trợ.</p>
+              ) : null}
+            </AlertDescription>
+          </Alert>
         ) : null}
       </div>
       <div className="mx-auto w-full max-w-lg space-y-3.5 px-4 pb-2">
@@ -141,7 +254,7 @@ export default function GuestMenuView() {
           </p>
         ) : null}
       </div>
-      <div className="mx-auto w-full max-w-lg flex-1 px-4 py-3 pb-8">
+      <div className={cn('mx-auto w-full max-w-lg flex-1 px-4 py-3', totalItems > 0 ? 'pb-36' : 'pb-8')}>
         {totalVisibleItems === 0 ? (
           <MenuEmptyState />
         ) : (
@@ -151,7 +264,15 @@ export default function GuestMenuView() {
                 <h2 className="text-sm font-semibold tracking-tight text-foreground">{category.name}</h2>
                 <div className="space-y-3">
                   {category.items.map((dish) => (
-                    <MenuDishCard key={dish.id} dish={dish} />
+                    <MenuDishCard
+                      key={dish.id}
+                      dish={dish}
+                      quantity={getDishQuantity(dish.id)}
+                      selectedOptionIds={getDishOptionIds(dish.id)}
+                      onIncrement={(target) => handleDishQuantityChange(target, 1)}
+                      onDecrement={(target) => handleDishQuantityChange(target, -1)}
+                      onOptionIdsChange={handleDishOptionIdsChange}
+                    />
                   ))}
                 </div>
               </section>
@@ -159,6 +280,25 @@ export default function GuestMenuView() {
           </div>
         )}
       </div>
+      <MenuOrderSummary
+        totalItems={totalItems}
+        totalPrice={totalPrice}
+        onOpenCart={() => setCartOpen(true)}
+        onReset={() => void handleResetSelection()}
+      />
+      <GuestCartSheet
+        open={cartOpen}
+        onOpenChange={setCartOpen}
+        lines={lines}
+        totalItems={totalItems}
+        totalPrice={totalPrice}
+        isSubmitting={createBatchMutation.isPending}
+        onUpdateQuantity={handleUpdateQuantity}
+        onNoteChange={handleNoteChange}
+        onRemove={handleRemoveLine}
+        onSubmit={() => void handleSubmitCart()}
+      />
+      <ConfirmationDialog />
     </>
   )
 }
