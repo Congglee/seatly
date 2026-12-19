@@ -12,6 +12,7 @@ import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
 import { SessionsModule } from './routes/sessions/sessions.module'
 import { TablesModule } from './routes/tables/tables.module'
+import { UploadsModule } from './routes/uploads/uploads.module'
 import envConfig from './shared/config'
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter'
 import { ThrottlerBehindProxyGuard } from './shared/guards/throttler-behind-proxy.guard'
@@ -65,6 +66,7 @@ import { SharedModule } from './shared/shared.module'
     SessionsModule,
     RealtimeModule,
     OrdersModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [

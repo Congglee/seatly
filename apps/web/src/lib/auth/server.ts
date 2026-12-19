@@ -10,7 +10,7 @@ const API_BASE_URL = envConfig.NEXT_PUBLIC_API_URL.replace(/\/$/, '')
 export const fetchBackend = (path: string, init: RequestInit = {}) => {
   const headers = new Headers(init.headers)
 
-  if (init.body !== undefined && !headers.has('content-type')) {
+  if (init.body !== undefined && !(init.body instanceof FormData) && !headers.has('content-type')) {
     headers.set('content-type', 'application/json')
   }
 

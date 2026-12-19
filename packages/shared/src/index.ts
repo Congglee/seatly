@@ -6,6 +6,7 @@ export * from './orders'
 export * from './realtime'
 export * from './sessions'
 export * from './tables'
+export * from './uploads'
 
 export const healthResponseSchema = z.object({
   status: z.literal('ok'),
