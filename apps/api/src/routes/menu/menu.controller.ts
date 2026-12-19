@@ -77,14 +77,14 @@ export class MenuController {
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(MenuItemResDTO)
   createItem(@ActiveUser() user: AccessTokenPayload, @Body() body: CreateMenuItemBodyDTO) {
-    return this.menuService.createItem(user.restaurantId, body, user.role)
+    return this.menuService.createItem(user, body)
   }
 
   @Patch('items/:id')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(MenuItemResDTO)
   updateItem(@ActiveUser() user: AccessTokenPayload, @Param('id') id: string, @Body() body: UpdateMenuItemBodyDTO) {
-    return this.menuService.updateItem(user.restaurantId, id, body, user.role)
+    return this.menuService.updateItem(user, id, body)
   }
 
   @Patch('items/:id/status')
@@ -95,7 +95,7 @@ export class MenuController {
     @Param('id') id: string,
     @Body() body: UpdateMenuItemStatusBodyDTO,
   ) {
-    return this.menuService.updateItemStatus(user.restaurantId, id, body, user.role)
+    return this.menuService.updateItemStatus(user, id, body)
   }
 
   @Get('items/:itemId/options')
@@ -109,28 +109,24 @@ export class MenuController {
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(MenuOptionResDTO)
   createOption(
-    @ActiveUser('restaurantId') restaurantId: string,
+    @ActiveUser() user: AccessTokenPayload,
     @Param('itemId') menuItemId: string,
     @Body() body: CreateMenuOptionBodyDTO,
   ) {
-    return this.menuService.createOption(restaurantId, menuItemId, body)
+    return this.menuService.createOption(user, menuItemId, body)
   }
 
   @Patch('options/:id')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(MenuOptionResDTO)
-  updateOption(
-    @ActiveUser('restaurantId') restaurantId: string,
-    @Param('id') id: string,
-    @Body() body: UpdateMenuOptionBodyDTO,
-  ) {
-    return this.menuService.updateOption(restaurantId, id, body)
+  updateOption(@ActiveUser() user: AccessTokenPayload, @Param('id') id: string, @Body() body: UpdateMenuOptionBodyDTO) {
+    return this.menuService.updateOption(user, id, body)
   }
 
   @Delete('options/:id')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
   @ZodSerializerDto(MessageResDTO)
-  deleteOption(@ActiveUser('restaurantId') restaurantId: string, @Param('id') id: string) {
-    return this.menuService.deleteOption(restaurantId, id)
+  deleteOption(@ActiveUser() user: AccessTokenPayload, @Param('id') id: string) {
+    return this.menuService.deleteOption(user, id)
   }
 }

@@ -9,6 +9,7 @@ import type {
 } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import menuApi from '@/apis/menu.api'
+import { guardrailsQueryKeys } from '@/queries/use-guardrails'
 
 const MENU_CATEGORIES_KEY = ['menu', 'categories'] as const
 const MENU_ITEMS_KEY = ['menu', 'items'] as const
@@ -19,6 +20,8 @@ const useInvalidateMenu = () => {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: MENU_CATEGORIES_KEY }),
       queryClient.invalidateQueries({ queryKey: MENU_ITEMS_KEY }),
+      queryClient.invalidateQueries({ queryKey: guardrailsQueryKeys.limits }),
+      queryClient.invalidateQueries({ queryKey: guardrailsQueryKeys.auditRoot }),
     ])
 }
 

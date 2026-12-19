@@ -7,10 +7,25 @@ export const formatCurrency = (value: number, options?: { showSymbol?: boolean }
   }).format(value)
 }
 
-export const formatCompactCurrency = (value: number) => {
-  return `${new Intl.NumberFormat('vi-VN', {
-    notation: 'compact',
-    compactDisplay: 'short',
+const formatCompactNumber = (value: number) =>
+  new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 1,
-  }).format(value)} ₫`
+  }).format(value)
+
+export const formatCompactCurrency = (value: number) => {
+  const absoluteValue = Math.abs(value)
+
+  if (absoluteValue >= 1_000_000_000) {
+    return `${formatCompactNumber(value / 1_000_000_000)} tỷ ₫`
+  }
+
+  if (absoluteValue >= 1_000_000) {
+    return `${formatCompactNumber(value / 1_000_000)} tr ₫`
+  }
+
+  if (absoluteValue >= 1_000) {
+    return `${formatCompactNumber(value / 1_000)}k ₫`
+  }
+
+  return `${formatCompactNumber(value)} ₫`
 }

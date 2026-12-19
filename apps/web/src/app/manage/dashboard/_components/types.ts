@@ -4,10 +4,14 @@ export interface ChartConfig {
   color: string
 }
 
+export interface RevenueChartPoint {
+  date: string
+  revenue: number
+  paidSessionCount: number
+}
+
 export interface DishRankingDataPoint {
   id: string
   name: string
-  orders: number
-  image: string
-  description: string
+  quantity: number
 }

@@ -20,8 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID  | Task | Status | Updated | Next action |
-| --- | ---- | ------ | ------- | ----------- |
+| ID                       | Task                                                      | Status | Updated    | Next action                                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------- | ------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service-payment-report` | Deliver service requests, payments, and reports (5 waves) | active | 2026-12-20 | Review uncommitted wave 5 diff on `feat/service-payment-report`, commit, then open final M4 PR into `dev` with `/review-change` and `$ai-review-arbiter` before merge |
 
 ## Pending
 

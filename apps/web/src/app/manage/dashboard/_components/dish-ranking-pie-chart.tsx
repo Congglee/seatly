@@ -40,7 +40,7 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
                               backgroundColor: DISH_RANKING_CHART_COLORS[colorIndex % DISH_RANKING_CHART_COLORS.length],
                             }}
                           />
-                          <span className="text-sm text-muted-foreground">Orders</span>
+                          <span className="text-sm text-muted-foreground">Số lượng</span>
                         </div>
                         <span className="text-sm font-medium tabular-nums">{Number(entry.value ?? 0)}</span>
                       </div>
@@ -54,7 +54,7 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
           />
           <Pie
             data={data}
-            dataKey="orders"
+            dataKey="quantity"
             nameKey="name"
             cx="50%"
             cy="50%"
@@ -66,9 +66,9 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
             animationEasing="ease-out"
             paddingAngle={3}
           >
-            {data.map((_, index) => (
+            {data.map((dish, index) => (
               <Cell
-                key={`dish-pie-cell-${index}`}
+                key={dish.id}
                 fill={DISH_RANKING_CHART_COLORS[index % DISH_RANKING_CHART_COLORS.length]}
                 className="transition-opacity duration-200 hover:opacity-80"
               />
@@ -79,14 +79,16 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
 
       <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2">
         {data.map((dish, index) => (
-          <div key={dish.id} className="flex items-center gap-x-2">
+          <div key={dish.id} className="flex min-w-0 items-center gap-x-2">
             <div
               className="size-2.5 shrink-0 rounded-full"
               style={{
                 backgroundColor: DISH_RANKING_CHART_COLORS[index % DISH_RANKING_CHART_COLORS.length],
               }}
             />
-            <span className="text-xs text-muted-foreground">{dish.name}</span>
+            <span className="max-w-[150px] truncate text-xs text-muted-foreground" title={dish.name}>
+              {dish.name}
+            </span>
           </div>
         ))}
       </div>

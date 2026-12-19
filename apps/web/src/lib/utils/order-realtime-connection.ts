@@ -1,6 +1,13 @@
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected'
 
-export type RealtimeEventType = 'batch.created' | 'item.status_changed'
+export type RealtimeEventType =
+  | 'batch.created'
+  | 'item.status_changed'
+  | 'service_request.created'
+  | 'service_request.updated'
+  | 'payment.confirmed'
+  | 'session.closed'
+  | 'payment.qr.changed'
 
 export interface RealtimeSocketLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown
@@ -15,8 +22,14 @@ export interface OrderRealtimeConnectionOptions {
   onStatusChange: (status: RealtimeConnectionStatus) => void
   onConnect?: () => void
   onEvent?: (type: RealtimeEventType, payload: unknown) => void
+  onTerminalTokenError?: (error: unknown) => void
   batchCreatedEvent: string
   itemStatusChangedEvent: string
+  serviceRequestCreatedEvent?: string
+  serviceRequestUpdatedEvent?: string
+  paymentConfirmedEvent?: string
+  sessionClosedEvent?: string
+  paymentQrChangedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
   initialRetryDelayMs?: number
   maxRetryDelayMs?: number
@@ -78,6 +91,7 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       options.onStatusChange('disconnected')
 
       if (!isRetryableRealtimeTokenError(error, options.getTokenErrorStatus)) {
+        options.onTerminalTokenError?.(error)
         return
       }
 
@@ -113,6 +127,36 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       if (disposed || socket !== nextSocket) return
       options.onEvent?.('item.status_changed', payload)
     })
+    if (options.serviceRequestCreatedEvent) {
+      nextSocket.on(options.serviceRequestCreatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('service_request.created', payload)
+      })
+    }
+    if (options.serviceRequestUpdatedEvent) {
+      nextSocket.on(options.serviceRequestUpdatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('service_request.updated', payload)
+      })
+    }
+    if (options.paymentConfirmedEvent) {
+      nextSocket.on(options.paymentConfirmedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.confirmed', payload)
+      })
+    }
+    if (options.sessionClosedEvent) {
+      nextSocket.on(options.sessionClosedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('session.closed', payload)
+      })
+    }
+    if (options.paymentQrChangedEvent) {
+      nextSocket.on(options.paymentQrChangedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.qr.changed', payload)
+      })
+    }
     nextSocket.connect()
   }
 

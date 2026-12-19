@@ -2,8 +2,17 @@ import { Logger } from '@nestjs/common'
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
 import {
   orderRealtimeEvents,
+  paymentQrRealtimeEvents,
+  paymentRealtimeEvents,
+  serviceRequestRealtimeEvents,
+  sessionRealtimeEvents,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
+  type PaymentConfirmedEventType,
+  type PaymentQrChangedEventType,
+  type ServiceRequestCreatedEventType,
+  type ServiceRequestUpdatedEventType,
+  type SessionClosedEventType,
 } from '@seatly/shared'
 import type { Server, Socket } from 'socket.io'
 import { TokenService } from '../../shared/services/token.service'
@@ -108,6 +117,62 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(staffRoom(restaurantId))
         .to(sessionRoom(payload.sessionId))
         .emit(orderRealtimeEvents.itemStatusChanged, payload)
+    })
+  }
+
+  emitServiceRequestCreated(params: { restaurantId: string; payload: ServiceRequestCreatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(serviceRequestRealtimeEvents.created, payload)
+    })
+  }
+
+  emitServiceRequestUpdated(params: { restaurantId: string; payload: ServiceRequestUpdatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(serviceRequestRealtimeEvents.updated, payload)
+    })
+  }
+
+  emitSessionClosed(params: { restaurantId: string; payload: SessionClosedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .to(kitchenRoom(restaurantId))
+        .emit(sessionRealtimeEvents.closed, payload)
+    })
+  }
+
+  emitPaymentConfirmed(params: { restaurantId: string; payload: PaymentConfirmedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(paymentRealtimeEvents.confirmed, payload)
+    })
+  }
+
+  emitPaymentQrChanged(params: { restaurantId: string; payload: PaymentQrChangedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(paymentQrRealtimeEvents.changed, payload)
     })
   }
 

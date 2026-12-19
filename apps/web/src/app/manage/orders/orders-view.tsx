@@ -1,9 +1,11 @@
 'use client'
 
 import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-item-dialog'
+import CheckoutSessionDialog from '@/app/manage/orders/_components/checkout-session-dialog'
 import OrderBatchCard from '@/app/manage/orders/_components/order-batch-card'
 import OrderFilters from '@/app/manage/orders/_components/order-filters'
 import OrderItemDetailSheet from '@/app/manage/orders/_components/order-item-detail-sheet'
+import ServiceRequestQueue from '@/app/manage/orders/_components/service-request-queue'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,7 +20,10 @@ import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getDefaultDateRange } from '@/lib/utils/date'
 import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/utils/order'
+import { checkoutQueryKeys } from '@/queries/use-checkout'
 import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
+import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { OrderItemType, StaffOrdersQueryType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ClipboardList, RefreshCw, Search } from 'lucide-react'
@@ -36,7 +41,11 @@ export default function OrdersView() {
   const [statusFilter, setStatusFilter] = useState<StaffOrderStatusFilter>('ALL')
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
   const [detailItem, setDetailItem] = useState<OrderItemType | null>(null)
-  const [cancelTarget, setCancelTarget] = useState<{ item: OrderItemType; tableName: string } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{
+    item: Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
+    tableName: string
+  } | null>(null)
+  const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null)
 
   const queryParams = useMemo<StaffOrdersQueryType>(
     () => ({
@@ -53,13 +62,42 @@ export default function OrdersView() {
   const ordersQuery = useStaffOrdersQuery(queryParams)
   const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
   const syncAfterConnect = async () => {
-    await queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
-    await ordersQuery.refetch()
+    await Promise.all([
+      queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot }),
+      queryClient.cancelQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
+      queryClient.cancelQueries({ queryKey: checkoutQueryKeys.billRoot }),
+      queryClient.cancelQueries({ queryKey: paymentQrQueryKeys.root }),
+    ])
+    await Promise.all([
+      ordersQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
+      queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot }),
+      queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
+    ])
   }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'staff',
     onEvent: (event) => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+
+      if (
+        event.type === 'service_request.created' ||
+        event.type === 'service_request.updated' ||
+        event.type === 'payment.confirmed' ||
+        event.type === 'session.closed'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot })
+      }
+
+      if (event.type === 'service_request.created') {
+        toast.info(event.payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán')
+      }
+
+      if (event.type === 'payment.qr.changed' && event.payload.change === 'reported') {
+        toast.info('Khách đã báo chuyển khoản')
+      }
 
       if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {
         toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
@@ -80,6 +118,17 @@ export default function OrdersView() {
       }),
     [batches, searchQuery, statusFilter],
   )
+  const firstBatchIdBySession = useMemo(() => {
+    const result = new Map<string, string>()
+
+    for (const batch of filteredBatches) {
+      if (!result.has(batch.session.id)) {
+        result.set(batch.session.id, batch.id)
+      }
+    }
+
+    return result
+  }, [filteredBatches])
   const inProgressCount = statusCounts.ACCEPTED + statusCounts.PREPARING
   const stats = [
     { label: 'Chờ bếp', value: statusCounts.PENDING, tone: 'text-amber-700 dark:text-amber-300' },
@@ -166,7 +215,7 @@ export default function OrdersView() {
           </Tabs>
           <span
             className={cn(
-              'text-[11px] font-medium',
+              'text-xs font-medium',
               realtimeStatus === 'connected'
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-amber-600 dark:text-amber-400',
@@ -208,16 +257,19 @@ export default function OrdersView() {
       ) : null}
 
       {view === 'active' ? (
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {stats.map((stat) => (
-            <Card key={stat.label}>
-              <CardHeader className="gap-1 space-y-0 p-4">
-                <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
-                <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        <>
+          <ServiceRequestQueue />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {stats.map((stat) => (
+              <Card key={stat.label}>
+                <CardHeader className="gap-1 space-y-0 p-4">
+                  <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
+                  <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+                </CardHeader>
+              </Card>
+            ))}
+          </div>
+        </>
       ) : null}
 
       <ToggleGroup
@@ -299,6 +351,11 @@ export default function OrdersView() {
               onServe={(item) => void handleServeItem(item)}
               onCancel={(item) => setCancelTarget({ item, tableName: batch.session.tableName })}
               onViewDetails={setDetailItem}
+              onCheckout={
+                batch.session.status === 'OPEN' && firstBatchIdBySession.get(batch.session.id) === batch.id
+                  ? () => setCheckoutSessionId(batch.session.id)
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -319,6 +376,14 @@ export default function OrdersView() {
           if (!open) setDetailItem(null)
         }}
         item={detailItem}
+      />
+      <CheckoutSessionDialog
+        open={checkoutSessionId !== null}
+        sessionId={checkoutSessionId}
+        onOpenChange={(open) => {
+          if (!open) setCheckoutSessionId(null)
+        }}
+        onRequestCancelItem={(item, contextLabel) => setCancelTarget({ item, tableName: contextLabel })}
       />
     </div>
   )
