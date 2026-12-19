@@ -26,6 +26,12 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.OrderItemNotFound': 'Không tìm thấy món trong đơn.',
   'Error.OrderItemStatusConflict': 'Món vừa được người khác cập nhật trạng thái. Vui lòng tải lại và thử lại.',
   'Error.OrderItemReasonRequired': 'Vui lòng nhập lý do từ chối hoặc huỷ món.',
+  'Error.UploadFileRequired': 'Vui lòng chọn ảnh để tải lên.',
+  'Error.UploadFileTypeInvalid': 'Chỉ cho phép ảnh JPG, PNG hoặc WEBP.',
+  'Error.UploadFileTooLarge': 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.',
+  'Error.UploadStorageNotConfigured': 'Dịch vụ lưu trữ ảnh chưa được cấu hình.',
+  'Error.UploadStorageFailed': 'Không thể tải ảnh lên. Vui lòng thử lại.',
+  'File too large': 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.',
   'Error.ServiceRequestNotFound': 'Không tìm thấy yêu cầu.',
   'Error.ServiceRequestStatusConflict': 'Yêu cầu vừa được cập nhật. Vui lòng tải lại và thử lại.',
   'Error.ReconciliationNoteRequired': 'Vui lòng nhập lý do khi số tiền thực nhận thiếu hoặc thừa so với bill.',
@@ -114,6 +120,10 @@ export const getApiErrorMessage = (error: unknown) => {
 
     if (error.status === 404) {
       return 'Không tìm thấy dữ liệu.'
+    }
+
+    if (error.status === 413) {
+      return 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.'
     }
 
     if (error.status === 422) {
