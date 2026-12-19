@@ -115,14 +115,17 @@ export default function CheckoutSessionDialog({
     confirmPaymentMutation.isPending || abandonMutation.isPending || ensurePaymentQrMutation.isPending
   const isClosed = bill?.status === 'CLOSED'
   const requiresVietQr = paymentMethod === 'VIETQR'
+  const pendingTransfer = bill?.pendingTransfer ?? paymentQrQuery.data?.pendingTransfer ?? null
   const activeQrMatchesBill = Boolean(activeQr && bill && activeQr.amountVnd === bill.amountDueVnd)
+  const hasUnresolvedPendingTransfer = Boolean(pendingTransfer && !activeQrMatchesBill)
   const canConfirm =
     Boolean(bill) &&
     !isClosed &&
+    !billQuery.isFetching &&
     isReceivedValid &&
     parsedReceived !== null &&
     (!noteRequired || trimmedNote.length > 0) &&
-    (!requiresVietQr || activeQrMatchesBill) &&
+    (!requiresVietQr || activeQrMatchesBill || Boolean(pendingTransfer)) &&
     !isProcessing
   const guestLabel = bill ? getGuestDisplayLabel(bill.tableName, bill.guestDisplayName) : null
   const contextLabel = bill ? (guestLabel ? `${bill.tableName} · ${guestLabel}` : bill.tableName) : ''
@@ -139,6 +142,7 @@ export default function CheckoutSessionDialog({
         sessionId: bill.sessionId,
         body: {
           method: paymentMethod,
+          billVersion: bill.billVersion,
           amountReceivedVnd: parsedReceived,
           reconciliationNote: noteRequired ? trimmedNote : undefined,
         },
@@ -247,6 +251,20 @@ export default function CheckoutSessionDialog({
                     </AlertTitle>
                     <AlertDescription className="text-amber-800 dark:text-amber-300/90">
                       Bạn có thể huỷ món có lý do hoặc vẫn tính vào bill trước khi xác nhận thanh toán.
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
+                {hasUnresolvedPendingTransfer && pendingTransfer ? (
+                  <Alert className="border-sky-500/30 bg-sky-500/[0.08] *:[svg]:text-sky-700 dark:*:[svg]:text-sky-300">
+                    <AlertCircle />
+                    <AlertTitle className="text-sky-900 dark:text-sky-200">
+                      Khách đã báo chuyển khoản cho bill trước
+                    </AlertTitle>
+                    <AlertDescription className="text-sky-800 dark:text-sky-300/90">
+                      {formatCurrency(pendingTransfer.amountVnd)} lúc{' '}
+                      {formatDateTimeToTimeString(pendingTransfer.transferReportedAt)}. Vui lòng đối chiếu số tiền thực
+                      nhận theo bill hiện tại trước khi xác nhận thanh toán.
                     </AlertDescription>
                   </Alert>
                 ) : null}
@@ -407,6 +425,13 @@ export default function CheckoutSessionDialog({
                               Chưa có báo chuyển khoản từ khách. Mã QR cũng hiển thị trên màn hình của khách.
                             </p>
                           )}
+                        </div>
+                      ) : hasUnresolvedPendingTransfer && pendingTransfer ? (
+                        <div className="flex flex-col items-center gap-2 text-center">
+                          <p className="text-xs text-muted-foreground">
+                            Khách đã báo chuyển khoản cho bill trước. Vui lòng đối chiếu số tiền thực nhận và xác nhận
+                            thanh toán; không tạo mã QR mới cho tới khi xử lý xong.
+                          </p>
                         </div>
                       ) : (
                         <div className="flex flex-col items-center gap-2 text-center">

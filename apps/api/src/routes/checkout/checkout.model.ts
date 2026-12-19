@@ -1,4 +1,5 @@
 export {
+  MAX_VND_AMOUNT,
   billItemSchema,
   confirmPaymentBodySchema,
   paymentAccountResSchema,
@@ -8,6 +9,7 @@ export {
   paymentQrResSchema,
   paymentQrSchema,
   paymentSchema,
+  paymentTransferReportSchema,
   reconciliationStatusSchema,
   reconciliationStatusValues,
   sessionBillSchema,
@@ -25,6 +27,7 @@ export type {
   PaymentMethod,
   PaymentQrResType,
   PaymentQrType,
+  PaymentTransferReportType,
   PaymentType,
   ReconciliationStatus,
   SessionBillType,

@@ -17,9 +17,36 @@ export default function GuestPaymentQrPanel() {
 
   const qr = paymentQrQuery.data?.qr
   const paymentReference = paymentQrQuery.data?.paymentReference
+  const pendingTransfer = paymentQrQuery.data?.pendingTransfer
 
-  if (paymentQrQuery.isLoading || paymentQrQuery.isFetching || paymentQrQuery.isError || !qr) {
+  if (paymentQrQuery.isLoading || paymentQrQuery.isFetching || paymentQrQuery.isError) {
     return null
+  }
+
+  if (!qr) {
+    if (!pendingTransfer) {
+      return null
+    }
+
+    return (
+      <div className="mx-auto w-full max-w-lg px-4 pb-3">
+        <Card className="border-sky-500/30">
+          <CardContent className="p-3.5">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-sky-700 dark:text-sky-300" />
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-semibold text-foreground">Đã báo chuyển khoản cho bill trước</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Bạn đã báo chuyển {formatCurrency(pendingTransfer.amountVnd)} lúc{' '}
+                  {formatDateTimeToTimeString(pendingTransfer.transferReportedAt)}. Nhân viên sẽ đối chiếu theo bill
+                  hiện tại trước khi xác nhận thanh toán.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   const handleReportTransfer = async () => {

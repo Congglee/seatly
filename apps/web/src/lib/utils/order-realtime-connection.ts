@@ -22,6 +22,7 @@ export interface OrderRealtimeConnectionOptions {
   onStatusChange: (status: RealtimeConnectionStatus) => void
   onConnect?: () => void
   onEvent?: (type: RealtimeEventType, payload: unknown) => void
+  onTerminalTokenError?: (error: unknown) => void
   batchCreatedEvent: string
   itemStatusChangedEvent: string
   serviceRequestCreatedEvent?: string
@@ -90,6 +91,7 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       options.onStatusChange('disconnected')
 
       if (!isRetryableRealtimeTokenError(error, options.getTokenErrorStatus)) {
+        options.onTerminalTokenError?.(error)
         return
       }
 

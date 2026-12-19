@@ -11,6 +11,7 @@ import {
   MenuOptionUnavailableException,
   OrderDomainError,
   OrderItemNotFoundException,
+  OrderAmountLimitExceededException,
   OrderItemReasonRequiredException,
   OrderItemStatusConflictException,
 } from './orders.error'
@@ -376,6 +377,8 @@ export class OrdersService {
           throw OrderItemStatusConflictException
         case 'REASON_REQUIRED':
           throw OrderItemReasonRequiredException
+        case 'AMOUNT_LIMIT_EXCEEDED':
+          throw OrderAmountLimitExceededException
       }
     }
 

@@ -8,6 +8,8 @@ export const PaymentAlreadyExistsException = new ConflictException('Error.Paymen
 export const PaymentAccountUnavailableException = new UnprocessableEntityException('Error.PaymentAccountUnavailable')
 export const PaymentQrTransferPendingException = new ConflictException('Error.PaymentQrTransferPending')
 export const PaymentQrRequiredException = new UnprocessableEntityException('Error.PaymentQrRequired')
+export const BillChangedException = new ConflictException('Error.BillChanged')
+export const PaymentAmountLimitExceededException = new UnprocessableEntityException('Error.PaymentAmountLimitExceeded')
 export const PaymentQrInvalidException = new ConflictException('Error.PaymentQrInvalid')
 export const PaymentQrNotFoundException = new NotFoundException('Error.PaymentQrNotFound')
 export const PaymentQrAmountInvalidException = new UnprocessableEntityException('Error.PaymentQrAmountInvalid')
@@ -25,6 +27,8 @@ export type CheckoutDomainErrorCode =
   | 'PAYMENT_QR_INVALID'
   | 'PAYMENT_QR_NOT_FOUND'
   | 'PAYMENT_QR_AMOUNT_INVALID'
+  | 'BILL_CHANGED'
+  | 'PAYMENT_AMOUNT_LIMIT_EXCEEDED'
 
 export class CheckoutDomainError extends Error {
   constructor(public readonly code: CheckoutDomainErrorCode) {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { orderItemOptionSchema, orderItemStatusSchema } from './orders'
+import { MAX_VND_AMOUNT, orderItemOptionSchema, orderItemStatusSchema } from './orders'
 
 export const paymentMethodValues = ['CASH', 'VIETQR'] as const
 
@@ -33,6 +33,16 @@ export const billItemSchema = z.object({
 
 export type BillItemType = z.infer<typeof billItemSchema>
 
+export const paymentTransferReportSchema = z.object({
+  qrId: z.string().uuid(),
+  version: z.number().int(),
+  amountVnd: z.number().int(),
+  transferReportedAt: z.iso.datetime(),
+  invalidatedAt: z.iso.datetime().nullable(),
+})
+
+export type PaymentTransferReportType = z.infer<typeof paymentTransferReportSchema>
+
 export const sessionBillSchema = z.object({
   sessionId: z.string().uuid(),
   tableId: z.string().uuid(),
@@ -40,10 +50,12 @@ export const sessionBillSchema = z.object({
   guestDisplayName: z.string().nullable(),
   openedAt: z.iso.datetime(),
   status: z.enum(['OPEN', 'CLOSED']),
+  billVersion: z.string(),
   items: z.array(billItemSchema),
   amountDueVnd: z.number().int(),
   itemCount: z.number().int(),
   unservedItemCount: z.number().int(),
+  pendingTransfer: paymentTransferReportSchema.nullable(),
 })
 
 export type SessionBillType = z.infer<typeof sessionBillSchema>
@@ -51,7 +63,12 @@ export type SessionBillType = z.infer<typeof sessionBillSchema>
 export const confirmPaymentBodySchema = z
   .object({
     method: paymentMethodSchema,
-    amountReceivedVnd: z.number().int('Số tiền thực nhận phải là số nguyên').min(0, 'Số tiền thực nhận không được âm'),
+    billVersion: z.string().min(1, 'Thiếu phiên bản bill'),
+    amountReceivedVnd: z
+      .number()
+      .int('Số tiền thực nhận phải là số nguyên')
+      .min(0, 'Số tiền thực nhận không được âm')
+      .max(MAX_VND_AMOUNT, 'Số tiền thực nhận vượt giới hạn cho phép'),
     reconciliationNote: z.string().trim().max(200, 'Lý do tối đa 200 ký tự').nullable().optional(),
   })
   .strict()
@@ -76,6 +93,7 @@ export const paymentQrResSchema = z.object({
   sessionId: z.string().uuid(),
   paymentReference: z.string(),
   qr: paymentQrSchema.nullable(),
+  pendingTransfer: paymentTransferReportSchema.nullable(),
 })
 
 export type PaymentQrResType = z.infer<typeof paymentQrResSchema>

@@ -2,8 +2,14 @@ import { Injectable } from '@nestjs/common'
 import type { Prisma } from '../../generated/prisma/client'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { PrismaService } from '../../shared/services/prisma.service'
+import { buildBillVersion } from './bill-version.util'
 import { CheckoutDomainError } from './checkout.error'
-import type { PaymentMethod, ReconciliationStatus, UpdatePaymentAccountBodyType } from './checkout.model'
+import {
+  MAX_VND_AMOUNT,
+  type PaymentMethod,
+  type ReconciliationStatus,
+  type UpdatePaymentAccountBodyType,
+} from './checkout.model'
 import { buildVietQrPayload } from './vietqr.util'
 
 const checkoutSessionInclude = {
@@ -28,6 +34,17 @@ const checkoutSessionInclude = {
         },
       },
     },
+  },
+  paymentQrs: {
+    where: {
+      transferReportedAt: {
+        not: null,
+      },
+    },
+    orderBy: {
+      version: 'desc' as const,
+    },
+    take: 1,
   },
 } as const satisfies Prisma.SessionInclude
 
@@ -131,6 +148,20 @@ export class CheckoutRepository {
     })
   }
 
+  findLatestReportedQr(sessionId: string) {
+    return this.prismaService.paymentQr.findFirst({
+      where: {
+        sessionId,
+        transferReportedAt: {
+          not: null,
+        },
+      },
+      orderBy: {
+        version: 'desc',
+      },
+    })
+  }
+
   findPaymentAccount(restaurantId: string) {
     return this.prismaService.restaurantPaymentAccount.findUnique({
       where: {
@@ -182,9 +213,11 @@ export class CheckoutRepository {
       const pendingTransferQr = await tx.paymentQr.findFirst({
         where: {
           restaurantId,
-          invalidatedAt: null,
           transferReportedAt: {
             not: null,
+          },
+          session: {
+            status: 'OPEN',
           },
         },
         select: {
@@ -264,6 +297,10 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_AMOUNT_INVALID')
       }
 
+      if (amountDueVnd > MAX_VND_AMOUNT) {
+        throw new CheckoutDomainError('PAYMENT_AMOUNT_LIMIT_EXCEEDED')
+      }
+
       const account = await tx.restaurantPaymentAccount.findUnique({
         where: {
           restaurantId: params.restaurantId,
@@ -297,6 +334,22 @@ export class CheckoutRepository {
           paymentReference: session.paymentReference,
           created: false,
         }
+      }
+
+      const pendingTransferQr = await tx.paymentQr.findFirst({
+        where: {
+          sessionId: session.id,
+          transferReportedAt: {
+            not: null,
+          },
+        },
+        select: {
+          id: true,
+        },
+      })
+
+      if (pendingTransferQr) {
+        throw new CheckoutDomainError('PAYMENT_QR_TRANSFER_PENDING')
       }
 
       if (activeQr) {
@@ -440,6 +493,7 @@ export class CheckoutRepository {
     sessionId: string
     membershipId: string
     method: PaymentMethod
+    billVersion: string
     amountReceivedVnd: number
     reconciliationNote: string | null
   }): Promise<CheckoutCloseRecord> {
@@ -476,7 +530,16 @@ export class CheckoutRepository {
           throw new CheckoutDomainError('SESSION_CLOSED')
         }
 
+        if (params.billVersion !== buildBillVersion(session.orderItems)) {
+          throw new CheckoutDomainError('BILL_CHANGED')
+        }
+
         const amountDueVnd = calculateAmountDueVnd(session)
+
+        if (amountDueVnd > MAX_VND_AMOUNT) {
+          throw new CheckoutDomainError('PAYMENT_AMOUNT_LIMIT_EXCEEDED')
+        }
+
         const reconciliation: ReconciliationStatus =
           params.amountReceivedVnd === amountDueVnd
             ? 'EXACT'
@@ -503,11 +566,23 @@ export class CheckoutRepository {
         })
 
         if (params.method === 'VIETQR') {
-          if (!activeQr) {
+          const pendingTransferQr = await tx.paymentQr.findFirst({
+            where: {
+              sessionId: session.id,
+              transferReportedAt: {
+                not: null,
+              },
+            },
+            select: {
+              id: true,
+            },
+          })
+
+          if (!activeQr && !pendingTransferQr) {
             throw new CheckoutDomainError('PAYMENT_QR_REQUIRED')
           }
 
-          if (activeQr.amountVnd !== amountDueVnd) {
+          if (activeQr && activeQr.amountVnd !== amountDueVnd && !pendingTransferQr) {
             throw new CheckoutDomainError('PAYMENT_QR_INVALID')
           }
 

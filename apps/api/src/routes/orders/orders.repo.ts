@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { PrismaService } from '../../shared/services/prisma.service'
 import type { Prisma } from '../../generated/prisma/client'
-import type { CreateOrderBatchBodyType, OrderItemStatus, StaffOrdersQueryType } from './orders.model'
+import {
+  MAX_VND_AMOUNT,
+  type CreateOrderBatchBodyType,
+  type OrderItemStatus,
+  type StaffOrdersQueryType,
+} from './orders.model'
 import { OrderDomainError } from './orders.error'
 
 const orderItemInclude = {
@@ -204,12 +209,31 @@ export class OrdersRepository {
         const menuItemById = new Map(menuItems.map((item) => [item.id, item]))
         const submittedAt = new Date()
         const bufferMinutes = session.restaurant.settings?.kitchenBufferMinutes ?? 5
+        const existingBillItems = await tx.orderItem.findMany({
+          where: {
+            sessionId: session.id,
+            status: {
+              notIn: ['CANCELLED', 'REJECTED'],
+            },
+          },
+          select: {
+            quantity: true,
+            unitPriceVnd: true,
+          },
+        })
+        let sessionTotalVnd = existingBillItems.reduce((total, item) => total + item.quantity * item.unitPriceVnd, 0)
 
         const itemCreates = body.items.map((line) => {
           const menuItem = menuItemById.get(line.menuItemId)
 
           if (!menuItem || menuItem.status !== 'ACTIVE') {
             throw new OrderDomainError('ITEM_UNAVAILABLE')
+          }
+
+          sessionTotalVnd += menuItem.priceVnd * line.quantity
+
+          if (sessionTotalVnd > MAX_VND_AMOUNT) {
+            throw new OrderDomainError('AMOUNT_LIMIT_EXCEEDED')
           }
 
           const selectedOptionIds = [...new Set(line.optionIds ?? [])]

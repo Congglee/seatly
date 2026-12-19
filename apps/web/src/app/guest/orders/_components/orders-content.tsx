@@ -57,6 +57,9 @@ export default function OrdersContent() {
     onConnect: () => {
       void syncAfterConnect()
     },
+    onTerminalTokenError: () => {
+      void syncAfterConnect()
+    },
   })
 
   const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])

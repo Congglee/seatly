@@ -24,7 +24,21 @@ export const useReportGuestPaymentQrTransferMutation = () => {
     mutationFn: (qrId: string) => checkoutApi.guest.reportTransfer(qrId),
     onSuccess: (qr) => {
       queryClient.setQueryData<PaymentQrResType>(paymentQrQueryKeys.guest, (current) =>
-        current ? { ...current, qr } : current,
+        current
+          ? {
+              ...current,
+              qr,
+              pendingTransfer: qr.transferReportedAt
+                ? {
+                    qrId: qr.id,
+                    version: qr.version,
+                    amountVnd: qr.amountVnd,
+                    transferReportedAt: qr.transferReportedAt,
+                    invalidatedAt: qr.invalidatedAt,
+                  }
+                : current.pendingTransfer,
+            }
+          : current,
       )
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },

@@ -6,10 +6,13 @@ import {
   SessionNotFoundException,
   SessionRestaurantSuspendedException,
 } from '../sessions/sessions.error'
+import { buildBillVersion } from './bill-version.util'
 import {
+  BillChangedException,
   CheckoutDomainError,
   PaymentAccountUnavailableException,
   PaymentAlreadyExistsException,
+  PaymentAmountLimitExceededException,
   PaymentQrAmountInvalidException,
   PaymentQrInvalidException,
   PaymentQrNotFoundException,
@@ -25,6 +28,7 @@ import type {
   PaymentAccountType,
   PaymentQrResType,
   PaymentQrType,
+  PaymentTransferReportType,
   PaymentType,
   SessionBillType,
   SessionCloseResultType,
@@ -59,11 +63,20 @@ const toBillItem = (item: CheckoutSessionRecord['orderItems'][number]): BillItem
   createdAt: item.createdAt.toISOString(),
 })
 
+const toPaymentTransferReport = (qr: PaymentQrRecord): PaymentTransferReportType => ({
+  qrId: qr.id,
+  version: qr.version,
+  amountVnd: qr.amountVnd,
+  transferReportedAt: (qr.transferReportedAt as Date).toISOString(),
+  invalidatedAt: qr.invalidatedAt?.toISOString() ?? null,
+})
+
 const toSessionBill = (session: CheckoutSessionRecord): SessionBillType => {
   const items = session.orderItems.map(toBillItem)
   const amountDueVnd = items.reduce((total, item) => total + item.lineTotalVnd, 0)
   const itemCount = items.reduce((total, item) => total + item.quantity, 0)
   const unservedItemCount = items.filter((item) => item.isUnserved).reduce((total, item) => total + item.quantity, 0)
+  const pendingTransferQr = session.status === 'OPEN' ? session.paymentQrs[0] : undefined
 
   return {
     sessionId: session.id,
@@ -72,10 +85,12 @@ const toSessionBill = (session: CheckoutSessionRecord): SessionBillType => {
     guestDisplayName: session.guestDisplayName,
     openedAt: session.openedAt.toISOString(),
     status: session.status,
+    billVersion: buildBillVersion(session.orderItems),
     items,
     amountDueVnd,
     itemCount,
     unservedItemCount,
+    pendingTransfer: pendingTransferQr ? toPaymentTransferReport(pendingTransferQr) : null,
   }
 }
 
@@ -177,11 +192,13 @@ export class CheckoutService {
     }
 
     const activeQr = session.paymentQrs[0]
+    const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
 
     return {
       sessionId: session.id,
       paymentReference: session.paymentReference,
       qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+      pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
     }
   }
 
@@ -205,6 +222,7 @@ export class CheckoutService {
         sessionId,
         paymentReference: result.paymentReference,
         qr,
+        pendingTransfer: result.qr.transferReportedAt ? toPaymentTransferReport(result.qr) : null,
       }
     } catch (error) {
       this.rethrowDomainError(error)
@@ -227,11 +245,13 @@ export class CheckoutService {
     }
 
     const activeQr = session.paymentQrs[0]
+    const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
 
     return {
       sessionId: session.id,
       paymentReference: session.paymentReference,
       qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+      pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
     }
   }
 
@@ -270,6 +290,7 @@ export class CheckoutService {
         sessionId,
         membershipId: user.membershipId,
         method: body.method,
+        billVersion: body.billVersion,
         amountReceivedVnd: body.amountReceivedVnd,
         reconciliationNote,
       })
@@ -357,6 +378,10 @@ export class CheckoutService {
           throw PaymentAccountUnavailableException
         case 'PAYMENT_QR_TRANSFER_PENDING':
           throw PaymentQrTransferPendingException
+        case 'BILL_CHANGED':
+          throw BillChangedException
+        case 'PAYMENT_AMOUNT_LIMIT_EXCEEDED':
+          throw PaymentAmountLimitExceededException
         case 'PAYMENT_QR_REQUIRED':
           throw PaymentQrRequiredException
         case 'PAYMENT_QR_INVALID':

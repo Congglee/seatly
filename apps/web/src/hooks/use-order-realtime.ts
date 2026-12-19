@@ -64,6 +64,7 @@ interface UseOrderRealtimeOptions {
   enabled?: boolean
   onEvent?: (event: OrderRealtimeEvent) => void
   onConnect?: () => void
+  onTerminalTokenError?: (error: unknown) => void
 }
 
 const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
@@ -72,13 +73,19 @@ const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
   return ordersApi.staff.getRealtimeToken()
 }
 
-export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: UseOrderRealtimeOptions) => {
+export const useOrderRealtime = ({
+  mode,
+  enabled = true,
+  onEvent,
+  onConnect,
+  onTerminalTokenError,
+}: UseOrderRealtimeOptions) => {
   const [status, setStatus] = useState<RealtimeConnectionStatus>(enabled ? 'connecting' : 'disconnected')
-  const callbacksRef = useRef({ onEvent, onConnect })
+  const callbacksRef = useRef({ onEvent, onConnect, onTerminalTokenError })
 
   useEffect(() => {
-    callbacksRef.current = { onEvent, onConnect }
-  }, [onEvent, onConnect])
+    callbacksRef.current = { onEvent, onConnect, onTerminalTokenError }
+  }, [onEvent, onConnect, onTerminalTokenError])
 
   useEffect(() => {
     if (!enabled) {
@@ -99,6 +106,7 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       getTokenErrorStatus: (error) => (error instanceof HttpError ? error.status : undefined),
       onStatusChange: setStatus,
       onConnect: () => callbacksRef.current.onConnect?.(),
+      onTerminalTokenError: (error) => callbacksRef.current.onTerminalTokenError?.(error),
       onEvent: (type, payload) => {
         if (type === 'batch.created') {
           callbacksRef.current.onEvent?.({
