@@ -1,24 +1,40 @@
 import { Injectable } from '@nestjs/common'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import { RealtimeGateway } from '../realtime/realtime.gateway'
-import { SessionClosedException, SessionNotFoundException } from '../sessions/sessions.error'
+import {
+  SessionClosedException,
+  SessionNotFoundException,
+  SessionRestaurantSuspendedException,
+} from '../sessions/sessions.error'
 import {
   CheckoutDomainError,
+  PaymentAccountUnavailableException,
   PaymentAlreadyExistsException,
+  PaymentQrAmountInvalidException,
+  PaymentQrInvalidException,
+  PaymentQrNotFoundException,
+  PaymentQrRequiredException,
   ReconciliationNoteNotAllowedException,
   ReconciliationNoteRequiredException,
 } from './checkout.error'
 import type {
   BillItemType,
-  ConfirmCashPaymentBodyType,
+  ConfirmPaymentBodyType,
+  PaymentAccountResType,
+  PaymentAccountType,
+  PaymentQrResType,
+  PaymentQrType,
   PaymentType,
   SessionBillType,
   SessionCloseResultType,
+  UpdatePaymentAccountBodyType,
 } from './checkout.model'
 import {
   CheckoutRepository,
   type CheckoutCloseRecord,
   type CheckoutSessionRecord,
+  type PaymentAccountRecord,
+  type PaymentQrRecord,
   type PaymentRecord,
 } from './checkout.repo'
 
@@ -74,6 +90,26 @@ const toPayment = (payment: PaymentRecord): PaymentType => ({
   confirmedByName: payment.confirmedByMembership.user.displayName,
 })
 
+const toPaymentQr = (qr: PaymentQrRecord, paymentReference: string): PaymentQrType => ({
+  id: qr.id,
+  sessionId: qr.sessionId,
+  paymentReference,
+  version: qr.version,
+  amountVnd: qr.amountVnd,
+  payload: qr.payload,
+  transferReportedAt: qr.transferReportedAt?.toISOString() ?? null,
+  createdAt: qr.createdAt.toISOString(),
+  invalidatedAt: qr.invalidatedAt?.toISOString() ?? null,
+})
+
+const toPaymentAccount = (account: PaymentAccountRecord): PaymentAccountType => ({
+  bankBin: account.bankBin,
+  accountNumber: account.accountNumber,
+  accountHolderName: account.accountHolderName,
+  isEnabled: account.isEnabled,
+  updatedAt: account.updatedAt.toISOString(),
+})
+
 const toCloseResult = (
   result: CheckoutCloseRecord,
   closeReason: 'PAYMENT_CONFIRMED' | 'ABANDONED_UNPAID',
@@ -106,18 +142,117 @@ export class CheckoutService {
     return toSessionBill(session)
   }
 
-  async confirmCashPayment(
+  async getPaymentAccount(restaurantId: string): Promise<PaymentAccountResType> {
+    const account = await this.checkoutRepository.findPaymentAccount(restaurantId)
+    return { account: account ? toPaymentAccount(account) : null }
+  }
+
+  async updatePaymentAccount(restaurantId: string, body: UpdatePaymentAccountBodyType): Promise<PaymentAccountResType> {
+    const account = await this.checkoutRepository.upsertPaymentAccount(restaurantId, body)
+    return { account: toPaymentAccount(account) }
+  }
+
+  async getStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {
+    const session = await this.checkoutRepository.findSessionWithActiveQr(restaurantId, sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    const activeQr = session.paymentQrs[0]
+
+    return {
+      sessionId: session.id,
+      paymentReference: session.paymentReference,
+      qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+    }
+  }
+
+  async ensureStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {
+    try {
+      const result = await this.checkoutRepository.ensurePaymentQr({ restaurantId, sessionId })
+      const qr = toPaymentQr(result.qr, result.paymentReference)
+
+      if (result.created) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId,
+          payload: {
+            sessionId,
+            qrId: qr.id,
+            change: 'created',
+          },
+        })
+      }
+
+      return {
+        sessionId,
+        paymentReference: result.paymentReference,
+        qr,
+      }
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+  }
+
+  async getGuestPaymentQr(sessionId: string): Promise<PaymentQrResType> {
+    const session = await this.checkoutRepository.findSessionWithActiveQr(null, sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    if (session.restaurant.status !== 'ACTIVE') {
+      throw SessionRestaurantSuspendedException
+    }
+
+    if (session.status !== 'OPEN') {
+      throw SessionClosedException
+    }
+
+    const activeQr = session.paymentQrs[0]
+
+    return {
+      sessionId: session.id,
+      paymentReference: session.paymentReference,
+      qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+    }
+  }
+
+  async reportGuestPaymentQrTransfer(sessionId: string, qrId: string): Promise<PaymentQrType> {
+    try {
+      const result = await this.checkoutRepository.reportGuestQrTransfer(sessionId, qrId)
+      const qr = toPaymentQr(result.qr, result.paymentReference)
+
+      if (result.changed) {
+        this.realtimeGateway.emitPaymentQrChanged({
+          restaurantId: result.restaurantId,
+          payload: {
+            sessionId,
+            qrId: qr.id,
+            change: 'reported',
+          },
+        })
+      }
+
+      return qr
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+  }
+
+  async confirmPayment(
     user: AccessTokenPayload,
     sessionId: string,
-    body: ConfirmCashPaymentBodyType,
+    body: ConfirmPaymentBodyType,
   ): Promise<SessionCloseResultType> {
     const reconciliationNote = body.reconciliationNote?.trim() || null
 
     try {
-      const result = await this.checkoutRepository.confirmCashPayment({
+      const result = await this.checkoutRepository.confirmPayment({
         restaurantId: user.restaurantId,
         sessionId,
         membershipId: user.membershipId,
+        method: body.method,
         amountReceivedVnd: body.amountReceivedVnd,
         reconciliationNote,
       })
@@ -193,12 +328,24 @@ export class CheckoutService {
           throw SessionNotFoundException
         case 'SESSION_CLOSED':
           throw SessionClosedException
+        case 'RESTAURANT_SUSPENDED':
+          throw SessionRestaurantSuspendedException
         case 'RECONCILIATION_NOTE_REQUIRED':
           throw ReconciliationNoteRequiredException
         case 'RECONCILIATION_NOTE_NOT_ALLOWED':
           throw ReconciliationNoteNotAllowedException
         case 'PAYMENT_ALREADY_EXISTS':
           throw PaymentAlreadyExistsException
+        case 'PAYMENT_ACCOUNT_UNAVAILABLE':
+          throw PaymentAccountUnavailableException
+        case 'PAYMENT_QR_REQUIRED':
+          throw PaymentQrRequiredException
+        case 'PAYMENT_QR_INVALID':
+          throw PaymentQrInvalidException
+        case 'PAYMENT_QR_NOT_FOUND':
+          throw PaymentQrNotFoundException
+        case 'PAYMENT_QR_AMOUNT_INVALID':
+          throw PaymentQrAmountInvalidException
       }
     }
 

@@ -7,6 +7,7 @@ export type RealtimeEventType =
   | 'service_request.updated'
   | 'payment.confirmed'
   | 'session.closed'
+  | 'payment.qr.changed'
 
 export interface RealtimeSocketLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown
@@ -27,6 +28,7 @@ export interface OrderRealtimeConnectionOptions {
   serviceRequestUpdatedEvent?: string
   paymentConfirmedEvent?: string
   sessionClosedEvent?: string
+  paymentQrChangedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
   initialRetryDelayMs?: number
   maxRetryDelayMs?: number
@@ -145,6 +147,12 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       nextSocket.on(options.sessionClosedEvent, (payload: unknown) => {
         if (disposed || socket !== nextSocket) return
         options.onEvent?.('session.closed', payload)
+      })
+    }
+    if (options.paymentQrChangedEvent) {
+      nextSocket.on(options.paymentQrChangedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.qr.changed', payload)
       })
     }
     nextSocket.connect()

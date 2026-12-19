@@ -279,6 +279,16 @@ export class OrdersRepository {
           include: batchInclude,
         })
 
+        await tx.paymentQr.updateMany({
+          where: {
+            sessionId: session.id,
+            invalidatedAt: null,
+          },
+          data: {
+            invalidatedAt: submittedAt,
+          },
+        })
+
         return { batch, created: true }
       })
     } catch (error) {
@@ -403,6 +413,20 @@ export class OrdersRepository {
         },
       })
 
+      const billChanged = params.toStatus === 'CANCELLED' || params.toStatus === 'REJECTED'
+
+      if (billChanged) {
+        await tx.paymentQr.updateMany({
+          where: {
+            sessionId: item.sessionId,
+            invalidatedAt: null,
+          },
+          data: {
+            invalidatedAt: occurredAt,
+          },
+        })
+      }
+
       const updatedItem = await tx.orderItem.findUniqueOrThrow({
         where: {
           id: item.id,
@@ -415,6 +439,7 @@ export class OrdersRepository {
         batchId: item.batchId,
         sessionId: item.sessionId,
         fromStatus: item.status,
+        billChanged,
       }
     })
   }

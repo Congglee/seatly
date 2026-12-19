@@ -5,9 +5,11 @@ import { io, type Socket } from 'socket.io-client'
 import request from 'supertest'
 import { App } from 'supertest/types'
 import {
+  paymentQrRealtimeEvents,
   paymentRealtimeEvents,
   sessionRealtimeEvents,
   type PaymentConfirmedEventType,
+  type PaymentQrChangedEventType,
   type SessionClosedEventType,
 } from '@seatly/shared'
 import { AppModule } from '../src/app.module'
@@ -328,8 +330,10 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
           },
         }
 
+        await prisma.paymentQr.deleteMany({ where })
         await prisma.payment.deleteMany({ where })
         await prisma.serviceRequest.deleteMany({ where })
+        await prisma.restaurantPaymentAccount.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -765,5 +769,286 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     await wait(150)
     expect(kitchenEvents).toHaveLength(0)
+  })
+
+  it('manages payment account settings with owner-only permissions', async () => {
+    const initialResponse = await http().get('/settings/payment-account').set(auth(tenantB, 'owner'))
+    expect(initialResponse.status).toBe(200)
+    expect(initialResponse.body.account).toBeNull()
+
+    const employeeGet = await http().get('/settings/payment-account').set(auth(tenantB, 'employee'))
+    expect(employeeGet.status).toBe(403)
+
+    const employeePut = await http().put('/settings/payment-account').set(auth(tenantB, 'employee')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(employeePut.status).toBe(403)
+
+    const kitchenPut = await http().put('/settings/payment-account').set(auth(tenantB, 'kitchen')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(kitchenPut.status).toBe(403)
+
+    const invalidResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+      bankBin: '123',
+      accountNumber: 'abc',
+      accountHolderName: '',
+      isEnabled: true,
+    })
+    expect(invalidResponse.status).toBe(422)
+
+    const updateResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(updateResponse.status).toBe(200)
+    expect(updateResponse.body.account).toMatchObject({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(updateResponse.body.account.updatedAt).toEqual(expect.any(String))
+
+    const getResponse = await http().get('/settings/payment-account').set(auth(tenantB, 'owner'))
+    expect(getResponse.status).toBe(200)
+    expect(getResponse.body.account).toMatchObject({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+  })
+
+  it('creates, reuses, and regenerates VietQR when the bill changes, and records guest transfer reports', async () => {
+    const accountResponse = await http().put('/settings/payment-account').set(auth(tenantA, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(accountResponse.status).toBe(200)
+
+    const fixture = await createCheckoutFixture(tenantA)
+
+    const createQrResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantA, 'employee'))
+    expect(createQrResponse.status).toBe(200)
+    expect(createQrResponse.body.qr).toMatchObject({
+      sessionId: fixture.sessionId,
+      version: 1,
+      amountVnd: 145_000,
+      invalidatedAt: null,
+      transferReportedAt: null,
+    })
+    expect(createQrResponse.body.paymentReference).toMatch(/^SL[0-9A-F]{12}$/)
+    expect(createQrResponse.body.qr.paymentReference).toBe(createQrResponse.body.paymentReference)
+    expect(createQrResponse.body.qr.payload).toContain(createQrResponse.body.paymentReference)
+    expect(createQrResponse.body.qr.payload).toContain('5406145000')
+    expect(createQrResponse.body.qr.payload.startsWith('000201')).toBe(true)
+
+    const firstQrId = createQrResponse.body.qr.id as string
+
+    const reuseQrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    expect(reuseQrResponse.status).toBe(200)
+    expect(reuseQrResponse.body.qr.id).toBe(firstQrId)
+    expect(reuseQrResponse.body.qr.version).toBe(1)
+
+    const qrCount = await prisma.paymentQr.count({
+      where: {
+        sessionId: fixture.sessionId,
+      },
+    })
+    expect(qrCount).toBe(1)
+
+    const staffQrResponse = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    expect(staffQrResponse.status).toBe(200)
+    expect(staffQrResponse.body.qr.id).toBe(firstQrId)
+
+    const kitchenQrResponse = await http()
+      .get(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantA, 'kitchen'))
+    expect(kitchenQrResponse.status).toBe(403)
+
+    const foreignQrResponse = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    expect(foreignQrResponse.status).toBe(404)
+    expect(foreignQrResponse.body.message).toBe('Error.SessionNotFound')
+
+    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    expect(guestQrResponse.status).toBe(200)
+    expect(guestQrResponse.body.qr.id).toBe(firstQrId)
+
+    const cancelItemResponse = await http()
+      .patch(`/orders/items/${fixture.itemIds[1]}/status`)
+      .set(auth(tenantA, 'employee'))
+      .send({
+        status: 'CANCELLED',
+        note: 'Khách đổi ý',
+      })
+    expect(cancelItemResponse.status).toBe(200)
+
+    const invalidatedQr = await prisma.paymentQr.findUniqueOrThrow({
+      where: {
+        id: firstQrId,
+      },
+    })
+    expect(invalidatedQr.invalidatedAt).not.toBeNull()
+
+    const noActiveQrResponse = await http()
+      .get(`/guest/sessions/${fixture.sessionId}/payment-qr`)
+      .set(guestAuth(fixture))
+    expect(noActiveQrResponse.status).toBe(200)
+    expect(noActiveQrResponse.body.qr).toBeNull()
+
+    const regeneratedQrResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantA, 'employee'))
+    expect(regeneratedQrResponse.status).toBe(200)
+    expect(regeneratedQrResponse.body.qr).toMatchObject({
+      version: 2,
+      amountVnd: 140_000,
+      invalidatedAt: null,
+      transferReportedAt: null,
+    })
+    expect(regeneratedQrResponse.body.qr.id).not.toBe(firstQrId)
+    expect(regeneratedQrResponse.body.qr.payload).toContain('5406140000')
+
+    const secondQrId = regeneratedQrResponse.body.qr.id as string
+
+    const oldQrReport = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${firstQrId}/report-transfer`)
+      .set(guestAuth(fixture))
+    expect(oldQrReport.status).toBe(404)
+    expect(oldQrReport.body.message).toBe('Error.PaymentQrNotFound')
+
+    const ownerToken = await getRealtimeToken('/realtime/token', tenantA.tokens.owner)
+    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const ownerSocket = await createSocket(ownerToken)
+    const guestSocket = await createSocket(guestToken)
+
+    await wait(100)
+
+    const ownerQrChangedPromise = waitForEvent<PaymentQrChangedEventType>(ownerSocket, paymentQrRealtimeEvents.changed)
+    const guestQrChangedPromise = waitForEvent<PaymentQrChangedEventType>(guestSocket, paymentQrRealtimeEvents.changed)
+
+    const reportResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${secondQrId}/report-transfer`)
+      .set(guestAuth(fixture))
+    expect(reportResponse.status).toBe(200)
+    expect(reportResponse.body).toMatchObject({
+      id: secondQrId,
+      transferReportedAt: expect.any(String),
+    })
+
+    const [ownerQrChanged, guestQrChanged] = await Promise.all([ownerQrChangedPromise, guestQrChangedPromise])
+    expect(ownerQrChanged).toEqual({
+      sessionId: fixture.sessionId,
+      qrId: secondQrId,
+      change: 'reported',
+    })
+    expect(guestQrChanged).toEqual(ownerQrChanged)
+
+    const repeatReportResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${secondQrId}/report-transfer`)
+      .set(guestAuth(fixture))
+    expect(repeatReportResponse.status).toBe(200)
+    expect(repeatReportResponse.body.transferReportedAt).toBe(reportResponse.body.transferReportedAt)
+
+    const staffReportedQr = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    expect(staffReportedQr.status).toBe(200)
+    expect(staffReportedQr.body.qr.transferReportedAt).toBe(reportResponse.body.transferReportedAt)
+  })
+
+  it('requires an enabled payment account and active QR before confirming a VietQR payment', async () => {
+    const fixture = await createCheckoutFixture(tenantB)
+
+    await prisma.restaurantPaymentAccount.deleteMany({
+      where: {
+        restaurantId: tenantB.restaurantId,
+      },
+    })
+
+    const missingAccountResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantB, 'owner'))
+    expect(missingAccountResponse.status).toBe(422)
+    expect(missingAccountResponse.body.message).toBe('Error.PaymentAccountUnavailable')
+
+    const noQrPaymentResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment`)
+      .set(auth(tenantB, 'owner'))
+      .send({
+        method: 'VIETQR',
+        amountReceivedVnd: 145_000,
+      })
+    expect(noQrPaymentResponse.status).toBe(422)
+    expect(noQrPaymentResponse.body.message).toBe('Error.PaymentQrRequired')
+
+    const disabledAccountResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: false,
+    })
+    expect(disabledAccountResponse.status).toBe(200)
+
+    const disabledQrResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment-qr`)
+      .set(auth(tenantB, 'owner'))
+    expect(disabledQrResponse.status).toBe(422)
+    expect(disabledQrResponse.body.message).toBe('Error.PaymentAccountUnavailable')
+
+    const enabledAccountResponse = await http().put('/settings/payment-account').set(auth(tenantB, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(enabledAccountResponse.status).toBe(200)
+
+    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    expect(qrResponse.status).toBe(200)
+    const qrId = qrResponse.body.qr.id as string
+
+    const paymentResponse = await http()
+      .post(`/sessions/${fixture.sessionId}/payment`)
+      .set(auth(tenantB, 'employee'))
+      .send({
+        method: 'VIETQR',
+        amountReceivedVnd: 145_000,
+      })
+    expect(paymentResponse.status).toBe(200)
+    expect(paymentResponse.body.closeReason).toBe('PAYMENT_CONFIRMED')
+    expect(paymentResponse.body.payment).toMatchObject({
+      method: 'VIETQR',
+      amountDueVnd: 145_000,
+      amountReceivedVnd: 145_000,
+      reconciliation: 'EXACT',
+      reconciliationNote: null,
+    })
+
+    const invalidatedQr = await prisma.paymentQr.findUniqueOrThrow({
+      where: {
+        id: qrId,
+      },
+    })
+    expect(invalidatedQr.invalidatedAt).not.toBeNull()
+
+    const sessionRow = await prisma.session.findUniqueOrThrow({
+      where: {
+        id: fixture.sessionId,
+      },
+    })
+    expect(sessionRow.status).toBe('CLOSED')
+    expect(sessionRow.closeReason).toBe('PAYMENT_CONFIRMED')
   })
 })

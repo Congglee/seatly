@@ -48,15 +48,74 @@ export const sessionBillSchema = z.object({
 
 export type SessionBillType = z.infer<typeof sessionBillSchema>
 
-export const confirmCashPaymentBodySchema = z
+export const confirmPaymentBodySchema = z
   .object({
-    method: z.literal('CASH'),
+    method: paymentMethodSchema,
     amountReceivedVnd: z.number().int('Số tiền thực nhận phải là số nguyên').min(0, 'Số tiền thực nhận không được âm'),
     reconciliationNote: z.string().trim().max(200, 'Lý do tối đa 200 ký tự').nullable().optional(),
   })
   .strict()
 
-export type ConfirmCashPaymentBodyType = z.infer<typeof confirmCashPaymentBodySchema>
+export type ConfirmPaymentBodyType = z.infer<typeof confirmPaymentBodySchema>
+
+export const paymentQrSchema = z.object({
+  id: z.string().uuid(),
+  sessionId: z.string().uuid(),
+  paymentReference: z.string(),
+  version: z.number().int(),
+  amountVnd: z.number().int(),
+  payload: z.string(),
+  transferReportedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  invalidatedAt: z.iso.datetime().nullable(),
+})
+
+export type PaymentQrType = z.infer<typeof paymentQrSchema>
+
+export const paymentQrResSchema = z.object({
+  sessionId: z.string().uuid(),
+  paymentReference: z.string(),
+  qr: paymentQrSchema.nullable(),
+})
+
+export type PaymentQrResType = z.infer<typeof paymentQrResSchema>
+
+export const paymentAccountSchema = z.object({
+  bankBin: z.string(),
+  accountNumber: z.string(),
+  accountHolderName: z.string(),
+  isEnabled: z.boolean(),
+  updatedAt: z.iso.datetime(),
+})
+
+export type PaymentAccountType = z.infer<typeof paymentAccountSchema>
+
+export const paymentAccountResSchema = z.object({
+  account: paymentAccountSchema.nullable(),
+})
+
+export type PaymentAccountResType = z.infer<typeof paymentAccountResSchema>
+
+export const updatePaymentAccountBodySchema = z
+  .object({
+    bankBin: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Mã BIN ngân hàng phải gồm 6 chữ số'),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^\d{6,19}$/, 'Số tài khoản phải gồm 6-19 chữ số'),
+    accountHolderName: z
+      .string()
+      .trim()
+      .min(1, 'Vui lòng nhập tên chủ tài khoản')
+      .max(120, 'Tên chủ tài khoản tối đa 120 ký tự'),
+    isEnabled: z.boolean(),
+  })
+  .strict()
+
+export type UpdatePaymentAccountBodyType = z.infer<typeof updatePaymentAccountBodySchema>
 
 export const paymentSchema = z.object({
   id: z.string().uuid(),

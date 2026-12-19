@@ -1,6 +1,7 @@
-import type { ConfirmCashPaymentBodyType } from '@seatly/shared'
+import type { ConfirmPaymentBodyType } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import checkoutApi from '@/apis/checkout.api'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 
 export const checkoutQueryKeys = {
   billRoot: ['checkout', 'bill'] as const,
@@ -14,6 +15,7 @@ const invalidateAfterSessionClose = async (queryClient: ReturnType<typeof useQue
     queryClient.invalidateQueries({ queryKey: ['kitchen', 'queue'] }),
     queryClient.invalidateQueries({ queryKey: ['tables'] }),
     queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot }),
+    queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
   ])
 }
 
@@ -26,12 +28,12 @@ export const useSessionBillQuery = (sessionId: string | null) => {
   })
 }
 
-export const useConfirmCashPaymentMutation = () => {
+export const useConfirmPaymentMutation = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ sessionId, body }: { sessionId: string; body: ConfirmCashPaymentBodyType }) =>
-      checkoutApi.confirmCashPayment(sessionId, body),
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: ConfirmPaymentBodyType }) =>
+      checkoutApi.confirmPayment(sessionId, body),
     onSuccess: () => invalidateAfterSessionClose(queryClient),
   })
 }

@@ -2,12 +2,14 @@ import { Logger } from '@nestjs/common'
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
 import {
   orderRealtimeEvents,
+  paymentQrRealtimeEvents,
   paymentRealtimeEvents,
   serviceRequestRealtimeEvents,
   sessionRealtimeEvents,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
   type PaymentConfirmedEventType,
+  type PaymentQrChangedEventType,
   type ServiceRequestCreatedEventType,
   type ServiceRequestUpdatedEventType,
   type SessionClosedEventType,
@@ -160,6 +162,17 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(staffRoom(restaurantId))
         .to(sessionRoom(payload.sessionId))
         .emit(paymentRealtimeEvents.confirmed, payload)
+    })
+  }
+
+  emitPaymentQrChanged(params: { restaurantId: string; payload: PaymentQrChangedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(paymentQrRealtimeEvents.changed, payload)
     })
   }
 

@@ -1,4 +1,5 @@
 import OrderStatusBadge from '@/components/order-status-badge'
+import VietQrCode from '@/components/viet-qr-code'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,11 +19,12 @@ import { useConfirm } from '@/hooks/use-confirm'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import { formatDateTimeToShortLocaleString, formatDateTimeToTimeString } from '@/lib/utils/date'
 import { getGuestDisplayLabel } from '@/lib/utils/order'
-import { useAbandonSessionMutation, useConfirmCashPaymentMutation, useSessionBillQuery } from '@/queries/use-checkout'
-import type { BillItemType } from '@seatly/shared'
-import { AlertCircle, Banknote, CheckCircle2, Loader2, RefreshCw, TriangleAlert, XCircle } from 'lucide-react'
+import { useAbandonSessionMutation, useConfirmPaymentMutation, useSessionBillQuery } from '@/queries/use-checkout'
+import { useEnsureSessionPaymentQrMutation, useSessionPaymentQrQuery } from '@/queries/use-vietqr'
+import type { BillItemType, PaymentMethod } from '@seatly/shared'
+import { AlertCircle, Banknote, CheckCircle2, Loader2, QrCode, RefreshCw, TriangleAlert, XCircle } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
@@ -40,20 +42,30 @@ export default function CheckoutSessionDialog({
   onRequestCancelItem,
 }: CheckoutSessionDialogProps) {
   const billQuery = useSessionBillQuery(sessionId)
-  const confirmCashMutation = useConfirmCashPaymentMutation()
+  const confirmPaymentMutation = useConfirmPaymentMutation()
   const abandonMutation = useAbandonSessionMutation()
+  const ensurePaymentQrMutation = useEnsureSessionPaymentQrMutation()
   const [AbandonConfirmDialog, confirmAbandon] = useConfirm(
     'Đóng phiên không thanh toán',
     'Phiên sẽ đóng với lý do khách bỏ về và không ghi nhận doanh thu. Bạn có chắc muốn tiếp tục?',
     'destructive',
   )
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH')
   const [receivedInput, setReceivedInput] = useState('')
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const paymentQrQuery = useSessionPaymentQrQuery(sessionId, open && paymentMethod === 'VIETQR')
 
   const bill = billQuery.data
   const billSessionId = bill?.sessionId
   const billAmountDueVnd = bill?.amountDueVnd
+  const activeQr = paymentQrQuery.data?.qr ?? null
+
+  useEffect(() => {
+    if (!open) return
+
+    setPaymentMethod('CASH')
+  }, [open, billSessionId])
 
   useEffect(() => {
     if (!open) return
@@ -76,14 +88,18 @@ export default function CheckoutSessionDialog({
   const differenceVnd = bill && parsedReceived !== null ? Math.abs(bill.amountDueVnd - parsedReceived) : 0
   const noteRequired = reconciliation === 'UNDERPAID' || reconciliation === 'OVERPAID'
   const trimmedNote = note.trim()
-  const isProcessing = confirmCashMutation.isPending || abandonMutation.isPending
+  const isProcessing =
+    confirmPaymentMutation.isPending || abandonMutation.isPending || ensurePaymentQrMutation.isPending
   const isClosed = bill?.status === 'CLOSED'
+  const requiresVietQr = paymentMethod === 'VIETQR'
+  const activeQrMatchesBill = Boolean(activeQr && bill && activeQr.amountVnd === bill.amountDueVnd)
   const canConfirm =
     Boolean(bill) &&
     !isClosed &&
     isReceivedValid &&
     parsedReceived !== null &&
     (!noteRequired || trimmedNote.length > 0) &&
+    (!requiresVietQr || activeQrMatchesBill) &&
     !isProcessing
   const guestLabel = bill ? getGuestDisplayLabel(bill.tableName, bill.guestDisplayName) : null
   const contextLabel = bill ? (guestLabel ? `${bill.tableName} · ${guestLabel}` : bill.tableName) : ''
@@ -96,21 +112,38 @@ export default function CheckoutSessionDialog({
     setFormError(null)
 
     try {
-      await confirmCashMutation.mutateAsync({
+      await confirmPaymentMutation.mutateAsync({
         sessionId: bill.sessionId,
         body: {
-          method: 'CASH',
+          method: paymentMethod,
           amountReceivedVnd: parsedReceived,
           reconciliationNote: noteRequired ? trimmedNote : undefined,
         },
       })
-      toast.success('Đã xác nhận thanh toán và đóng phiên')
+      toast.success(
+        paymentMethod === 'VIETQR' ? 'Đã xác nhận chuyển khoản và đóng phiên' : 'Đã xác nhận thanh toán và đóng phiên',
+      )
       onOpenChange(false)
     } catch (error) {
       const message = getApiErrorMessage(error)
       setFormError(message)
       toast.error(message)
       void billQuery.refetch()
+    }
+  }
+
+  const handleEnsurePaymentQr = async () => {
+    if (!bill || isProcessing) return
+
+    setFormError(null)
+
+    try {
+      await ensurePaymentQrMutation.mutateAsync(bill.sessionId)
+    } catch (error) {
+      const message = getApiErrorMessage(error)
+      setFormError(message)
+      toast.error(message)
+      void paymentQrQuery.refetch()
     }
   }
 
@@ -259,15 +292,125 @@ export default function CheckoutSessionDialog({
                     </span>
                   </div>
 
-                  <div className="flex items-start gap-2.5 border-t border-border/60 pt-3">
-                    <Banknote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-medium text-foreground">Tiền mặt</p>
-                      <p className="text-xs text-muted-foreground">
-                        Nhập số tiền thực nhận và xác nhận sau khi đã đếm tiền.
-                      </p>
+                  <div className="space-y-2 border-t border-border/60 pt-3">
+                    <p className="text-xs font-medium text-foreground">Phương thức thanh toán</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          'h-10 justify-center gap-2',
+                          paymentMethod === 'CASH' &&
+                            'border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15',
+                        )}
+                        aria-pressed={paymentMethod === 'CASH'}
+                        disabled={isProcessing}
+                        onClick={() => setPaymentMethod('CASH')}
+                      >
+                        <Banknote className="size-4" />
+                        Tiền mặt
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={cn(
+                          'h-10 justify-center gap-2',
+                          paymentMethod === 'VIETQR' &&
+                            'border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15',
+                        )}
+                        aria-pressed={paymentMethod === 'VIETQR'}
+                        disabled={isProcessing}
+                        onClick={() => setPaymentMethod('VIETQR')}
+                      >
+                        <QrCode className="size-4" />
+                        VietQR
+                      </Button>
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      {paymentMethod === 'CASH'
+                        ? 'Nhập số tiền thực nhận và xác nhận sau khi đã đếm tiền.'
+                        : 'Cho khách quét mã QR, chờ khách báo chuyển khoản rồi đối chiếu trước khi xác nhận.'}
+                    </p>
                   </div>
+
+                  {paymentMethod === 'VIETQR' ? (
+                    <div className="rounded-lg border border-border/60 bg-background p-3">
+                      {paymentQrQuery.isLoading ? (
+                        <div className="flex flex-col items-center gap-2" aria-hidden="true">
+                          <Skeleton className="size-44 rounded-lg" />
+                          <Skeleton className="h-3 w-32" />
+                          <Skeleton className="h-3 w-44" />
+                        </div>
+                      ) : paymentQrQuery.isError ? (
+                        <div className="flex flex-col items-center gap-2 text-center" role="alert">
+                          <p className="text-xs text-destructive">
+                            Không thể tải mã QR: {getApiErrorMessage(paymentQrQuery.error)}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs"
+                            onClick={() => void paymentQrQuery.refetch()}
+                          >
+                            <RefreshCw className="size-3.5" />
+                            Thử lại
+                          </Button>
+                        </div>
+                      ) : activeQr && activeQrMatchesBill ? (
+                        <div className="flex flex-col items-center gap-2.5 text-center">
+                          <VietQrCode value={activeQr.payload} size={180} />
+                          <div className="space-y-0.5">
+                            <p className="text-xs text-muted-foreground">Số tiền trên mã QR</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums">
+                              {formatCurrency(activeQr.amountVnd)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Nội dung:{' '}
+                              <span className="font-mono font-semibold text-foreground">
+                                {activeQr.paymentReference}
+                              </span>
+                            </p>
+                          </div>
+                          {activeQr.transferReportedAt ? (
+                            <div className="w-full rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-left text-xs leading-relaxed text-sky-700 dark:text-sky-300">
+                              Khách đã báo chuyển khoản lúc {formatDateTimeToTimeString(activeQr.transferReportedAt)}.
+                              Vui lòng đối chiếu ứng dụng ngân hàng trước khi xác nhận.
+                            </div>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              Chưa có báo chuyển khoản từ khách. Mã QR cũng hiển thị trên màn hình của khách.
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 text-center">
+                          <p className="text-xs text-muted-foreground">
+                            {activeQr
+                              ? 'Mã QR hiện tại không khớp với bill mới. Hãy tạo lại mã QR.'
+                              : 'Chưa có mã QR cho bill hiện tại.'}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 gap-1.5"
+                            disabled={ensurePaymentQrMutation.isPending}
+                            onClick={() => void handleEnsurePaymentQr()}
+                          >
+                            {ensurePaymentQrMutation.isPending ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <QrCode className="size-3.5" />
+                            )}
+                            {activeQr ? 'Tạo lại mã QR' : 'Tạo mã QR VietQR'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -403,12 +546,14 @@ export default function CheckoutSessionDialog({
               </Button>
               {bill && !isClosed && !billQuery.isError ? (
                 <Button type="submit" disabled={!canConfirm}>
-                  {confirmCashMutation.isPending ? (
+                  {confirmPaymentMutation.isPending ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
                     <CheckCircle2 className="size-4" />
                   )}
-                  Xác nhận thanh toán &amp; đóng phiên
+                  {paymentMethod === 'VIETQR'
+                    ? 'Xác nhận chuyển khoản & đóng phiên'
+                    : 'Xác nhận thanh toán & đóng phiên'}
                 </Button>
               ) : null}
             </DialogFooter>

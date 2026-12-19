@@ -260,3 +260,30 @@ test('forwards payment and session close realtime events when configured', async
 
   stop()
 })
+
+test('forwards payment QR realtime events when configured', async () => {
+  const events = []
+  const sockets = []
+
+  const stop = startOrderRealtimeConnection({
+    getToken: async () => ({ token: 'token-1' }),
+    createSocket: (token) => {
+      const socket = new FakeSocket(token)
+      sockets.push(socket)
+      return socket
+    },
+    onStatusChange: () => {},
+    onEvent: (type, payload) => events.push({ type, payload }),
+    batchCreatedEvent: 'order.batch.created',
+    itemStatusChangedEvent: 'order.item.status_changed',
+    paymentQrChangedEvent: 'payment.qr.changed',
+  })
+
+  await waitFor(() => sockets.length === 1)
+  sockets[0].emit('connect')
+  sockets[0].emit('payment.qr.changed', { sessionId: 'session-1' })
+
+  assert.deepEqual(events, [{ type: 'payment.qr.changed', payload: { sessionId: 'session-1' } }])
+
+  stop()
+})

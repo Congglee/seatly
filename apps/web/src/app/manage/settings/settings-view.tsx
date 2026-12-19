@@ -1,15 +1,17 @@
 'use client'
 
 import AppearanceSection from '@/app/manage/settings/_components/appearance-section'
+import PaymentAccountSection from '@/app/manage/settings/_components/payment-account-section'
 import ProfileSection from '@/app/manage/settings/_components/profile-section'
 import SecuritySection from '@/app/manage/settings/_components/security-section'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { cn } from '@/lib/utils'
 import { getInitials } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
-import { KeyRound, Palette, UserCog } from 'lucide-react'
+import { KeyRound, Palette, QrCode, UserCog } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 const tabs: { value: string; label: string; icon: LucideIcon }[] = [
@@ -18,9 +20,16 @@ const tabs: { value: string; label: string; icon: LucideIcon }[] = [
   { value: 'appearance', label: 'Giao diện', icon: Palette },
 ]
 
+const paymentTab: { value: string; label: string; icon: LucideIcon } = {
+  value: 'payment',
+  label: 'Nhận tiền',
+  icon: QrCode,
+}
+
 export default function SettingsView() {
   const { profile } = useAuth()
   const isOwner = profile.role === StaffRole.OWNER
+  const visibleTabs = isOwner ? [...tabs, paymentTab] : tabs
 
   return (
     <div className="mt-6 space-y-6">
@@ -40,8 +49,13 @@ export default function SettingsView() {
       </div>
 
       <Tabs defaultValue="profile" className="space-y-6">
-        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg p-1">
-          {tabs.map((tab) => {
+        <TabsList
+          className={cn(
+            'grid h-auto w-full gap-1 rounded-lg p-1',
+            isOwner ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3',
+          )}
+        >
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon
 
             return (
@@ -66,6 +80,11 @@ export default function SettingsView() {
         <TabsContent value="appearance" className="mt-0 focus-visible:ring-0">
           <AppearanceSection />
         </TabsContent>
+        {isOwner ? (
+          <TabsContent value="payment" className="mt-0 focus-visible:ring-0">
+            <PaymentAccountSection />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </div>
   )

@@ -23,6 +23,7 @@ import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/uti
 import { checkoutQueryKeys } from '@/queries/use-checkout'
 import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
 import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { OrderItemType, StaffOrdersQueryType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ClipboardList, RefreshCw, Search } from 'lucide-react'
@@ -65,11 +66,13 @@ export default function OrdersView() {
       queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot }),
       queryClient.cancelQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
       queryClient.cancelQueries({ queryKey: checkoutQueryKeys.billRoot }),
+      queryClient.cancelQueries({ queryKey: paymentQrQueryKeys.root }),
     ])
     await Promise.all([
       ordersQuery.refetch(),
       queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot }),
       queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot }),
+      queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
     ])
   }
   const { status: realtimeStatus } = useOrderRealtime({
@@ -77,6 +80,7 @@ export default function OrdersView() {
     onEvent: (event) => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
 
       if (
         event.type === 'service_request.created' ||
@@ -89,6 +93,10 @@ export default function OrdersView() {
 
       if (event.type === 'service_request.created') {
         toast.info(event.payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán')
+      }
+
+      if (event.type === 'payment.qr.changed' && event.payload.change === 'reported') {
+        toast.info('Khách đã báo chuyển khoản')
       }
 
       if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {

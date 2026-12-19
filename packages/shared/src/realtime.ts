@@ -21,6 +21,10 @@ export const paymentRealtimeEvents = {
   confirmed: 'payment.confirmed',
 } as const
 
+export const paymentQrRealtimeEvents = {
+  changed: 'payment.qr.changed',
+} as const
+
 export const orderBatchCreatedEventSchema = z.object({
   sessionId: z.string().uuid(),
   batchId: z.string().uuid(),
@@ -79,6 +83,14 @@ export const paymentConfirmedEventSchema = z.object({
 })
 
 export type PaymentConfirmedEventType = z.infer<typeof paymentConfirmedEventSchema>
+
+export const paymentQrChangedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  qrId: z.string().uuid().nullable(),
+  change: z.enum(['created', 'invalidated', 'reported']),
+})
+
+export type PaymentQrChangedEventType = z.infer<typeof paymentQrChangedEventSchema>
 
 export const realtimeTokenResSchema = z.object({
   token: z.string(),

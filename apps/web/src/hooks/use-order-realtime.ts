@@ -4,12 +4,14 @@ import type {
   OrderBatchCreatedEventType,
   OrderItemStatusChangedEventType,
   PaymentConfirmedEventType,
+  PaymentQrChangedEventType,
   ServiceRequestCreatedEventType,
   ServiceRequestUpdatedEventType,
   SessionClosedEventType,
 } from '@seatly/shared'
 import {
   orderRealtimeEvents,
+  paymentQrRealtimeEvents,
   paymentRealtimeEvents,
   serviceRequestRealtimeEvents,
   sessionRealtimeEvents,
@@ -51,6 +53,10 @@ export type OrderRealtimeEvent =
   | {
       type: 'session.closed'
       payload: SessionClosedEventType
+    }
+  | {
+      type: 'payment.qr.changed'
+      payload: PaymentQrChangedEventType
     }
 
 interface UseOrderRealtimeOptions {
@@ -134,6 +140,14 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
           return
         }
 
+        if (type === 'payment.qr.changed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.qr.changed',
+            payload: payload as PaymentQrChangedEventType,
+          })
+          return
+        }
+
         callbacksRef.current.onEvent?.({
           type: 'item.status_changed',
           payload: payload as OrderItemStatusChangedEventType,
@@ -145,6 +159,7 @@ export const useOrderRealtime = ({ mode, enabled = true, onEvent, onConnect }: U
       serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
       paymentConfirmedEvent: paymentRealtimeEvents.confirmed,
       sessionClosedEvent: sessionRealtimeEvents.closed,
+      paymentQrChangedEvent: paymentQrRealtimeEvents.changed,
     })
   }, [enabled, mode])
 

@@ -1,8 +1,12 @@
 export {
   billItemSchema,
-  confirmCashPaymentBodySchema,
+  confirmPaymentBodySchema,
+  paymentAccountResSchema,
+  paymentAccountSchema,
   paymentMethodSchema,
   paymentMethodValues,
+  paymentQrResSchema,
+  paymentQrSchema,
   paymentSchema,
   reconciliationStatusSchema,
   reconciliationStatusValues,
@@ -10,15 +14,21 @@ export {
   sessionCloseReasonSchema,
   sessionCloseReasonValues,
   sessionCloseResultSchema,
+  updatePaymentAccountBodySchema,
 } from '@seatly/shared'
 
 export type {
   BillItemType,
-  ConfirmCashPaymentBodyType,
+  ConfirmPaymentBodyType,
+  PaymentAccountResType,
+  PaymentAccountType,
   PaymentMethod,
+  PaymentQrResType,
+  PaymentQrType,
   PaymentType,
   ReconciliationStatus,
   SessionBillType,
   SessionCloseReason,
   SessionCloseResultType,
+  UpdatePaymentAccountBodyType,
 } from '@seatly/shared'
