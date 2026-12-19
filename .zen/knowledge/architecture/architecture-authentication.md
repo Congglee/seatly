@@ -111,14 +111,14 @@ flowchart LR
 | `/manage/kitchen`                                                        | `OWNER`, `KITCHEN`            |
 | `/manage/accounts`                                                       | `OWNER`                       |
 
-- Backend báo cáo M4 (`GET /reports/overview`) chỉ cho `OWNER`; `EMPLOYEE`/`KITCHEN` nhận `403`, dữ liệu lọc theo `restaurantId` của membership.
+- Backend M4 chỉ cho `OWNER`: `GET /reports/overview`, `GET /settings/limits`, `GET /audit-logs`; `EMPLOYEE`/`KITCHEN` nhận `403`, dữ liệu lọc theo `restaurantId` của membership. Trong `/manage/settings`, các tab `Nhận tiền`, `Hạn mức`, `Lịch sử` chỉ render cho `OWNER`.
 
 ### 6.3. Client auth state và HTTP
 
 - `AuthProvider` chỉ cung cấp `profile` từ server layout, không giữ token. Khi `http` nhận `401` ở endpoint không nằm trong danh sách login/logout/refresh, nó phát event `seatly:unauthorized`; `AuthProvider` nghe event, gọi `queryClient.clear()`, `router.replace('/login')`, `router.refresh()`.
 - `http.ts` gọi same-origin (`credentials: 'same-origin'`, `cache: 'no-store'`), tự gắn JSON body; không tự gắn `Authorization`, không đọc/ghi `localStorage`. `HttpError` giữ `status` và payload để `auth-error.ts` map message server sang tiếng Việt.
 - `QueryProvider` tắt retry với `401/403/422`, retry tối đa một lần với lỗi khác, không refetch khi focus, mutation không retry. `authApi` có `login`, `logout`, `me`; `useLogoutMutation` clear cache khi thành công; `useMeQuery` (gọi `/api/auth/me` có lock) đã định nghĩa nhưng shell hiện dùng profile từ server layout.
-- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan chỉ `OWNER`; Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`; Tài khoản chỉ `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
+- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan, Tài khoản chỉ `OWNER`; Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`. Tab `Nhận tiền`/`Hạn mức`/`Lịch sử` trong `/manage/settings` chỉ hiện với `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
 - Đăng nhập ở `login-card.tsx` kiểm tra email/password phía UI, gọi `useLoginMutation` → `/api/auth/login`, chỉ nhận redirect nội bộ bắt đầu bằng `/manage` nếu có query `redirect`, nếu không về trang chủ theo role; đăng xuất ở menu/user nav gọi mutation logout rồi về `/login`.
 
 ## 7. Tenant scoping và phân quyền

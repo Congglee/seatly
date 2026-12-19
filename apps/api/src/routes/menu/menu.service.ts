@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { StaffRole, type StaffRoleType } from '../../shared/constants/role.constant'
+import type { AccessTokenPayload } from '../../shared/types/jwt.type'
+import { AuditService } from '../audit/audit.service'
+import { LimitsService } from '../limits/limits.service'
 import {
   MenuCategoryNotEmptyException,
   MenuCategoryNotFoundException,
@@ -25,7 +28,7 @@ import { MenuRepository } from './menu.repo'
 
 type CategoryRecord = NonNullable<Awaited<ReturnType<MenuRepository['findCategoryById']>>>
 type ItemRecord = NonNullable<Awaited<ReturnType<MenuRepository['findItemById']>>>
-type OptionRecord = NonNullable<Awaited<ReturnType<MenuRepository['findOptionById']>>>
+type OptionRecord = NonNullable<Awaited<ReturnType<MenuRepository['findOptionByIdInTransaction']>>>
 
 const normalizeNullableText = (value: string | null | undefined) => {
   if (value === null || value === undefined) {
@@ -36,9 +39,34 @@ const normalizeNullableText = (value: string | null | undefined) => {
   return trimmed.length > 0 ? trimmed : null
 }
 
+const toItemAuditValues = (item: ItemRecord) => ({
+  name: item.name,
+  categoryId: item.categoryId,
+  categoryName: item.category.name,
+  description: item.description,
+  imageUrl: item.imageUrl,
+  priceVnd: item.priceVnd,
+  prepMinutes: item.prepMinutes,
+  status: item.status,
+})
+
+const toOptionAuditValues = (option: OptionRecord) => ({
+  menuItemId: option.menuItemId,
+  name: option.name,
+  isActive: option.isActive,
+  sortOrder: option.sortOrder,
+})
+
+const hasAuditValueChange = (oldValues: Record<string, unknown>, newValues: Record<string, unknown>) =>
+  JSON.stringify(oldValues) !== JSON.stringify(newValues)
+
 @Injectable()
 export class MenuService {
-  constructor(private readonly menuRepository: MenuRepository) {}
+  constructor(
+    private readonly menuRepository: MenuRepository,
+    private readonly limitsService: LimitsService,
+    private readonly auditService: AuditService,
+  ) {}
 
   async listCategories(restaurantId: string) {
     const categories = await this.menuRepository.findCategoriesByRestaurant(restaurantId)
@@ -108,118 +136,187 @@ export class MenuService {
     return this.toItem(item)
   }
 
-  async createItem(restaurantId: string, body: CreateMenuItemBodyType, role: StaffRoleType) {
+  async createItem(user: AccessTokenPayload, body: CreateMenuItemBodyType) {
     const nextStatus = body.status ?? 'ACTIVE'
 
-    if (nextStatus === 'HIDDEN' && role !== StaffRole.OWNER) {
+    if (nextStatus === 'HIDDEN' && user.role !== StaffRole.OWNER) {
       throw MenuItemVisibilityForbiddenException
     }
 
-    const category = await this.menuRepository.findCategoryById(restaurantId, body.categoryId)
-
-    if (!category) {
-      throw MenuCategoryNotFoundException
-    }
-
-    const item = await this.menuRepository.createItem({
-      restaurantId,
-      categoryId: body.categoryId,
-      name: body.name.trim(),
-      description: normalizeNullableText(body.description),
-      imageUrl: normalizeNullableText(body.imageUrl),
-      priceVnd: body.priceVnd,
-      prepMinutes: body.prepMinutes,
-      status: nextStatus,
-    })
-    return this.toItem(item)
-  }
-
-  async updateItem(restaurantId: string, id: string, body: UpdateMenuItemBodyType, role: StaffRoleType) {
-    const existingItem = await this.menuRepository.findItemById(restaurantId, id)
-
-    if (!existingItem) {
-      throw MenuItemNotFoundException
-    }
-
-    if (body.categoryId !== undefined && body.categoryId !== existingItem.categoryId) {
-      const category = await this.menuRepository.findCategoryById(restaurantId, body.categoryId)
+    return this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+      const category = await this.menuRepository.findCategoryByIdInTransaction(tx, user.restaurantId, body.categoryId)
 
       if (!category) {
         throw MenuCategoryNotFoundException
       }
-    }
 
-    if (body.status !== undefined) {
-      this.assertStatusChangeAllowed(existingItem.status, body.status, role)
-    }
-
-    const data: {
-      categoryId?: string
-      name?: string
-      description?: string | null
-      imageUrl?: string | null
-      priceVnd?: number
-      prepMinutes?: number
-      status?: MenuItemStatus
-    } = {}
-
-    if (body.categoryId !== undefined) data.categoryId = body.categoryId
-
-    if (body.name !== undefined) data.name = body.name.trim()
-
-    if (body.description !== undefined) data.description = normalizeNullableText(body.description)
-
-    if (body.imageUrl !== undefined) data.imageUrl = normalizeNullableText(body.imageUrl)
-
-    if (body.priceVnd !== undefined) data.priceVnd = body.priceVnd
-
-    if (body.prepMinutes !== undefined) data.prepMinutes = body.prepMinutes
-
-    if (body.status !== undefined) data.status = body.status
-
-    if (Object.keys(data).length === 0) {
-      return this.toItem(existingItem)
-    }
-
-    const expectedStatus = body.status !== undefined && role !== StaffRole.OWNER ? existingItem.status : undefined
-    const item = await this.menuRepository.updateItem(restaurantId, id, data, expectedStatus)
-
-    if (!item) {
-      const currentItem = await this.menuRepository.findItemById(restaurantId, id)
-
-      if (!currentItem) {
-        throw MenuItemNotFoundException
+      if (nextStatus !== 'HIDDEN') {
+        await this.limitsService.assertCanActivateMenuItem(tx, user.restaurantId)
       }
 
-      throw MenuItemStatusConflictException
-    }
+      const item = await this.menuRepository.createItemInTransaction(tx, {
+        restaurantId: user.restaurantId,
+        categoryId: body.categoryId,
+        name: body.name.trim(),
+        description: normalizeNullableText(body.description),
+        imageUrl: normalizeNullableText(body.imageUrl),
+        priceVnd: body.priceVnd,
+        prepMinutes: body.prepMinutes,
+        status: nextStatus,
+      })
 
-    return this.toItem(item)
+      await this.auditService.record(tx, {
+        restaurantId: user.restaurantId,
+        actorMembershipId: user.membershipId,
+        actorRole: user.role,
+        entityType: 'MENU_ITEM',
+        entityId: item.id,
+        action: 'CREATE',
+        newValues: toItemAuditValues(item),
+      })
+
+      return this.toItem(item)
+    })
   }
 
-  async updateItemStatus(restaurantId: string, id: string, body: UpdateMenuItemStatusBodyType, role: StaffRoleType) {
-    const existingItem = await this.menuRepository.findItemById(restaurantId, id)
+  async updateItem(user: AccessTokenPayload, id: string, body: UpdateMenuItemBodyType) {
+    return this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+      const existingItem = await this.menuRepository.findItemByIdInTransaction(tx, user.restaurantId, id)
 
-    if (!existingItem) {
-      throw MenuItemNotFoundException
-    }
-
-    this.assertStatusChangeAllowed(existingItem.status, body.status, role)
-
-    const expectedStatus = role === StaffRole.OWNER ? undefined : existingItem.status
-    const item = await this.menuRepository.updateItem(restaurantId, id, { status: body.status }, expectedStatus)
-
-    if (!item) {
-      const currentItem = await this.menuRepository.findItemById(restaurantId, id)
-
-      if (!currentItem) {
+      if (!existingItem) {
         throw MenuItemNotFoundException
       }
 
-      throw MenuItemStatusConflictException
-    }
+      if (body.categoryId !== undefined && body.categoryId !== existingItem.categoryId) {
+        const category = await this.menuRepository.findCategoryByIdInTransaction(tx, user.restaurantId, body.categoryId)
 
-    return this.toItem(item)
+        if (!category) {
+          throw MenuCategoryNotFoundException
+        }
+      }
+
+      if (body.status !== undefined) {
+        this.assertStatusChangeAllowed(existingItem.status, body.status, user.role)
+      }
+
+      const data: {
+        categoryId?: string
+        name?: string
+        description?: string | null
+        imageUrl?: string | null
+        priceVnd?: number
+        prepMinutes?: number
+        status?: MenuItemStatus
+      } = {}
+
+      if (body.categoryId !== undefined) data.categoryId = body.categoryId
+
+      if (body.name !== undefined) data.name = body.name.trim()
+
+      if (body.description !== undefined) data.description = normalizeNullableText(body.description)
+
+      if (body.imageUrl !== undefined) data.imageUrl = normalizeNullableText(body.imageUrl)
+
+      if (body.priceVnd !== undefined) data.priceVnd = body.priceVnd
+
+      if (body.prepMinutes !== undefined) data.prepMinutes = body.prepMinutes
+
+      if (body.status !== undefined) data.status = body.status
+
+      if (Object.keys(data).length === 0) {
+        return this.toItem(existingItem)
+      }
+
+      if (body.status !== undefined && existingItem.status === 'HIDDEN' && body.status !== 'HIDDEN') {
+        await this.limitsService.assertCanActivateMenuItem(tx, user.restaurantId)
+      }
+
+      const expectedStatus =
+        body.status !== undefined && user.role !== StaffRole.OWNER ? existingItem.status : undefined
+      const item = await this.menuRepository.updateItemInTransaction(tx, user.restaurantId, id, data, expectedStatus)
+
+      if (!item) {
+        const currentItem = await this.menuRepository.findItemByIdInTransaction(tx, user.restaurantId, id)
+
+        if (!currentItem) {
+          throw MenuItemNotFoundException
+        }
+
+        throw MenuItemStatusConflictException
+      }
+
+      const oldValues = toItemAuditValues(existingItem)
+      const newValues = toItemAuditValues(item)
+
+      if (hasAuditValueChange(oldValues, newValues)) {
+        const onlyStatusChanged = Object.keys(data).length === 1 && data.status !== undefined
+
+        await this.auditService.record(tx, {
+          restaurantId: user.restaurantId,
+          actorMembershipId: user.membershipId,
+          actorRole: user.role,
+          entityType: 'MENU_ITEM',
+          entityId: id,
+          action: onlyStatusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+          oldValues,
+          newValues,
+        })
+      }
+
+      return this.toItem(item)
+    })
+  }
+
+  async updateItemStatus(user: AccessTokenPayload, id: string, body: UpdateMenuItemStatusBodyType) {
+    return this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+      const existingItem = await this.menuRepository.findItemByIdInTransaction(tx, user.restaurantId, id)
+
+      if (!existingItem) {
+        throw MenuItemNotFoundException
+      }
+
+      this.assertStatusChangeAllowed(existingItem.status, body.status, user.role)
+
+      if (existingItem.status === body.status) {
+        return this.toItem(existingItem)
+      }
+
+      if (existingItem.status === 'HIDDEN' && body.status !== 'HIDDEN') {
+        await this.limitsService.assertCanActivateMenuItem(tx, user.restaurantId)
+      }
+
+      const expectedStatus = user.role === StaffRole.OWNER ? undefined : existingItem.status
+      const item = await this.menuRepository.updateItemInTransaction(
+        tx,
+        user.restaurantId,
+        id,
+        { status: body.status },
+        expectedStatus,
+      )
+
+      if (!item) {
+        const currentItem = await this.menuRepository.findItemByIdInTransaction(tx, user.restaurantId, id)
+
+        if (!currentItem) {
+          throw MenuItemNotFoundException
+        }
+
+        throw MenuItemStatusConflictException
+      }
+
+      await this.auditService.record(tx, {
+        restaurantId: user.restaurantId,
+        actorMembershipId: user.membershipId,
+        actorRole: user.role,
+        entityType: 'MENU_ITEM',
+        entityId: id,
+        action: 'STATUS_CHANGE',
+        oldValues: toItemAuditValues(existingItem),
+        newValues: toItemAuditValues(item),
+      })
+
+      return this.toItem(item)
+    })
   }
 
   async listOptions(restaurantId: string, menuItemId: string) {
@@ -233,73 +330,125 @@ export class MenuService {
     return { options: options.map((option) => this.toOption(option)) }
   }
 
-  async createOption(restaurantId: string, menuItemId: string, body: CreateMenuOptionBodyType) {
-    const item = await this.menuRepository.findItemById(restaurantId, menuItemId)
+  async createOption(user: AccessTokenPayload, menuItemId: string, body: CreateMenuOptionBodyType) {
+    return this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+      const item = await this.menuRepository.findItemByIdInTransaction(tx, user.restaurantId, menuItemId)
 
-    if (!item) {
-      throw MenuItemNotFoundException
-    }
+      if (!item) {
+        throw MenuItemNotFoundException
+      }
 
-    let sortOrder = body.sortOrder
+      let sortOrder = body.sortOrder
 
-    if (sortOrder === undefined) {
-      const latest = await this.menuRepository.findMaxOptionSortOrder(menuItemId)
-      sortOrder = latest._max.sortOrder === null ? 0 : latest._max.sortOrder + 1
-    }
+      if (sortOrder === undefined) {
+        const latest = await this.menuRepository.findMaxOptionSortOrderInTransaction(tx, menuItemId)
+        sortOrder = latest._max.sortOrder === null ? 0 : latest._max.sortOrder + 1
+      }
 
-    const option = await this.menuRepository.createOption({
-      restaurantId,
-      menuItemId,
-      name: body.name.trim(),
-      isActive: body.isActive ?? true,
-      sortOrder,
+      const option = await this.menuRepository.createOptionInTransaction(tx, {
+        restaurantId: user.restaurantId,
+        menuItemId,
+        name: body.name.trim(),
+        isActive: body.isActive ?? true,
+        sortOrder,
+      })
+
+      await this.auditService.record(tx, {
+        restaurantId: user.restaurantId,
+        actorMembershipId: user.membershipId,
+        actorRole: user.role,
+        entityType: 'MENU_OPTION',
+        entityId: option.id,
+        action: 'CREATE',
+        newValues: toOptionAuditValues(option),
+      })
+
+      return this.toOption(option)
     })
-    return this.toOption(option)
   }
 
-  async updateOption(restaurantId: string, id: string, body: UpdateMenuOptionBodyType) {
-    const existingOption = await this.menuRepository.findOptionById(restaurantId, id)
+  async updateOption(user: AccessTokenPayload, id: string, body: UpdateMenuOptionBodyType) {
+    return this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+      const existingOption = await this.menuRepository.findOptionByIdInTransaction(tx, user.restaurantId, id)
 
-    if (!existingOption) {
-      throw MenuOptionNotFoundException
-    }
+      if (!existingOption) {
+        throw MenuOptionNotFoundException
+      }
 
-    const data: { name?: string; isActive?: boolean; sortOrder?: number } = {}
+      const data: { name?: string; isActive?: boolean; sortOrder?: number } = {}
 
-    if (body.name !== undefined) data.name = body.name.trim()
+      if (body.name !== undefined) data.name = body.name.trim()
 
-    if (body.isActive !== undefined) data.isActive = body.isActive
+      if (body.isActive !== undefined) data.isActive = body.isActive
 
-    if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder
+      if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder
 
-    if (Object.keys(data).length === 0) {
-      return this.toOption(existingOption)
-    }
+      if (Object.keys(data).length === 0) {
+        return this.toOption(existingOption)
+      }
 
-    const option = await this.menuRepository.updateOption(restaurantId, id, data)
+      const option = await this.menuRepository.updateOptionInTransaction(tx, user.restaurantId, id, data)
 
-    if (!option) {
-      throw MenuOptionNotFoundException
-    }
+      if (!option) {
+        throw MenuOptionNotFoundException
+      }
 
-    return this.toOption(option)
+      const oldValues = toOptionAuditValues(existingOption)
+      const newValues = toOptionAuditValues(option)
+
+      if (hasAuditValueChange(oldValues, newValues)) {
+        const onlyActiveStatusChanged = Object.keys(data).length === 1 && data.isActive !== undefined
+
+        await this.auditService.record(tx, {
+          restaurantId: user.restaurantId,
+          actorMembershipId: user.membershipId,
+          actorRole: user.role,
+          entityType: 'MENU_OPTION',
+          entityId: id,
+          action: onlyActiveStatusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+          oldValues,
+          newValues,
+        })
+      }
+
+      return this.toOption(option)
+    })
   }
 
-  async deleteOption(restaurantId: string, id: string) {
-    const option = await this.menuRepository.findOptionById(restaurantId, id)
-
-    if (!option) {
-      throw MenuOptionNotFoundException
-    }
-
-    const usageCount = await this.menuRepository.countOptionUsage(id)
-
-    if (usageCount > 0) {
-      throw MenuOptionInUseException
-    }
-
+  async deleteOption(user: AccessTokenPayload, id: string) {
     try {
-      await this.menuRepository.deleteOption(restaurantId, id)
+      return await this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+        const existingOption = await this.menuRepository.findOptionByIdInTransaction(tx, user.restaurantId, id)
+
+        if (!existingOption) {
+          throw MenuOptionNotFoundException
+        }
+
+        const usageCount = await this.menuRepository.countOptionUsageInTransaction(tx, id)
+
+        if (usageCount > 0) {
+          throw MenuOptionInUseException
+        }
+
+        const deleted = await this.menuRepository.deleteOptionInTransaction(tx, user.restaurantId, id)
+
+        if (!deleted) {
+          throw MenuOptionNotFoundException
+        }
+
+        await this.auditService.record(tx, {
+          restaurantId: user.restaurantId,
+          actorMembershipId: user.membershipId,
+          actorRole: user.role,
+          entityType: 'MENU_OPTION',
+          entityId: id,
+          action: 'UPDATE',
+          oldValues: toOptionAuditValues(existingOption),
+          newValues: null,
+        })
+
+        return { message: 'Option deleted' }
+      })
     } catch (error) {
       if (isPrismaErrorCode(error, 'P2003') || isConstraintError(error, 'order_item_options_option_id_fkey')) {
         throw MenuOptionInUseException
@@ -307,8 +456,6 @@ export class MenuService {
 
       throw error
     }
-
-    return { message: 'Option deleted' }
   }
 
   async getGuestMenu(restaurantId: string) {

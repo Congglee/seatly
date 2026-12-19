@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import type { Prisma } from '../../generated/prisma/client'
 import { PrismaService } from '../../shared/services/prisma.service'
 
 const itemInclude = {
@@ -108,23 +109,44 @@ export class MenuRepository {
     })
   }
 
-  createItem(data: {
-    restaurantId: string
-    categoryId: string
-    name: string
-    description: string | null
-    imageUrl: string | null
-    priceVnd: number
-    prepMinutes: number
-    status: 'ACTIVE' | 'SOLD_OUT' | 'HIDDEN'
-  }) {
-    return this.prismaService.menuItem.create({
+  findCategoryByIdInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    return tx.menuCategory.findFirst({
+      where: { id, restaurantId },
+      select: {
+        id: true,
+        name: true,
+      },
+    })
+  }
+
+  findItemByIdInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    return tx.menuItem.findFirst({
+      where: { id, restaurantId },
+      include: itemInclude,
+    })
+  }
+
+  createItemInTransaction(
+    tx: Prisma.TransactionClient,
+    data: {
+      restaurantId: string
+      categoryId: string
+      name: string
+      description: string | null
+      imageUrl: string | null
+      priceVnd: number
+      prepMinutes: number
+      status: 'ACTIVE' | 'SOLD_OUT' | 'HIDDEN'
+    },
+  ) {
+    return tx.menuItem.create({
       data,
       include: itemInclude,
     })
   }
 
-  async updateItem(
+  async updateItemInTransaction(
+    tx: Prisma.TransactionClient,
     restaurantId: string,
     id: string,
     data: {
@@ -138,7 +160,7 @@ export class MenuRepository {
     },
     expectedStatus?: 'ACTIVE' | 'SOLD_OUT' | 'HIDDEN',
   ) {
-    const result = await this.prismaService.menuItem.updateMany({
+    const result = await tx.menuItem.updateMany({
       where: {
         id,
         restaurantId,
@@ -151,7 +173,7 @@ export class MenuRepository {
       return null
     }
 
-    return this.findItemById(restaurantId, id)
+    return this.findItemByIdInTransaction(tx, restaurantId, id)
   }
 
   findOptionsByItem(restaurantId: string, menuItemId: string) {
@@ -161,29 +183,33 @@ export class MenuRepository {
     })
   }
 
-  findOptionById(restaurantId: string, id: string) {
-    return this.prismaService.menuOption.findFirst({
+  findOptionByIdInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    return tx.menuOption.findFirst({
       where: { id, restaurantId },
     })
   }
 
-  findMaxOptionSortOrder(menuItemId: string) {
-    return this.prismaService.menuOption.aggregate({
+  findMaxOptionSortOrderInTransaction(tx: Prisma.TransactionClient, menuItemId: string) {
+    return tx.menuOption.aggregate({
       where: { menuItemId },
       _max: { sortOrder: true },
     })
   }
 
-  createOption(data: { restaurantId: string; menuItemId: string; name: string; isActive: boolean; sortOrder: number }) {
-    return this.prismaService.menuOption.create({ data })
+  createOptionInTransaction(
+    tx: Prisma.TransactionClient,
+    data: { restaurantId: string; menuItemId: string; name: string; isActive: boolean; sortOrder: number },
+  ) {
+    return tx.menuOption.create({ data })
   }
 
-  async updateOption(
+  async updateOptionInTransaction(
+    tx: Prisma.TransactionClient,
     restaurantId: string,
     id: string,
     data: { name?: string; isActive?: boolean; sortOrder?: number },
   ) {
-    const result = await this.prismaService.menuOption.updateMany({
+    const result = await tx.menuOption.updateMany({
       where: { id, restaurantId },
       data,
     })
@@ -192,17 +218,17 @@ export class MenuRepository {
       return null
     }
 
-    return this.findOptionById(restaurantId, id)
+    return this.findOptionByIdInTransaction(tx, restaurantId, id)
   }
 
-  countOptionUsage(optionId: string) {
-    return this.prismaService.orderItemOption.count({
+  countOptionUsageInTransaction(tx: Prisma.TransactionClient, optionId: string) {
+    return tx.orderItemOption.count({
       where: { optionId },
     })
   }
 
-  async deleteOption(restaurantId: string, id: string) {
-    const result = await this.prismaService.menuOption.deleteMany({
+  async deleteOptionInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    const result = await tx.menuOption.deleteMany({
       where: { id, restaurantId },
     })
 

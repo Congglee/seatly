@@ -166,6 +166,7 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       }
 
       if (fixtureRestaurantIds.length > 0) {
+        await prisma.auditLog.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.session.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.menuOption.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.menuItem.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
