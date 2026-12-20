@@ -20,6 +20,8 @@ const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
 
 const AUDIT_FIELD_ORDER = [
   'name',
+  'email',
+  'role',
   'categoryName',
   'priceVnd',
   'prepMinutes',
@@ -33,6 +35,8 @@ const AUDIT_FIELD_ORDER = [
 
 const AUDIT_FIELD_LABELS: Record<(typeof AUDIT_FIELD_ORDER)[number], string> = {
   name: 'Tên',
+  email: 'Email',
+  role: 'Vai trò',
   categoryName: 'Danh mục',
   priceVnd: 'Giá',
   prepMinutes: 'Thời gian chuẩn bị',
@@ -78,8 +82,18 @@ const formatAuditValue = (entityType: AuditEntityType, key: (typeof AUDIT_FIELD_
   if (key === 'capacity' && typeof value === 'number') return `${value} khách`
   if (key === 'isActive' && typeof value === 'boolean') return value ? 'Đang bật' : 'Đang tắt'
   if (key === 'sortOrder' && typeof value === 'number') return String(value)
+  if (key === 'role' && entityType === 'MEMBERSHIP' && typeof value === 'string') {
+    const roleLabels: Record<string, string> = {
+      OWNER: 'Chủ quán',
+      EMPLOYEE: 'Nhân viên',
+      KITCHEN: 'Bếp',
+    }
+
+    return roleLabels[value] ?? value
+  }
+
   if (key === 'status' && typeof value === 'string') {
-    if (entityType === 'DINING_TABLE') {
+    if (entityType === 'DINING_TABLE' || entityType === 'MEMBERSHIP') {
       return value === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'
     }
 

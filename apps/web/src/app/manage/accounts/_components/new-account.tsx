@@ -1,42 +1,44 @@
-import AccountAvatarUpload from '@/components/account-avatar-upload'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { accountRoleOptions } from '@/constants/options'
-import { mockCurrentAccount } from '@/constants/mock-data'
-import { MockRole } from '@/constants/type'
-import type { MockAccountType, MockCreateEmployeeAccountBodyType } from '@/schemas/account.schema'
+import { StaffRole } from '@/constants/auth'
+import { accountAssignableRoleOptions } from '@/constants/options'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { useCreateStaffAccountMutation } from '@/queries/use-accounts'
+import type { CreateStaffAccountBodyType, StaffAccountRoleType } from '@seatly/shared'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
-type NewAccountFormValues = MockCreateEmployeeAccountBodyType & {
-  role: MockAccountType['role']
+type NewAccountFormValues = CreateStaffAccountBodyType & {
+  confirmPassword: string
 }
 
 interface NewAccountProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreated?: (account: MockAccountType) => void
 }
 
 const defaultValues: NewAccountFormValues = {
-  name: '',
+  displayName: '',
   email: '',
-  avatar: undefined,
   password: '',
   confirmPassword: '',
-  role: MockRole.Employee,
+  role: StaffRole.EMPLOYEE,
 }
 
-export default function NewAccount({ open, onOpenChange, onCreated }: NewAccountProps) {
+export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
+  const createMutation = useCreateStaffAccountMutation()
+  const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<NewAccountFormValues>({
     defaultValues,
   })
 
   const handleResetNewAccountForm = () => {
     form.reset(defaultValues)
+    setFormError(null)
   }
 
   const handleSheetOpenChange = (value: boolean) => {
@@ -47,22 +49,25 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
     onOpenChange(value)
   }
 
-  const onSubmit = form.handleSubmit((values) => {
-    const now = new Date().toISOString()
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (createMutation.isPending) return
 
-    onCreated?.({
-      id: `acc-local-${Date.now()}`,
-      name: values.name.trim(),
-      email: values.email.trim(),
-      role: values.role,
-      avatar: values.avatar?.trim() ? values.avatar : null,
-      ownerId: mockCurrentAccount.id,
-      createdAt: now,
-      updatedAt: now,
-    })
+    setFormError(null)
 
-    toast.success('Tạo tài khoản thành công')
-    handleSheetOpenChange(false)
+    try {
+      await createMutation.mutateAsync({
+        displayName: values.displayName.trim(),
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+        role: values.role,
+      })
+      toast.success('Tạo tài khoản thành công')
+      handleSheetOpenChange(false)
+    } catch (error) {
+      const message = getApiErrorMessage(error)
+      setFormError(message)
+      toast.error(message)
+    }
   })
 
   return (
@@ -73,16 +78,20 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
           <SheetDescription>Tạo tài khoản nhân viên mới cho hoạt động quản trị.</SheetDescription>
         </SheetHeader>
         <Form {...form}>
-          <form onSubmit={onSubmit} className="space-y-4 pt-4" noValidate>
+          <form onSubmit={(event) => void onSubmit(event)} className="space-y-4 pt-4" noValidate>
             <FormField
-              name="name"
+              name="displayName"
               control={form.control}
-              rules={{ required: 'Họ và tên là bắt buộc' }}
+              rules={{
+                required: 'Họ và tên là bắt buộc',
+                minLength: { value: 2, message: 'Họ và tên phải có ít nhất 2 ký tự' },
+                maxLength: { value: 100, message: 'Họ và tên tối đa 100 ký tự' },
+              }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel htmlFor="account-name">Họ và tên</FormLabel>
                   <FormControl>
-                    <Input {...field} id="account-name" placeholder="Nhập họ tên nhân viên" />
+                    <Input {...field} id="account-name" placeholder="Nhập họ tên nhân viên" maxLength={100} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -106,24 +115,6 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
               )}
             />
             <FormField
-              name="avatar"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Ảnh đại diện</FormLabel>
-                  <FormControl>
-                    <AccountAvatarUpload
-                      value={field.value}
-                      onChange={field.onChange}
-                      fallbackText={form.watch('name')}
-                    />
-                  </FormControl>
-                  <FormDescription>Tải ảnh đại diện cho tài khoản nhân viên.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
               name="role"
               control={form.control}
               render={({ field }) => (
@@ -132,10 +123,13 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
                   <FormControl>
                     <Combobox
                       value={field.value}
-                      options={accountRoleOptions}
-                      onChange={(value) => form.setValue('role', value as MockAccountType['role'])}
+                      options={accountAssignableRoleOptions}
+                      onChange={(value) =>
+                        form.setValue('role', value as StaffAccountRoleType, { shouldValidate: true })
+                      }
                       placeholder="Chọn vai trò"
                       emptyText="Không tìm thấy vai trò"
+                      disabled={createMutation.isPending}
                     />
                   </FormControl>
                   <FormMessage />
@@ -148,6 +142,7 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
               rules={{
                 required: 'Mật khẩu là bắt buộc',
                 minLength: { value: 6, message: 'Mật khẩu tối thiểu 6 ký tự' },
+                maxLength: { value: 100, message: 'Mật khẩu tối đa 100 ký tự' },
               }}
               render={({ field }) => (
                 <FormItem>
@@ -176,7 +171,14 @@ export default function NewAccount({ open, onOpenChange, onCreated }: NewAccount
                 </FormItem>
               )}
             />
-            <SubmitButton className="!mt-6 w-full">Tạo tài khoản</SubmitButton>
+            {formError ? (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
+            <SubmitButton className="!mt-6 w-full" isLoading={createMutation.isPending}>
+              Tạo tài khoản
+            </SubmitButton>
           </form>
         </Form>
       </SheetContent>

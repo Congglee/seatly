@@ -6,6 +6,7 @@ import { ZodSerializerInterceptor } from 'nestjs-zod'
 import path from 'path'
 import pino from 'pino'
 import { AppController } from './app.controller'
+import { AccountsModule } from './routes/accounts/accounts.module'
 import { AuditModule } from './routes/audit/audit.module'
 import { AuthModule } from './routes/auth/auth.module'
 import { CashierShiftsModule } from './routes/cashier-shifts/cashier-shifts.module'
@@ -68,6 +69,7 @@ import { SharedModule } from './shared/shared.module'
       ],
     }),
     SharedModule,
+    AccountsModule,
     AuditModule,
     AuthModule,
     CashierShiftsModule,

@@ -68,6 +68,7 @@ export class LimitsRepository {
       select: {
         maxTables: true,
         maxMenuItems: true,
+        maxStaff: true,
       },
     })
   }
@@ -89,6 +90,18 @@ export class LimitsRepository {
         restaurantId,
         status: {
           not: 'HIDDEN',
+        },
+      },
+    })
+  }
+
+  countUsedStaffInTransaction(tx: Prisma.TransactionClient, restaurantId: string) {
+    return tx.membership.count({
+      where: {
+        restaurantId,
+        status: 'ACTIVE',
+        role: {
+          in: ['EMPLOYEE', 'KITCHEN'],
         },
       },
     })
