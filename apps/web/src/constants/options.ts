@@ -1,17 +1,11 @@
 import { StaffRole } from '@/constants/auth'
-import { MockOrderStatus } from '@/constants/type'
 import {
-  BadgeCheck,
-  Ban,
   ChefHat,
   CircleCheck,
   CircleDot,
   CircleX,
-  Clock10,
-  Loader2,
   Monitor,
   MoonStar,
-  SendHorizontal,
   ShieldCheck,
   Sun,
   UserCog,
@@ -48,14 +42,6 @@ export const accountAssignableRoleOptions: Option[] = accountRoleOptions.filter(
 export const accountStatusOptions: Option[] = [
   { label: 'Đang hoạt động', value: 'ACTIVE', icon: CircleCheck },
   { label: 'Tạm ngưng', value: 'INACTIVE', icon: CircleX },
-]
-
-export const orderStatusOptions: Option[] = [
-  { label: 'Chờ xử lý', value: MockOrderStatus.Pending, icon: Clock10 },
-  { label: 'Đang chế biến', value: MockOrderStatus.Processing, icon: Loader2 },
-  { label: 'Đã từ chối', value: MockOrderStatus.Rejected, icon: Ban },
-  { label: 'Đã giao', value: MockOrderStatus.Delivered, icon: SendHorizontal },
-  { label: 'Đã thanh toán', value: MockOrderStatus.Paid, icon: BadgeCheck },
 ]
 
 export interface ThemeOption {
