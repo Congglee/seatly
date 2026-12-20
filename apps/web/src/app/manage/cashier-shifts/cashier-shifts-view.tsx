@@ -6,14 +6,39 @@ import OpenShiftCard from '@/app/manage/cashier-shifts/_components/open-shift-ca
 import ShiftHistoryCard from '@/app/manage/cashier-shifts/_components/shift-history-card'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { useCashierShiftHistoryQuery, useCurrentCashierShiftQuery } from '@/queries/use-cashier-shifts'
+import {
+  cashierShiftQueryKeys,
+  useCashierShiftHistoryQuery,
+  useCurrentCashierShiftQuery,
+} from '@/queries/use-cashier-shifts'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, RefreshCw } from 'lucide-react'
 
 export default function CashierShiftsView() {
+  const queryClient = useQueryClient()
   const currentQuery = useCurrentCashierShiftQuery()
   const historyQuery = useCashierShiftHistoryQuery()
   const currentShift = currentQuery.data?.shift ?? null
+  const pendingSepay = currentQuery.data?.pendingSepay ?? { count: 0, amountVnd: 0 }
+
+  useOrderRealtime({
+    mode: 'staff',
+    onEvent: (event) => {
+      if (
+        event.type === 'payment.confirmed' ||
+        event.type === 'payment.settlement.changed' ||
+        event.type === 'payment.review.changed' ||
+        event.type === 'session.closed'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: cashierShiftQueryKeys.root })
+      }
+    },
+    onConnect: () => {
+      void queryClient.invalidateQueries({ queryKey: cashierShiftQueryKeys.root })
+    },
+  })
 
   return (
     <div className="mt-8 space-y-6">
@@ -34,6 +59,7 @@ export default function CashierShiftsView() {
       ) : currentShift ? (
         <CurrentShiftCard
           shift={currentShift}
+          pendingSepay={pendingSepay}
           isRefreshing={currentQuery.isFetching}
           onRefresh={() => void currentQuery.refetch()}
         />

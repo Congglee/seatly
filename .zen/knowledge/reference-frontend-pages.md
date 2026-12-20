@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Màn hình và luồng trình diễn Seatly cho một quán ăn
 
-> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món và thu tiền. Chủ quán xem doanh thu và đối soát giao dịch bất thường. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Màn hình tài khoản nhân viên còn dùng dữ liệu mẫu.
+> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món, thu tiền và chốt ca. Chủ quán xem doanh thu, đối soát giao dịch bất thường và quản lý tài khoản nhân viên. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
 
 ## 1. Cách kiểm tra
 
@@ -37,7 +37,7 @@ QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo 
 
 ### `/manage/kitchen` — `Owner`, `Kitchen`
 
-Đã nối API hàng đợi và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong. Kiểm tra thứ tự `dueAt`, nhãn trễ, món vừa hoàn thành và cảnh báo mất kết nối. `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
+Đã nối API hàng đợi, `GET /kitchen/stats` và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong. Trang gom nhóm món giống nhau theo món/tùy chọn/ghi chú kèm số phần theo bàn, hiển thị banner **Quán đang đông** khi từ 20 phần chưa xong hoặc món chờ quá 15 phút, nhãn **Chờ lâu** theo từng món và thẻ **Hiệu suất bếp hôm nay** (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
 
 ### `/manage/orders` — `Owner`, `Employee`
 
@@ -51,7 +51,11 @@ QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo 
 
 Đã nối API bàn và phiên. Tạo, sửa, xem sức chứa, trạng thái hoạt động và bàn đang có khách. Chủ quán có thể ngưng bàn. Xem trước, sao chép và in QR; kiểm tra `NEXT_PUBLIC_APP_URL` để điện thoại truy cập được liên kết.
 
-Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hiển thị, xem cảnh báo phiên dài, hủy món và mở hộp thoại thanh toán. Chưa có trang chi tiết phiên độc lập. Mở phiên hộ, gọi món hộ và chuyển bàn là ba thao tác khác nhau.
+Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hiển thị, xem cảnh báo phiên dài, hủy món, mở hộp thoại thanh toán và chuyển phiên đang mở sang bàn `ACTIVE` đang trống qua dialog **Chuyển bàn**. Chuyển bàn giữ nguyên món, lịch sử, khách và QR thanh toán của phiên; ghi log và phát `session.table_moved`. Chưa có trang chi tiết phiên độc lập. Mở phiên hộ, gọi món hộ và chuyển bàn là ba thao tác khác nhau.
+
+### `/manage/cashier-shifts` — `Owner`, `Employee`
+
+Đã nối API `/cashier-shifts/current`, `/cashier-shifts/open`, `/cashier-shifts/:id/close`, `/cashier-shifts` và cập nhật qua Socket.IO khi thanh toán/đối soát thay đổi. Mở ca nhập tiền mặt đầu ca; thẻ ca hiển thị tiền mặt đã thu, chuyển khoản đã thu, tổng doanh thu, tiền mặt dự kiến và cảnh báo riêng khi có giao dịch SePay `WAITING_SERVICE`/`REVIEW` trong ca. Dialog chốt ca nhập tiền kiểm đếm, bắt buộc lý do khi lệch và lưu snapshot; `Owner` xem lịch sử tất cả ca, `Employee` chỉ thấy ca do mình mở. Giao dịch SePay đang chờ chưa tính vào bản chốt ca.
 
 ### `/manage/dishes` — `Owner`, `Employee`
 
@@ -69,7 +73,7 @@ Trang **Đối soát giao dịch** (giữ đường dẫn cũ) đã nối API `/
 
 ### `/manage/accounts` — `Owner`
 
-**Dữ liệu mẫu.** `AccountTable` khởi tạo từ `mockAccounts` trong `manage/accounts/_components/account-table.tsx`. Không dùng thao tác trên bảng để chứng minh đã tạo được tài khoản đăng nhập. Muốn hoàn thiện cần nối API, hỗ trợ vai trò bếp, ngưng tài khoản theo quyền và kiểm tra đăng nhập lại sau khi thay đổi.
+Đã nối API thật `/accounts` qua BFF. Chủ quán xem danh sách và lọc theo tên/email/ID, vai trò, trạng thái; thêm tài khoản `Employee`/`Kitchen`; sửa tên, email, vai trò, đặt lại mật khẩu; ngưng hoặc kích hoạt lại tài khoản. Giao diện khóa thao tác tự đổi vai trò/trạng thái của tài khoản đang đăng nhập, kiểm tra hạn mức `maxStaff` và hiển thị lỗi ràng buộc một chủ quán hoạt động. Hồ sơ và mật khẩu tự phục vụ trên `/manage/settings` vẫn chưa ghi lên máy chủ.
 
 ### `/manage/settings` — `Owner`, `Employee`
 
@@ -95,7 +99,7 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 
 ### Các phần có thể làm sau
 
-- `P` — Hoàn thiện tài khoản nhân viên, gọi món hộ và chuyển bàn nếu phạm vi yêu cầu. Chốt ca thu ngân mới là đề xuất; chưa có trang hay quyền thao tác được chốt.
+- `P` — Gọi món hộ trong phiên đang mở (`UC-08`); cấu hình nâng cao ngưỡng bếp/ETA và cờ gấp. Tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao và chốt ca thu ngân đã có triển khai; xem các mục trên.
 - `S` — Cân nhắc cấu hình ngưỡng vận hành, thống kê thời gian chế biến và thời gian phản hồi. Tận dụng màn hình bếp và báo cáo hiện có nếu phù hợp.
 - `F` — Không thiết kế trang đăng ký quán, chọn chi nhánh, quản trị nền tảng, nạp tiền hay quản lý thuê bao cho bản một quán.
 
@@ -104,4 +108,4 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 - Dùng các phiên trình duyệt riêng cho chủ quán, phục vụ, bếp và khách. Kiểm tra cả quyền vào bằng đường dẫn trực tiếp.
 - Gọi hai đợt, từ chối một món và giao các món còn lại. So sánh trạng thái trên điện thoại, bếp và trang đơn hàng.
 - Chạy riêng một phiên tiền mặt và một phiên VietQR thủ công. Kiểm tra thông báo đã chuyển của khách chưa làm bàn trống. Sau xác nhận, tải lại trang bàn và báo cáo để đối chiếu.
-- Bỏ qua thao tác ghi tài khoản, hồ sơ và mật khẩu khi trình diễn dữ liệu thật. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).
+- Bỏ qua thao tác ghi hồ sơ và mật khẩu tự phục vụ trên trang cài đặt khi trình diễn dữ liệu thật; dùng `/manage/accounts` cho thao tác tài khoản nhân viên. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).

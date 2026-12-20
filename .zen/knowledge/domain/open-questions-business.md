@@ -42,7 +42,6 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 
 ## Chỉ cần quyết định khi mở rộng
 
-- **OQ-20 — Chốt ca thu ngân.** Có đưa vào phạm vi bàn giao không? Nếu có, cần xác định người mở/đóng ca, tiền đầu ca, khoản thu chi, chênh lệch kiểm đếm và giao dịch qua ngày. Báo cáo theo ngày vẫn dùng `Asia/Ho_Chi_Minh`.
 - **OQ-09 — Ngưỡng bếp.** Kiểm chứng ngưỡng 20 món chưa xong hoặc món lâu nhất trên 15 phút, thời gian đệm 5 phút và khả năng làm song song 2 món trước khi hứa thời gian chờ với khách.
 - **OQ-06 — Tự hiệu chỉnh năng lực bếp.** Chưa có dữ liệu để tự điều chỉnh. Giữ cấu hình khởi điểm; chỉ xem xét lại khi có lịch sử chế biến phù hợp.
 - **OQ-07 — Lưu trữ và sao lưu.** Giữ dữ liệu trong phạm vi dự án. Chốt thời hạn lưu, sao lưu, xóa và ẩn danh trước khi xử lý dữ liệu thật dài hạn.
@@ -63,6 +62,7 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 - **OQ-11 → D-035:** quản lý phiên bản QR, tối đa một QR còn hiệu lực cho phiên. Việc nhận diện phiên bản từ giao dịch của ngân hàng là câu hỏi riêng `OQ-18`.
 - **OQ-12 → D-021:** xác nhận thanh toán đóng phiên; không từ chối món sau thanh toán.
 - **OQ-13 → D-022:** giao diện tiếng Việt; giữ khả năng tập trung chuỗi để bổ sung ngôn ngữ về sau.
+- **OQ-20 → D-044:** chốt ca thu ngân đã triển khai với một ca chung cho cả quán; `Owner`/`Employee` mở ca, người mở hoặc `Owner` chốt ca; doanh thu ca lấy từ `Payment.confirmedAt`; giao dịch SePay đang chờ được cảnh báo riêng. Báo cáo theo ngày vẫn dùng `Asia/Ho_Chi_Minh`.
 
 ## Giới hạn bằng chứng
 

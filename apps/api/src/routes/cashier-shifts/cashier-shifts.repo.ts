@@ -38,6 +38,11 @@ interface PaymentSummary {
   paymentCount: number
 }
 
+export interface PendingSepaySummary {
+  count: number
+  amountVnd: number
+}
+
 const summarizePayments = async (
   db: Pick<Prisma.TransactionClient, 'payment'>,
   restaurantId: string,
@@ -106,6 +111,32 @@ export class CashierShiftsRepository {
 
   getPaymentsSummary(restaurantId: string, startAt: Date, endAt: Date): Promise<PaymentSummary> {
     return summarizePayments(this.prismaService, restaurantId, startAt, endAt)
+  }
+
+  async getPendingSepaySummary(restaurantId: string, startAt: Date, endAt: Date): Promise<PendingSepaySummary> {
+    const pending = await this.prismaService.sepayTransaction.aggregate({
+      where: {
+        restaurantId,
+        status: {
+          in: ['WAITING_SERVICE', 'REVIEW'],
+        },
+        receivedAt: {
+          gte: startAt,
+          lte: endAt,
+        },
+      },
+      _count: {
+        _all: true,
+      },
+      _sum: {
+        amountVnd: true,
+      },
+    })
+
+    return {
+      count: pending._count._all,
+      amountVnd: Number(pending._sum.amountVnd ?? 0n),
+    }
   }
 
   async openShift(params: {

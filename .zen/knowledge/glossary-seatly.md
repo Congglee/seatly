@@ -33,7 +33,7 @@ last_verified: 2026-12-21
 
 ### 3.1. Vai trò và phạm vi quán
 
-Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tài khoản nhân viên còn dùng dữ liệu mẫu. Hạn mức mặc định 30 bàn, 60 món, 8 nhân viên là giới hạn kỹ thuật; chủ quán chỉ được xem.
+Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tài khoản nhân viên đã nối API thật; hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ. Hạn mức mặc định 30 bàn, 60 món, 8 nhân viên là giới hạn kỹ thuật; chủ quán chỉ được xem.
 
 | Thuật ngữ         | Nghĩa và ngữ cảnh trong Seatly                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -118,7 +118,7 @@ Quán dùng hóa đơn để xác định số phải thu, còn báo cáo dùng 
 - **Chờ giao đủ món** (`WAITING_SERVICE`): tiền đã khớp nhưng còn món chưa giao. Phiên vẫn mở, tạm khóa gọi thêm và chưa cộng doanh thu. Khi món cuối được giao, hệ thống tự kiểm tra lại rồi ghi thu nếu vẫn khớp (`BR-110`, `BR-111`).
 - **Chờ chủ quán đối soát** (`REVIEW`): giao dịch bất thường, ví dụ hai lần chuyển thật cho một hóa đơn. Chỉ `Owner` được giải quyết và phải ghi lý do. Nhân viên thấy cảnh báo ở bàn liên quan (`BR-112`). Nếu dùng API Key, `Authorization` dạng `Apikey ...` tương thích SePay; nếu dùng HMAC, kiểm tra `X-SePay-Signature` và `X-SePay-Timestamp`.
 - **Sổ giao dịch đối soát** (`/manage/payment-reviews`, `Owner`): tổng hợp theo khoảng ngày và lịch sử hợp nhất khoản thu, giao dịch ngân hàng chưa ghi thu và QR thanh toán; trạng thái QR `PENDING`/`INVALIDATED` theo `invalidated_at`, chưa có TTL tự động (`D-043`).
-- **Chốt ca thu ngân** (đề xuất `OQ-20`): so sánh tiền mặt dự kiến với tiền kiểm đếm khi kết thúc ca. Tách tiền chuyển khoản khỏi tiền trong két. Phân biệt với báo cáo doanh thu theo ngày và ca làm việc của bếp.
+- **Chốt ca thu ngân** (đã triển khai, `D-044`): một ca chung cho cả quán tại một thời điểm; so sánh tiền mặt dự kiến với tiền kiểm đếm khi kết thúc ca và lưu snapshot. Tách tiền chuyển khoản khỏi tiền trong két. Giao dịch SePay đang chờ (`WAITING_SERVICE`/`REVIEW`) chưa nằm trong doanh thu ca; khi được xác nhận thanh toán, khoản thu tính vào ca đang mở tại thời điểm xác nhận. Phân biệt với báo cáo doanh thu theo ngày và ca làm việc của bếp.
 
 ## 4. Thuật ngữ kỹ thuật
 

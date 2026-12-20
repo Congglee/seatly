@@ -53,13 +53,14 @@ The seed creates three sample restaurants with deterministic accounts. For a sin
 - Employee: `employee.b@seatly.local`
 - Kitchen: `kitchen.b@seatly.local`
 
-The password is the value of `SEED_STAFF_PASSWORD`. Sample A and C exist to verify restaurant-scoped access. The tables page prints static table QR codes. The staff account screen, profile form, and password form are still sample or local-only UI; use seeded accounts for role tests.
+The password is the value of `SEED_STAFF_PASSWORD`. Sample A and C exist to verify restaurant-scoped access. The tables page prints static table QR codes. The staff account screen uses the accounts API to create, edit, change roles, reset passwords, and inactivate or reactivate accounts within the restaurant's staff limit. The profile and password forms on the settings page are still local-only UI; use staff account management for account changes.
 
 Recommended demo flow on a fresh table:
 
 1. Two guest browser sessions scan the same table QR and submit separate order rounds.
-2. Kitchen accepts items, rejects one unavailable item with a reason, prepares the rest, and marks them `READY`.
+2. Kitchen accepts items, rejects one unavailable item with a reason, prepares the rest, and marks them `READY`; the kitchen screen groups identical dishes and shows queue alerts and today's performance.
 3. Employee serves the dishes, responds to a `CALL_STAFF` request, opens checkout, confirms cash or manually verified VietQR, and checks that the table is free and the owner's report increases by the amount received.
+4. Employee or Owner opens a cashier shift at `/manage/cashier-shifts`, reviews shift totals, closes the shift with counted cash, and checks that the owner's reconciliation ledger still matches confirmed payments. Pending SePay transfers are shown separately and are recognized only in the shift that is open when payment is confirmed.
 
 ## Payment modes
 

@@ -473,6 +473,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
           },
         }
 
+        await prisma.cashierShift.deleteMany({ where })
         await prisma.payment.deleteMany({ where })
         await prisma.sepayTransaction.deleteMany({ where })
         await prisma.paymentQr.deleteMany({ where })
@@ -2471,5 +2472,157 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       tableName: qrFixture.tableName,
       reasonCode: 'AMOUNT_MISMATCH',
     })
+  })
+
+  it('tracks pending SePay transfers separately from cashier shift totals and recognizes them in the confirming shift', async () => {
+    const tenant = await createTenantFixture('cashier-shift-sepay')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+
+    const openFirstShift = await http()
+      .post('/cashier-shifts/open')
+      .set(auth(tenant, 'employee'))
+      .send({ openingCashVnd: 500_000 })
+    expect(openFirstShift.status).toBe(200)
+    expect((await http().get('/cashier-shifts/current').set(auth(tenant, 'kitchen'))).status).toBe(403)
+
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+    const webhookResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 145_000,
+        code: null,
+      }),
+    )
+    expect(webhookResponse.status).toBe(200)
+
+    const currentWhileWaiting = await http().get('/cashier-shifts/current').set(auth(tenant, 'employee'))
+    expect(currentWhileWaiting.status).toBe(200)
+    expect(currentWhileWaiting.body.shift).toMatchObject({
+      id: openFirstShift.body.id,
+      transferRevenueVnd: 0,
+      totalRevenueVnd: 0,
+      paymentCount: 0,
+    })
+    expect(currentWhileWaiting.body.pendingSepay).toEqual({
+      count: 1,
+      amountVnd: 145_000,
+    })
+
+    const closeFirstShift = await http()
+      .post(`/cashier-shifts/${openFirstShift.body.id}/close`)
+      .set(auth(tenant, 'employee'))
+      .send({ countedCashVnd: 500_000 })
+    expect(closeFirstShift.status).toBe(200)
+    expect(closeFirstShift.body).toMatchObject({
+      status: 'CLOSED',
+      transferRevenueVnd: 0,
+      totalRevenueVnd: 0,
+      paymentCount: 0,
+      cashDifferenceVnd: 0,
+    })
+
+    const openSecondShift = await http()
+      .post('/cashier-shifts/open')
+      .set(auth(tenant, 'owner'))
+      .send({ openingCashVnd: 0 })
+    expect(openSecondShift.status).toBe(200)
+
+    const serveResponse = await http()
+      .patch(`/orders/items/${fixture.itemIds[0]}/status`)
+      .set(auth(tenant, 'employee'))
+      .send({ status: 'SERVED' })
+    expect(serveResponse.status).toBe(200)
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    expect(payment.confirmationSource).toBe('SEPAY')
+
+    const currentAfterSettlement = await http().get('/cashier-shifts/current').set(auth(tenant, 'owner'))
+    expect(currentAfterSettlement.status).toBe(200)
+    expect(currentAfterSettlement.body.pendingSepay).toEqual({
+      count: 0,
+      amountVnd: 0,
+    })
+    expect(currentAfterSettlement.body.shift).toMatchObject({
+      id: openSecondShift.body.id,
+      transferRevenueVnd: 145_000,
+      totalRevenueVnd: 145_000,
+      paymentCount: 1,
+    })
+
+    const closeSecondShift = await http()
+      .post(`/cashier-shifts/${openSecondShift.body.id}/close`)
+      .set(auth(tenant, 'owner'))
+      .send({ countedCashVnd: 0 })
+    expect(closeSecondShift.status).toBe(200)
+    expect(closeSecondShift.body).toMatchObject({
+      status: 'CLOSED',
+      transferRevenueVnd: 145_000,
+      totalRevenueVnd: 145_000,
+      paymentCount: 1,
+      cashDifferenceVnd: 0,
+    })
+  })
+
+  it('sets SePay confirmedAt after waiting on a concurrent restaurant lock', async () => {
+    const tenant = await createTenantFixture('cashier-shift-lock')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+
+    await prisma.orderItem.updateMany({
+      where: { id: { in: fixture.itemIds } },
+      data: { status: 'SERVED' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    let releaseLock!: () => void
+    const lockReleased = new Promise<void>((resolve) => {
+      releaseLock = resolve
+    })
+    let markLockAcquired!: () => void
+    const lockAcquired = new Promise<void>((resolve) => {
+      markLockAcquired = resolve
+    })
+
+    const lockTransaction = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM restaurants WHERE id = ${tenant.restaurantId}::uuid FOR UPDATE`
+      markLockAcquired()
+      await lockReleased
+    })
+
+    await lockAcquired
+    const webhookPromise = postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 145_000,
+        code: null,
+      }),
+    )
+    await wait(200)
+    const releasedAt = new Date()
+    releaseLock()
+
+    await lockTransaction
+    const webhookResponse = await webhookPromise
+    expect(webhookResponse.status).toBe(200)
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    expect(payment.confirmationSource).toBe('SEPAY')
+    expect(payment.confirmedAt.getTime()).toBeGreaterThanOrEqual(releasedAt.getTime())
   })
 })
