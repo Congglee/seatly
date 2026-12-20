@@ -65,7 +65,7 @@ Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hi�
 
 ### `/manage/payment-reviews` — `Owner`
 
-Đã nối API `/payment-reviews` và `/payment-reviews/:id/resolve`, cập nhật thời gian thực qua Socket.IO. Hiển thị giao dịch `REVIEW` kèm bàn, số tiền, tài khoản đã che, lý do cần kiểm tra, hóa đơn hiện tại, số món chưa giao và thời điểm nhận. Chủ quán nhập lý do bắt buộc rồi chọn ghi nhận đã thu (nếu giao dịch xác định được phiên mở và tài khoản) hoặc kết thúc kiểm tra. `Employee` không có mục trình đơn và bị backend chặn.
+Trang **Đối soát giao dịch** (giữ đường dẫn cũ) đã nối API `/reconciliation/summary`, `/reconciliation/ledger`, `/payment-reviews` và `/payment-reviews/:id/resolve`, cập nhật qua Socket.IO. Bộ lọc khoảng ngày theo `Asia/Ho_Chi_Minh` (mặc định hôm nay) áp dụng cho tổng hợp và sổ; tổng hợp gồm thực nhận/phải thu/chênh lệch, khớp/thiếu/thừa, phương thức/nguồn xác nhận và khoản đang chờ hiện tại. Sổ giao dịch lọc theo loại/trạng thái, tìm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng, phân trang cursor; hiển thị trạng thái `PENDING`, `INVALIDATED`, `WAITING_SERVICE`, `REVIEW`, `SUCCESS`, `DISMISSED`. Tab **Cần xử lý** giữ luồng xử lý `REVIEW` kèm bàn, số tiền, tài khoản đã che, lý do cần kiểm tra, hóa đơn hiện tại, số món chưa giao và thời điểm nhận; chủ quán nhập lý do bắt buộc để ghi nhận đã thu hoặc kết thúc kiểm tra. QR chưa có TTL tự động; “Hết hiệu lực” dựa trên `invalidatedAt`. `Employee` không có mục trình đơn và bị backend chặn.
 
 ### `/manage/accounts` — `Owner`
 
@@ -88,7 +88,7 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 
 1. **Khách, `/guest/menu` và `/guest/orders`:** khi đã khớp đủ tiền nhưng còn món, tạm khóa gửi đợt mới trên mọi thiết bị, ẩn QR và giải thích đang chờ giao món. Vẫn cho xem đơn và gọi nhân viên. Nếu khách chỉ báo đã chuyển, chưa khóa gọi thêm. Khi có ngoại lệ, nhắc khách chờ quán kiểm tra và không chuyển lại. Khi phiên đóng có thanh toán, hiển thị màn hình “Thanh toán thành công” và giữ trạng thái khi tải lại; không suy ra đã thanh toán chỉ từ việc mất quyền vào phiên.
 2. **Nhân viên, `/manage/orders` và `/manage/tables`:** dùng chung trạng thái trong `CheckoutSessionDialog`; hiển thị món chưa giao và cảnh báo không thu thêm. Giữ thao tác giao món. Sau lần giao cuối, chỉ hiển thị bàn trống khi máy chủ xác nhận đã đóng phiên. `Employee` chỉ thấy cảnh báo, không có quyền xử lý ngoại lệ.
-3. **Chủ quán, `/manage/payment-reviews`:** chỉ `Owner` được xem danh sách giao dịch `REVIEW` và xử lý ghi nhận đã thu hoặc kết thúc kiểm tra kèm lý do. Danh sách có phân trang theo cursor, cập nhật qua Socket.IO khi có thay đổi. Trên `/manage/dashboard`, chỉ tính khoản đã xác nhận một lần. Không hiển thị thông tin ngân hàng cho bếp.
+3. **Chủ quán, `/manage/payment-reviews`:** trang Đối soát giao dịch gồm tab Cần xử lý (chỉ giao dịch `REVIEW`, xử lý kèm lý do) và Sổ giao dịch (khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu, QR thanh toán; lọc/tìm kiếm/phân trang cursor; cập nhật qua Socket.IO). Trên `/manage/dashboard`, chỉ tính khoản đã xác nhận một lần. Không hiển thị thông tin ngân hàng cho bếp.
 4. **Mất kết nối:** khi mở lại trang hoặc nối lại mạng, tải trạng thái từ máy chủ trước khi cho xác nhận tiếp. Socket.IO phát sự kiện trạng thái thanh toán và đối soát cho đúng quyền/phòng.
 
 `guest/orders/_components/payment-qr-dialog.tsx` là thành phần cũ. Luồng khách đang dùng `GuestPaymentQrPanel` trong `guest/orders/_components/orders-content.tsx`. Kiểm thử giao diện tự động chưa có; cần kiểm tra thủ công trên trình duyệt với cấu hình thật.

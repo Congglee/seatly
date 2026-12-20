@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Lộ trình triển khai Seatly cho một quán ăn
 
-> Seatly phục vụ một quán ăn gia đình tại một địa điểm. Mục tiêu là theo dõi trọn một lượt khách từ khi quét QR đến khi bếp hoàn thành món, nhân viên giao món, quán thu tiền và chủ quán kiểm tra doanh thu. Đối soát qua SePay đã có trong mã nguồn, mặc định tắt; đã kiểm chứng ở local bằng giao dịch thật, staging/production còn chờ deploy, migration và xác nhận webhook.
+> Seatly phục vụ một quán ăn gia đình tại một địa điểm. Mục tiêu là theo dõi trọn một lượt khách từ khi quét QR đến khi bếp hoàn thành món, nhân viên giao món, quán thu tiền và chủ quán kiểm tra doanh thu. Đối soát qua SePay đã có trong mã nguồn, mặc định tắt; đã deploy và kiểm chứng bằng giao dịch thật ở local/staging, production đã xác nhận webhook và xử lý ngoại lệ.
 
 ## 1. Phạm vi đồ án
 
@@ -37,8 +37,9 @@ Mỗi bước dưới đây có một kết quả kiểm tra được. Các mứ
 
 1. **Thống nhất phạm vi một quán.** Xác định quán áp dụng hoặc ghi rõ mô hình giả định. Đối chiếu quyết định, quy tắc, trường hợp sử dụng và [các màn hình](reference-frontend-pages.md). Chốt tiêu chí duyệt với giảng viên.
 2. **Giữ bản có thể trình diễn.** Hoàn thành phần bàn giao còn lại của M5. Chạy lại kịch bản với tiền mặt và VietQR có nhân viên xác nhận. Ghi rõ màn hình nào dùng dữ liệu mẫu.
-3. **Xác nhận chuyển khoản tự động.** Đã triển khai webhook, QR theo phiên bản, khóa gọi thêm, tự hoàn tất, trang đối soát và màn hình thanh toán thành công cho khách. Đã kiểm chứng ở local với SePay/tài khoản ngân hàng thật; còn deploy bản mới, áp dụng migration và xác nhận webhook trên staging/production theo mục 7.
-4. **Mở rộng sau khi luồng chính ổn định.** Ưu tiên thay dữ liệu mẫu trong quản lý nhân viên nếu cần trình diễn nghiệp vụ này. Chốt ca thu ngân và cải tiến điều phối bếp là đề xuất riêng, cần quyết định trước khi đưa vào kế hoạch thực hiện.
+3. **Xác nhận chuyển khoản tự động.** Đã triển khai webhook, QR theo phiên bản, khóa gọi thêm, tự hoàn tất, trang đối soát và màn hình thanh toán thành công cho khách. Đã merge, deploy, áp dụng migration và kiểm chứng bằng giao dịch thật ở local/staging; production đã xác nhận webhook và xử lý ngoại lệ theo mục 7.
+4. **Đối soát giao dịch.** Đã triển khai tổng hợp theo khoảng ngày và sổ giao dịch hợp nhất cho `Owner` tại `/manage/payment-reviews`: khoản thu, giao dịch ngân hàng chưa ghi thu, QR `PENDING`/`INVALIDATED`, lọc/tìm kiếm/phân trang cursor; chưa thêm TTL QR. Xem `D-043`.
+5. **Mở rộng sau khi luồng chính ổn định.** Ưu tiên thay dữ liệu mẫu trong quản lý nhân viên nếu cần trình diễn nghiệp vụ này. Chốt ca thu ngân và cải tiến điều phối bếp là đề xuất riêng, cần quyết định trước khi đưa vào kế hoạch thực hiện.
 
 ## 4. Các mốc đã thực hiện
 
@@ -66,7 +67,7 @@ Ba lần chạy đủ 10 bộ kiểm thử đều đạt 53/54 do lỗi tạm th
 
 Khách vẫn có thể báo đã chuyển tiền; `Owner` hoặc `Employee` kiểm tra và xác nhận thủ công. Khi bật và cấu hình SePay, hệ thống có thể xác nhận một giao dịch chuyển khoản hợp lệ sau khi đã giao đủ món tính tiền; không tự đóng vì phiên mở lâu hoặc chỉ vì khách bấm báo chuyển.
 
-Giữ [UC-04 thủ công](domain/use-cases-core-flows.md#uc-04--nhân-viên-đóng-phiên-và-thu-tiền). [UC-09 và hợp đồng API](domain/use-cases-core-flows.md#hợp-đồng-uc-09) đã triển khai xác thực HMAC-SHA256 hoặc API Key kiểu SePay/legacy, nhận diện từng QR và kiểm tra lại hóa đơn khi ghi thu. Phần [dữ liệu đối soát](architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) tách giao dịch ngân hàng khỏi khoản thu trong migration `20261221000000_sepay_reconciliation`, đã áp dụng trên DB local/dev; staging và production cần áp dụng trước khi deploy. Cấu hình mẫu nằm ở `apps/api/.env.example`.
+Giữ [UC-04 thủ công](domain/use-cases-core-flows.md#uc-04--nhân-viên-đóng-phiên-và-thu-tiền). [UC-09 và hợp đồng API](domain/use-cases-core-flows.md#hợp-đồng-uc-09) đã triển khai xác thực HMAC-SHA256 hoặc API Key kiểu SePay/legacy, nhận diện từng QR và kiểm tra lại hóa đơn khi ghi thu. Phần [dữ liệu đối soát](architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) tách giao dịch ngân hàng khỏi khoản thu trong migration `20261221000000_sepay_reconciliation`, đã áp dụng trên DB local/dev, staging và production. Cấu hình mẫu nằm ở `apps/api/.env.example`.
 
 Nếu tiền khớp trước khi giao đủ món, giữ phiên mở và tạm khóa gọi thêm. Lần giao cuối kích hoạt kiểm tra lại và tự hoàn tất nếu vẫn khớp. Chỉ `Owner` xử lý ngoại lệ, `Employee` tiếp tục phục vụ và thu thủ công thông thường. Các nhánh chi tiết nằm trong [danh mục tính năng](reference-feature-catalog.md#4-thanh-toán-và-đóng-phiên).
 
@@ -74,9 +75,11 @@ Nếu tiền khớp trước khi giao đủ món, giữ phiên mở và tạm kh
 
 **Bản hiện tại:** người khác làm theo hướng dẫn có thể chạy kịch bản ở mục 2, phân biệt `READY` với `SERVED`, thấy số tiền phải thu và thực nhận, đóng phiên đúng một lần và kiểm tra báo cáo trong ngày. Kiểm tra thêm gửi đơn trùng, mất kết nối, sai quyền và truy cập chéo dữ liệu. Ghi nhận các lỗi còn tồn tại và bước tái hiện.
 
-**Bản có SePay:** phần mã nguồn đã có kiểm thử tự động bằng webhook ký mô phỏng trong `apps/api/test/checkout.e2e-spec.ts`: xác thực HMAC/API Key, QR theo phiên bản, chờ giao món, khóa gọi thêm, tự đóng khi giao món cuối, đối soát của chủ quán, nhiều giao dịch và chống thu hai lần. Đã kiểm chứng ở local bằng thông báo gửi thử và **2 giao dịch chuyển khoản thật 5.000 đ** qua tunnel HTTPS tới đường dẫn legacy `/payments/sepay/webhook`: webhook trả HTTP 200, giao dịch `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng và giao diện khách hiển thị thanh toán thành công. Bằng chứng còn thiếu là xác nhận webhook trên staging/production sau khi deploy bản mới và áp dụng migration; chưa được coi là hoàn tất vận hành thực tế trên môi trường deploy.
+**Bản có SePay:** phần mã nguồn đã có kiểm thử tự động bằng webhook ký mô phỏng trong `apps/api/test/checkout.e2e-spec.ts`: xác thực HMAC/API Key, QR theo phiên bản, chờ giao món, khóa gọi thêm, tự đóng khi giao món cuối, đối soát của chủ quán, nhiều giao dịch và chống thu hai lần. Đã kiểm chứng ở local bằng thông báo gửi thử và **2 giao dịch chuyển khoản thật 5.000 đ** qua tunnel HTTPS tới đường dẫn legacy `/payments/sepay/webhook`: webhook trả HTTP 200, giao dịch `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng và giao diện khách hiển thị thanh toán thành công. Sau deploy, endpoint `/payments/sepay/webhook` đã trả `200`/`401` đúng xác thực trên dev/staging/production; Staging xử lý **1 giao dịch chuyển khoản thật 5.000 đ** thành `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng và QR bị vô hiệu hóa. Hai giao dịch local cũ được SePay gửi lại tới staging và production, ghi `REVIEW` (`QR_NOT_FOUND`) — tổng 4 bản ghi, đều được `Owner` kết thúc bằng `DISMISS`; chưa có giao dịch thật khớp phiên nào trên production. `checkout.e2e-spec.ts` đạt 21/21 sau thay đổi cuối; các bộ e2e khác chưa chạy lại sau merge do DB local/dev chưa áp dụng migration cashier shifts.
 
-Các tình huống sau cụ thể hóa `BR-104`–`BR-112`; các kịch bản mô phỏng tương ứng đã được thêm vào e2e khi triển khai.
+**Đối soát giao dịch:** `Owner` xem tổng hợp theo khoảng ngày và sổ giao dịch tại `/manage/payment-reviews`; lọc theo loại/trạng thái, tìm kiếm theo mã QR/hóa đơn/bàn/khách/mã giao dịch ngân hàng và phân trang cursor. `Employee` bị chặn khỏi `/reconciliation/summary` và `/reconciliation/ledger`. QR chưa có TTL; trạng thái hết hiệu lực dựa trên `invalidatedAt`. E2E `checkout.e2e-spec.ts` bổ sung ca kiểm tra quyền `Owner`, tổng hợp, sổ, phân trang, QR `PENDING` chuyển sang `REVIEW`; đã kiểm chứng thủ công trên local API và giao diện `/manage/payment-reviews`.
+
+Các tình huống sau cụ thể hóa `BR-104`–`BR-113`; các kịch bản mô phỏng tương ứng đã được thêm vào e2e khi triển khai.
 
 - Chữ ký sai, phần thân bị thay đổi hoặc thời gian ký quá hạn: không phát sinh giao dịch, khoản thu hay sự kiện thành công. Tiền ra không làm đổi doanh thu. Thử thêm tài khoản sai và mã thuộc quán khác: không tự đóng hoặc lộ dữ liệu chéo.
 - Hai bàn cùng tổng tiền, hai QR cùng phiên có tổng bằng nhau, món thay bằng món cùng giá: chỉ bản còn hiệu lực khớp đúng các dòng được xét. Riêng `READY → SERVED` phải giữ nguyên giá trị tính tiền.

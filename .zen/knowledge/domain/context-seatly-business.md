@@ -44,7 +44,7 @@ Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ
 
 SePay gửi thông báo giao dịch cho Seatly để đối chiếu tiền vào tài khoản của quán. Nếu đã khớp đủ tiền nhưng còn món chưa giao, Seatly giữ bàn bận, tạm khóa gọi thêm và báo nhân viên tiếp tục giao món. Khi nhân viên giao món cuối, hệ thống tự kiểm tra lại. Nếu giao dịch vẫn khớp và phiên còn mở, Seatly ghi thu và đóng phiên. Chỉ chủ quán được xử lý giao dịch bất thường. Xem `UC-09` trong [các luồng nghiệp vụ](use-cases-core-flows.md).
 
-Chức năng có trong mã nguồn và hoạt động khi bật `SEPAY_ENABLED`, cấu hình đúng một quán nhận thông báo, tài khoản nhận tiền, ngân hàng và khóa xác thực. Đã kiểm chứng thông báo gửi thử, 2 giao dịch chuyển khoản thật 5.000 đ qua tunnel HTTPS local (tự đối soát, đóng phiên và hiển thị thành công trên giao diện khách) và webhook ký mô phỏng. Chưa xác nhận webhook trên staging/production vì chưa deploy bản mới.
+Chức năng có trong mã nguồn và hoạt động khi bật `SEPAY_ENABLED`, cấu hình đúng một quán nhận thông báo, tài khoản nhận tiền, ngân hàng và khóa xác thực. Đã kiểm chứng thông báo gửi thử, 2 giao dịch chuyển khoản thật 5.000 đ qua tunnel HTTPS local (tự đối soát, đóng phiên và hiển thị thành công trên giao diện khách) và webhook ký mô phỏng. Sau deploy, staging đã kiểm chứng thêm một giao dịch thật 5.000 đ (tự đối soát, đóng phiên); staging và production cũng nhận các bản gửi lại của hai giao dịch local cũ ở trạng thái `REVIEW` (`QR_NOT_FOUND`), sau đó `Owner` kết thúc cả bốn bằng `DISMISS`; chưa có giao dịch thật khớp phiên nào trên production.
 
 ### Các đề xuất cần cân nhắc
 

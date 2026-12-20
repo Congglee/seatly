@@ -91,7 +91,7 @@ export const menuItems: MenuGroup[] = [
     menus: [
       {
         href: '/manage/payment-reviews',
-        label: 'Đối soát thanh toán',
+        label: 'Đối soát giao dịch',
         icon: CircleDollarSign,
         roles: [StaffRole.OWNER],
         submenus: [],

@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Câu hỏi nghiệp vụ và giới hạn đã biết
 
-> `OQ-17`, `OQ-18` và `OQ-19` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai và kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật qua SePay; staging/production vẫn chờ deploy, migration và xác nhận webhook. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
+> `OQ-17`, `OQ-18` và `OQ-19` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
 
 ## Cần xác nhận cho bản trình diễn
 
@@ -32,7 +32,9 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 
 **Đã triển khai:** mỗi lần cấp phiên bản QR mới có mã `SQ` riêng; xác thực bằng HMAC-SHA256 hoặc API Key kiểu SePay/legacy; `id` của SePay là khóa chống trùng; `MANUAL`/`SEPAY` phân biệt nguồn. Hỗ trợ `POST /webhooks/sepay` và các đường dẫn legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`; nếu `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Xem [hợp đồng UC-09](use-cases-core-flows.md#hợp-đồng-uc-09) và [dữ liệu đối soát](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai).
 
-**Đã kiểm chứng ở local:** lấy cấu hình webhook API Key và tài khoản TPBank từ SePay Console, cập nhật tài khoản nhận tiền Quán B trên DB local, xác nhận thông báo gửi thử trả HTTP 200 (không lưu giao dịch thử) và thực hiện 2 giao dịch chuyển khoản thật 5.000 đ (TPBank và MB Bank) qua tunnel HTTPS local. Webhook ghi `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng bằng `SEPAY`, mã `SQ` trong `content` được nhận diện; giao diện khách chuyển sang trạng thái thanh toán thành công. Chưa xác nhận webhook trên staging/production vì bản mới chưa được deploy và migrate.
+**Đã kiểm chứng ở local:** lấy cấu hình webhook API Key và tài khoản TPBank từ SePay Console, cập nhật tài khoản nhận tiền Quán B trên DB local, xác nhận thông báo gửi thử trả HTTP 200 (không lưu giao dịch thử) và thực hiện 2 giao dịch chuyển khoản thật 5.000 đ (TPBank và MB Bank) qua tunnel HTTPS local. Webhook ghi `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng bằng `SEPAY`, mã `SQ` trong `content` được nhận diện; giao diện khách chuyển sang trạng thái thanh toán thành công.
+
+**Đã kiểm chứng sau deploy:** PR #30 được merge vào `dev` (`a689f33`), promote lên `staging` (`a689f33`) và `main` (`6d438c6`); migration SePay đã áp dụng trên DB staging/production và tài khoản nhận tiền Quán B được cập nhật TPBank, kết thúc `1049`. Endpoint `/payments/sepay/webhook` trả `200` với payload gửi thử/API Key đúng và `401` với key sai trên cả dev, staging và production. Staging nhận webhook thật cho giao dịch 5.000 đ (Trà đá, Bàn 3, mã `SQ70C7450B596B`): webhook trả HTTP 200, `sepay_transactions.status = APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên `CLOSED`/`SEPAY`, QR bị vô hiệu hóa. Hai giao dịch local cũ (`SQ16B262C3C68D`, `SQDBDBC2D90A43`) được SePay gửi lại sau deploy tới staging và production, ghi `REVIEW` lý do `QR_NOT_FOUND`; `Owner` đã kết thúc cả bốn bản ghi bằng `DISMISS` kèm lý do, không ghi thu. Chưa có giao dịch thật khớp phiên nào trên production.
 
 ### OQ-19 — Ai xử lý giao dịch bất thường và kết thúc đối soát?
 

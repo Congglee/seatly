@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Các luồng nghiệp vụ tại quán ăn
 
-> Theo dõi một bàn từ lúc khách quét QR đến khi chủ quán kiểm tra số tiền đã thu. `UC-04` mô tả cách thu thủ công. `UC-09` mô tả luồng đối soát tự động qua SePay đã có trong mã nguồn, mặc định tắt, đã kiểm chứng ở local bằng giao dịch thật; staging/production vẫn chờ deploy và xác nhận webhook.
+> Theo dõi một bàn từ lúc khách quét QR đến khi chủ quán kiểm tra số tiền đã thu. `UC-04` mô tả cách thu thủ công. `UC-09` mô tả luồng đối soát tự động qua SePay đã có trong mã nguồn, mặc định tắt, đã deploy và kiểm chứng bằng giao dịch thật ở local cùng staging; production đã xác nhận webhook và xử lý ngoại lệ.
 
 Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md), `D-*` dẫn đến [nhật ký quyết định](decisions-business-log.md). Đối chiếu [màn hình thực tế](../reference-frontend-pages.md) và [bằng chứng kiểm thử](../roadmap-implementation.md) trước khi dùng từng luồng để trình diễn.
 
@@ -141,7 +141,7 @@ sequenceDiagram
 - Hủy hoặc từ chối món làm thay đổi hóa đơn, kể cả khi không còn món nào cần giao. Giữ phiên mở, không tự ghi thu. Chỉ `Owner` được giải quyết ngoại lệ (`BR-112`).
 - Nhân viên thu tiền mặt đồng thời hoặc hóa đơn vừa thay đổi: không ghi đè lần xác nhận đã hoàn tất, không dùng kết quả khớp cũ.
 
-[OQ-18](open-questions-business.md#oq-18--nhận-diện-từng-qr-và-nguồn-xác-nhận-bằng-cách-nào) ghi kết quả kiểm chứng ở local bằng giao dịch thật và phần còn chờ xác nhận sau deploy. [Bối cảnh quán](context-seatly-business.md) xác định giới hạn của các luồng trên.
+[OQ-18](open-questions-business.md#oq-18--nhận-diện-từng-qr-và-nguồn-xác-nhận-bằng-cách-nào) ghi kết quả kiểm chứng ở local và staging bằng giao dịch thật, cùng xác nhận webhook trên production. [Bối cảnh quán](context-seatly-business.md) xác định giới hạn của các luồng trên.
 
 ### Hợp đồng UC-09
 
@@ -195,3 +195,11 @@ Theo `D-041`, cả hai API dưới đây đều yêu cầu `Owner` từ `Members
 `POST /payment-reviews/:id/resolve` nhận `action`, `reason` có nội dung tối đa 200 ký tự và `billVersion` khi ghi thu. Khóa theo thứ tự trên và chỉ xử lý bản ghi còn `REVIEW`. `DISMISS` kết thúc kiểm tra, không thay đổi doanh thu và không hoàn tiền. `APPLY` chỉ dành cho giao dịch đã xác định đúng phiên mở và tài khoản, chưa ghi thu. Đọc tiền từ giao dịch, kiểm tra lại giới hạn tiền, hóa đơn và quyền như `UC-04`, lưu nguồn `MANUAL`. Nếu có chênh lệch, dùng lý do để đối soát; khi đủ tiền, giữ `reconciliationNote = null`. Không tự gán giao dịch thiếu mã cho một bàn.
 
 Trả `200` với trạng thái và `paymentId` nếu có, `400` khi thiếu lý do, `403` khi thiếu quyền, `404` khi ngoài quán hoặc không tồn tại, `409` khi trạng thái hoặc hóa đơn đã thay đổi. Không cho giải quyết lần hai. Lưu người xử lý, thời điểm, lý do và kết quả trong cùng lần ghi.
+
+#### Sổ giao dịch và tổng hợp đối soát
+
+Theo `D-043`, `Owner` xem trang `/manage/payment-reviews` (giữ đường dẫn cũ) gồm tổng hợp theo khoảng ngày và sổ giao dịch. `Employee`, `Kitchen` và `Guest` bị từ chối với `403`.
+
+`GET /reconciliation/summary?from=&to=` trả tổng phải thu, thực nhận, chênh lệch, số khoản khớp/thiếu/thừa, chia theo phương thức và nguồn xác nhận; khoản đang chờ hiện tại gồm `WAITING_SERVICE`, `REVIEW` và QR đang chờ thanh toán. Ngày tính theo `Asia/Ho_Chi_Minh`; bỏ cả `from` lẫn `to` để lấy toàn bộ thời gian cho phần khoản thu đã xác nhận.
+
+`GET /reconciliation/ledger?from=&to=&kind=&status=&q=&cursor=&limit=` trả các dòng hợp nhất `PAYMENT`, `BANK_TRANSACTION`, `QR`, sắp theo thời gian ghi nhận và ID giảm dần. Khoản thu đã xác nhận từ giao dịch ngân hàng chỉ hiển thị một lần ở dạng `PAYMENT` kèm chứng từ ngân hàng; giao dịch ngân hàng chưa tạo khoản thu nằm ở `BANK_TRANSACTION`; QR chưa có giao dịch hoặc khoản thu nằm ở `QR` với trạng thái `PENDING` hoặc `INVALIDATED` dựa trên `invalidated_at` (chưa có TTL tự động). `q` tìm theo mã QR, mã hóa đơn, tên bàn, tên khách và mã giao dịch ngân hàng; phân trang bằng cursor. Tìm kiếm và lọc chỉ đọc dữ liệu, không thay đổi giao dịch.

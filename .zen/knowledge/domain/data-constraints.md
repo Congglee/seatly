@@ -53,7 +53,7 @@ Một giao dịch ngân hàng, một thông báo về giao dịch và một kho�
 3. Phân biệt thời điểm nhận thông báo, thời điểm giao dịch và thời điểm xác nhận khoản thu. Truy được nguồn xác nhận mà không gán cho nhân viên không thực hiện thao tác.
 4. Kiểm tra lại hóa đơn, món tính tiền và phiên khi ghi thu. Bảo đảm một lần ghi nhận ngay cả khi nhân viên và hệ thống cùng xử lý.
 
-Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-041` đã chốt cách hoàn tất, khóa gọi thêm và quyền đối soát. `OQ-18` đã kiểm chứng ở local bằng giao dịch thật; staging/production vẫn cần migrate, cấu hình tài khoản nhận tiền và xác nhận webhook sau deploy.
+Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-041` đã chốt cách hoàn tất, khóa gọi thêm và quyền đối soát. `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; đã deploy, migrate và cấu hình tài khoản nhận tiền TPBank trên staging/production, production đã xác nhận webhook và xử lý ngoại lệ.
 
 ## Dữ liệu cá nhân và lưu trữ
 

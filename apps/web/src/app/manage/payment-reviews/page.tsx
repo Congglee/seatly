@@ -5,7 +5,7 @@ import { requireStaffProfile } from '@/lib/auth/guards'
 
 const breadcrumbs = [
   { name: 'Trang chủ', href: '/' },
-  { name: 'Đối soát thanh toán', href: '/manage/payment-reviews' },
+  { name: 'Đối soát giao dịch', href: '/manage/payment-reviews' },
 ]
 
 export default async function PaymentReviewsPage() {
@@ -14,8 +14,8 @@ export default async function PaymentReviewsPage() {
   return (
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
-      heading="Đối soát thanh toán"
-      description="Kiểm tra và xử lý giao dịch chuyển khoản cần chú ý"
+      heading="Đối soát giao dịch"
+      description="Theo dõi khoản thu, trạng thái QR và xử lý giao dịch ngân hàng bất thường"
       hasManageFilters={false}
     >
       <PaymentReviewsView />
