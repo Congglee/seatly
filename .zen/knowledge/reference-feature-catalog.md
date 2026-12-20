@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Danh mục tính năng Seatly cho một quán ăn
 
-> Một nhóm khách có thể gọi nhiều đợt bằng nhiều điện thoại. Bếp xử lý từng món, nhân viên phục vụ theo bàn và quán thu một hóa đơn cho cả phiên. Đối soát chuyển khoản qua SePay đã có trong mã nguồn, mặc định tắt; đã kiểm chứng ở local bằng giao dịch thật, staging/production chờ deploy, migrate và cấu hình tài khoản nhận tiền.
+> Một nhóm khách có thể gọi nhiều đợt bằng nhiều điện thoại. Bếp xử lý từng món, nhân viên phục vụ theo bàn và quán thu một hóa đơn cho cả phiên. Đối soát chuyển khoản qua SePay đã có trong mã nguồn, mặc định tắt; đã deploy và kiểm chứng bằng giao dịch thật ở local/staging, production đã xác nhận webhook và xử lý ngoại lệ.
 
 ## 1. Cách đọc
 
@@ -71,7 +71,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 
 ### `M` · SePay — đã triển khai, mặc định tắt
 
-SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật và phần còn chờ xác nhận trên staging/production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi phiên tự đóng.
+SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng bằng giao dịch chuyển khoản thật ở local/staging và xác nhận webhook trên production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi phiên tự đóng.
 
 Sơ đồ mô tả khi nào một thông báo được phép dẫn tới đóng bàn trong thiết kế đích.
 
@@ -103,6 +103,7 @@ flowchart TD
 
 - `M` · **Đã có (M4).** Chỉ `Owner` xem doanh thu theo số thực nhận tại thời điểm xác nhận, ngày theo `Asia/Ho_Chi_Minh`. Có số phiên, món chờ bếp, món bán chạy và các nhóm khớp, thiếu, thừa, bỏ về (`BR-073`, `BR-080`). Giao dịch đang chờ đối soát chưa phải khoản thu đã xác nhận.
 - `M` · **Đã có.** Chủ quán cấu hình tài khoản nhận tiền, xem lịch sử thay đổi món, tùy chọn và bàn, và xử lý ngoại lệ thanh toán tại `/manage/payment-reviews`. Giữ hạn mức kỹ thuật hiện có: 30 bàn, 60 món, 8 nhân viên. Đã kiểm soát bàn và món; phần quản lý tài khoản nhân viên còn thiếu. Các ngưỡng này không đại diện cho gói thuê bao.
+- `M` · **Đối soát giao dịch (`Owner`).** Trang `/manage/payment-reviews` hiển thị tổng hợp theo khoảng ngày (phải thu, thực nhận, chênh lệch, khớp/thiếu/thừa, phương thức, nguồn xác nhận, khoản đang chờ) và sổ giao dịch hợp nhất gồm khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu và QR thanh toán. Có lọc theo khoảng ngày/loại/trạng thái, tìm kiếm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng và phân trang cursor. Trạng thái QR dùng `PENDING`/`INVALIDATED` theo `invalidated_at`, chưa có TTL tự động. API `/reconciliation/summary` và `/reconciliation/ledger` chỉ `Owner`; cập nhật realtime.
 - `P` · **Đề xuất chốt ca thu ngân.** Ghi tiền mặt đầu ca, tổng hợp riêng tiền mặt và chuyển khoản, nhập tiền kiểm đếm, lưu chênh lệch và lý do. Ví dụ không có thu chi khác: đầu ca 500.000 ₫, thu tiền mặt 3.200.000 ₫, dự kiến 3.700.000 ₫; đếm được 3.650.000 ₫ thì thiếu 50.000 ₫. Cần chốt quyền mở/đóng ca và cách xử lý ca qua ngày.
 - `S` · **Đề xuất.** Cấu hình ngưỡng vận hành, báo cáo theo giờ, thời gian phản hồi yêu cầu và mở rộng lịch sử thay đổi. Đối soát giao dịch SePay vẫn thuộc mục 4 dù chưa làm chốt ca.
 - `F` · Đặt bàn, giao hàng, khuyến mại, tích điểm, kế toán, quản trị nhân sự, máy in, tích hợp POS và dự báo nâng cao.
@@ -110,6 +111,6 @@ flowchart TD
 ## 6. Nền tảng, chất lượng và bàn giao
 
 - `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực, phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Xem [tổng quan dữ liệu](architecture/database/schema-overview.md) và [xác thực](architecture/architecture-authentication.md).
-- `M` · **Một phần (M5).** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local bằng giao dịch thật, trang đối soát và công cụ đặt lại dữ liệu mẫu. Còn deploy/migrate staging/production, hướng dẫn chạy/đóng gói và ảnh minh họa. Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
+- `M` · **Một phần (M5).** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát và công cụ đặt lại dữ liệu mẫu. Đã deploy/migrate staging/production; còn hoàn thiện hướng dẫn/đóng gói bản chạy, ảnh minh họa và xác nhận yêu cầu của giảng viên. Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
 - `P` · **Một phần.** Đã đo API tuần tự; cần ảnh minh họa và bằng chứng giao diện. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
 - `S` · Công khai kho mã nếu cần và khi được phép. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.

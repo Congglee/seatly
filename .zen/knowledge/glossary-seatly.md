@@ -117,6 +117,7 @@ Quán dùng hóa đơn để xác định số phải thu, còn báo cáo dùng 
 - **Phiên bản hóa đơn và phiên bản QR:** `billVersion` giúp phát hiện thay đổi trạng thái món khi nhân viên thu thủ công. `bill_fingerprint` chỉ tính nội dung tiền của món để đối soát tự động, không đổi khi `READY → SERVED`. Mỗi lần cấp QR mới có mã `SQ` riêng; `PaymentQr.version` phân biệt các lần cấp trong phiên.
 - **Chờ giao đủ món** (`WAITING_SERVICE`): tiền đã khớp nhưng còn món chưa giao. Phiên vẫn mở, tạm khóa gọi thêm và chưa cộng doanh thu. Khi món cuối được giao, hệ thống tự kiểm tra lại rồi ghi thu nếu vẫn khớp (`BR-110`, `BR-111`).
 - **Chờ chủ quán đối soát** (`REVIEW`): giao dịch bất thường, ví dụ hai lần chuyển thật cho một hóa đơn. Chỉ `Owner` được giải quyết và phải ghi lý do. Nhân viên thấy cảnh báo ở bàn liên quan (`BR-112`). Nếu dùng API Key, `Authorization` dạng `Apikey ...` tương thích SePay; nếu dùng HMAC, kiểm tra `X-SePay-Signature` và `X-SePay-Timestamp`.
+- **Sổ giao dịch đối soát** (`/manage/payment-reviews`, `Owner`): tổng hợp theo khoảng ngày và lịch sử hợp nhất khoản thu, giao dịch ngân hàng chưa ghi thu và QR thanh toán; trạng thái QR `PENDING`/`INVALIDATED` theo `invalidated_at`, chưa có TTL tự động (`D-043`).
 - **Chốt ca thu ngân** (đề xuất `OQ-20`): so sánh tiền mặt dự kiến với tiền kiểm đếm khi kết thúc ca. Tách tiền chuyển khoản khỏi tiền trong két. Phân biệt với báo cáo doanh thu theo ngày và ca làm việc của bếp.
 
 ## 4. Thuật ngữ kỹ thuật
@@ -130,7 +131,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **`D-*`**        | Quyết định nghiệp vụ đã được chấp nhận, ví dụ `D-012`. Nhật ký chỉ thêm; không sửa quyết định cũ.                                                                     |
 | **`BR-*`**       | Quy tắc nghiệp vụ kiểm chứng được, ví dụ `BR-040`. Dùng cố định trong code, test và báo cáo.                                                                          |
 | **`UC-*`**       | Use case lõi, ví dụ `UC-01`.                                                                                                                                          |
-| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`, `OQ-18` và `OQ-19` đã giải quyết; `OQ-18` đã kiểm chứng ở local bằng giao dịch thật, staging/production chờ triển khai.                |
+| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`, `OQ-18` và `OQ-19` đã giải quyết; `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; production đã xác nhận webhook.        |
 | **`OQ-DB-*`**    | Câu hỏi mở ở tầng schema, ví dụ `OQ-DB-14`.                                                                                                                           |
 | **Brief rev2**   | Báo cáo thiết kế schema của `data-architect` ngày 2026-12-02. Là input thiết kế, không phải file trong repo.                                                          |
 | **1A / 2A / 3A** | Nhãn phương án đã chốt: 1A tuỳ chọn phẳng, 2A phiên dùng chung, 3A cô lập tenant bằng service và integration test.                                                    |

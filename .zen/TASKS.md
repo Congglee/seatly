@@ -20,9 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID             | Task                    | Status | Updated    | Next action                                                                                                                              |
-| -------------- | ----------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-21 | Verify the README/demo flow and add screenshots; connect a real SePay/bank webhook when credentials and a public endpoint are available. |
+| ID             | Task                    | Status | Updated    | Next action                                                                                                                                             |
+| -------------- | ----------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-21 | Finish screenshots and local demo packaging; confirm lecturer payment-demo requirement (`OQ-16`); include the reconciliation ledger in the demo script. |
 
 ## Pending
 

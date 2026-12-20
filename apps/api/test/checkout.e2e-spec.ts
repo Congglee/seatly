@@ -2320,4 +2320,156 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       expect(transaction.status).toBe('REVIEW')
     }
   })
+
+  it('exposes owner-only reconciliation summary and ledger across payments, QR states, and bank exceptions', async () => {
+    const tenant = await createTenantFixture('reconciliation-e2e')
+    await enableVietQrAccount(tenant)
+
+    const paymentFixture = await createCheckoutFixture(tenant)
+    await prisma.orderItem.updateMany({
+      where: { id: { in: paymentFixture.itemIds } },
+      data: { status: 'SERVED' },
+    })
+    const billVersion = await getBillVersion(paymentFixture, tenant)
+    const paymentResponse = await http()
+      .post(`/sessions/${paymentFixture.sessionId}/payment`)
+      .set(auth(tenant, 'employee'))
+      .send({
+        method: 'CASH',
+        billVersion,
+        amountReceivedVnd: 145_000,
+      })
+    expect(paymentResponse.status).toBe(200)
+
+    const qrFixture = await createCheckoutFixture(tenant)
+    const qrResponse = await createPaymentQr(qrFixture, tenant)
+    const today = toVietnamDate(new Date())
+
+    expect((await http().get('/reconciliation/summary').set(auth(tenant, 'employee'))).status).toBe(403)
+    expect((await http().get('/reconciliation/ledger').set(auth(tenant, 'employee'))).status).toBe(403)
+
+    const summaryBefore = await http()
+      .get('/reconciliation/summary')
+      .query({ from: today, to: today })
+      .set(auth(tenant, 'owner'))
+    expect(summaryBefore.status).toBe(200)
+    expect(summaryBefore.body.payments).toMatchObject({
+      paymentCount: 1,
+      amountDueVnd: 145_000,
+      amountReceivedVnd: 145_000,
+      differenceVnd: 0,
+      exactCount: 1,
+      cashCount: 1,
+      cashReceivedVnd: 145_000,
+      manualCount: 1,
+      sepayCount: 0,
+    })
+    expect(summaryBefore.body.pending).toMatchObject({
+      waitingServiceCount: 0,
+      reviewCount: 0,
+      pendingQrCount: 1,
+      pendingQrAmountVnd: 145_000,
+    })
+
+    const paymentLedger = await http()
+      .get('/reconciliation/ledger')
+      .query({
+        from: today,
+        to: today,
+        kind: 'PAYMENT',
+        status: 'SUCCESS',
+      })
+      .set(auth(tenant, 'owner'))
+    expect(paymentLedger.status).toBe(200)
+    expect(paymentLedger.body.items).toHaveLength(1)
+    expect(paymentLedger.body.items[0]).toMatchObject({
+      kind: 'PAYMENT',
+      status: 'SUCCESS',
+      amountVnd: '145000',
+      paymentMethod: 'CASH',
+      confirmationSource: 'MANUAL',
+      confirmedByName: 'reconciliation-e2e employee',
+      tableName: paymentFixture.tableName,
+      sessionStatus: 'CLOSED',
+    })
+
+    const pendingQrLedger = await http()
+      .get('/reconciliation/ledger')
+      .query({
+        kind: 'QR',
+        status: 'PENDING',
+        q: qrResponse.paymentReference,
+      })
+      .set(auth(tenant, 'owner'))
+    expect(pendingQrLedger.status).toBe(200)
+    expect(pendingQrLedger.body.items).toHaveLength(1)
+    expect(pendingQrLedger.body.items[0]).toMatchObject({
+      kind: 'QR',
+      status: 'PENDING',
+      transferCode: qrResponse.paymentReference,
+      amountVnd: '145000',
+      tableName: qrFixture.tableName,
+    })
+
+    const firstPage = await http()
+      .get('/reconciliation/ledger')
+      .query({
+        from: today,
+        to: today,
+        limit: 1,
+      })
+      .set(auth(tenant, 'owner'))
+    expect(firstPage.status).toBe(200)
+    expect(firstPage.body.items).toHaveLength(1)
+    expect(firstPage.body.nextCursor).toEqual(expect.any(String))
+
+    const secondPage = await http()
+      .get('/reconciliation/ledger')
+      .query({
+        from: today,
+        to: today,
+        limit: 1,
+        cursor: firstPage.body.nextCursor,
+      })
+      .set(auth(tenant, 'owner'))
+    expect(secondPage.status).toBe(200)
+    expect(secondPage.body.items).toHaveLength(1)
+    expect(secondPage.body.items[0].id).not.toBe(firstPage.body.items[0].id)
+
+    configureSepay(tenant.restaurantId)
+    const webhookResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 144_000,
+      }),
+    )
+    expect(webhookResponse.status).toBe(200)
+
+    const summaryAfter = await http()
+      .get('/reconciliation/summary')
+      .query({ from: today, to: today })
+      .set(auth(tenant, 'owner'))
+    expect(summaryAfter.status).toBe(200)
+    expect(summaryAfter.body.pending).toMatchObject({
+      reviewCount: 1,
+      reviewAmountVnd: 144_000,
+      pendingQrCount: 0,
+      pendingQrAmountVnd: 0,
+    })
+
+    const reviewLedger = await http()
+      .get('/reconciliation/ledger')
+      .query({ kind: 'BANK_TRANSACTION', status: 'REVIEW' })
+      .set(auth(tenant, 'owner'))
+    expect(reviewLedger.status).toBe(200)
+    expect(reviewLedger.body.items).toHaveLength(1)
+    expect(reviewLedger.body.items[0]).toMatchObject({
+      kind: 'BANK_TRANSACTION',
+      status: 'REVIEW',
+      transferCode: qrResponse.paymentReference,
+      amountVnd: '144000',
+      tableName: qrFixture.tableName,
+      reasonCode: 'AMOUNT_MISMATCH',
+    })
+  })
 })

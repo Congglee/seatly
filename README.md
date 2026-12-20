@@ -69,7 +69,9 @@ The checkout dialog totals billable items, warns about items not yet `SERVED`, a
 
 ### Real SePay webhook reconciliation (optional)
 
-The API contains real VietQR EMV generation, a real HTTPS webhook endpoint, duplicate protection, delivery-based auto-settlement, ordering pause, and owner-only exception review. It is **disabled by default** by `SEPAY_ENABLED=false`. Automated checks use signed synthetic webhooks; the integration has also been verified with real SePay webhooks and 5,000 VND transfers in local development. Deployed environments still require their own migration, receiving account configuration, and webhook verification.
+The API contains real VietQR EMV generation, a real HTTPS webhook endpoint, duplicate protection, delivery-based auto-settlement, ordering pause, and owner-only exception review. It is **disabled by default** by `SEPAY_ENABLED=false`. Automated checks use signed synthetic webhooks; the integration has also been verified with real SePay webhooks and 5,000 VND transfers in local development and staging. Production received a real webhook retry and stored a review exception handled by the owner; no matched production transfer has been verified yet. Each deployed environment uses its own migration, receiving account configuration, and webhook endpoint.
+
+The owner-only reconciliation page at `/manage/payment-reviews` (route kept) is titled **Đối soát giao dịch** and combines confirmed payments, unsettled bank transactions, and payment QR states. It provides date-range summaries, type/status filters, search by QR/payment reference, table, guest, or bank transaction ID, and cursor pagination. QR codes do not expire automatically yet; “Hết hiệu lực” reflects `invalidatedAt`.
 
 To connect a real bank account and SePay webhook:
 

@@ -112,6 +112,12 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 **Giới hạn:** cần cấu hình tài khoản ngân hàng thật, mã nhận diện `SQ` trên SePay và webhook public để kiểm chứng thực tế. E2E hiện dùng webhook ký mô phỏng; chưa có bằng chứng giao dịch thật hoặc SePay Test mode.
 
+### D-043 — Đối soát giao dịch đầy đủ cho chủ quán, chưa thêm TTL cho QR
+
+**Đã chấp nhận cho phạm vi ưu tiên 2.** Giữ đường dẫn `/manage/payment-reviews` nhưng đổi tên hiển thị thành “Đối soát giao dịch”; chỉ `Owner` được xem tổng hợp và sổ giao dịch. Sổ hợp nhất khoản thu đã xác nhận (`PAYMENT`, gồm tiền mặt, VietQR thủ công và SePay), giao dịch ngân hàng chưa ghi thu (`BANK_TRANSACTION`) và QR thanh toán (`QR`), không hiển thị trùng một khoản thu đã xác nhận từ giao dịch ngân hàng. Hỗ trợ lọc theo khoảng ngày ghi nhận (`Asia/Ho_Chi_Minh`), loại, trạng thái và tìm kiếm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng. Không thêm hạn QR tự động (`expiresAt`/TTL); trạng thái “Hết hiệu lực” dựa trên `invalidatedAt` hiện có.
+
+**Phạm vi:** giữ quyền xử lý ngoại lệ `REVIEW` theo `D-041`; `Employee` nhận `403` khi gọi API đối soát. Bổ sung bằng chứng xác nhận SePay sau deploy cho `D-042`: local và staging có giao dịch thật 5.000 đ tự ghi thu/đóng phiên; production đã xác nhận endpoint/auth, nhận webhook thật và xử lý ngoại lệ `REVIEW` bằng `DISMISS`. Chưa có giao dịch thật khớp phiên nào trên production.
+
 ## Hệ quả của các quyết định ban đầu
 
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
