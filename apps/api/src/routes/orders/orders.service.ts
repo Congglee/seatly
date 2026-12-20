@@ -20,6 +20,7 @@ import type {
   GuestOrdersResType,
   KitchenQueueItemType,
   KitchenQueueResType,
+  KitchenStatsType,
   KitchenUpdateOrderItemStatusBodyType,
   OrderActorType,
   OrderBatchType,
@@ -231,6 +232,10 @@ export class OrdersService {
       ready: queue.ready.map(toKitchenQueueItem),
       recentlyDone: queue.recentlyDone.map(toKitchenQueueItem),
     }
+  }
+
+  async getKitchenStats(restaurantId: string): Promise<KitchenStatsType> {
+    return this.ordersRepository.findKitchenStats(restaurantId)
   }
 
   async updateKitchenItemStatus(user: AccessTokenPayload, itemId: string, body: KitchenUpdateOrderItemStatusBodyType) {

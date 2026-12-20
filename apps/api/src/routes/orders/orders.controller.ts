@@ -22,6 +22,7 @@ import {
   CreateOrderBatchBodyDTO,
   GuestOrdersResDTO,
   KitchenQueueResDTO,
+  KitchenStatsResDTO,
   KitchenUpdateOrderItemStatusBodyDTO,
   OrderBatchResDTO,
   OrderItemResDTO,
@@ -89,6 +90,13 @@ export class KitchenOrdersController {
   @ZodSerializerDto(KitchenQueueResDTO)
   getQueue(@ActiveUser('restaurantId') restaurantId: string) {
     return this.ordersService.getKitchenQueue(restaurantId)
+  }
+
+  @Get('stats')
+  @Roles(StaffRole.OWNER, StaffRole.KITCHEN)
+  @ZodSerializerDto(KitchenStatsResDTO)
+  getStats(@ActiveUser('restaurantId') restaurantId: string) {
+    return this.ordersService.getKitchenStats(restaurantId)
   }
 
   @Patch('items/:id/status')
