@@ -79,6 +79,11 @@ enum ReconciliationStatus {
   OVERPAID
 }
 
+enum CashierShiftStatus {
+  OPEN
+  CLOSED
+}
+
 enum AuditEntityType {
   RESTAURANT_SETTINGS
   RESTAURANT_PAYMENT_ACCOUNT
@@ -149,6 +154,7 @@ model Restaurant {
   serviceRequests ServiceRequest[]
   payments        Payment[]
   paymentQrs      PaymentQr[]
+  cashierShifts   CashierShift[]
   auditLogs       AuditLog[]
 
   @@map("restaurants")
@@ -211,6 +217,8 @@ model Membership {
   acknowledgedRequests ServiceRequest[]         @relation("ServiceRequestAcknowledgedBy")
   closedRequests       ServiceRequest[]         @relation("ServiceRequestClosedBy")
   confirmedPayments    Payment[]                @relation("PaymentConfirmedBy")
+  openedCashierShifts  CashierShift[]           @relation("CashierShiftOpenedBy")
+  closedCashierShifts  CashierShift[]           @relation("CashierShiftClosedBy")
   auditLogs            AuditLog[]               @relation("AuditLogActor")
 
   @@index([restaurantId, role, status], map: "memberships_tenant_role")
@@ -475,6 +483,33 @@ model PaymentQr {
 
   @@unique([sessionId, version], map: "payment_qrs_session_version_key")
   @@map("payment_qrs")
+}
+
+model CashierShift {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurantId         String             @map("restaurant_id") @db.Uuid
+  status               CashierShiftStatus @default(OPEN)
+  openingCashVnd       Int                @map("opening_cash_vnd")
+  cashRevenueVnd       Int                @default(0) @map("cash_revenue_vnd")
+  transferRevenueVnd   Int                @default(0) @map("transfer_revenue_vnd")
+  totalRevenueVnd      Int                @default(0) @map("total_revenue_vnd")
+  expectedCashVnd      Int                @map("expected_cash_vnd")
+  countedCashVnd       Int?               @map("counted_cash_vnd")
+  cashDifferenceVnd    Int?               @map("cash_difference_vnd")
+  differenceReason     String?            @map("difference_reason") @db.VarChar(200)
+  paymentCount         Int                @default(0) @map("payment_count")
+  openedAt             DateTime           @default(now()) @map("opened_at") @db.Timestamptz(3)
+  openedByMembershipId String             @map("opened_by_membership_id") @db.Uuid
+  closedAt             DateTime?          @map("closed_at") @db.Timestamptz(3)
+  closedByMembershipId String?            @map("closed_by_membership_id") @db.Uuid
+  updatedAt            DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restaurant           Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  openedByMembership   Membership         @relation("CashierShiftOpenedBy", fields: [openedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedByMembership   Membership?        @relation("CashierShiftClosedBy", fields: [closedByMembershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([restaurantId, openedAt], map: "cashier_shifts_tenant_opened_at")
+  @@index([restaurantId, status, openedAt], map: "cashier_shifts_tenant_status_opened_at")
+  @@map("cashier_shifts")
 }
 
 model AuditLog {

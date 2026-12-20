@@ -1,0 +1,100 @@
+import CloseShiftDialog from '@/app/manage/cashier-shifts/_components/close-shift-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatCurrency } from '@/lib/utils/currency'
+import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import type { CashierShiftType } from '@seatly/shared'
+import { CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+
+interface CurrentShiftCardProps {
+  shift: CashierShiftType
+  isRefreshing: boolean
+  onRefresh: () => void
+}
+
+export default function CurrentShiftCard({ shift, isRefreshing, onRefresh }: CurrentShiftCardProps) {
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const metrics = [
+    {
+      label: 'Tiền mặt đầu ca',
+      value: formatCurrency(shift.openingCashVnd),
+      hint: 'Ghi nhận khi mở ca',
+    },
+    {
+      label: 'Tiền mặt đã thu',
+      value: formatCurrency(shift.cashRevenueVnd),
+      hint: `${shift.paymentCount.toLocaleString('vi-VN')} giao dịch đã xác nhận`,
+    },
+    {
+      label: 'Chuyển khoản đã thu',
+      value: formatCurrency(shift.transferRevenueVnd),
+      hint: 'Tính theo số tiền thực nhận',
+    },
+    {
+      label: 'Tổng doanh thu ca',
+      value: formatCurrency(shift.totalRevenueVnd),
+      hint: 'Chưa gồm tiền mặt đầu ca',
+    },
+    {
+      label: 'Tiền mặt dự kiến',
+      value: formatCurrency(shift.expectedCashVnd),
+      hint: 'Đầu ca + tiền mặt đã thu',
+    },
+  ]
+
+  return (
+    <>
+      <Card className="shadow-sm">
+        <CardHeader>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-lg">Ca thu ngân đang mở</CardTitle>
+                <Badge
+                  variant="outline"
+                  className="border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                >
+                  Đang mở
+                </Badge>
+              </div>
+              <CardDescription>
+                Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)} bởi {shift.openedByName}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={isRefreshing} onClick={onRefresh}>
+                {isRefreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                Làm mới
+              </Button>
+              <Button type="button" size="sm" disabled={!shift.canClose} onClick={() => setCloseDialogOpen(true)}>
+                <CheckCircle2 className="size-4" />
+                Chốt ca
+              </Button>
+            </div>
+          </div>
+          {!shift.canClose ? (
+            <p className="text-xs text-muted-foreground">Chỉ {shift.openedByName} hoặc chủ quán được chốt ca này.</p>
+          ) : null}
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-px overflow-hidden rounded-lg border border-border/70 bg-border sm:grid-cols-2 lg:grid-cols-5">
+            {metrics.map((metric) => (
+              <div key={metric.label} className="bg-card p-4">
+                <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
+                <dd className="mt-2 text-lg font-semibold tracking-tight tabular-nums">{metric.value}</dd>
+                <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">{metric.hint}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Số liệu được cập nhật theo các khoản thanh toán đã xác nhận kể từ lúc mở ca. Khi chốt ca, hệ thống lưu lại
+            bản chốt tại thời điểm đó; báo cáo doanh thu theo ngày vẫn tính riêng theo ngày xác nhận thanh toán.
+          </p>
+        </CardContent>
+      </Card>
+      {closeDialogOpen ? <CloseShiftDialog open onOpenChange={setCloseDialogOpen} shift={shift} /> : null}
+    </>
+  )
+}
