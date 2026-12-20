@@ -13,7 +13,7 @@ last_verified: 2026-12-21
 ## Quy mô và cách dùng các con số
 
 - **Hồ sơ quán tham chiếu:** 15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, mỗi lượt 30–60 phút. Khoảng 100 phiên/ngày là giả định để ước tính dung lượng; chưa có số liệu khảo sát.
-- **Giới hạn cấu hình mặc định:** 30 bàn, 60 món, 8 nhân viên đang hoạt động, không tính chủ quán (`BR-083`–`BR-086`). Phần quản lý tài khoản nhân viên còn dùng dữ liệu mẫu. Các giới hạn này không mô tả một gói thuê bao.
+- **Giới hạn cấu hình mặc định:** 30 bàn, 60 món, 8 nhân viên đang hoạt động, không tính chủ quán (`BR-083`–`BR-086`). Quản lý tài khoản nhân viên đã áp dụng hạn mức nhân viên khi tạo hoặc kích hoạt lại tài khoản. Các giới hạn này không mô tả một gói thuê bao.
 - **Mục tiêu kiểm thử tải:** 100 khách và 10 nhân viên truy cập đồng thời (`BR-098`). Cần nêu số tài khoản và kết nối riêng khi đo; không suy ra ứng dụng mặc định cho tạo 10 tài khoản nhân viên. Chưa chứng minh tải này bằng phép đo tuần tự ở M5.
 - **Dữ liệu mẫu:** `apps/api/prisma/seed.ts` cấu hình A và C mỗi quán 30 bàn, B có 10 bàn. Khi trình diễn chọn một quán. Kiểm thử cách ly dùng thêm quán khác. Lệnh `db:reset-demo` tác động cả A/B/C, chỉ dùng trên dữ liệu thử được phép đặt lại.
 

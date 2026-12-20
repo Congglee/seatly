@@ -86,7 +86,7 @@ Lịch sử chuyển bàn trong một phiên.
 **Quy tắc và khoảng trống**
 
 - Chỉ Owner/Employee chuyển bàn; bàn đích phải trống; giữ nguyên món và lịch sử (BR-009, D-016).
-- Đã bổ sung `moved_by_membership_id` (FK `memberships.id`) để biết ai chuyển; chuyển bàn vẫn là mục `P` chưa làm ở M2–M4.
+- Đã bổ sung `moved_by_membership_id` (FK `memberships.id`) để biết ai chuyển; chuyển bàn đã triển khai qua `PATCH /sessions/:id/table` và ghi log `session_table_moves` (PR #29).
 - `from_table_id` và `to_table_id` phải cùng `restaurant_id`; FK đơn cột không tự chặn chéo tenant, service phải kiểm tra.
 - Không có `reason`; chuyển bàn không yêu cầu lý do trong BR-009.
 

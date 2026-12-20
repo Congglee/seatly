@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Quy tắc nghiệp vụ Seatly
 
-> Một quán, nhiều bàn, tối đa một phiên mở trên mỗi bàn. Cả phiên dùng chung một hóa đơn. Hiện người có quyền xác nhận thu tiền; `BR-104`–`BR-112` đã có trong mã nguồn và mặc định tắt cho tới khi cấu hình SePay hợp lệ.
+> Một quán, nhiều bàn, tối đa một phiên mở trên mỗi bàn. Cả phiên dùng chung một hóa đơn. Hiện người có quyền xác nhận thu tiền; `BR-104`–`BR-115` đã có trong mã nguồn và mặc định tắt cho tới khi cấu hình SePay hợp lệ.
 
 ## Phạm vi và cách đọc
 
@@ -122,6 +122,11 @@ Các điều kiện dưới đây cụ thể hóa `D-037`–`D-041`. SePay là n
 - **BR-112.** Chỉ `Owner` cùng quán được tra cứu danh sách và giải quyết ngoại lệ. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn, không được thu thêm hay đóng bỏ về để bỏ qua khoản đang chờ. `UC-04` vẫn áp dụng cho thu thủ công thông thường. Kết thúc kiểm tra mà không ghi thu không làm tăng doanh thu.
 - **BR-113.** Chỉ `Owner` cùng quán được xem tổng hợp và sổ đối soát giao dịch. Sổ giữ lịch sử khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu và QR thanh toán; một giao dịch ngân hàng đã tạo khoản thu chỉ hiển thị một lần ở dạng khoản thu kèm chứng từ ngân hàng. Tìm kiếm và lọc không làm thay đổi trạng thái giao dịch hay doanh thu. QR chưa có hạn tự động theo thời gian; “Hết hiệu lực” dựa trên `invalidated_at`.
 
+### Chốt ca thu ngân (`D-044`)
+
+- **BR-114.** Mỗi quán có tối đa một ca thu ngân `OPEN`, dùng chung cho cả quán. `Owner` hoặc `Employee` được mở ca; người mở ca hoặc `Owner` được chốt ca. Không hỗ trợ thu/chi tiền mặt giữa ca. Doanh thu ca được tổng hợp từ các `Payment` đã xác nhận có `confirmedAt` trong khoảng `[openedAt, closedAt]` theo `amountReceivedVnd`, tách tiền mặt (`CASH`) và chuyển khoản (`VIETQR`); tiền mặt dự kiến bằng tiền đầu ca cộng tiền mặt đã thu. Chốt ca lưu snapshot; chênh lệch khác 0 bắt buộc có lý do và không mở lại ca đã chốt.
+- **BR-115.** Giao dịch SePay ở `WAITING_SERVICE` hoặc `REVIEW` nhận trong ca chưa tạo `Payment`, nên không được tính vào doanh thu hoặc bản chốt ca; giao diện ca hiển thị riêng và cảnh báo khi chốt ca. Khi phiên được xác nhận thanh toán, khoản thu thuộc ca đang mở tại thời điểm xác nhận (`confirmedAt`); nếu không có ca mở, khoản thu vẫn vào báo cáo ngày theo `confirmedAt` nhưng không thuộc ca nào. Mốc xác nhận/xử lý giao dịch SePay phải được tính sau khi lấy khóa `restaurants` để không rơi vào cửa sổ ca đã chốt mà thiếu trong snapshot.
+
 ## Quyền và hạn mức
 
 | ID     | Quy tắc                                                                                                                                            |
@@ -134,7 +139,7 @@ Các điều kiện dưới đây cụ thể hóa `D-037`–`D-041`. SePay là n
 | BR-085 | Chặn cứng khi tạo hoặc kích hoạt vượt trần; kiểm tra trong transaction; thông báo nêu số cụ thể.                                                   |
 | BR-086 | Owner chỉ xem hạn mức kỹ thuật. Không có gói thuê bao hay PlatformAdmin.                                                                           |
 
-Hạn mức nhân viên là quy tắc thiết kế cho phần quản lý tài khoản còn thiếu. Bản hiện tại kiểm soát tạo và kích hoạt bàn, món. Tách giới hạn số tài khoản khỏi giả định số người truy cập đồng thời ở BR-098.
+Quản lý tài khoản nhân viên đã áp dụng hạn mức nhân viên khi tạo hoặc kích hoạt lại tài khoản, đồng thời kiểm soát tạo và kích hoạt bàn, món. Tách giới hạn số tài khoản khỏi giả định số người truy cập đồng thời ở BR-098.
 
 ## Realtime và yêu cầu phi chức năng
 
@@ -157,7 +162,7 @@ Hạn mức nhân viên là quy tắc thiết kế cho phần quản lý tài kh
 
 ## Giới hạn kiểm chứng
 
-- Phần lớn quy tắc lõi đã có code và bằng chứng e2e; các mục `P`/`S` chưa làm vẫn là ý định: chuyển bàn (BR-009), ETA/capacity/cảnh báo quán đông (BR-042, BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
+- Phần lớn quy tắc lõi đã có code và bằng chứng e2e; chuyển bàn (BR-009), điều phối bếp nâng cao (BR-042, BR-047) và chốt ca thu ngân (BR-114, BR-115) đã triển khai. Các mục `P`/`S` còn là ý định: cấu hình nâng cao ngưỡng/ETA (BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
 - Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 vẫn là default khởi điểm, chưa hiệu chỉnh từ dữ liệu demo.
 - Chống gửi trùng đơn (D-034) và sinh lại/vô hiệu QR khi bill đổi (D-035) đã triển khai và có test; các câu hỏi còn mở khác xem [câu hỏi mở](./open-questions-business.md). Mục tiêu hiệu năng BR-098 mới có benchmark tuần tự nhẹ ở M5, chưa phải load test/đạt cam kết production.
 

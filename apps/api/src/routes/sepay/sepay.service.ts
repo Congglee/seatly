@@ -87,7 +87,7 @@ export class SepayService {
       lookupTransferCode: uniqueCode,
       codeMatches,
       crossTenantCode: false,
-      now: new Date(),
+      receivedAt: new Date(),
     })
 
     if (!result.duplicate) {
@@ -115,7 +115,6 @@ export class SepayService {
           ...body,
           reason: body.reason.trim(),
         },
-        now: new Date(),
       })
 
       this.emitResolvedReview(user.restaurantId, result)

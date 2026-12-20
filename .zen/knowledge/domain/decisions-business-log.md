@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Nhật ký quyết định nghiệp vụ
 
-> Từ 21/12/2026, đọc `D-036`–`D-042` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản và đóng phiên. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. Các mục mới chỉ thay thế phần được nêu rõ.
+> Từ 21/12/2026, đọc `D-036`–`D-044` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên và chốt ca. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. Các mục mới chỉ thay thế phần được nêu rõ.
 
 ## Cách đọc
 
@@ -118,6 +118,14 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 **Phạm vi:** giữ quyền xử lý ngoại lệ `REVIEW` theo `D-041`; `Employee` nhận `403` khi gọi API đối soát. Bổ sung bằng chứng xác nhận SePay sau deploy cho `D-042`: local và staging có giao dịch thật 5.000 đ tự ghi thu/đóng phiên; production đã xác nhận endpoint/auth, nhận webhook thật và xử lý ngoại lệ `REVIEW` bằng `DISMISS`. Chưa có giao dịch thật khớp phiên nào trên production.
 
+### D-044 — Chốt ca thu ngân theo `Payment.confirmedAt`, cảnh báo riêng giao dịch SePay đang chờ
+
+**Đã chấp nhận trong triển khai.** Mỗi quán có tối đa một ca thu ngân `OPEN`, dùng chung cho cả quán. `Owner` hoặc `Employee` được mở ca; người mở ca hoặc `Owner` được chốt ca. Không hỗ trợ thu/chi tiền mặt giữa ca. Khi chốt ca, hệ thống lưu snapshot gồm tiền đầu ca, tiền mặt đã thu, chuyển khoản đã thu, tổng doanh thu, tiền mặt dự kiến, tiền kiểm đếm và chênh lệch kèm lý do bắt buộc nếu lệch.
+
+**Quy tắc ghi nhận:** doanh thu ca lấy từ các `Payment` đã xác nhận có `confirmedAt` trong khoảng `[openedAt, closedAt]` theo `amountReceivedVnd`, tách `CASH` và `VIETQR`. Giao dịch SePay ở `WAITING_SERVICE` hoặc `REVIEW` nhận trong ca chưa tạo `Payment`, nên chưa được tính vào doanh thu hay bản chốt ca; giao diện ca hiển thị riêng số lượng và số tiền đang chờ, đồng thời cảnh báo trong dialog chốt ca. Khi phiên được xác nhận thanh toán (tự động hoặc do chủ quán xử lý), khoản thu thuộc ca đang mở tại thời điểm xác nhận; nếu không có ca mở, khoản thu vẫn vào báo cáo ngày theo `confirmedAt` nhưng không thuộc ca nào. Mốc xác nhận/xử lý SePay được tính sau khi lấy khóa `restaurants` để tránh giao dịch rơi vào cửa sổ ca đã chốt mà không có trong snapshot.
+
+**Phạm vi:** trang `/manage/cashier-shifts` và API `/cashier-shifts`; `Owner` xem toàn bộ lịch sử, `Employee` chỉ xem ca mình mở. Giữ báo cáo doanh thu theo ngày và ca làm việc của bếp tách khỏi chốt ca thu ngân.
+
 ## Hệ quả của các quyết định ban đầu
 
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
@@ -127,7 +135,7 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 ## Nội dung cần kiểm chứng
 
-- Phần lớn quyết định lõi đã có code/e2e; các mục `P`/`S`/`F` chưa làm (chuyển bàn, ETA/cảnh báo quán đông, cờ gấp, Employee tạo đơn hộ, báo cáo nâng cao, tài khoản nhân viên) vẫn chưa có bằng chứng runtime.
+- Phần lớn quyết định lõi đã có code/e2e; chuyển bàn, điều phối bếp nâng cao, quản lý tài khoản nhân viên và chốt ca thu ngân đã có triển khai và kiểm thử trong đợt 21/12/2026. Các mục `P`/`S`/`F` còn lại (ETA/cấu hình ngưỡng nâng cao, cờ gấp, Employee tạo đơn hộ, báo cáo nâng cao) vẫn là ý định chưa có bằng chứng runtime đầy đủ.
 - Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 là giá trị khởi điểm, cần kiểm chứng khi demo.
 
 ## Tài liệu nghiệp vụ

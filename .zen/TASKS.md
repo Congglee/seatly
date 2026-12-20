@@ -20,9 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID             | Task                    | Status | Updated    | Next action                                                                                                                                             |
-| -------------- | ----------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-21 | Finish screenshots and local demo packaging; confirm lecturer payment-demo requirement (`OQ-16`); include the reconciliation ledger in the demo script. |
+| ID             | Task                    | Status | Updated    | Next action                                                                                                                                                                                                                                       |
+| -------------- | ----------------------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-21 | Review the `fix/shift-sepay-integration` changes before commit/PR; finish screenshots and local demo packaging; confirm lecturer payment-demo requirement (`OQ-16`); include the reconciliation ledger and cashier shift flow in the demo script. |
 
 ## Pending
 

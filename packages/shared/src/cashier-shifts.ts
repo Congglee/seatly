@@ -34,8 +34,16 @@ export const cashierShiftSchema = z.object({
 
 export type CashierShiftType = z.infer<typeof cashierShiftSchema>
 
+export const cashierShiftPendingSepaySchema = z.object({
+  count: z.number().int().min(0),
+  amountVnd: z.number().int().min(0),
+})
+
+export type CashierShiftPendingSepayType = z.infer<typeof cashierShiftPendingSepaySchema>
+
 export const currentCashierShiftResSchema = z.object({
   shift: cashierShiftSchema.nullable(),
+  pendingSepay: cashierShiftPendingSepaySchema,
 })
 
 export type CurrentCashierShiftResType = z.infer<typeof currentCashierShiftResSchema>
