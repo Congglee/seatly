@@ -2,6 +2,7 @@ import type {
   CreateOrderBatchBodyType,
   GuestOrdersResType,
   KitchenQueueResType,
+  KitchenStatsType,
   KitchenUpdateOrderItemStatusBodyType,
   OrderBatchType,
   OrderItemType,
@@ -41,6 +42,7 @@ const ordersApi = {
   },
   kitchen: {
     getQueue: () => http.get<KitchenQueueResType>('/api/kitchen/queue'),
+    getStats: () => http.get<KitchenStatsType>('/api/kitchen/stats'),
     updateItemStatus: (itemId: string, body: KitchenUpdateOrderItemStatusBodyType) =>
       http.patch<OrderItemType>(`/api/kitchen/items/${encodeURIComponent(itemId)}/status`, body),
     getRealtimeToken: () => http.post<RealtimeTokenResType>('/api/realtime/token'),

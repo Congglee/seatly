@@ -6,6 +6,7 @@ import type { Prisma } from '../../generated/prisma/client'
 import {
   MAX_VND_AMOUNT,
   type CreateOrderBatchBodyType,
+  type KitchenStatsType,
   type OrderItemStatus,
   type StaffOrdersQueryType,
 } from './orders.model'
@@ -95,12 +96,17 @@ export type KitchenItemRecord = Prisma.OrderItemGetPayload<{
 }>
 
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
-const getStartOfVietnamDay = () => {
-  const now = new Date()
+const getVietnamDayBounds = (now = new Date()) => {
   const local = new Date(now.getTime() + VIETNAM_OFFSET_MS)
+  const start = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - VIETNAM_OFFSET_MS)
 
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - VIETNAM_OFFSET_MS)
+  return {
+    start,
+    end: new Date(start.getTime() + DAY_MS),
+    date: local.toISOString().slice(0, 10),
+  }
 }
 
 @Injectable()
@@ -469,7 +475,7 @@ export class OrdersRepository {
   }
 
   async findKitchenQueue(restaurantId: string) {
-    const startOfDay = getStartOfVietnamDay()
+    const { start: startOfDay } = getVietnamDayBounds()
     const [active, ready, recentlyDone] = await Promise.all([
       this.prismaService.orderItem.findMany({
         where: {
@@ -519,6 +525,92 @@ export class OrdersRepository {
       active,
       ready,
       recentlyDone,
+    }
+  }
+
+  async findKitchenStats(restaurantId: string): Promise<KitchenStatsType> {
+    const { start, end, date } = getVietnamDayBounds()
+    const readyEvents = await this.prismaService.orderItemStatusHistory.findMany({
+      where: {
+        restaurantId,
+        toStatus: 'READY',
+        occurredAt: {
+          gte: start,
+          lt: end,
+        },
+      },
+      select: {
+        orderItemId: true,
+        occurredAt: true,
+        orderItem: {
+          select: {
+            dueAt: true,
+          },
+        },
+      },
+    })
+
+    if (readyEvents.length === 0) {
+      return {
+        date,
+        completedCount: 0,
+        onTimeCount: 0,
+        averagePrepMinutes: null,
+        onTimeRatePct: null,
+      }
+    }
+
+    const orderItemIds = [...new Set(readyEvents.map((event) => event.orderItemId))]
+    const preparingEvents = await this.prismaService.orderItemStatusHistory.findMany({
+      where: {
+        restaurantId,
+        orderItemId: {
+          in: orderItemIds,
+        },
+        toStatus: 'PREPARING',
+      },
+      select: {
+        orderItemId: true,
+        occurredAt: true,
+      },
+    })
+
+    const preparingAtByItemId = new Map<string, Date>()
+
+    for (const event of preparingEvents) {
+      const existing = preparingAtByItemId.get(event.orderItemId)
+
+      if (!existing || event.occurredAt < existing) {
+        preparingAtByItemId.set(event.orderItemId, event.occurredAt)
+      }
+    }
+
+    let onTimeCount = 0
+    let totalPrepDurationMs = 0
+    let prepDurationCount = 0
+
+    for (const event of readyEvents) {
+      if (event.occurredAt <= event.orderItem.dueAt) {
+        onTimeCount += 1
+      }
+
+      const preparingAt = preparingAtByItemId.get(event.orderItemId)
+
+      if (preparingAt && preparingAt <= event.occurredAt) {
+        totalPrepDurationMs += event.occurredAt.getTime() - preparingAt.getTime()
+        prepDurationCount += 1
+      }
+    }
+
+    const completedCount = readyEvents.length
+
+    return {
+      date,
+      completedCount,
+      onTimeCount,
+      averagePrepMinutes:
+        prepDurationCount > 0 ? Math.round((totalPrepDurationMs / prepDurationCount / 60_000) * 10) / 10 : null,
+      onTimeRatePct: Math.round((onTimeCount / completedCount) * 1000) / 10,
     }
   }
 

@@ -694,6 +694,35 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       recentlyDone: expect.any(Array),
     })
     expect((queueResponse.body.ready as Array<{ id: string }>).some((item) => item.id === secondItem.id)).toBe(false)
+
+    const kitchenStatsResponse = await http().get('/kitchen/stats').set(auth(tenantA, 'kitchen'))
+    expect(kitchenStatsResponse.status).toBe(200)
+    expect(kitchenStatsResponse.body).toMatchObject({
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      completedCount: expect.any(Number),
+      onTimeCount: expect.any(Number),
+      averagePrepMinutes: expect.any(Number),
+      onTimeRatePct: expect.any(Number),
+    })
+    expect(kitchenStatsResponse.body.completedCount).toBeGreaterThanOrEqual(1)
+    expect(kitchenStatsResponse.body.onTimeCount).toBeGreaterThanOrEqual(1)
+    expect(kitchenStatsResponse.body.onTimeRatePct).toBeLessThanOrEqual(100)
+    expect(kitchenStatsResponse.body.averagePrepMinutes).toBeGreaterThanOrEqual(0)
+
+    const kitchenStatsForEmployee = await http().get('/kitchen/stats').set(auth(tenantA, 'employee'))
+    expect(kitchenStatsForEmployee.status).toBe(403)
+
+    const kitchenStatsForOwner = await http().get('/kitchen/stats').set(auth(tenantA, 'owner'))
+    expect(kitchenStatsForOwner.status).toBe(200)
+
+    const emptyKitchenStats = await http().get('/kitchen/stats').set(auth(tenantB, 'kitchen'))
+    expect(emptyKitchenStats.status).toBe(200)
+    expect(emptyKitchenStats.body).toMatchObject({
+      completedCount: 0,
+      onTimeCount: 0,
+      averagePrepMinutes: null,
+      onTimeRatePct: null,
+    })
   })
 
   it('emits realtime events only to the matching tenant and session rooms', async () => {
