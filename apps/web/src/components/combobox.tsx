@@ -6,6 +6,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import type { Option } from '@/constants/options'
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
+import { useState } from 'react'
 
 interface ComboboxProps {
   onChange?: (value: string) => void
@@ -28,8 +29,10 @@ export default function Combobox({
   hasSearchCombobox,
   searchPlaceholder,
 }: ComboboxProps) {
+  const [open, setOpen] = useState(false)
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -50,7 +53,14 @@ export default function Combobox({
             <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
-                <CommandItem value={option.label} key={option.value} onSelect={() => onChange?.(option.value)}>
+                <CommandItem
+                  value={option.label}
+                  key={option.value}
+                  onSelect={() => {
+                    onChange?.(option.value)
+                    setOpen(false)
+                  }}
+                >
                   <Check className={cn('mr-2 h-4 w-4', option.value === value ? 'opacity-100' : 'opacity-0')} />
                   {option.label}
                 </CommandItem>

@@ -8,6 +8,7 @@ import type {
   ServiceRequestCreatedEventType,
   ServiceRequestUpdatedEventType,
   SessionClosedEventType,
+  SessionTableMovedEventType,
 } from '@seatly/shared'
 import {
   orderRealtimeEvents,
@@ -53,6 +54,10 @@ export type OrderRealtimeEvent =
   | {
       type: 'session.closed'
       payload: SessionClosedEventType
+    }
+  | {
+      type: 'session.table_moved'
+      payload: SessionTableMovedEventType
     }
   | {
       type: 'payment.qr.changed'
@@ -168,6 +173,14 @@ export const useOrderRealtime = ({
           return
         }
 
+        if (type === 'session.table_moved') {
+          callbacksRef.current.onEvent?.({
+            type: 'session.table_moved',
+            payload: payload as SessionTableMovedEventType,
+          })
+          return
+        }
+
         if (type === 'payment.qr.changed') {
           callbacksRef.current.onEvent?.({
             type: 'payment.qr.changed',
@@ -187,6 +200,7 @@ export const useOrderRealtime = ({
       serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
       paymentConfirmedEvent: paymentRealtimeEvents.confirmed,
       sessionClosedEvent: sessionRealtimeEvents.closed,
+      sessionTableMovedEvent: sessionRealtimeEvents.tableMoved,
       paymentQrChangedEvent: paymentQrRealtimeEvents.changed,
     })
   }, [enabled, mode])

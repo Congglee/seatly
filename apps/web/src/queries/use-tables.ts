@@ -1,4 +1,8 @@
-import type { StaffOpenSessionBodyType, UpdateSessionDisplayNameBodyType } from '@seatly/shared'
+import type {
+  MoveSessionTableBodyType,
+  StaffOpenSessionBodyType,
+  UpdateSessionDisplayNameBodyType,
+} from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import sessionsApi from '@/apis/sessions.api'
 import tablesApi from '@/apis/tables.api'
@@ -53,6 +57,14 @@ export const useUpdateSessionDisplayNameMutation = () => {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateSessionDisplayNameBodyType }) =>
       sessionsApi.updateDisplayName(id, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+  })
+}
+
+export const useMoveSessionTableMutation = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: MoveSessionTableBodyType }) => sessionsApi.moveTable(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
   })
 }
