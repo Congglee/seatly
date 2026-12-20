@@ -2,7 +2,7 @@
 title: Ghi chú follow-up từ review xác thực
 type: task
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Ghi chú follow-up từ review xác thực
@@ -18,6 +18,8 @@ updated: 2026-12-16
 ## Quyết định tạm thời
 
 Chấp nhận các rủi ro `medium` này cho demo/MVP để không kéo dài review PR; ghi nhận là follow-up bắt buộc trước production. Finding IP/rate limit cần được ưu tiên trước khi có nhiều người dùng thật; hai finding còn lại xử lý trong các follow-up nhỏ.
+
+Cập nhật 2026-12-20: rà soát code xác nhận cả ba finding vẫn còn mở (logout route vẫn trả `200` sau khi cố gắng revoke và bỏ qua lỗi; BFF login/forward chưa forward IP client tin cậy; `LoginRateLimitGuard` vẫn dùng `Map` không dọn bucket). Chưa có test hồi quy riêng cho các mục này.
 
 ## Liên kết
 

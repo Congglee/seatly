@@ -7,6 +7,8 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   'Error.RestaurantSuspended': 'Quán đang tạm ngưng hoạt động.',
   'Error.TooManyLoginAttempts': 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ít phút.',
   'Error.InvalidRefreshToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.RefreshTokenConflict': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
+  'Error.Unauthorized': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Invalid login request body.': 'Dữ liệu đăng nhập không hợp lệ.',
   'Unable to reach the authentication service. Please try again.': 'Không thể kết nối máy chủ. Vui lòng thử lại.',
   'Login failed.': 'Đăng nhập thất bại. Vui lòng thử lại.',

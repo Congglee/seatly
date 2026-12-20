@@ -2,39 +2,39 @@
 title: Schema đơn và món
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Schema đơn và món
 
 > TL;DR: Bốn bảng cho batch gửi món, dòng món, tuỳ chọn snapshot và lịch sử trạng thái. Mỗi batch là một lần gửi, mỗi dòng món giữ snapshot tên/giá/tuỳ chọn, và mọi lần chuyển trạng thái đều ghi lịch sử.
 
-Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `order_batches`
 
 Nhóm món của một lần gửi. Batch chỉ để hiển thị, không có trạng thái riêng.
 
-| Cột                        | Kiểu          | Null  | Default                       | Ghi chú                                           |
-| -------------------------- | ------------- | ----- | ----------------------------- | ------------------------------------------------- |
-| `id`                       | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                        |
-| `restaurant_id`            | `uuid`        | Không | —                             | FK `restaurants.id`                               |
-| `session_id`               | `uuid`        | Không | —                             | FK `sessions.id`                                  |
-| `idempotency_key`          | `uuid`        | Không | —                             | Khóa chống gửi trùng; hiện chưa unique trong DBML |
-| `created_by_membership_id` | `uuid`        | Có    | `NULL`                        | NULL = khách gửi; có giá trị = Employee tạo hộ    |
-| `created_at`               | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm gửi batch                               |
+| Cột                        | Kiểu          | Null  | Default                       | Ghi chú                                                                         |
+| -------------------------- | ------------- | ----- | ----------------------------- | ------------------------------------------------------------------------------- |
+| `id`                       | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                                                      |
+| `restaurant_id`            | `uuid`        | Không | —                             | FK `restaurants.id`                                                             |
+| `session_id`               | `uuid`        | Không | —                             | FK `sessions.id`                                                                |
+| `idempotency_key`          | `uuid`        | Không | —                             | Khóa chống gửi trùng; unique theo phiên trong Prisma/migration và DBML hiện tại |
+| `created_by_membership_id` | `uuid`        | Có    | `NULL`                        | NULL = khách gửi; có giá trị = Employee tạo hộ                                  |
+| `created_at`               | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm gửi batch                                                             |
 
 **Khóa và index**
 
 - PK `id`; FK `restaurant_id`, `session_id`, `created_by_membership_id`.
-- Đề xuất unique `(session_id, idempotency_key)` để chặn hai batch giống nhau trong cùng phiên.
-- Đề xuất index `(session_id, created_at)`.
+- Đã có unique `(session_id, idempotency_key)` trong Prisma/migration để chặn hai batch giống nhau trong cùng phiên.
+- Đã có index `(session_id, created_at)`.
 
 **Quy tắc và khoảng trống**
 
 - Mỗi lần gửi món tạo một batch; batch không có trạng thái (BR-020).
 - Employee được tạo batch thay khách trong phiên mở; batch ghi `created_by_membership_id`; khách trong phiên thấy batch (BR-101, D-028).
-- Idempotency key dùng để chống bấm hai lần hoặc retry mạng (`OQ-10`); DBML chưa có unique constraint. Phải bổ sung trước khi làm API gửi món.
+- Idempotency key dùng để chống bấm hai lần hoặc retry mạng (`OQ-10`); unique theo phiên đã có trong Prisma/migration và DBML hiện tại, có test e2e M3.
 - `created_at` là mốc `submittedAt` cho công thức `due_at` của các dòng món.
 - Không lưu trạng thái batch; trạng thái nằm trên từng `order_items`.
 
@@ -58,12 +58,14 @@ Dòng món trong một batch, giữ snapshot và hạn chót bếp.
 | `prep_minutes`   | `integer`         | Không | —                             | Thời gian chuẩn bị snapshot          |
 | `due_at`         | `timestamptz`     | Không | —                             | Hạn chót nội bộ của bếp              |
 | `is_rushed`      | `boolean`         | Không | `false` (đề xuất)             | Cờ gấp do Owner/Employee đặt         |
+| `created_at`     | `timestamptz`     | Không | `now()`                       | thời điểm tạo dòng món               |
+| `updated_at`     | `timestamptz`     | Không | `now()`                       | thời điểm cập nhật                   |
 
 **Khóa và index**
 
 - PK `id`; FK `restaurant_id`, `session_id`, `batch_id`, `menu_item_id`.
-- Đề xuất index hàng đợi bếp: `(restaurant_id, due_at, created_at) WHERE status IN ('PENDING', 'ACCEPTED', 'PREPARING')`.
-- Đề xuất index `(session_id, status)`, `(batch_id)`, `(menu_item_id)`.
+- Đã có partial index hàng đợi bếp: `(restaurant_id, due_at, created_at) WHERE status IN ('PENDING', 'ACCEPTED', 'PREPARING')` trong migration.
+- Đã có index `(session_id, status)`, `(batch_id)`, `(menu_item_id)`.
 
 **Check đề xuất**
 
@@ -87,86 +89,84 @@ Dòng món trong một batch, giữ snapshot và hạn chót bếp.
 - "Đông" khi từ 20 món chưa xong hoặc món chờ lâu nhất quá 15 phút (BR-042).
 - ETA của khách không lưu thành cột; service tính từ `due_at`, trạng thái và `restaurant_settings.kitchen_capacity`, trả khoảng 5 phút (BR-045, BR-046).
 - Cờ gấp giảm `due_at` 5 phút; Owner/Employee đặt, có lý do; Kitchen thấy nhưng không đặt (BR-044).
-- **Thiếu `created_at`** trên `order_items`; index hàng đợi trong brief dùng `created_at`. Bổ sung hoặc chốt dùng `order_batches.created_at` khi join.
-- **Thiếu lý do từ chối/huỷ** trên dòng món hoặc lịch sử; BR-024 và BR-066 yêu cầu lý do. Xem `order_item_status_history`.
+- Đã bổ sung `created_at`/`updated_at` trên `order_items` khi materialize; index hàng đợi dùng `created_at`.
+- Đã bổ sung `note`/`actor_membership_id` trên `order_item_status_history` cho lý do từ chối/huỷ (BR-024, BR-066); xem mục 4.
 
 ## 3. `order_item_options`
 
 Snapshot tuỳ chọn của một dòng món.
 
-| Cột                    | Kiểu          | Null  | Default                       | Ghi chú                                   |
-| ---------------------- | ------------- | ----- | ----------------------------- | ----------------------------------------- |
-| `id`                   | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                |
-| `order_item_id`        | `uuid`        | Không | —                             | FK `order_items.id`                       |
-| `option_id`            | `uuid`        | Không | —                             | FK `menu_options.id`                      |
-| `option_name_snapshot` | `varchar(80)` | Không | —                             | Tên tuỳ chọn tại thời điểm gửi            |
-| `sort_order`           | `integer`     | Không | `0` (đề xuất)                 | **Thiếu trong DBML**, có trong brief rev2 |
+| Cột                    | Kiểu          | Null  | Default                       | Ghi chú                         |
+| ---------------------- | ------------- | ----- | ----------------------------- | ------------------------------- |
+| `id`                   | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                      |
+| `order_item_id`        | `uuid`        | Không | —                             | FK `order_items.id`             |
+| `option_id`            | `uuid`        | Không | —                             | FK `menu_options.id`            |
+| `option_name_snapshot` | `varchar(80)` | Không | —                             | Tên tuỳ chọn tại thời điểm gửi  |
+| `sort_order`           | `integer`     | Không | `0` (đề xuất)                 | có trong brief rev2             |
+| `created_at`           | `timestamptz` | Không | `now()`                       | thời điểm tạo snapshot tuỳ chọn |
 
 **Khóa và index**
 
 - PK `id`; FK `order_item_id`, `option_id`.
-- Đề xuất index `(order_item_id)` và `(option_id)`.
+- Đã có index `(order_item_id)` và `(option_id)`; unique `(order_item_id, option_id)` trong Prisma/migration.
 
 **Quy tắc và khoảng trống**
 
 - Bảng này **không có `restaurant_id`**; tenant suy ra qua `order_items` (brief rev2). Service phải join hoặc kiểm tra trước khi ghi.
 - Lưu `option_id` và tên snapshot; không lưu giá vì tuỳ chọn không đổi giá (D-014, D-023).
-- `sort_order` có trong brief rev2 nhưng thiếu trong DBML; bổ sung khi materialize.
-- Không có unique `(order_item_id, option_id)`; nếu muốn chặn trùng, đề xuất unique. Chưa chốt.
+- `sort_order` đã được bổ sung khi materialize.
+- Đã có unique `(order_item_id, option_id)` trong Prisma/migration để chặn trùng.
 
 ## 4. `order_item_status_history`
 
 Lịch sử chuyển trạng thái của dòng món.
 
-| Cột             | Kiểu              | Null  | Default                       | Ghi chú                                         |
-| --------------- | ----------------- | ----- | ----------------------------- | ----------------------------------------------- |
-| `id`            | `uuid`            | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                      |
-| `restaurant_id` | `uuid`            | Không | —                             | FK `restaurants.id`                             |
-| `order_item_id` | `uuid`            | Không | —                             | FK `order_items.id`                             |
-| `from_status`   | `OrderItemStatus` | Có    | `NULL`                        | NULL cho lần đầu                                |
-| `to_status`     | `OrderItemStatus` | Không | —                             | Trạng thái mới                                  |
-| `actor_type`    | `varchar(20)`     | Không | —                             | Ai chuyển; giá trị chưa chốt                    |
-| `occurred_at`   | `timestamptz`     | Không | `now()` (đề xuất)             | Thời điểm chuyển                                |
-| `note`          | `varchar(200)`    | Có    | `NULL`                        | **Thiếu trong DBML**; cần cho lý do từ chối/huỷ |
+| Cột                   | Kiểu              | Null  | Default                       | Ghi chú                                               |
+| --------------------- | ----------------- | ----- | ----------------------------- | ----------------------------------------------------- |
+| `id`                  | `uuid`            | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                            |
+| `restaurant_id`       | `uuid`            | Không | —                             | FK `restaurants.id`                                   |
+| `order_item_id`       | `uuid`            | Không | —                             | FK `order_items.id`                                   |
+| `from_status`         | `OrderItemStatus` | Có    | `NULL`                        | NULL cho lần đầu                                      |
+| `to_status`           | `OrderItemStatus` | Không | —                             | Trạng thái mới                                        |
+| `actor_type`          | `varchar(20)`     | Không | —                             | Ai chuyển; CHECK `GUEST`/`OWNER`/`EMPLOYEE`/`KITCHEN` |
+| `actor_membership_id` | `uuid`            | Có    | `NULL`                        | FK `memberships.id`, bắt buộc khi actor là staff      |
+| `occurred_at`         | `timestamptz`     | Không | `now()` (đề xuất)             | Thời điểm chuyển                                      |
+| `note`                | `varchar(200)`    | Có    | `NULL`                        | bắt buộc non-blank khi staff/kitchen reject/cancel    |
 
 **Khóa và index**
 
-- PK `id`; FK `restaurant_id`, `order_item_id`.
-- Đề xuất index `(order_item_id, occurred_at)` và `(restaurant_id, occurred_at)`.
+- PK `id`; FK `restaurant_id`, `order_item_id`, `actor_membership_id`.
+- Đã có index `(order_item_id, occurred_at)` và `(restaurant_id, occurred_at)`.
 
 **Quy tắc và khoảng trống**
 
 - Mọi lần chuyển ghi from, to, actor, time, note (BR-025).
 - Kitchen từ chối khi `PENDING`/`ACCEPTED`, có lý do (BR-024); huỷ món đã làm phải có lý do (BR-066).
-- `actor_type` là `varchar(20)`, chưa phải enum; đề xuất chốt `GUEST`/`MEMBER` hoặc `OWNER`/`EMPLOYEE`/`KITCHEN`/`GUEST`.
-- **Thiếu `note`/lý do** trong DBML; phải bổ sung trước khi làm API từ chối/huỷ.
-- **Thiếu `actor_membership_id`**; nếu cần biết nhân viên cụ thể, bổ sung FK tới `memberships.id`.
+- `actor_type` là `varchar(20)`, CHECK `GUEST`/`OWNER`/`EMPLOYEE`/`KITCHEN`; `actor_membership_id` FK tới `memberships.id` (nullable khi Guest).
+- Đã bổ sung `note`/lý do và `actor_membership_id` khi materialize; đã có CHECK lý do non-blank cho staff/kitchen reject/cancel.
 - Lịch sử là append-only; không update/delete. Nếu cần sửa sai, thêm bản ghi mới và giữ bản cũ.
 
 ## State machine món
 
-| Từ                                | Sang        | Ai                     | Điều kiện                      |
-| --------------------------------- | ----------- | ---------------------- | ------------------------------ |
-| —                                 | `PENDING`   | Guest, Employee, Owner | Gửi món hoặc tạo hộ (BR-101)   |
-| `PENDING`                         | `ACCEPTED`  | Kitchen                | Nhận làm                       |
-| `PENDING`                         | `REJECTED`  | Kitchen                | Có lý do                       |
-| `PENDING`                         | `CANCELLED` | Guest, Employee, Owner | Khách chỉ huỷ ở bước này       |
-| `ACCEPTED`                        | `PREPARING` | Kitchen                | Bắt đầu làm                    |
-| `ACCEPTED`                        | `REJECTED`  | Kitchen                | Có lý do, trước khi bắt đầu    |
-| `ACCEPTED`                        | `CANCELLED` | Employee, Owner        | Có lý do                       |
-| `PREPARING`                       | `READY`     | Kitchen                | Món xong                       |
-| `PREPARING`                       | `CANCELLED` | Employee, Owner        | Có lý do; Kitchen không tự huỷ |
-| `READY`                           | `SERVED`    | Employee, Owner        | Đã mang ra bàn                 |
-| `READY`                           | `CANCELLED` | Employee, Owner        | Có lý do, trường hợp hiếm      |
-| `SERVED`, `REJECTED`, `CANCELLED` | —           | —                      | Trạng thái cuối                |
+| Từ                                | Sang        | Ai                     | Điều kiện                                                           |
+| --------------------------------- | ----------- | ---------------------- | ------------------------------------------------------------------- |
+| —                                 | `PENDING`   | Guest, Employee, Owner | Gửi món hoặc tạo hộ (BR-101; Employee/Owner tạo hộ chưa triển khai) |
+| `PENDING`                         | `ACCEPTED`  | Kitchen                | Nhận làm                                                            |
+| `PENDING`                         | `REJECTED`  | Kitchen                | Có lý do                                                            |
+| `PENDING`                         | `CANCELLED` | Guest, Employee, Owner | Khách chỉ huỷ ở bước này                                            |
+| `ACCEPTED`                        | `PREPARING` | Kitchen                | Bắt đầu làm                                                         |
+| `ACCEPTED`                        | `REJECTED`  | Kitchen                | Có lý do, trước khi bắt đầu                                         |
+| `ACCEPTED`                        | `CANCELLED` | Employee, Owner        | Có lý do                                                            |
+| `PREPARING`                       | `READY`     | Kitchen                | Món xong                                                            |
+| `PREPARING`                       | `CANCELLED` | Employee, Owner        | Có lý do; Kitchen không tự huỷ                                      |
+| `READY`                           | `SERVED`    | Employee, Owner        | Đã mang ra bàn                                                      |
+| `READY`                           | `CANCELLED` | Employee, Owner        | Có lý do, trường hợp hiếm                                           |
+| `SERVED`, `REJECTED`, `CANCELLED` | —           | —                      | Trạng thái cuối                                                     |
 
 ## Tổng hợp khoảng trống của nhóm
 
-- `order_batches.idempotency_key` chưa có unique theo phiên.
-- `order_items` thiếu `created_at`; index hàng đợi cần mốc này.
-- `order_item_status_history` thiếu `note`/lý do và `actor_membership_id`.
-- `order_item_options` thiếu `sort_order` và `restaurant_id` (tenant suy ra).
-- Các FK đơn cột không chặn chéo tenant; service phải kiểm tra.
+- Đã xử lý khi materialize: unique idempotency theo phiên; `created_at`/`updated_at`; `note`/`actor_membership_id` trên lịch sử; `sort_order`/`created_at` và unique option trên snapshot; index hàng đợi.
+- Còn lại: `order_item_options` không có `restaurant_id` (tenant suy ra qua `order_items`); các FK đơn cột không chặn chéo tenant nên service phải kiểm tra.
 
 ## Liên kết
 

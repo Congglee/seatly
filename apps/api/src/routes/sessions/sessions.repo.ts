@@ -68,15 +68,20 @@ export class SessionsRepository {
     })
   }
 
-  countUnpaidItems(sessionId: string) {
-    return this.prismaService.orderItem.count({
+  async countUnpaidItems(sessionId: string) {
+    const result = await this.prismaService.orderItem.aggregate({
       where: {
         sessionId,
         status: {
           notIn: ['CANCELLED', 'REJECTED'],
         },
       },
+      _sum: {
+        quantity: true,
+      },
     })
+
+    return result._sum.quantity ?? 0
   }
 
   async openOrJoinGuestSession(params: { qrToken: string; guestDisplayName: string | null }) {

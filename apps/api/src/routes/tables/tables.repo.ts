@@ -41,39 +41,28 @@ export class TablesRepository {
     })
   }
 
-  findActiveTableByName(restaurantId: string, name: string, excludeId?: string) {
-    return this.prismaService.diningTable.findFirst({
-      where: {
-        restaurantId,
-        status: 'ACTIVE',
-        name: {
-          equals: name,
-          mode: 'insensitive',
-        },
-        ...(excludeId ? { id: { not: excludeId } } : {}),
-      },
-      select: { id: true },
-    })
-  }
-
-  createTable(data: {
-    restaurantId: string
-    name: string
-    capacity: number | null
-    qrToken: string
-    status: 'ACTIVE' | 'INACTIVE'
-  }) {
-    return this.prismaService.diningTable.create({
+  createTableInTransaction(
+    tx: Prisma.TransactionClient,
+    data: {
+      restaurantId: string
+      name: string
+      capacity: number | null
+      qrToken: string
+      status: 'ACTIVE' | 'INACTIVE'
+    },
+  ) {
+    return tx.diningTable.create({
       data,
       include: tableInclude,
     })
   }
 
-  withLockedTable<T>(restaurantId: string, id: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return this.prismaService.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${id}::uuid AND restaurant_id = ${restaurantId}::uuid FOR UPDATE`
-      return run(tx)
-    })
+  lockTableInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {
+    return tx.$queryRaw`
+      SELECT id FROM dining_tables
+      WHERE id = ${id}::uuid AND restaurant_id = ${restaurantId}::uuid
+      FOR UPDATE
+    `
   }
 
   findTableByIdInTransaction(tx: Prisma.TransactionClient, restaurantId: string, id: string) {

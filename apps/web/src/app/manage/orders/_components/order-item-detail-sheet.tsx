@@ -1,0 +1,88 @@
+import OrderStatusBadge from '@/components/order-status-badge'
+import { Badge } from '@/components/ui/badge'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { ORDER_ACTOR_LABELS } from '@/constants/order-item-status'
+import { formatCurrency } from '@/lib/utils/currency'
+import { formatDateTimeToLocaleString } from '@/lib/utils/date'
+import type { OrderItemType } from '@seatly/shared'
+
+interface OrderItemDetailSheetProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  item: OrderItemType | null
+}
+
+export default function OrderItemDetailSheet({ open, onOpenChange, item }: OrderItemDetailSheetProps) {
+  if (!item) return null
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="scroll w-full overflow-y-auto p-0 sm:max-w-md">
+        <SheetHeader className="border-b border-border/60 px-5 py-4 text-left">
+          <SheetTitle className="text-base">Chi tiết & lịch sử món</SheetTitle>
+          <SheetDescription>
+            {item.nameSnapshot} x{item.quantity} · {formatCurrency(item.unitPriceVnd * item.quantity)}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="space-y-5 px-5 py-4">
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <OrderStatusBadge status={item.status} />
+              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                Chuẩn bị ~{item.prepMinutes} phút
+              </Badge>
+            </div>
+            <p className="text-sm text-foreground">
+              {formatCurrency(item.unitPriceVnd)} × {item.quantity} ={' '}
+              <span className="font-semibold">{formatCurrency(item.unitPriceVnd * item.quantity)}</span>
+            </p>
+            {item.options.length > 0 ? (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Tuỳ chọn: {item.options.map((option) => option.optionNameSnapshot).join(' · ')}
+              </p>
+            ) : null}
+            {item.note ? (
+              <p className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-sm leading-relaxed text-amber-700 dark:text-amber-300">
+                Ghi chú: {item.note}
+              </p>
+            ) : null}
+          </section>
+
+          <Separator />
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-foreground">Lịch sử trạng thái</h3>
+            <ScrollArea className="max-h-[55vh] pr-2">
+              <div className="space-y-3">
+                {item.statusHistory.map((entry) => (
+                  <div key={entry.id} className="relative border-l border-border/70 pl-4">
+                    <span className="absolute top-1.5 -left-[5px] size-2.5 rounded-full border-2 border-background bg-primary" />
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <OrderStatusBadge status={entry.toStatus} />
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          {formatDateTimeToLocaleString(entry.occurredAt)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {ORDER_ACTOR_LABELS[entry.actorType]}
+                        {entry.actorName ? ` · ${entry.actorName}` : ''}
+                      </p>
+                      {entry.note ? (
+                        <p className="rounded-md bg-muted/60 px-2 py-1 text-xs leading-relaxed text-foreground">
+                          Ghi chú: {entry.note}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </section>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

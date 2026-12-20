@@ -2,8 +2,8 @@
 title: Tổ chức packages trong monorepo Seatly
 type: knowledge
 status: active
-updated: 2026-12-18
-last_verified: 2026-12-18
+updated: 2026-12-20
+last_verified: 2026-12-20
 ---
 
 # Tổ chức packages trong monorepo Seatly
@@ -14,7 +14,7 @@ last_verified: 2026-12-18
 
 - `apps/api` (NestJS) và `apps/web` (Next.js) là hai app deploy độc lập; `pnpm-workspace.yaml` khai báo cả `apps/*` và `packages/*`.
 - `packages/*` là các module được app hoặc package khác tiêu thụ qua `workspace:*`, không tự deploy.
-- Hiện `packages/shared` chỉ chứa `healthResponseSchema` và type `HealthResponse`, build bằng `tsc` ra `dist/`; `apps/api` import schema còn `apps/web` đã khai báo dependency và bật `transpilePackages`.
+- Hiện `packages/shared` chứa Zod schema/type/enum cho health, auth, menu, tables, sessions, orders, realtime, service-requests, checkout, reports, audit, limits và uploads; build bằng `tsc` ra `dist/`; `apps/api` và `apps/web` đều khai báo dependency `workspace:*` (web dùng qua `transpilePackages`).
 - Turbo đã cấu hình `dependsOn: ["^build"]`, nên package phải build trước app dùng nó.
 
 Một package đáng được tách khi có ít nhất một lý do:
@@ -27,16 +27,16 @@ Một package đáng được tách khi có ít nhất một lý do:
 
 Bảng dưới đây cho biết mục đích từng nhóm package và mức độ phù hợp với Seatly hiện tại.
 
-| Nhóm package                                      | Mục đích                                                                                            | Với Seatly hiện tại                                                                                                                                                                                                              |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contracts` / `shared`                            | Zod schemas, DTO types, enums, error codes, constants, pure helpers dùng chung API ↔ web            | Nên dùng ngay: mở rộng `packages/shared` (đã có `zod@4.6.7`) với auth/menu/table/order schemas, role/status enums, error codes. Khi lớn lên có thể tách `packages/contracts` cho schemas/DTO và giữ `shared` cho tiện ích thuần. |
-| `config` / `eslint-config` / `tsconfig`           | Chia sẻ cấu hình ESLint, TypeScript, Prettier, PostCSS/Tailwind                                     | Chỉ tách khi có thêm package/app khiến `apps/api/eslint.config.mjs` và `apps/web/eslint.config.mjs` lặp lại đáng kể; hiện root `tsconfig.base.json` + `.prettierrc` đã đủ cho hai app.                                           |
-| `ui` / design system                              | Component React dùng chung giữa nhiều frontend                                                      | Chưa nên tách: chỉ có một web app, `components/ui` đang là port customized gắn với Next/Tailwind v4/shadcn CLI. Chỉ cân nhắc khi có frontend thứ hai (guest PWA, admin app...).                                                  |
-| `db` / `prisma`                                   | Prisma schema, migrations, generated client dùng chung                                              | Chưa nên tách: chỉ `apps/api` truy cập DB; giữ ở `apps/api/prisma`. Tách khi có worker/CLI/service khác cần DB.                                                                                                                  |
-| `api-client` / `sdk`                              | Client gọi API có type cho các consumer khác                                                        | Chưa cần vì web đang gọi qua Next.js BFF same-origin. Có thể thêm khi có mobile/script/e2e cần gọi trực tiếp API.                                                                                                                |
-| `domain` / `core`                                 | Business rules thuần không phụ thuộc Nest/Prisma (state machine món, tính bill, quota, due time...) | Có thể tách một phần khi logic cần dùng ở cả API và web, hoặc để test độc lập; không biến nó thành nơi chứa code NestJS.                                                                                                         |
-| `testing` / fixtures                              | Factory, seed fixture, test utils dùng chung                                                        | Chỉ tạo khi API test, web E2E/script cần dùng chung bộ fixture.                                                                                                                                                                  |
-| Adapter/integration (`payment-*`, `storage-*`...) | Tích hợp bên ngoài có thể thay thế                                                                  | Để sau MVP; hiện thanh toán thủ công nằm trong API.                                                                                                                                                                              |
+| Nhóm package                                      | Mục đích                                                                                                                                                                                                                                                                                     | Với Seatly hiện tại                                                                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contracts` / `shared`                            | Zod schemas, DTO types, enums, error codes, constants, pure helpers dùng chung API ↔ web Đã dùng: `packages/shared` (với `zod@4.6.7`) chứa schema/type/enum cho các module M1–M4 và uploads; khi lớn lên có thể tách `packages/contracts` cho schema/DTO và giữ `shared` cho tiện ích thuần. |
+| `config` / `eslint-config` / `tsconfig`           | Chia sẻ cấu hình ESLint, TypeScript, Prettier, PostCSS/Tailwind                                                                                                                                                                                                                              | Chỉ tách khi có thêm package/app khiến `apps/api/eslint.config.mjs` và `apps/web/eslint.config.mjs` lặp lại đáng kể; hiện root `tsconfig.base.json` + `.prettierrc` đã đủ cho hai app. |
+| `ui` / design system                              | Component React dùng chung giữa nhiều frontend                                                                                                                                                                                                                                               | Chưa nên tách: chỉ có một web app, `components/ui` đang là port customized gắn với Next/Tailwind v4/shadcn CLI. Chỉ cân nhắc khi có frontend thứ hai (guest PWA, admin app...).        |
+| `db` / `prisma`                                   | Prisma schema, migrations, generated client dùng chung                                                                                                                                                                                                                                       | Chưa nên tách: chỉ `apps/api` truy cập DB; giữ ở `apps/api/prisma`. Tách khi có worker/CLI/service khác cần DB.                                                                        |
+| `api-client` / `sdk`                              | Client gọi API có type cho các consumer khác                                                                                                                                                                                                                                                 | Chưa cần vì web đang gọi qua Next.js BFF same-origin. Có thể thêm khi có mobile/script/e2e cần gọi trực tiếp API.                                                                      |
+| `domain` / `core`                                 | Business rules thuần không phụ thuộc Nest/Prisma (state machine món, tính bill, quota, due time...)                                                                                                                                                                                          | Có thể tách một phần khi logic cần dùng ở cả API và web, hoặc để test độc lập; không biến nó thành nơi chứa code NestJS.                                                               |
+| `testing` / fixtures                              | Factory, seed fixture, test utils dùng chung                                                                                                                                                                                                                                                 | Chỉ tạo khi API test, web E2E/script cần dùng chung bộ fixture.                                                                                                                        |
+| Adapter/integration (`payment-*`, `storage-*`...) | Tích hợp bên ngoài có thể thay thế                                                                                                                                                                                                                                                           | Chưa tách package: thanh toán thủ công, UploadThing (`routes/uploads`) và Resend (`shared/services/email.service.tsx`) hiện nằm trong `apps/api`.                                      |
 
 ### Ví dụ tham khảo: t3code
 
@@ -52,7 +52,7 @@ Repo công khai [pingdotgg/t3code](https://github.com/pingdotgg/t3code/tree/main
 
 ## 4. Authority
 
-- Hiện trạng `apps/`, `packages/shared`, `pnpm-workspace.yaml`, `turbo.json` và dependency `zod` được quan sát từ repo ngày 2026-12-18 (Observed).
+- Hiện trạng `apps/`, `packages/shared`, `pnpm-workspace.yaml`, `turbo.json` và dependency `zod` được quan sát từ repo ngày 2026-12-20 (Observed).
 - Các đề xuất tổ chức package là hướng dẫn kiến trúc cho các phase sau, chưa phải quyết định đã chốt; việc tạo package mới cần quyết định riêng khi có nhu cầu cụ thể.
 
 ## 5. Liên kết

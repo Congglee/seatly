@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
-import { StaffRole, type StaffRoleType } from '../../shared/constants/role.constant'
+import { StaffRole } from '../../shared/constants/role.constant'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import type { AccessTokenPayload } from '../../shared/types/jwt.type'
+import { AuditService } from '../audit/audit.service'
+import { LimitsService } from '../limits/limits.service'
 import {
   TableHasOpenSessionException,
   TableNameExistsException,
@@ -15,9 +18,22 @@ type TableRecord = NonNullable<Awaited<ReturnType<TablesRepository['findTableByI
 
 const DEFAULT_SESSION_WARNING_MINUTES = 90
 
+const toTableAuditValues = (record: TableRecord) => ({
+  name: record.name,
+  capacity: record.capacity,
+  status: record.status,
+})
+
+const hasAuditValueChange = (oldValues: Record<string, unknown>, newValues: Record<string, unknown>) =>
+  JSON.stringify(oldValues) !== JSON.stringify(newValues)
+
 @Injectable()
 export class TablesService {
-  constructor(private readonly tablesRepository: TablesRepository) {}
+  constructor(
+    private readonly tablesRepository: TablesRepository,
+    private readonly limitsService: LimitsService,
+    private readonly auditService: AuditService,
+  ) {}
 
   async listTables(restaurantId: string) {
     const [tables, setting] = await Promise.all([
@@ -40,34 +56,49 @@ export class TablesService {
     return this.toTable(table, warningMinutes)
   }
 
-  async createTable(restaurantId: string, body: CreateTableBodyType, role: StaffRoleType) {
+  async createTable(user: AccessTokenPayload, body: CreateTableBodyType) {
     const status = body.status ?? 'ACTIVE'
 
-    if (status === 'INACTIVE' && role !== StaffRole.OWNER) {
+    if (status === 'INACTIVE' && user.role !== StaffRole.OWNER) {
       throw TableStatusForbiddenException
     }
 
     const name = body.name.trim()
-
-    if (status === 'ACTIVE') {
-      const duplicate = await this.tablesRepository.findActiveTableByName(restaurantId, name)
-
-      if (duplicate) {
-        throw TableNameExistsException
-      }
-    }
-
     const qrToken = randomBytes(24).toString('base64url')
 
     try {
-      const table = await this.tablesRepository.createTable({
-        restaurantId,
-        name,
-        capacity: body.capacity ?? null,
-        qrToken,
-        status,
+      const table = await this.limitsService.withRestaurantLock(user.restaurantId, async (tx) => {
+        if (status === 'ACTIVE') {
+          await this.limitsService.assertCanActivateTable(tx, user.restaurantId)
+
+          const duplicate = await this.tablesRepository.findActiveTableByNameInTransaction(tx, user.restaurantId, name)
+
+          if (duplicate) {
+            throw TableNameExistsException
+          }
+        }
+
+        const createdTable = await this.tablesRepository.createTableInTransaction(tx, {
+          restaurantId: user.restaurantId,
+          name,
+          capacity: body.capacity ?? null,
+          qrToken,
+          status,
+        })
+
+        await this.auditService.record(tx, {
+          restaurantId: user.restaurantId,
+          actorMembershipId: user.membershipId,
+          actorRole: user.role,
+          entityType: 'DINING_TABLE',
+          entityId: createdTable.id,
+          action: 'CREATE',
+          newValues: toTableAuditValues(createdTable),
+        })
+
+        return createdTable
       })
-      const warningMinutes = await this.getWarningMinutes(restaurantId)
+      const warningMinutes = await this.getWarningMinutes(user.restaurantId)
       return this.toTable(table, warningMinutes)
     } catch (error) {
       if (isPrismaErrorCode(error, 'P2002') || isConstraintError(error, 'dining_tables_active_name')) {
@@ -78,9 +109,12 @@ export class TablesService {
     }
   }
 
-  async updateTable(restaurantId: string, id: string, body: UpdateTableBodyType, role: StaffRoleType) {
+  async updateTable(user: AccessTokenPayload, id: string, body: UpdateTableBodyType) {
+    const { restaurantId, role } = user
+
     try {
-      const table = await this.tablesRepository.withLockedTable(restaurantId, id, async (tx) => {
+      const table = await this.limitsService.withRestaurantLock(restaurantId, async (tx) => {
+        await this.tablesRepository.lockTableInTransaction(tx, restaurantId, id)
         const existingTable = await this.tablesRepository.findTableByIdInTransaction(tx, restaurantId, id)
 
         if (!existingTable) {
@@ -124,10 +158,32 @@ export class TablesService {
           return existingTable
         }
 
+        if (existingTable.status === 'INACTIVE' && nextStatus === 'ACTIVE') {
+          await this.limitsService.assertCanActivateTable(tx, restaurantId)
+        }
+
         const updatedTable = await this.tablesRepository.updateTableInTransaction(tx, restaurantId, id, data)
 
         if (!updatedTable) {
           throw TableNotFoundException
+        }
+
+        const oldValues = toTableAuditValues(existingTable)
+        const newValues = toTableAuditValues(updatedTable)
+
+        if (hasAuditValueChange(oldValues, newValues)) {
+          const onlyStatusChanged = Object.keys(data).length === 1 && data.status !== undefined
+
+          await this.auditService.record(tx, {
+            restaurantId,
+            actorMembershipId: user.membershipId,
+            actorRole: user.role,
+            entityType: 'DINING_TABLE',
+            entityId: id,
+            action: onlyStatusChanged ? 'STATUS_CHANGE' : 'UPDATE',
+            oldValues,
+            newValues,
+          })
         }
 
         return updatedTable

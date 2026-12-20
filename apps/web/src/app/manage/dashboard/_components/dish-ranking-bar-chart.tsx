@@ -7,6 +7,8 @@ interface DishRankingBarChartProps {
   height?: number
 }
 
+const formatDishName = (name: string) => (name.length > 18 ? `${name.slice(0, 17)}…` : name)
+
 export default function DishRankingBarChart({ data, height = 350 }: DishRankingBarChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -23,11 +25,12 @@ export default function DishRankingBarChart({ data, height = 350 }: DishRankingB
           type="category"
           tickLine={false}
           axisLine={false}
-          width={100}
+          width={118}
           orientation="left"
           style={{ fontSize: '12px' }}
           className="fill-muted-foreground"
           tick={{ fill: 'currentColor' }}
+          tickFormatter={(value: string) => formatDishName(value)}
         />
         <Tooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.3 }}
@@ -43,7 +46,7 @@ export default function DishRankingBarChart({ data, height = 350 }: DishRankingB
                     <div className="flex items-center justify-between gap-x-4">
                       <div className="flex items-center gap-x-2">
                         <div className="size-2 rounded-full bg-[var(--chart-1)]" />
-                        <span className="text-sm text-muted-foreground">Orders</span>
+                        <span className="text-sm text-muted-foreground">Số lượng</span>
                       </div>
                       <span className="text-sm font-medium tabular-nums">{Number(payload[0].value ?? 0)}</span>
                     </div>
@@ -56,8 +59,9 @@ export default function DishRankingBarChart({ data, height = 350 }: DishRankingB
           }}
         />
         <Bar
-          dataKey="orders"
+          dataKey="quantity"
           fill="url(#dishBarGradient)"
+          barSize={32}
           radius={[0, 6, 6, 0]}
           animationDuration={600}
           animationEasing="ease-out"

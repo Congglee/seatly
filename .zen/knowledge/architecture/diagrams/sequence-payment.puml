@@ -2,7 +2,7 @@
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
-skinparam maxMessageSize 140
+skinparam maxMessageSize 150
 skinparam sequenceArrowColor #333333
 skinparam participantBackgroundColor #E8F0FE
 skinparam actorBackgroundColor #FFF4E5
@@ -17,33 +17,41 @@ participant "Bank" as Bank
 participant "Realtime" as RT
 
 Guest -> Web : Yêu cầu thanh toán
-Web -> API : POST /sessions/{id}/requests\n(type=REQUEST_BILL)
-API -> DB : Tạo ServiceRequest PENDING
-API -> Staff : realtime request
+Web -> API : POST /guest/sessions/{id}/service-requests\n(type=REQUEST_BILL)
+API -> DB : Tạo ServiceRequest PENDING\n(unique mở theo session+type)
+DB --> API : request
+API -> RT : emit service_request.created
+RT --> Staff : realtime request
 Staff -> API : GET /sessions/{id}/bill
-API -> DB : Tính bill + món chưa SERVED
+API -> DB : Tính bill (món chưa CANCELLED/REJECTED)\n+ billVersion + món chưa SERVED
 DB --> API : bill + items
 API --> Staff : bill
 opt Còn món chưa SERVED
-  Staff -> API : Chọn huỷ hoặc vẫn tính
-  API -> DB : Cập nhật item + lý do
+  Staff -> API : PATCH /orders/items/{id}/status\n(SERVED hoặc CANCELLED + lý do)
+  API -> DB : Cập nhật trạng thái + lịch sử
 end
 alt VietQR
-  Staff -> API : POST /payments/qr
-  API -> DB : Tạo/đổi PaymentQr\n(version, amount)
+  Staff -> API : POST /sessions/{id}/payment-qr
+  API -> DB : Kiểm tra tài khoản nhận tiền;\ntạo/đổi PaymentQr (version, amountVnd, payload)
+  API -> RT : emit payment.qr.changed (created)
   API --> Staff : QR active
-  Staff --> Guest : Hiển thị QR
+  RT --> Guest : QR sẵn sàng
+  note over Guest, Web : Guest xem bill/QR qua\nGET /guest/sessions/{id}/payment-qr
   Guest -> Bank : Chuyển khoản
   Guest -> Web : Báo đã chuyển
-  Web -> API : POST /payment-qrs/{id}/reported
+  Web -> API : POST /guest/sessions/{id}/payment-qr/{qrId}/report-transfer
+  API -> DB : Ghi transfer_reported_at
+  API -> RT : emit payment.qr.changed (reported)
   Staff -> Bank : Đối chiếu giao dịch
 else Tiền mặt
   Staff -> Guest : Thu tiền mặt
 end
-Staff -> API : POST /payments/confirm\n(method, amountReceived, reconciliation)
-API -> DB : BEGIN; insert Payment;\ninvalidate QR; close Session; commit
+Staff -> API : POST /sessions/{id}/payment\n(method, billVersion, amountReceivedVnd,\nreconciliationNote?)
+API -> DB : BEGIN; kiểm tra billVersion/QR;\ninsert Payment; vô hiệu QR;\nđóng Session (PAYMENT_CONFIRMED);\nhủy yêu cầu mở; commit
+note over API, DB : reconciliation server tự tính\nEXACT / UNDERPAID / OVERPAID
 DB --> API : OK
-API -> RT : emit payment.confirmed / session.closed
+API -> RT : emit payment.confirmed
+API -> RT : emit session.closed
 RT --> Guest : Đã thanh toán
 API --> Staff : Hoàn tất
 

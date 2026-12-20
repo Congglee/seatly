@@ -2,7 +2,7 @@
 title: Data design constraints
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Ràng buộc thiết kế dữ liệu
@@ -48,7 +48,7 @@ Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ s�
 - Tuỳ chọn món: danh sách phẳng theo món, chọn nhiều, không nhóm, không min/max.
 - Khách: phiên dùng chung, không token thiết bị; mọi thiết bị có QR thao tác được trong phiên.
 - Cô lập tenant: service scoping + integration test ở v1; composite FK là hardening.
-- Món có `image_url`; trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; quota tính `ACTIVE + SOLD_OUT`.
+- Món có `image_url`; từ PR #24 ảnh có thể upload qua UploadThing (`POST /uploads/images`) hoặc nhập URL, DB vẫn chỉ lưu URL; trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; quota tính `ACTIVE + SOLD_OUT`.
 - Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`.
 - Tiền `integer` VND; `session_warning_minutes` mặc định 90; `payment_reference` format `^SL[0-9A-F]{12}$`.
 - Xác thực: access 15 phút, refresh 7 ngày; rotation trong bảng refresh token theo D-032.

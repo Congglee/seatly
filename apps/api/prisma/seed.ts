@@ -129,9 +129,52 @@ async function main(): Promise<void> {
   const historyClosedAt = addMinutes(now, -60)
   const openNow = addMinutes(now, -20)
   const openBatchAt = addMinutes(openNow, 5)
+  const resetDemo = process.argv.includes('--reset')
+  const seededRestaurantIds = tenants.map((tenant) => seedId(`restaurant:${tenant.key}`))
+  const seededUserIds = tenants.flatMap((tenant) =>
+    staffRoles.map((staffRole) => seedId(`user:${tenant.key}:${staffRole.key}`)),
+  )
 
   const summary = await prisma.$transaction(
     async (tx) => {
+      if (resetDemo) {
+        const seededMemberships = await tx.membership.findMany({
+          where: { restaurantId: { in: seededRestaurantIds } },
+          select: { userId: true },
+        })
+        const resetUserIds = [
+          ...new Set([...seededUserIds, ...seededMemberships.map((membership) => membership.userId)]),
+        ]
+
+        await tx.auditLog.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.paymentQr.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.payment.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.serviceRequest.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.orderItemStatusHistory.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.orderItemOption.deleteMany({
+          where: { orderItem: { restaurantId: { in: seededRestaurantIds } } },
+        })
+        await tx.orderItem.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.orderBatch.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.sessionTableMove.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.session.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.menuOption.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.menuItem.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.menuCategory.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.diningTable.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.refreshToken.updateMany({
+          where: { userId: { in: resetUserIds }, replacedByTokenId: { not: null } },
+          data: { replacedByTokenId: null },
+        })
+        await tx.refreshToken.deleteMany({ where: { userId: { in: resetUserIds } } })
+        await tx.membership.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.user.deleteMany({ where: { id: { in: resetUserIds } } })
+        await tx.restaurantPaymentAccount.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.restaurantLimit.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.restaurantSetting.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.restaurant.deleteMany({ where: { id: { in: seededRestaurantIds } } })
+      }
+
       let tableCount = 0
       let menuItemCount = 0
       let optionCount = 0
@@ -719,7 +762,7 @@ async function main(): Promise<void> {
   )
 
   console.log(
-    `Seed complete: ${summary.restaurantCount} restaurants, ${summary.tableCount} tables, ${summary.menuItemCount} menu items, ${summary.optionCount} options, ${summary.orderItemCount} order items`,
+    `${resetDemo ? 'Reset and seed' : 'Seed'} complete: ${summary.restaurantCount} restaurants, ${summary.tableCount} tables, ${summary.menuItemCount} menu items, ${summary.optionCount} options, ${summary.orderItemCount} order items`,
   )
 }
 

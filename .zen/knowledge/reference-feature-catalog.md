@@ -2,7 +2,7 @@
 title: Danh mục tính năng và phân loại ưu tiên Seatly
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Danh mục tính năng và phân loại ưu tiên Seatly
@@ -27,44 +27,45 @@ updated: 2026-12-16
 
 ### 2.1. Nền tảng, dữ liệu & vận hành
 
-| Tính năng                                                                                                                                    | Mức | Phase | Ghi chú                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | --- | ----- | --------------------------------------------------- |
-| Monorepo pnpm + Turborepo với `apps/api`, `apps/web`, `packages/shared`                                                                      | `M` | M0    | Nền đã có; giữ ổn định khi thêm module              |
-| Hợp đồng Zod và type dùng chung trong `@seatly/shared`                                                                                       | `M` | M0    | Tránh lệch contract API–web                         |
-| Hạ tầng API nền: config env, Pino, validation/serialization Zod, filter lỗi, health, Swagger, Helmet, throttler, auth guard mặc định private | `M` | M0    | Nền cho mọi route; route công khai phải khai báo rõ |
-| Chốt `business-analysis` và các `OQ-DB` chặn; materialize `schema.prisma` rev2, migration, `prisma validate`                                 | `M` | M0    | Gate trước khi code nghiệp vụ trên DB               |
-| Seed nền 2–3 quán, 30 bàn/quán, món, tuỳ chọn, phiên, đơn mẫu                                                                                | `M` | M0    | Dùng cho test cô lập tenant và demo                 |
-| CI lint/typecheck/test/build + `.env.example` và cấu hình môi trường local                                                                   | `M` | M0    | Đã có CI skeleton; bổ sung test theo phase          |
-| Unit/integration test cho quy tắc trọng yếu: tenant, một phiên mở/bàn, state machine, payment, quota, idempotency                            | `M` | M1–M5 | Viết cùng feature, không dồn cuối                   |
+| Tính năng                                                                                                                                    | Mức | Phase  | Ghi chú                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| Monorepo pnpm + Turborepo với `apps/api`, `apps/web`, `packages/shared`                                                                      | `M` | M0     | Nền đã có; giữ ổn định khi thêm module                                                                      |
+| Hợp đồng Zod và type dùng chung trong `@seatly/shared`                                                                                       | `M` | M0     | Tránh lệch contract API–web                                                                                 |
+| Hạ tầng API nền: config env, Pino, validation/serialization Zod, filter lỗi, health, Swagger, Helmet, throttler, auth guard mặc định private | `M` | M0     | Nền cho mọi route; route công khai phải khai báo rõ                                                         |
+| Chốt `business-analysis` và các `OQ-DB` chặn; materialize `schema.prisma` rev2, migration, `prisma validate`                                 | `M` | M0     | Gate trước khi code nghiệp vụ trên DB                                                                       |
+| Seed nền 2–3 quán, 30 bàn/quán, món, tuỳ chọn, phiên, đơn mẫu                                                                                | `M` | M0     | Dùng cho test cô lập tenant và demo                                                                         |
+| CI lint/typecheck/test/build + `.env.example` và cấu hình môi trường local                                                                   | `M` | M0     | CI GitHub Actions chạy lint/typecheck/test/build; e2e chưa nằm trong CI                                     |
+| Hạ tầng gửi email giao dịch (Resend + React Email)                                                                                           | `S` | M5/sau | Đã có `EmailService` + template `OtpEmail` ở PR #26; chưa nối luồng OTP/quên mật khẩu và chưa có test riêng |
+| Unit/integration test cho quy tắc trọng yếu: tenant, một phiên mở/bàn, state machine, payment, quota, idempotency                            | `M` | M1–M5  | Đã có 10 suite e2e/54 test + web unit 9/9; Neon đôi lúc lỗi tạm thời khi chạy full dài                      |
 
 ### 2.2. Danh tính, tenant & phân quyền
 
-| Tính năng                                                                | Mức | Phase        | Ghi chú                                                                             |
-| ------------------------------------------------------------------------ | --- | ------------ | ----------------------------------------------------------------------------------- |
-| Đăng nhập staff (Owner/Employee/Kitchen) bằng email + mật khẩu, lưu hash | `M` | M1           | Chốt `users.password_hash` ở M0                                                     |
-| Refresh token, logout, thu hồi token                                     | `M` | M1           | Chốt TTL/rotation (`OQ-DB-08`)                                                      |
-| Membership user–quán–vai trò; một user một quán/vai trò                  | `M` | M1           | Nguồn quyền và tenant                                                               |
-| Role guard theo hành động cho Owner/Employee/Kitchen                     | `M` | M1           | Owner toàn quyền; Kitchen chỉ hàng đợi; Employee bị chặn cấu hình/hạn mức/ngưng mục |
-| Tenant scoping từ membership; chặn truy cập chéo quán (403/404)          | `M` | M1           | Không tin `restaurantId` từ client                                                  |
-| Route guard + menu staff theo role                                       | `M` | M1           | Nối UI shell hiện có với auth thật                                                  |
-| Giới hạn đăng nhập 5 lần/phút theo email và IP                           | `M` | M1           | `BR-100`                                                                            |
-| Quản lý tài khoản nhân viên: Owner tạo/sửa/ngưng, gán role               | `P` | M1/M4        | Dùng seed trước nếu gấp                                                             |
-| Quên mật khẩu/OTP, OAuth2, 2FA                                           | `F` | Tương lai xa | Chưa có nghiệp vụ/quyết định                                                        |
-| PlatformAdmin, multi-branch, subscription                                | `F` | Tương lai xa | Ngoài phạm vi `D-020`                                                               |
+| Tính năng                                                                | Mức | Phase        | Ghi chú                                                                                                                    |
+| ------------------------------------------------------------------------ | --- | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Đăng nhập staff (Owner/Employee/Kitchen) bằng email + mật khẩu, lưu hash | `M` | M1           | Chốt `users.password_hash` ở M0                                                                                            |
+| Refresh token, logout, thu hồi token                                     | `M` | M1           | Chốt TTL/rotation (`OQ-DB-08`)                                                                                             |
+| Membership user–quán–vai trò; một user một quán/vai trò                  | `M` | M1           | Nguồn quyền và tenant                                                                                                      |
+| Role guard theo hành động cho Owner/Employee/Kitchen                     | `M` | M1           | Owner toàn quyền; Kitchen chỉ hàng đợi; Employee bị chặn cấu hình/hạn mức/ngưng mục                                        |
+| Tenant scoping từ membership; chặn truy cập chéo quán (403/404)          | `M` | M1           | Không tin `restaurantId` từ client                                                                                         |
+| Route guard + menu staff theo role                                       | `M` | M1           | Nối UI shell hiện có với auth thật                                                                                         |
+| Giới hạn đăng nhập 5 lần/phút theo email và IP                           | `M` | M1           | `BR-100`                                                                                                                   |
+| Quản lý tài khoản nhân viên: Owner tạo/sửa/ngưng, gán role               | `P` | M1/M4        | Dùng seed trước nếu gấp                                                                                                    |
+| Quên mật khẩu/OTP, OAuth2, 2FA                                           | `F` | Tương lai xa | Chưa có nghiệp vụ/quyết định; PR #26 đã có `EmailService` (Resend) + template `OtpEmail`, chưa nối luồng OTP/quên mật khẩu |
+| PlatformAdmin, multi-branch, subscription                                | `F` | Tương lai xa | Ngoài phạm vi `D-020`                                                                                                      |
 
 ### 2.3. Thực đơn & quản lý món
 
-| Tính năng                                                                 | Mức | Phase        | Ghi chú                                        |
-| ------------------------------------------------------------------------- | --- | ------------ | ---------------------------------------------- |
-| CRUD danh mục và món (tên, giá VND, prep time, mô tả, ảnh URL)            | `M` | M2           | `D-026`; ảnh lưu URL                           |
-| Tuỳ chọn phẳng theo món, chọn nhiều, không nhóm/min-max/đổi giá           | `M` | M2           | `D-014`, `D-023`                               |
-| Trạng thái món `ACTIVE`/`SOLD_OUT`/`HIDDEN` và quyền bật/tắt              | `M` | M2           | `BR-102`                                       |
-| Không xoá cứng món; chỉ ẩn/ngưng; chỉ Owner được ngưng/ẩn                 | `M` | M2           | `BR-030`                                       |
-| Guest menu: danh mục, món đang bán, tuỳ chọn, trạng thái bán              | `M` | M2           | `HIDDEN` không hiện; `SOLD_OUT` không đặt được |
-| Tìm kiếm/lọc món theo danh mục/trạng thái                                 | `P` | M2           | UI đã có; backend filter nếu kịp               |
-| Sắp xếp thứ tự món/danh mục, bật/tắt danh mục (`sort_order`, `is_active`) | `P` | M2           | Cắt nếu gấp; cần bổ sung DB                    |
-| Upload ảnh món lên storage riêng                                          | `S` | Sau MVP      | Hiện dùng URL ảnh                              |
-| Tuỳ chọn đổi giá/nhóm min-max; quản lý kho/công thức/giá vốn              | `F` | Tương lai xa | `D-020`, `OQ-05`                               |
+| Tính năng                                                                 | Mức | Phase        | Ghi chú                                                                                                                                                      |
+| ------------------------------------------------------------------------- | --- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CRUD danh mục và món (tên, giá VND, prep time, mô tả, ảnh URL)            | `M` | M2           | `D-026`; ảnh lưu URL                                                                                                                                         |
+| Tuỳ chọn phẳng theo món, chọn nhiều, không nhóm/min-max/đổi giá           | `M` | M2           | `D-014`, `D-023`                                                                                                                                             |
+| Trạng thái món `ACTIVE`/`SOLD_OUT`/`HIDDEN` và quyền bật/tắt              | `M` | M2           | `BR-102`                                                                                                                                                     |
+| Không xoá cứng món; chỉ ẩn/ngưng; chỉ Owner được ngưng/ẩn                 | `M` | M2           | `BR-030`                                                                                                                                                     |
+| Guest menu: danh mục, món đang bán, tuỳ chọn, trạng thái bán              | `M` | M2           | `HIDDEN` không hiện; `SOLD_OUT` không đặt được                                                                                                               |
+| Tìm kiếm/lọc món theo danh mục/trạng thái                                 | `P` | M2           | UI đã có; backend filter nếu kịp                                                                                                                             |
+| Sắp xếp thứ tự món/danh mục, bật/tắt danh mục (`sort_order`, `is_active`) | `P` | M2           | Cắt nếu gấp; cần bổ sung DB                                                                                                                                  |
+| Upload ảnh món lên storage riêng                                          | `S` | Sau MVP      | Đã làm sớm ở PR #24: UploadThing qua `POST /uploads/images` (Owner/Employee), JPG/PNG/WEBP ≤4MB, lưu URL vào `menu_items.image_url`; chưa có cleanup file cũ |
+| Tuỳ chọn đổi giá/nhóm min-max; quản lý kho/công thức/giá vốn              | `F` | Tương lai xa | `D-020`, `OQ-05`                                                                                                                                             |
 
 ### 2.4. Bàn & QR
 
@@ -170,18 +171,18 @@ updated: 2026-12-16
 
 ### 2.11. Demo, chất lượng & bàn giao
 
-| Tính năng                                                                    | Mức | Phase        | Ghi chú                              |
-| ---------------------------------------------------------------------------- | --- | ------------ | ------------------------------------ |
-| E2E luồng demo chính: QR → gọi 2 đợt → bếp → giao món → thanh toán → báo cáo | `M` | M5           | Gắn với demo nghiệm thu MVP          |
-| Seed sạch và lệnh reset dữ liệu demo                                         | `M` | M5           | Dùng trước buổi demo/bàn giao        |
-| Demo script quán B: 10 bàn, 3 danh mục, 10 món, 10 bàn; tài khoản demo       | `M` | M5           | Kịch bản trong roadmap §2            |
-| Xử lý lỗi phổ biến, thông báo tiếng Việt; kiểm tra realtime mất mạng/nối lại | `M` | M5           | Không còn lỗi P0/P1 trong luồng demo |
-| Đo nhanh hiệu năng API đọc/ghi                                               | `P` | M5           | Chưa cần load test đầy đủ            |
-| README: lệnh chạy, seed, tài khoản demo, kiến trúc ngắn, demo script         | `M` | M5           | Tài liệu bàn giao tối thiểu          |
-| Ảnh chụp màn hình cho báo cáo                                                | `P` | M5           | Bổ sung cho báo cáo/demo             |
-| Đóng gói repo/demo chạy local                                                | `M` | M5           | Ưu tiên demo local trước             |
-| Public release nếu cần                                                       | `S` | M5/sau       | Cắt nếu demo local đủ                |
-| Load test đầy đủ, cam kết p95 production                                     | `F` | Tương lai xa | `BR-098` là mục tiêu, chưa đo        |
+| Tính năng                                                                    | Mức | Phase        | Ghi chú                                                                                                               |
+| ---------------------------------------------------------------------------- | --- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| E2E luồng demo chính: QR → gọi 2 đợt → bếp → giao món → thanh toán → báo cáo | `M` | M5           | Đã xong: `demo-flow.e2e-spec.ts`; 10 suite/54 test, chạy riêng pass; full run có thể gặp Neon transient               |
+| Seed sạch và lệnh reset dữ liệu demo                                         | `M` | M5           | Đã xong: `db:reset-demo` reset 3 tenant seed A/B/C, giữ tenant khác, đã chạy thử trên Neon                            |
+| Demo script quán B: 10 bàn, 3 danh mục, 10 món, 10 bàn; tài khoản demo       | `M` | M5           | Còn lại: README + demo script + tài khoản demo                                                                        |
+| Xử lý lỗi phổ biến, thông báo tiếng Việt; kiểm tra realtime mất mạng/nối lại | `M` | M5           | Đã xong phần chính: retry online/visibility, terminal token toast, mapping lỗi, web unit 9/9; UI live Chrome DevTools |
+| Đo nhanh hiệu năng API đọc/ghi                                               | `P` | M5           | Đã xong: `benchmark:api` (p50 đọc 124–500ms, ghi 843–1260ms trên local + Neon; tuần tự, chưa load test)               |
+| README: lệnh chạy, seed, tài khoản demo, kiến trúc ngắn, demo script         | `M` | M5           | Còn lại: root `README.md` hiện mới có tiêu đề                                                                         |
+| Ảnh chụp màn hình cho báo cáo                                                | `P` | M5           | Còn lại                                                                                                               |
+| Đóng gói repo/demo chạy local                                                | `M` | M5           | Còn lại; ưu tiên demo local trước                                                                                     |
+| Public release nếu cần                                                       | `S` | M5/sau       | Còn lại; cắt nếu demo local đủ                                                                                        |
+| Load test đầy đủ, cam kết p95 production                                     | `F` | Tương lai xa | `BR-098` là mục tiêu, chưa đo                                                                                         |
 
 ## 3. Liên kết
 

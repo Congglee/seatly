@@ -16,5 +16,7 @@ export const STAFF_ROLE_LABELS: Record<StaffRoleType, string> = {
 }
 
 export const getRoleHomePath = (role: StaffRoleType): string => {
-  return role === StaffRole.KITCHEN ? '/manage/kitchen' : '/manage/dashboard'
+  if (role === StaffRole.KITCHEN) return '/manage/kitchen'
+  if (role === StaffRole.EMPLOYEE) return '/manage/orders'
+  return '/manage/dashboard'
 }

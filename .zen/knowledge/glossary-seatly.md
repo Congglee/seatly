@@ -2,7 +2,7 @@
 title: Bảng chú giải thuật ngữ Seatly
 type: knowledge
 status: active
-updated: 2026-12-09
+updated: 2026-12-20
 ---
 
 # Bảng chú giải thuật ngữ Seatly
@@ -93,14 +93,14 @@ updated: 2026-12-09
 | **Service request / yêu cầu từ khách** | Yêu cầu `CALL_STAFF` hoặc `REQUEST_BILL` gắn với phiên. Trạng thái `PENDING → ACKNOWLEDGED → DONE`, có thể `CANCELLED`; tối đa một yêu cầu mở mỗi loại trong phiên (BR-055..BR-059). |
 | **Payment / thanh toán**               | Một khoản cho mỗi phiên, phương thức `CASH` hoặc `VIETQR`. Nhân viên nhập số thực nhận; thiếu hoặc thừa gắn cờ; không có hoàn tiền (BR-067..BR-073).                                 |
 | **VietQR**                             | Phương thức chuyển khoản qua QR ngân hàng. QR sinh với số tiền và nội dung tham chiếu phiên; nhân viên đối chiếu thủ công, không có webhook (BR-072).                                |
-| **QR thanh toán**                      | Mã VietQR sinh khi đóng phiên, khác QR bàn. Hướng đã chốt là nếu bill đổi thì sinh lại và vô hiệu QR cũ; chưa enforce hoặc kiểm thử (OQ-11).                                         |
-| **Payment reference**                  | Nội dung chuyển khoản gắn với phiên, dài 6–20 ký tự và unique. Format cụ thể chưa chốt (OQ-DB-09).                                                                                   |
-| **Đối soát / reconciliation**          | So sánh số phải thu và số thực nhận: `EXACT`, `UNDERPAID`, `OVERPAID`. Hiện là quy tắc service, chưa enforce đầy đủ ở DB.                                                            |
-| **Underpaid / Overpaid**               | Thiếu tiền / thừa tiền so với bill. Thiếu phải có lý do và gắn `UNDERPAID`; thừa ghi nhận và gắn `OVERPAID` (BR-069). DBML chưa có cột lý do thiếu/thừa.                             |
+| **QR thanh toán**                      | Mã VietQR sinh khi đóng phiên, khác QR bàn. Đã enforce versioning và vô hiệu QR cũ khi bill đổi/đóng phiên (OQ-11, D-035).                                                           |
+| **Payment reference**                  | Nội dung chuyển khoản gắn với phiên, format `^SL[0-9A-F]{12}$` (14 ký tự), unique, sinh một lần khi mở phiên (OQ-DB-09).                                                             |
+| **Đối soát / reconciliation**          | So sánh số phải thu và số thực nhận: `EXACT`, `UNDERPAID`, `OVERPAID`. Đã enforce ở service và CHECK constraint trong migration.                                                     |
+| **Underpaid / Overpaid**               | Thiếu tiền / thừa tiền so với bill. Thiếu/thừa bắt buộc `payments.reconciliation_note` non-blank; `EXACT` phải null (BR-069, D-029).                                                 |
 | **Abandoned unpaid**                   | Phiên đóng vì khách bỏ về không thanh toán (`ABANDONED_UNPAID`). Bill vẫn ghi đủ món; báo cáo tách khoản này (BR-071).                                                               |
-| **Voided**                             | Phiên bị huỷ có lý do. Điều kiện dùng `VOIDED` khác `ABANDONED_UNPAID` thế nào vẫn mở (OQ-DB-14).                                                                                    |
-| **Audit log**                          | Nhật ký thay đổi cấu hình, món, bàn, nhân viên: ai, lúc nào, giá trị trước và sau (BR-082). DBML hiện thiếu before/after.                                                            |
-| **Idempotency key**                    | Khóa chống tạo trùng khi khách bấm gửi hai lần hoặc mạng retry. `order_batches.idempotency_key` đã có trong thiết kế, nhưng unique theo phiên chưa có trong DBML (OQ-10).            |
+| **Voided**                             | Phiên bị huỷ có lý do (`close_note` bắt buộc), phân biệt với `ABANDONED_UNPAID` theo D-031/OQ-DB-14; enum có sẵn nhưng workflow UI huỷ phiên `VOIDED` chưa làm.                      |
+| **Audit log**                          | Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn: ai, lúc nào, giá trị trước/sau (`old_values`/`new_values`) (BR-082); đã ghi cho món/tuỳ chọn/bàn ở M4.                                |
+| **Idempotency key**                    | Khóa chống tạo trùng khi khách bấm gửi hai lần hoặc mạng retry. `order_batches(session_id, idempotency_key)` đã unique trong Prisma/migration (OQ-10, D-034).                        |
 | **VND**                                | Đồng Việt Nam. Tiền lưu kiểu `integer`, tên cột kết thúc bằng `_vnd`.                                                                                                                |
 | **Asia/Ho_Chi_Minh**                   | Múi giờ dùng để tính ngày doanh thu và báo cáo (BR-073).                                                                                                                             |
 
@@ -131,7 +131,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **Decision required** | Chưa có nguồn có thẩm quyền; cần hỏi câu nhỏ nhất.                                 |
 | **Unknown**           | Repository không xác lập được câu trả lời.                                         |
 
-Seatly hiện chưa có code chạy, nên phần lớn tuyên bố là **Authoritative cho ý định thiết kế**, chưa phải **Observed**.
+Cập nhật 2026-12-20: hệ thống đã triển khai M0–M4 và phần lớn M5; hành vi lõi đã có code/e2e nên cần đọc là **Observed** khi đối chiếu code/test, còn định nghĩa nghiệp vụ và mục `P`/`S`/`F` chưa làm vẫn là **Authoritative cho ý định thiết kế**.
 
 ## 6. Viết tắt
 
@@ -182,7 +182,7 @@ Nội dung được tổng hợp từ:
 
 Giới hạn:
 
-- Hệ thống chưa được triển khai; định nghĩa phản ánh ý định thiết kế, chưa phải hành vi runtime.
+- Hệ thống đã triển khai M0–M4 và phần lớn M5 (2026-12-20); một số mục `P`/`S`/`F` vẫn là ý định hoặc defer, cần đối chiếu code/test cho hành vi hiện tại.
 - Các mục **Đề xuất** hoặc **Mở** không phải quyết định đã chốt; xem `OQ-*` và `OQ-DB-*`.
 - Khi glossary khác `D-*`, `BR-*`, `data-constraints` hoặc schema đã materialize, nguồn có thẩm quyền thắng.
 - Nếu gặp thuật ngữ chưa có trong đây, bổ sung vào đúng nhóm thay vì tự đoán nghĩa.

@@ -1,76 +1,105 @@
-import Image from 'next/image'
 import OrderStatusBadge from '@/app/guest/orders/_components/order-status-badge'
-import { MockOrderStatus } from '@/constants/type'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { ORDER_ITEM_STATUS_CONFIG } from '@/constants/order-item-status'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatRelativeTime } from '@/lib/utils/date'
-import type { MockGetOrdersResType } from '@/schemas/order.schema'
+import { getLatestStatusNote } from '@/lib/utils/order'
+import type { OrderItemType } from '@seatly/shared'
+import { Loader2, X } from 'lucide-react'
 
 interface OrderItemCardProps {
-  order: MockGetOrdersResType['data']['items'][number]
+  item: OrderItemType
+  onCancel?: (item: OrderItemType) => void
+  isCancelling?: boolean
 }
 
-export default function OrderItemCard({ order }: OrderItemCardProps) {
-  const isPaid = order.status === MockOrderStatus.Paid
-  const isRejected = order.status === MockOrderStatus.Rejected
-  const lineTotal = order.dishSnapshot.price * order.quantity
+export default function OrderItemCard({ item, onCancel, isCancelling = false }: OrderItemCardProps) {
+  const statusConfig = ORDER_ITEM_STATUS_CONFIG[item.status]
+  const StatusIcon = statusConfig.icon
+  const isClosed = item.status === 'REJECTED' || item.status === 'CANCELLED'
+  const waitingLabel =
+    item.status === 'PENDING'
+      ? 'Đang chờ bếp xác nhận'
+      : item.status === 'ACCEPTED' || item.status === 'PREPARING'
+        ? 'Bếp đang chuẩn bị món'
+        : null
+  const statusNote = getLatestStatusNote(item)
 
   return (
-    <div
-      className={cn(
-        'flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150',
-        (isPaid || isRejected) && 'opacity-60',
-      )}
-    >
-      <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-24">
-        <Image
-          src={order.dishSnapshot.image}
-          alt={order.dishSnapshot.name}
-          fill
-          sizes="(max-width: 640px) 80px, 96px"
-          className={cn('object-cover', isRejected && 'grayscale')}
-        />
-        {order.quantity > 1 && (
-          <div className="absolute top-1 left-1 flex size-5 items-center justify-center rounded-md bg-foreground/80 text-[10px] font-bold text-background tabular-nums">
-            {order.quantity}
-          </div>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-        <div className="space-y-1.5">
-          <div className="flex items-start justify-between gap-2">
-            <h3
-              className={cn(
-                'line-clamp-1 text-sm leading-snug font-semibold text-foreground',
-                isRejected && 'text-muted-foreground line-through',
-              )}
-            >
-              {order.dishSnapshot.name}
-            </h3>
-          </div>
-          <OrderStatusBadge status={order.status} />
-        </div>
-        <div className="flex items-end justify-between gap-2">
-          <div className="flex items-baseline gap-1.5">
-            <span
-              className={cn(
-                'text-sm font-semibold tabular-nums',
-                isPaid ? 'text-muted-foreground' : isRejected ? 'text-muted-foreground line-through' : 'text-primary',
-              )}
-            >
-              {formatCurrency(lineTotal)}
-            </span>
-            {order.quantity > 1 && (
-              <span className="text-[10px] text-muted-foreground tabular-nums">
-                ({order.quantity} x {formatCurrency(order.dishSnapshot.price)})
-              </span>
+    <Card className={cn('transition-colors duration-150', isClosed && 'opacity-65')}>
+      <CardContent className="p-3.5">
+        <div className="flex items-start gap-3">
+          <div
+            className={cn(
+              'flex size-10 shrink-0 items-center justify-center rounded-lg border',
+              statusConfig.badgeClassName,
             )}
+          >
+            <StatusIcon className="size-4.5" strokeWidth={1.75} />
           </div>
-          <span className="text-[10px] whitespace-nowrap text-muted-foreground/70 tabular-nums">
-            {formatRelativeTime(order.createdAt)}
-          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <h3
+                className={cn(
+                  'line-clamp-2 text-sm leading-snug font-semibold text-foreground',
+                  isClosed && 'text-muted-foreground line-through decoration-muted-foreground/50',
+                )}
+              >
+                {item.nameSnapshot}
+              </h3>
+              <span
+                className={cn(
+                  'shrink-0 text-sm font-semibold tabular-nums',
+                  isClosed ? 'text-muted-foreground' : 'text-foreground',
+                )}
+              >
+                {formatCurrency(item.unitPriceVnd * item.quantity)}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              SL {item.quantity} · {formatCurrency(item.unitPriceVnd)}/món
+            </p>
+            {item.options.length > 0 ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {item.options.map((option) => option.optionNameSnapshot).join(' · ')}
+              </p>
+            ) : null}
+            {item.note ? (
+              <p className="rounded-md bg-amber-500/10 px-2 py-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                Ghi chú: {item.note}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <OrderStatusBadge status={item.status} />
+              {item.status === 'READY' ? (
+                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  Nhân viên sẽ mang ra bàn
+                </span>
+              ) : null}
+              {waitingLabel ? <span className="text-[11px] text-muted-foreground">{waitingLabel}</span> : null}
+            </div>
+            {isClosed && statusNote ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">Lý do: {statusNote}</p>
+            ) : null}
+          </div>
         </div>
-      </div>
-    </div>
+        {item.status === 'PENDING' && onCancel ? (
+          <div className="mt-3 flex justify-end border-t border-border/50 pt-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isCancelling}
+              onClick={() => onCancel(item)}
+              className="h-8 gap-1.5 rounded-lg border-border/60 px-2.5 text-xs"
+            >
+              {isCancelling ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+              Huỷ món
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

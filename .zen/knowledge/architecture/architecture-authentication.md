@@ -2,19 +2,19 @@
 title: Cơ chế xác thực trong web app Seatly
 type: knowledge
 status: active
-updated: 2026-12-18
-last_verified: 2026-12-16
+updated: 2026-12-20
+last_verified: 2026-12-20
 ---
 
 # Cơ chế xác thực trong web app Seatly
 
-> TL;DR: Staff đăng nhập bằng email + mật khẩu qua Next.js BFF; token chỉ nằm trong cookie `HttpOnly` (`accessToken`, `refreshToken`). Backend NestJS cấp access JWT 15 phút và refresh token opaque lưu SHA-256 trong DB, TTL trượt 7 ngày, rotate atomic bằng transaction. Tenant và role lấy từ membership gắn với user, không tin `restaurantId` client gửi. M2 bổ sung phiên guest theo QR qua BFF `/api/guest/*` (không có tài khoản guest, cookie chỉ trỏ tới phiên bàn) cùng các endpoint staff dùng `@Roles(...)` và tenant scoping.
+> TL;DR: Staff đăng nhập bằng email + mật khẩu qua Next.js BFF; token chỉ nằm trong cookie `HttpOnly` (`accessToken`, `refreshToken`). Backend NestJS cấp access JWT 15 phút và refresh token opaque lưu SHA-256 trong DB, TTL trượt 7 ngày, rotate atomic bằng transaction. Tenant và role lấy từ membership gắn với user, không tin `restaurantId` client gửi. M2 bổ sung phiên guest theo QR qua BFF `/api/guest/*`; M3 tách guest credential thành JWT riêng (`scope: guest_session`, TTL 24h) lưu trong cookie HttpOnly `guestSessionToken` (không có tài khoản guest), BFF forward Bearer và strip token khỏi response browser. Các endpoint staff dùng `@Roles(...)` và tenant scoping.
 
 ## 1. Phạm vi và nguyên tắc
 
-- Đối tượng của tài liệu: `OWNER`, `EMPLOYEE`, `KITCHEN` đăng nhập web app; mô tả implementation đang có tại ngày `2026-12-16` (Observed), không phải quyết định nghiệp vụ mới.
+- Đối tượng của tài liệu: `OWNER`, `EMPLOYEE`, `KITCHEN` đăng nhập web app; mô tả implementation đang có cập nhật đến M5 (`2026-12-20`, Observed), không phải quyết định nghiệp vụ mới.
 - Quyết định/quy tắc nền: `D-001`, `D-010`, `D-032`, `OQ-DB-08`, `BR-080`, `BR-081`, `BR-100`; chi tiết schema ở [Schema nhóm danh tính và tenant](./database/schema-identity-tenancy.md).
-- Chưa làm và không nằm trong M1: đăng ký, quên mật khẩu/OTP, 2FA, Google OAuth, bảng Role/Permission động, `Device`, revoke cả họ refresh token, tài khoản guest.
+- Chưa làm và không nằm trong M1: đăng ký, quên mật khẩu/OTP, 2FA, Google OAuth, bảng Role/Permission động, `Device`, revoke cả họ refresh token, tài khoản guest. PR #26 đã bổ sung hạ tầng `EmailService` (Resend) + template `OtpEmail` trong `SharedModule` nhưng chưa nối luồng OTP/quên mật khẩu/2FA.
 - Ba lớp chính: browser chỉ giữ profile hiển thị; Next.js BFF giữ cookie phiên và gọi NestJS API; NestJS kiểm tra token, quyền, tenant và ghi DB qua Prisma + Neon.
 - Nguyên tắc quan trọng: Next.js middleware/route guard chỉ điều hướng và che UI; mọi endpoint nghiệp vụ sau này vẫn phải tự kiểm tra quyền và lọc dữ liệu theo `restaurantId` ở backend.
 
@@ -83,7 +83,7 @@ flowchart LR
 - `@ActiveUser(field?)` đọc payload đã verify từ `request.user`; controller không nhận `userId` từ body. `RolesGuard` global đọc metadata `@Roles(...)`, so với `user.role` và trả `403 Error.Forbidden` nếu sai. Các endpoint M2 (`/menu`, `/tables`, `/sessions`) đã gắn `@Roles(...)` thật; riêng quy tắc `HIDDEN`/`INACTIVE` chỉ Owner được kiểm thêm trong service.
 - DTO dùng Zod strict qua `nestjs-zod` (`LoginBodySchema`, `RefreshTokenBodySchema`, ...), response có `@ZodSerializerDto`; message lỗi backend/Next server viết bằng tiếng Anh dạng mã `Error.*`, client map sang tiếng Việt.
 - `LoginRateLimitGuard` giới hạn 5 lần/phút theo cặp `ip|email` chuẩn hóa lowercase, lưu trong `Map` bộ nhớ; vượt ngưỡng trả `429`. Global `ThrottlerBehindProxyGuard` áp dụng thêm 60 request/60 giây và 200 request/120 giây theo `req.ips[0] ?? req.ip` (`main.ts` đặt `trust proxy` là `loopback`).
-- Config env ở `apps/api/src/shared/config.ts`: tự đọc `.env` nếu có, validate bằng Zod `NODE_ENV`, `PORT`, `DATABASE_URL`, `ACCESS_TOKEN_SECRET` (tối thiểu 32 ký tự), fail fast khi thiếu/sai. `PrismaService` dùng `PrismaNeon` với `DATABASE_URL` pooled.
+- Config env ở `apps/api/src/shared/config.ts`: tự đọc `.env` nếu có, validate bằng Zod `NODE_ENV`, `PORT`, `DATABASE_URL`, `ACCESS_TOKEN_SECRET` (tối thiểu 32 ký tự), `UPLOADTHING_TOKEN`, `RESEND_API_KEY`, `MAIL_FROM` (ba biến sau optional; service upload/email fail rõ khi chưa cấu hình), fail fast khi biến bắt buộc thiếu/sai. `PrismaService` dùng `PrismaNeon` với `DATABASE_URL` pooled.
 - Seed tạo 3 tenant (`Quán A - Quota`, `Quán B - Demo`, `Quán C - Tenant`), mỗi tenant có staff `OWNER`/`EMPLOYEE`/`KITCHEN` theo mẫu `<role>.<tenant>@seatly.local`; mật khẩu lấy từ `SEED_STAFF_PASSWORD` trong `.env` local.
 
 ## 6. BFF Next.js và phía trình duyệt
@@ -101,21 +101,24 @@ flowchart LR
 
 - `middleware.ts` chỉ chạy trên `/`, `/manage`, `/manage/:path*`: vào vùng `/manage` mà không có cookie refresh thì chuyển `/login?redirect=<pathname>`; có refresh nhưng thiếu access thì chuyển `/refresh-token?redirect=<pathname>`; có cả hai thì cho qua. Vào `/` khi có refresh mà thiếu access thì chuyển `/refresh-token?redirect=/`; còn lại cho Next xử lý.
 - `/refresh-token` là trang client: gọi `POST /api/auth/refresh-token` qua Web Lock; thành công xóa cache TanStack Query rồi chuyển tới path an toàn (mặc định `/`, từ chối `//` và `/\`); `401/403` xóa cache và chuyển `/login`; lỗi mạng/`5xx`/`409` ở lại trang, hiển thị card lỗi tiếng Việt với `Thử lại` và `Đăng nhập lại` (gọi logout để xóa cookie rồi về `/login`), không tự chuyển hướng để tránh vòng lặp.
-- `requireStaffProfile(allowedRoles?)` ở `lib/auth/guards.ts`: lấy profile từ `getCurrentProfile`; không có profile thì chuyển `/refresh-token?redirect=/manage/dashboard` nếu còn refresh cookie, ngược lại `/login`; sai role thì chuyển về `getRoleHomePath(role)` (`KITCHEN` → `/manage/kitchen`, còn lại `/manage/dashboard`).
+- `requireStaffProfile(allowedRoles?)` ở `lib/auth/guards.ts`: lấy profile từ `getCurrentProfile`; không có profile thì chuyển `/refresh-token?redirect=/manage/dashboard` nếu còn refresh cookie, ngược lại `/login`; sai role thì chuyển về `getRoleHomePath(role)` (`OWNER` → `/manage/dashboard`, `EMPLOYEE` → `/manage/orders`, `KITCHEN` → `/manage/kitchen`).
 - `app/manage/layout.tsx` gọi `requireStaffProfile()`, bọc `AuthProvider` với profile và render panel. `/` lấy profile rồi điều hướng về trang chủ theo role hoặc `/login`; `/login` nếu đã có profile thì về trang chủ theo role, nếu thiếu access mà có refresh cookie thì sang `/refresh-token?redirect=/`.
 
-| Trang quản trị                                                                                | Role được phép ở server guard |
-| --------------------------------------------------------------------------------------------- | ----------------------------- |
-| `/manage/dashboard`, `/manage/orders`, `/manage/tables`, `/manage/dishes`, `/manage/settings` | `OWNER`, `EMPLOYEE`           |
-| `/manage/kitchen` (placeholder M3)                                                            | `OWNER`, `KITCHEN`            |
-| `/manage/accounts`                                                                            | `OWNER`                       |
+| Trang quản trị                                                           | Role được phép ở server guard |
+| ------------------------------------------------------------------------ | ----------------------------- |
+| `/manage/dashboard`                                                      | `OWNER`                       |
+| `/manage/orders`, `/manage/tables`, `/manage/dishes`, `/manage/settings` | `OWNER`, `EMPLOYEE`           |
+| `/manage/kitchen`                                                        | `OWNER`, `KITCHEN`            |
+| `/manage/accounts`                                                       | `OWNER`                       |
+
+- Backend M4 chỉ cho `OWNER`: `GET /reports/overview`, `GET /settings/limits`, `GET /audit-logs`; `EMPLOYEE`/`KITCHEN` nhận `403`, dữ liệu lọc theo `restaurantId` của membership. Trong `/manage/settings`, các tab `Nhận tiền`, `Hạn mức`, `Lịch sử` chỉ render cho `OWNER`.
 
 ### 6.3. Client auth state và HTTP
 
 - `AuthProvider` chỉ cung cấp `profile` từ server layout, không giữ token. Khi `http` nhận `401` ở endpoint không nằm trong danh sách login/logout/refresh, nó phát event `seatly:unauthorized`; `AuthProvider` nghe event, gọi `queryClient.clear()`, `router.replace('/login')`, `router.refresh()`.
 - `http.ts` gọi same-origin (`credentials: 'same-origin'`, `cache: 'no-store'`), tự gắn JSON body; không tự gắn `Authorization`, không đọc/ghi `localStorage`. `HttpError` giữ `status` và payload để `auth-error.ts` map message server sang tiếng Việt.
 - `QueryProvider` tắt retry với `401/403/422`, retry tối đa một lần với lỗi khác, không refetch khi focus, mutation không retry. `authApi` có `login`, `logout`, `me`; `useLogoutMutation` clear cache khi thành công; `useMeQuery` (gọi `/api/auth/me` có lock) đã định nghĩa nhưng shell hiện dùng profile từ server layout.
-- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan, Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`; Tài khoản chỉ `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
+- Menu (`constants/menu-items.ts`, `app/manage/_components/menu.tsx`) và `user-nav.tsx` lọc theo `profile.role`: Tổng quan, Tài khoản chỉ `OWNER`; Đơn hàng, Bàn, Món ăn, Cài đặt cho `OWNER`/`EMPLOYEE`; Bếp cho `OWNER`/`KITCHEN`. Tab `Nhận tiền`/`Hạn mức`/`Lịch sử` trong `/manage/settings` chỉ hiện với `OWNER`. Ẩn menu chỉ là UX; server guard và backend vẫn phải kiểm quyền.
 - Đăng nhập ở `login-card.tsx` kiểm tra email/password phía UI, gọi `useLoginMutation` → `/api/auth/login`, chỉ nhận redirect nội bộ bắt đầu bằng `/manage` nếu có query `redirect`, nếu không về trang chủ theo role; đăng xuất ở menu/user nav gọi mutation logout rồi về `/login`.
 
 ## 7. Tenant scoping và phân quyền
@@ -123,14 +126,16 @@ flowchart LR
 - Tenant của request staff được xác định bởi membership gắn với `userId` đã xác thực: `login`/`refresh`/`me` đọc `membership.restaurant` và `membership.role` từ DB rồi đưa `restaurantId`, `role` vào token hoặc profile. Không có request auth nào nhận `restaurantId` hay `role` từ client để quyết định tenant/quyền.
 - Membership hoặc quán phải `ACTIVE` ở login, refresh và `/auth/me`; access token stateless không kiểm tra lại DB nên thay đổi trạng thái membership có thể trễ tối đa 15 phút trên endpoint chỉ dựa vào `AccessTokenGuard`.
 - `RolesGuard` + `@Roles(...)` đã gắn vào các endpoint nghiệp vụ M2 (`/menu`, `/tables`, `/sessions`); service/repository luôn lọc theo `restaurantId` trong token và trả `404` cho resource chéo tenant (category/món/tuỳ chọn/bàn/phiên). Các trang web vẫn chặn role/menu ở server guard; backend là lớp kiểm quyền cuối.
-- Kiểm thử hiện có: `apps/api/test/auth.e2e-spec.ts` gọi HTTP qua Nest app + `supertest` cho login/refresh/logout/`/auth/me`, role guard, rate limit, trạng thái membership/quán; `apps/api/test/menu-tables.e2e-spec.ts` kiểm tra role M2, resource chéo tenant trả `404`, QR đúng bàn, một phiên mở mỗi bàn và guest menu; `apps/api/test/tenant-isolation.e2e-spec.ts` kiểm tra dữ liệu seed và truy vấn SQL theo `restaurant_id`; `apps/api/test/app.e2e-spec.ts` kiểm tra `/health`. Tổng e2e hiện tại 21/21 pass, fixture/token test được dọn sau khi chạy.
+- Kiểm thử hiện có: `apps/api/test/auth.e2e-spec.ts` gọi HTTP qua Nest app + `supertest` cho login/refresh/logout/`/auth/me`, role guard, rate limit, trạng thái membership/quán; `apps/api/test/menu-tables.e2e-spec.ts` kiểm tra role M2, resource chéo tenant trả `404`, QR đúng bàn, một phiên mở mỗi bàn và guest menu; `apps/api/test/order-kitchen.e2e-spec.ts` kiểm tra order/kitchen, quyền, realtime room theo tenant/session, token realtime hết hạn và membership/quán không hợp lệ; `apps/api/test/tenant-isolation.e2e-spec.ts` kiểm tra dữ liệu seed và truy vấn SQL theo `restaurant_id`; `apps/api/test/app.e2e-spec.ts` kiểm tra `/health`; các suite M4 `service-requests.e2e-spec.ts`, `checkout.e2e-spec.ts`, `reports.e2e-spec.ts`, `guardrails.e2e-spec.ts` kiểm tra quyền Owner/Employee/Kitchen, tenant isolation, thanh toán/QR, báo cáo, audit và quota; `demo-flow.e2e-spec.ts` chạy trọn luồng MVP. Tổng e2e hiện có 10 suite/54 test (từng suite pass; 3 lần full run gần nhất dừng 53/54 do Neon transient, suite lỗi rerun pass — xem [m5-hardening](../../tasks/active/m5-hardening/m5-hardening.md)), fixture/token test được dọn sau khi chạy.
 
 ## 8. Hiện trạng và khoảng trống cần biết
 
-- Đã triển khai backend auth M1, frontend BFF/cookie/session, route guard/menu theo role, placeholder `/manage/kitchen`, seed hash mật khẩu thật; đã kiểm chứng bằng `pnpm lint`, `pnpm typecheck`, unit test 1/1, e2e 13/13 (gồm `auth.e2e-spec.ts` 8/8), script runtime BFF/API + UI live cho 3 role và Next.js production build (chi tiết trong task entry).
+- Đã triển khai backend auth M1, frontend BFF/cookie/session, route guard/menu theo role, `/manage/kitchen` (đã nối API thật ở M3), seed hash mật khẩu thật; đã kiểm chứng bằng `pnpm lint`, `pnpm typecheck`, unit test 1/1, e2e 13/13 (gồm `auth.e2e-spec.ts` 8/8), script runtime BFF/API + UI live cho 3 role và Next.js production build (chi tiết trong task entry).
 - Đã xử lý hai finding `high` của review PR về refresh phiên: phân biệt conflict `409` với token hết hạn/không hợp lệ `401`, BFF không xóa cookie khi conflict, giữ cookie mới khi `/api/auth/me` lỗi sau rotation, khóa refresh giữa các tab; trang `/refresh-token` có trạng thái lỗi/thử lại thay vì lặp chuyển hướng.
 - Còn nợ đã ghi nhận cho follow-up (không chặn demo/MVP nhưng cần trước production): logout luôn trả `200` dù backend chưa xác nhận revoke; rate limit đăng nhập/global throttler đang thấy IP của BFF thay vì IP client; `LoginRateLimitGuard` giữ `Map` bucket hết hạn không giới hạn. BFF M2 đã có helper chung `apps/web/src/lib/auth/backend-proxy.ts` cho endpoint nghiệp vụ staff (refresh một lần khi `401`, giữ cookie khi conflict, xóa cookie khi phiên hết hạn).
-- Next.js production build pass (2026-12-18, 27 pages); e2e tổng 21/21 gồm `auth.e2e-spec.ts` 8/8 và `menu-tables.e2e-spec.ts` 8/8. Xác minh `403/404` chéo tenant trên resource nghiệp vụ M2 đã hoàn tất bằng HTTP test và UI live; follow-up `medium` của M1 vẫn theo dõi tại [Ghi chú follow-up review](../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
+- M3 bổ sung guest credential JWT riêng (`scope: guest_session`, TTL 24h) trả từ `POST /guest/sessions`; BFF lưu cookie HttpOnly `guestSessionToken`, forward Bearer lên API và strip token khỏi response browser; realtime token kiểm tra membership/restaurant, socket ngắt theo `exp`, client retry/backoff và refetch REST sau mỗi lần connect (review fix F-001, F-002, F-003, F-005).
+- PR #24 bổ sung upload ảnh món qua UploadThing (`POST /uploads/images`, `UploadsController`/`UploadsService`, BFF `/api/uploads/images`, `DishImageUpload`; chỉ Owner/Employee); PR #26 bổ sung `EmailService` (Resend) + template `OtpEmail` (React Email) trong `SharedModule`, chưa nối luồng auth OTP.
+- Next.js production build pass (2026-12-20, **40 route/static outputs** sau khi gồm BFF `/api/uploads/images` của PR #24); API/web lint, typecheck, unit (API 1/1, web 9/9) pass sau khi build `@seatly/shared`; full e2e hiện có 10 suite/54 test gồm `auth.e2e-spec.ts` 8/8, `menu-tables.e2e-spec.ts` 8/8, `order-kitchen.e2e-spec.ts` 5/5, `tenant-isolation.e2e-spec.ts` 4/4, `app.e2e-spec.ts` 1/1, `service-requests.e2e-spec.ts` 3/3, `checkout.e2e-spec.ts` 12/12, `reports.e2e-spec.ts` 6/6, `guardrails.e2e-spec.ts` 6/6 và `demo-flow.e2e-spec.ts` 1/1; từng suite pass, full run gặp Neon transient như ghi trong dossier M5; UI live Chrome DevTools pass. Xác minh `403/404` chéo tenant trên resource nghiệp vụ M2 đã hoàn tất bằng HTTP test và UI live; follow-up `medium` của M1 vẫn theo dõi tại [Ghi chú follow-up review](../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
 
 ## Liên kết
 

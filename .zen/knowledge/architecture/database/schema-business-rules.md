@@ -2,7 +2,7 @@
 title: Quy tắc nghiệp vụ gắn với schema
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Quy tắc nghiệp vụ gắn với schema
@@ -58,6 +58,7 @@ stateDiagram-v2
 - Một lần chuyển chỉ thắng một lần; dùng transaction hoặc optimistic lock (BR-026).
 - `READY` do Kitchen; `SERVED` do Owner/Employee (BR-027).
 - Không có trạng thái `PAID` trên món (BR-029).
+- Hiện chỉ Guest gửi batch/order; luồng Employee/Owner tạo đơn hộ (BR-101) chưa triển khai (mục `P`).
 
 ### 2.3. Yêu cầu từ khách
 
@@ -112,7 +113,7 @@ stateDiagram-v2
 | BR-021 | `order_items.name_snapshot`, `unit_price_vnd`, `note`, `order_item_options.option_name_snapshot` | Snapshot tại thời điểm gửi                    |
 | BR-022 | `order_items.status`                                                                             | Mặc định `PENDING`                            |
 | BR-023 | `order_items.status`, `order_item_status_history`                                                | Khách chỉ huỷ `PENDING`                       |
-| BR-024 | `order_item_status_history.note` (cần bổ sung)                                                   | Kitchen từ chối có lý do                      |
+| BR-024 | `order_item_status_history.note` (đã bổ sung)                                                    | Kitchen từ chối có lý do                      |
 | BR-025 | `order_item_status_history`                                                                      | from, to, actor, time, note                   |
 | BR-026 | `order_items.status`                                                                             | Transaction/optimistic lock                   |
 | BR-027 | `order_items.status`                                                                             | `READY`/`SERVED`                              |
@@ -138,19 +139,19 @@ stateDiagram-v2
 
 ### 4.4. Yêu cầu, thanh toán, quyền
 
-| Rule           | Bảng/cột                                         | Ghi chú                                            |
-| -------------- | ------------------------------------------------ | -------------------------------------------------- |
-| BR-055..BR-059 | `service_requests`                               | Loại, trạng thái, timestamp, partial unique        |
-| BR-065         | `order_items.status`                             | Bill gồm món chưa `CANCELLED`/`REJECTED`           |
-| BR-066         | `order_item_status_history`                      | Đóng phiên liệt kê món chưa `SERVED`; huỷ có lý do |
-| BR-067, BR-068 | `payments`                                       | Một khoản/phiên; Owner/Employee xác nhận           |
-| BR-069         | `payments.amount_received_vnd`, `reconciliation` | Thiếu/thừa; lý do cần bổ sung                      |
-| BR-070         | `sessions.status`, `payments.confirmed_at`       | Thanh toán đóng phiên                              |
-| BR-071         | `sessions.close_reason`, `payments`              | Khách bỏ về; báo cáo tách                          |
-| BR-072         | `payment_qrs`, `restaurant_payment_accounts`     | QR theo số tiền và memo                            |
-| BR-073         | `payments.confirmed_at`, `amount_received_vnd`   | Doanh thu tại xác nhận                             |
-| BR-080..BR-086 | `memberships`, `restaurant_limits`               | Quyền và hạn mức                                   |
-| BR-103         | `order_item_status_history`                      | Hao hụt suy ra từ lịch sử                          |
+| Rule           | Bảng/cột                                                                | Ghi chú                                            |
+| -------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
+| BR-055..BR-059 | `service_requests`                                                      | Loại, trạng thái, timestamp, partial unique        |
+| BR-065         | `order_items.status`                                                    | Bill gồm món chưa `CANCELLED`/`REJECTED`           |
+| BR-066         | `order_item_status_history`                                             | Đóng phiên liệt kê món chưa `SERVED`; huỷ có lý do |
+| BR-067, BR-068 | `payments`                                                              | Một khoản/phiên; Owner/Employee xác nhận           |
+| BR-069         | `payments.amount_received_vnd`, `reconciliation`, `reconciliation_note` | Thiếu/thừa; lý do bắt buộc                         |
+| BR-070         | `sessions.status`, `payments.confirmed_at`                              | Thanh toán đóng phiên                              |
+| BR-071         | `sessions.close_reason`, `payments`                                     | Khách bỏ về; báo cáo tách                          |
+| BR-072         | `payment_qrs`, `restaurant_payment_accounts`                            | QR theo số tiền và memo                            |
+| BR-073         | `payments.confirmed_at`, `amount_received_vnd`                          | Doanh thu tại xác nhận                             |
+| BR-080..BR-086 | `memberships`, `restaurant_limits`                                      | Quyền và hạn mức                                   |
+| BR-103         | `order_item_status_history`                                             | Hao hụt suy ra từ lịch sử                          |
 
 ## 5. Ma trận quyền
 
@@ -189,19 +190,19 @@ Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm 
 ## 7. Audit
 
 - Phạm vi: cấu hình quán, tài khoản nhận tiền, membership, bàn, danh mục, món, tuỳ chọn (BR-082).
-- Mỗi bản ghi cần ai, lúc nào, giá trị trước và sau. DBML hiện thiếu before/after; xem `schema-service-payment-audit.md`.
+- Mỗi bản ghi cần ai, lúc nào, giá trị trước và sau; đã có `old_values`/`new_values` JSONB và ghi cho món/tuỳ chọn/bàn ở M4 (xem `schema-service-payment-audit.md`).
 - Audit là append-only; không update/delete.
 - Thay đổi trạng thái món có lịch sử riêng ở `order_item_status_history`; không thay thế audit cấu hình.
 
-## 8. Khoảng trống đã xử lý trong schema Prisma (2026-12-16)
+## 8. Khoảng trống đã xử lý trong schema Prisma (2026-12-16, cập nhật 2026-12-20)
 
-- Đã thêm `order_item_status_history.note`/`actor_membership_id`; CHECK lý do sẽ nằm trong migration SQL.
-- Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`.
-- Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after đầy đủ vẫn là mục `S` sau MVP.
-- Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`.
-- Đã thêm `order_items.created_at`; partial index hàng đợi sẽ nằm trong migration SQL.
-- Đã thêm unique `order_batches(session_id, idempotency_key)` trong Prisma schema.
-- Còn lại: migration SQL/check constraint, seed, integration test và đồng bộ lại các tài liệu chi tiết nếu cần.
+- Đã thêm `order_item_status_history.note`/`actor_membership_id`; CHECK lý do đã nằm trong migration init SQL.
+- Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`; CHECK `reconciliation`/lý do đã có trong migration.
+- Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after cho món/tuỳ chọn/bàn đã làm ở M4, audit mở rộng phiên/đơn/thanh toán vẫn là mục `S` sau MVP.
+- Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`.
+- Đã thêm `order_items.created_at`/`updated_at`; partial index hàng đợi đã nằm trong migration SQL.
+- Đã thêm unique `order_batches(session_id, idempotency_key)`, unique `payment_qrs(session_id, version)`, partial unique QR còn hiệu lực và partial unique tên bàn active.
+- Đã chạy migration init, migration `20261220000000_add_payment_qr_transfer_reported_at`, seed, reset demo và e2e M1–M5. Còn lại: audit mở rộng phiên/đơn/thanh toán, kiểm thử âm từng CHECK vật lý đầy đủ và các mục `P`/`S` chưa làm.
 
 ## Liên kết
 

@@ -2,7 +2,7 @@
 title: Business rules
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Quy tắc nghiệp vụ Seatly
@@ -11,7 +11,7 @@ updated: 2026-12-16
 
 ## Context
 
-Tài liệu này chuyển các quyết định trong [nhật ký quyết định](./decisions-business-log.md) thành quy tắc vận hành. Nó là **Authoritative cho ý định thiết kế** tính đến 2026-12-02; chưa có quy tắc nào được kiểm chứng trong code.
+Tài liệu này chuyển các quyết định trong [nhật ký quyết định](./decisions-business-log.md) thành quy tắc vận hành. Nó là **Authoritative cho ý định thiết kế** tính đến 2026-12-02. Cập nhật 2026-12-20: phần lớn quy tắc đã được thực thi và kiểm chứng trong code/e2e qua M1–M4 (xem [roadmap](../roadmap-implementation.md) và các task done); code/test là nguồn hành vi hiện tại, tài liệu này giữ ý định thiết kế và các mục còn defer.
 
 Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Khi một quy tắc thay đổi, thêm quyết định mới vào nhật ký và sửa quy tắc tại đây; không tái sử dụng mã cũ cho nghĩa khác.
 
@@ -139,9 +139,9 @@ Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Kh
 
 ## Unknowns
 
-- Mọi quy tắc là ý định đã chấp nhận, chưa phải hành vi quan sát được.
-- Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 cần kiểm chứng khi demo.
-- Chống gửi trùng đơn và sinh lại QR khi bill thay đổi còn mở; xem [câu hỏi mở](./open-questions-business.md).
+- Phần lớn quy tắc lõi đã có code và bằng chứng e2e; các mục `P`/`S` chưa làm vẫn là ý định: chuyển bàn (BR-009), ETA/capacity/cảnh báo quán đông (BR-042, BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
+- Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 vẫn là default khởi điểm, chưa hiệu chỉnh từ dữ liệu demo.
+- Chống gửi trùng đơn (D-034) và sinh lại/vô hiệu QR khi bill đổi (D-035) đã triển khai và có test; các câu hỏi còn mở khác xem [câu hỏi mở](./open-questions-business.md). Mục tiêu hiệu năng BR-098 mới có benchmark tuần tự nhẹ ở M5, chưa phải load test/đạt cam kết production.
 
 ## Related
 

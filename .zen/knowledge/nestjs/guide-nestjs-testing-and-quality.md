@@ -2,7 +2,7 @@
 title: Testing và quality gate cho NestJS API
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Testing và quality gate cho NestJS API
@@ -16,16 +16,18 @@ Ghi chú nguồn: bộ ghi chú học tập không đi sâu phần testing; mụ
 - Jest + `ts-jest` + `supertest`. Unit test: `*.spec.ts` nằm trong `src` (cấu hình trong `package.json`, `rootDir: src`). E2E test: `test/*.e2e-spec.ts` với `test/jest-e2e.json`.
 - Script kiểm tra:
 
-| Lệnh                                     | Việc làm                                                     |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `pnpm --filter @seatly/api format:check` | Prettier kiểm tra format                                     |
-| `pnpm --filter @seatly/api lint:check`   | ESLint toàn bộ `src`, `scripts`, `test`, fail nếu có warning |
-| `pnpm --filter @seatly/api lint:fix`     | ESLint tự sửa lỗi format được                                |
-| `pnpm --filter @seatly/api typecheck`    | `tsc --noEmit`                                               |
-| `pnpm --filter @seatly/api test`         | Unit test, `--runInBand`                                     |
-| `pnpm --filter @seatly/api test:e2e`     | E2E test bằng `jest-e2e.json`                                |
-| `pnpm --filter @seatly/api build`        | `nest build`                                                 |
-| `pnpm --filter @seatly/api verify`       | format → lint → typecheck → unit test → build                |
+| Lệnh                                      | Việc làm                                                     |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `pnpm --filter @seatly/api format:check`  | Prettier kiểm tra format                                     |
+| `pnpm --filter @seatly/api lint:check`    | ESLint toàn bộ `src`, `scripts`, `test`, fail nếu có warning |
+| `pnpm --filter @seatly/api lint:fix`      | ESLint tự sửa lỗi format được                                |
+| `pnpm --filter @seatly/api typecheck`     | `tsc --noEmit`                                               |
+| `pnpm --filter @seatly/api test`          | Unit test, `--runInBand`                                     |
+| `pnpm --filter @seatly/api test:e2e`      | E2E test bằng `jest-e2e.json`                                |
+| `pnpm --filter @seatly/api benchmark:api` | Benchmark API nhẹ tạo fixture tạm, đo p50/p95/max và tự dọn  |
+| `pnpm --filter @seatly/api db:reset-demo` | Reset 3 tenant seed A/B/C rồi seed lại (giữ tenant khác)     |
+| `pnpm --filter @seatly/api build`         | `nest build`                                                 |
+| `pnpm --filter @seatly/api verify`        | format → lint → typecheck → unit test → build                |
 
 - CI hiện chạy `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` trên Node 24.19.0 + pnpm 11.5.0. E2E và `format:check` chưa nằm trong CI mặc định; nếu muốn bảo vệ đầy đủ thì thêm bước.
 - ESLint dùng flat config (`apps/api/eslint.config.mjs`) có custom rule ở `eslint-rules/`: `multiline-object`, `no-blank-lines-in-object`, `no-vietnamese-comments` (comment code phải tiếng Anh), cùng `padding-line-between-statements` và `prettier/prettier`. Prettier: single quote, no semicolon, `printWidth: 120`, `objectWrap: preserve`.
@@ -93,7 +95,8 @@ describe('Health (e2e)', () => {
 - `Test.createTestingModule({ imports: [AppModule] })` dựng toàn bộ provider toàn cục (`APP_PIPE`, `APP_INTERCEPTOR`, `APP_GUARD`, `APP_FILTER`) giống app thật.
 - `createNestApplication()` + `await app.init()` mới khởi tạo app; luôn `await app.close()` trong `afterEach` để nhả kết nối.
 - Mặc định route private; endpoint public phải có `@IsPublic()`, nếu không E2E sẽ nhận 401 thay vì 200.
-- Test cần DB thật nên dùng database test riêng hoặc transaction rollback/seed riêng; chạy `--runInBand` để tránh hai test tranh chấp dữ liệu.
+- Test cần DB thật nên dùng database test riêng hoặc transaction rollback/seed riêng; chạy `--runInBand` để tránh hai test tranh chấp dữ liệu. Seatly hiện dùng Neon `seatly_db` thật, fixture random và cleanup sau mỗi suite.
+- Cập nhật 2026-12-20: `apps/api` có 10 suite E2E/54 test (M1–M5) và `apps/web/tests/order-realtime-connection.test.mjs` 9 test; từng suite pass nhưng full run dài đôi lúc gặp 1 lỗi 500 `ErrorEvent` Neon tạm thời — rerun riêng suite lỗi và ghi nhận flake, không che giấu bằng retry mù. UploadThing/`EmailService` chưa có test riêng; EmailService có thể override provider khi cần.
 - Nếu muốn bỏ qua guard/cấu hình phụ thuộc ngoài (Redis, mail), override provider trong module test bằng `overrideProvider(MailService).useValue(...)`.
 
 ## 4. Chiến lược kiểm thử theo tầng

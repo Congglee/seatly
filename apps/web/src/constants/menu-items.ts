@@ -34,7 +34,7 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/dashboard',
         label: 'Tổng quan',
         icon: LayoutGrid,
-        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
+        roles: [StaffRole.OWNER],
         submenus: [],
       },
     ],

@@ -22,11 +22,11 @@ export default function DishRankingCharts({ data }: DishRankingChartsProps) {
   }
 
   return (
-    <Card className="flex h-full flex-col drop-shadow-sm">
+    <Card className="flex h-full flex-col shadow-sm">
       <CardHeader className="flex justify-between space-y-2 lg:flex-row lg:items-center lg:space-y-0">
         <div className="space-y-1">
-          <CardTitle className="line-clamp-1 text-xl">Xếp hạng món ăn</CardTitle>
-          <CardDescription>Được gọi nhiều nhất</CardDescription>
+          <CardTitle className="line-clamp-1 text-lg">Top món</CardTitle>
+          <CardDescription>Theo tổng số lượng trong các phiên đã đóng</CardDescription>
         </div>
         <Select value={chartType} onValueChange={handleTypeChange}>
           <SelectTrigger className="h-9 rounded-md border px-3 lg:w-[180px] dark:border-neutral-600">
@@ -52,8 +52,10 @@ export default function DishRankingCharts({ data }: DishRankingChartsProps) {
       <CardContent className="flex-1">
         {data.length === 0 ? (
           <div className="flex h-[350px] w-full flex-col items-center justify-center gap-y-4">
-            <FileSearch className="size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Không có dữ liệu cho khoảng thời gian đã chọn</p>
+            <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
+            <p className="px-4 text-center text-sm text-muted-foreground">
+              Chưa có món trong các phiên đã đóng của khoảng này
+            </p>
           </div>
         ) : chartType === 'bar' ? (
           <DishRankingBarChart data={data} />

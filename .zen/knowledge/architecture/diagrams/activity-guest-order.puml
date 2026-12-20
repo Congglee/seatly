@@ -9,28 +9,31 @@ skinparam activityDiamondBorderColor #5F6368
 
 start
 :Quét QR tại bàn;
-if (QR hợp lệ?) then (Không)
+if (QR, bàn và quán hợp lệ?) then (Không)
   :Báo lỗi;
   stop
 endif
+:Hiển thị preview bàn + phiên đang mở;
 if (Bàn có phiên mở?) then (Có)
   :Vào phiên hiện tại;
-  :Cảnh báo thời lượng\nvà món chưa thanh toán;
+  :Hiển thị thời lượng phiên\nvà số món chưa thanh toán;
 else (Không)
-  :Mở phiên mới;
+  :Mở phiên mới\n(nhập tên hiển thị hoặc dùng tên bàn);
 endif
-:Hiển thị thực đơn;
+:Hiển thị thực đơn\n(ẩn món HIDDEN, đánh dấu SOLD_OUT);
 :Chọn món + tuỳ chọn + ghi chú;
-:Gửi lần gọi;
-if (Món còn bán?) then (Không)
+:Gửi batch món (idempotencyKey);
+if (Món/tuỳ chọn còn bán và hợp lệ?) then (Không)
   :Báo món không khả dụng;
   stop
 endif
-:Tạo batch + item PENDING;
+:Tạo batch + item PENDING\n(snapshot tên, giá, tuỳ chọn, dueAt);
+:Vô hiệu QR thanh toán đang hiệu lực (nếu có);
 :Hiển thị trạng thái realtime;
-while (Món chưa SERVED?) is (Có)
-  :Cập nhật trạng thái;
-endwhile (Đã xong)
+while (Món còn ở trạng thái đang xử lý?) is (Có)
+  :Cập nhật trạng thái\n(ACCEPTED/PREPARING/READY...);
+endwhile (SERVED / REJECTED / CANCELLED)
+note right: Khách có thể huỷ món khi còn PENDING
 stop
 
 @enduml

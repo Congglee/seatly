@@ -186,7 +186,7 @@ export default function NewDish({ open, onOpenChange, categories, role }: NewDis
               control={form.control}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Ảnh món (URL)</FormLabel>
+                  <FormLabel>Ảnh món</FormLabel>
                   <DishImageUpload
                     value={field.value ?? ''}
                     onChange={(value) => field.onChange(value ?? '')}

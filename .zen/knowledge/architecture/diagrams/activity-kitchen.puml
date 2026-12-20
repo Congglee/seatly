@@ -9,16 +9,20 @@ skinparam activityDiamondBorderColor #5F6368
 
 start
 :Hiển thị hàng đợi theo dueAt;
-note right: dueAt = giờ gửi + prep + buffer;\ncờ gấp giảm 5 phút
+note right: dueAt = submittedAt + prepMinutes + buffer\n(buffer cấu hình theo quán, mặc định 5 phút);\ncờ gấp (is_rushed) chưa triển khai
 :Chọn món PENDING;
 if (Nhận món?) then (Có)
   :ACCEPTED;
-  :PREPARING;
-  if (Món đạt?) then (Có)
-    :READY;
-    :Nhân viên giao SERVED;
+  if (Bắt đầu làm?) then (Có)
+    :PREPARING;
+    if (Món đạt?) then (Có)
+      :READY;
+      :Nhân viên giao SERVED;
+    else (Không)
+      :Owner/Employee huỷ\nkèm lý do;
+    endif
   else (Không)
-    :Owner/Employee huỷ\nkèm lý do;
+    :REJECTED kèm lý do;
   endif
 else (Không)
   :REJECTED kèm lý do;

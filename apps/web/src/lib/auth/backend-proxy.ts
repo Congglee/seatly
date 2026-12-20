@@ -7,6 +7,7 @@ import type { BackendAuthTokens } from '@/schemas/auth.schema'
 interface ForwardStaffRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  formData?: FormData
 }
 
 const unauthorizedResponse = () => {
@@ -47,7 +48,11 @@ export const forwardStaffRequest = async (
   const refreshToken = request.cookies.get(AUTH_COOKIE_REFRESH)?.value
   const backendInit: RequestInit = {
     method,
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(options.formData !== undefined
+      ? { body: options.formData }
+      : options.body !== undefined
+        ? { body: JSON.stringify(options.body) }
+        : {}),
   }
 
   const callBackend = (token: string) => {

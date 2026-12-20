@@ -2,7 +2,7 @@
 title: Seatly business context
 type: knowledge
 status: active
-updated: 2026-12-01
+updated: 2026-12-20
 ---
 
 # Bối cảnh và phạm vi nghiệp vụ Seatly
@@ -76,7 +76,7 @@ Mọi quy tắc trong bộ tài liệu này bám vào một hồ sơ duy nhất:
 
 ## Authority
 
-Các quyết định trong bộ tài liệu này được người phụ trách dự án chấp nhận ngày 2026-12-01. Chúng là **Authoritative cho ý định thiết kế**, chưa phải **Observed** vì hệ thống mới chưa được triển khai.
+Các quyết định trong bộ tài liệu này được người phụ trách dự án chấp nhận ngày 2026-12-01. Chúng là **Authoritative cho ý định thiết kế**. Cập nhật 2026-12-20: hệ thống đã triển khai M0–M4 và phần lớn M5; hành vi hiện tại được quan sát từ code/test/runtime theo [roadmap](../roadmap-implementation.md), không sửa lại lịch sử quyết định ở đây.
 
 Phạm vi sản phẩm do người phụ trách dự án xác nhận. Nếu một quyết định trong bộ tài liệu này thay đổi phạm vi, ghi quyết định mới vào nhật ký và nêu rõ hệ quả.
 
@@ -90,8 +90,8 @@ Phạm vi sản phẩm do người phụ trách dự án xác nhận. Nếu mộ
 
 ## Unknowns
 
-- Hệ thống mới chưa được triển khai; mọi quy tắc mới là ý định, chưa có bằng chứng runtime.
-- Định hướng kỹ thuật ban đầu ghi Fastify; định hướng hiện tại là NestJS. Cần cập nhật tài liệu kiến trúc.
+- Một số mục `P`/`S` trong phạm vi (chuyển bàn, ETA/cảnh báo quán đông, cờ gấp, Employee tạo đơn hộ, quản lý tài khoản nhân viên, báo cáo nâng cao) chưa triển khai; xem [reference-feature-catalog.md](../reference-feature-catalog.md).
+- Định hướng kỹ thuật ban đầu ghi Fastify; hiện tại là NestJS và tài liệu kiến trúc/roadmap đã cập nhật.
 - Chính sách lưu trữ và sao lưu dài hạn chưa được quyết định.
 
 ## Related

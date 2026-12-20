@@ -15,7 +15,7 @@ export default async function Settings() {
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
       heading="Cài đặt"
-      description="Quản lý hồ sơ, bảo mật và tùy chọn không gian làm việc"
+      description="Quản lý hồ sơ, bảo mật, thanh toán, hạn mức và lịch sử thay đổi"
       hasManageFilters={false}
     >
       <SettingsView />

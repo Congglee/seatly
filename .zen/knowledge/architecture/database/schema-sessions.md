@@ -2,30 +2,35 @@
 title: Schema phiên phục vụ
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Schema phiên phục vụ
 
 > TL;DR: Hai bảng cho phiên và lịch sử chuyển bàn. Mỗi bàn có tối đa một phiên `OPEN`; phiên chỉ đóng bởi Owner/Employee; chuyển bàn giữ nguyên phiên, món và lịch sử.
 
-Các dòng ghi **Thiếu trong DBML** là cột đã được bổ sung khi materialize ngày 2026-12-16; `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, DBML giữ làm thiết kế gốc.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `sessions`
 
 Phiên phục vụ của một bàn.
 
-| Cột                  | Kiểu                 | Null  | Default                       | Ghi chú                                           |
-| -------------------- | -------------------- | ----- | ----------------------------- | ------------------------------------------------- |
-| `id`                 | `uuid`               | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                        |
-| `restaurant_id`      | `uuid`               | Không | —                             | FK `restaurants.id`                               |
-| `table_id`           | `uuid`               | Không | —                             | FK `dining_tables.id`                             |
-| `status`             | `SessionStatus`      | Không | `OPEN` (đề xuất)              | `OPEN`, `CLOSED`                                  |
-| `guest_display_name` | `varchar(50)`        | Có    | `NULL`                        | Tên hiển thị; mặc định "Bàn X" do service đặt     |
-| `payment_reference`  | `varchar(20)`        | Không | —                             | Unique; 6–20 ký tự; dùng cho VietQR               |
-| `opened_by_type`     | `varchar(20)`        | Không | —                             | Ai mở; giá trị chưa được chốt                     |
-| `closed_at`          | `timestamptz`        | Có    | `NULL`                        | Thời điểm đóng                                    |
-| `close_reason`       | `SessionCloseReason` | Có    | `NULL`                        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED` |
+| Cột                       | Kiểu                 | Null  | Default                       | Ghi chú                                            |
+| ------------------------- | -------------------- | ----- | ----------------------------- | -------------------------------------------------- |
+| `id`                      | `uuid`               | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                         |
+| `restaurant_id`           | `uuid`               | Không | —                             | FK `restaurants.id`                                |
+| `table_id`                | `uuid`               | Không | —                             | FK `dining_tables.id`                              |
+| `status`                  | `SessionStatus`      | Không | `OPEN` (đề xuất)              | `OPEN`, `CLOSED`                                   |
+| `guest_display_name`      | `varchar(50)`        | Có    | `NULL`                        | Tên hiển thị; mặc định "Bàn X" do service đặt      |
+| `payment_reference`       | `varchar(20)`        | Không | —                             | Unique; format `^SL[0-9A-F]{12}$`; dùng cho VietQR |
+| `opened_at`               | `timestamptz(3)`     | Không | `now()`                       | thời điểm mở phiên                                 |
+| `opened_by_type`          | `varchar(20)`        | Không | —                             | `GUEST`/`OWNER`/`EMPLOYEE`, kèm CHECK pairing      |
+| `opened_by_membership_id` | `uuid`               | Có    | `NULL`                        | FK `memberships.id`                                |
+| `closed_at`               | `timestamptz`        | Có    | `NULL`                        | Thời điểm đóng                                     |
+| `close_reason`            | `SessionCloseReason` | Có    | `NULL`                        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED`  |
+| `closed_by_membership_id` | `uuid`               | Có    | `NULL`                        | FK `memberships.id`                                |
+| `close_note`              | `varchar(200)`       | Có    | `NULL`                        | bắt buộc với `VOIDED`                              |
+| `updated_at`              | `timestamptz(3)`     | Không | `now()`                       | thời điểm cập nhật                                 |
 
 **Khóa và index**
 
@@ -43,43 +48,41 @@ Phiên phục vụ của một bàn.
 - Cảnh báo phiên dùng `restaurant_settings.session_warning_minutes`, mặc định 90 phút (BR-007).
 - Tên hiển thị mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không (BR-008, D-015).
 - Chuyển bàn giữ nguyên phiên, món và lịch sử (BR-009); gộp bàn ngoài phạm vi (BR-010).
-- **Thiếu `opened_at`/`created_at`**: BR-007 cần thời lượng phiên; DBML chỉ có `closed_at`. Phải bổ sung trước khi materialize.
-- **Thiếu `opened_by_membership_id`**: `opened_by_type` không đủ để biết nhân viên nào mở. Nếu cần audit, bổ sung FK tới `memberships.id`, nullable khi khách mở.
-- `opened_by_type` là `varchar(20)`, chưa phải enum; đề xuất chốt `GUEST`/`MEMBER` hoặc `GUEST`/`OWNER`/`EMPLOYEE`.
-- `payment_reference` 6–20 ký tự (brief rev2); format memo ngân hàng còn mở (`OQ-DB-09`).
-- `close_reason` phải khớp `status = 'CLOSED'`; thêm CHECK hoặc service invariant khi materialize.
-- `VOIDED` và `ABANDONED_UNPAID` chưa được phân biệt rõ (`OQ-DB-14`).
+- Đã bổ sung `opened_at`/`updated_at` khi materialize; BR-007 dùng thời lượng phiên.
+- Đã bổ sung `opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `opened_by_type` CHECK `GUEST`/`OWNER`/`EMPLOYEE` kèm pairing.
+- `payment_reference` format `^SL[0-9A-F]{12}$` đã chốt (`OQ-DB-09`) và CHECK trong migration.
+- Đã có CHECK trạng thái/actor đóng và `VOIDED` cần `close_note`; `ABANDONED_UNPAID`/`VOIDED` phân biệt theo D-031/OQ-DB-14 (workflow UI `VOIDED` chưa làm).
 
 ## 2. `session_table_moves`
 
 Lịch sử chuyển bàn trong một phiên.
 
-| Cột             | Kiểu          | Null  | Default                       | Ghi chú               |
-| --------------- | ------------- | ----- | ----------------------------- | --------------------- |
-| `id`            | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính            |
-| `restaurant_id` | `uuid`        | Không | —                             | FK `restaurants.id`   |
-| `session_id`    | `uuid`        | Không | —                             | FK `sessions.id`      |
-| `from_table_id` | `uuid`        | Không | —                             | FK `dining_tables.id` |
-| `to_table_id`   | `uuid`        | Không | —                             | FK `dining_tables.id` |
-| `moved_at`      | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm chuyển      |
+| Cột                      | Kiểu          | Null  | Default                       | Ghi chú               |
+| ------------------------ | ------------- | ----- | ----------------------------- | --------------------- |
+| `id`                     | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính            |
+| `restaurant_id`          | `uuid`        | Không | —                             | FK `restaurants.id`   |
+| `session_id`             | `uuid`        | Không | —                             | FK `sessions.id`      |
+| `from_table_id`          | `uuid`        | Không | —                             | FK `dining_tables.id` |
+| `to_table_id`            | `uuid`        | Không | —                             | FK `dining_tables.id` |
+| `moved_at`               | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm chuyển      |
+| `moved_by_membership_id` | `uuid`        | Không | —                             | FK `memberships.id`   |
 
 **Khóa và index**
 
-- PK `id`; FK `restaurant_id`, `session_id`, `from_table_id`, `to_table_id`.
-- Đề xuất index `(session_id, moved_at)`.
+- PK `id`; FK `restaurant_id`, `session_id`, `from_table_id`, `to_table_id`, `moved_by_membership_id`.
+- Đã có index `(session_id, moved_at)`.
 
 **Quy tắc và khoảng trống**
 
 - Chỉ Owner/Employee chuyển bàn; bàn đích phải trống; giữ nguyên món và lịch sử (BR-009, D-016).
-- Bảng này là log nghiệp vụ, nhưng **thiếu `moved_by_membership_id`**; không biết ai chuyển. Bổ sung nếu cần audit đầy đủ.
+- Đã bổ sung `moved_by_membership_id` (FK `memberships.id`) để biết ai chuyển; chuyển bàn vẫn là mục `P` chưa làm ở M2–M4.
 - `from_table_id` và `to_table_id` phải cùng `restaurant_id`; FK đơn cột không tự chặn chéo tenant, service phải kiểm tra.
 - Không có `reason`; chuyển bàn không yêu cầu lý do trong BR-009.
 
 ## Tổng hợp khoảng trống của nhóm
 
-- `sessions` thiếu `opened_at`, `opened_by_membership_id`; `opened_by_type` chưa có enum/check.
-- `session_table_moves` thiếu người thực hiện.
-- Các FK đơn cột không chặn chéo tenant; service phải kiểm tra.
+- Đã xử lý khi materialize: `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`; CHECK actor/trạng thái đóng; `session_table_moves.moved_by_membership_id`.
+- Còn lại: các FK đơn cột không chặn chéo tenant; service phải kiểm tra. Chuyển bàn (workflow) chưa làm.
 
 ## Liên kết
 

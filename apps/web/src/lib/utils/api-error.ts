@@ -4,9 +4,12 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.InvalidQrToken': 'Mã QR không hợp lệ hoặc bàn đã ngừng hoạt động.',
   'Error.TableInactive': 'Bàn này đang tạm ngưng hoạt động.',
   'Error.RestaurantSuspended': 'Quán đang tạm ngưng hoạt động.',
+  'Error.InactiveMembership': 'Tài khoản đã bị vô hiệu hoá hoặc không còn quyền truy cập.',
   'Error.SessionNotFound': 'Phiên phục vụ không tồn tại.',
   'Error.SessionClosed': 'Phiên phục vụ đã đóng.',
   'Error.SessionAlreadyOpen': 'Bàn này đã có phiên đang mở.',
+  'Error.MissingGuestSessionToken': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
+  'Error.InvalidGuestSessionToken': 'Phiên bàn không hợp lệ hoặc đã hết hạn. Vui lòng quét lại mã QR trên bàn.',
   'Error.TableNotFound': 'Không tìm thấy bàn.',
   'Error.TableNameExists': 'Tên bàn đã được sử dụng cho một bàn đang hoạt động.',
   'Error.TableStatusForbidden': 'Chỉ chủ quán mới có thể ngưng hoặc kích hoạt bàn.',
@@ -18,9 +21,43 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.MenuOptionInUse': 'Không thể xoá tuỳ chọn đã được sử dụng trong đơn.',
   'Error.MenuItemVisibilityForbidden': 'Chỉ chủ quán mới có thể ẩn hoặc hiện món.',
   'Error.MenuItemStatusConflict': 'Món vừa được người khác cập nhật trạng thái. Vui lòng tải lại và thử lại.',
+  'Error.MenuItemUnavailable': 'Món này vừa hết hoặc không còn phục vụ. Vui lòng chọn món khác.',
+  'Error.MenuOptionUnavailable': 'Tuỳ chọn của món không còn hợp lệ. Vui lòng chọn lại.',
+  'Error.OrderItemNotFound': 'Không tìm thấy món trong đơn.',
+  'Error.OrderItemStatusConflict': 'Món vừa được người khác cập nhật trạng thái. Vui lòng tải lại và thử lại.',
+  'Error.OrderItemReasonRequired': 'Vui lòng nhập lý do từ chối hoặc huỷ món.',
+  'Error.UploadFileRequired': 'Vui lòng chọn ảnh để tải lên.',
+  'Error.UploadFileTypeInvalid': 'Chỉ cho phép ảnh JPG, PNG hoặc WEBP.',
+  'Error.UploadFileTooLarge': 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.',
+  'Error.UploadStorageNotConfigured': 'Dịch vụ lưu trữ ảnh chưa được cấu hình.',
+  'Error.UploadStorageFailed': 'Không thể tải ảnh lên. Vui lòng thử lại.',
+  'File too large': 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.',
+  'Error.ServiceRequestNotFound': 'Không tìm thấy yêu cầu.',
+  'Error.ServiceRequestStatusConflict': 'Yêu cầu vừa được cập nhật. Vui lòng tải lại và thử lại.',
+  'Error.ReconciliationNoteRequired': 'Vui lòng nhập lý do khi số tiền thực nhận thiếu hoặc thừa so với bill.',
+  'Error.ReconciliationNoteNotAllowed': 'Không nhập lý do điều chỉnh khi thanh toán đủ.',
+  'Error.PaymentAlreadyExists': 'Phiên này đã có thanh toán.',
+  'Error.PaymentAccountUnavailable': 'Quán chưa bật hoặc chưa cấu hình tài khoản nhận tiền VietQR.',
+  'Error.PaymentQrRequired': 'Vui lòng tạo mã QR VietQR trước khi xác nhận thanh toán.',
+  'Error.PaymentQrInvalid': 'Mã QR thanh toán không còn hiệu lực. Vui lòng tạo lại mã QR.',
+  'Error.PaymentQrNotFound': 'Không tìm thấy mã QR thanh toán.',
+  'Error.PaymentQrAmountInvalid': 'Không thể tạo mã QR cho bill không có món nào.',
+  'Error.PaymentQrTransferPending':
+    'Còn giao dịch VietQR khách đã báo chuyển khoản đang chờ đối chiếu. Vui lòng xử lý trước khi thay đổi tài khoản nhận tiền hoặc tạo mã QR mới.',
+  'Error.BillChanged': 'Bill đã thay đổi. Vui lòng kiểm tra lại trước khi xác nhận thanh toán.',
+  'Error.PaymentAmountLimitExceeded': 'Tổng tiền vượt giới hạn hệ thống có thể ghi nhận.',
+  'Error.OrderAmountLimitExceeded': 'Tổng tiền phiên vượt giới hạn hệ thống có thể ghi nhận.',
   'Error.Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'Error.InvalidAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Error.MissingAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.Unauthorized': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.InvalidCredentials': 'Email hoặc mật khẩu không đúng.',
+  'Error.InvalidRefreshToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.RefreshTokenConflict': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
+  'Error.TooManyLoginAttempts': 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ít phút.',
+  'Error.NotFound': 'Không tìm thấy dữ liệu.',
+  'Error.VersionConflict': 'Dữ liệu vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
+  'Error.InvalidPassword': 'Mật khẩu hiện tại không đúng.',
   'Session expired.': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Session refresh conflict.': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
   'Guest session not found.': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
@@ -93,8 +130,16 @@ export const getApiErrorMessage = (error: unknown) => {
       return 'Không tìm thấy dữ liệu.'
     }
 
+    if (error.status === 413) {
+      return 'Ảnh vượt quá giới hạn dung lượng. Tối đa 4MB cho mỗi ảnh.'
+    }
+
     if (error.status === 422) {
       return 'Dữ liệu nhập vào không hợp lệ.'
+    }
+
+    if (error.status === 429) {
+      return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.'
     }
 
     return 'Đã xảy ra lỗi. Vui lòng thử lại.'

@@ -3,7 +3,7 @@ id: database-design
 title: Thiết kế cơ sở dữ liệu
 status: done
 created: 2026-12-02
-updated: 2026-12-08
+updated: 2026-12-20
 blockers: []
 risk: medium
 ---
@@ -43,7 +43,7 @@ Ngoài phạm vi:
 - PostgreSQL + Prisma, UUID, VND, Asia/Ho_Chi_Minh.
 - Multi-tenant với `restaurantId` trên bảng nghiệp vụ; `order_item_options` suy ra tenant qua `order_items`.
 - Không xoá cứng; dùng trạng thái ngưng/ẩn và audit.
-- OQ-10 và OQ-11 có hướng trong schema: idempotency key và QR version/`invalidated_at`; chưa enforce hoặc kiểm thử.
+- OQ-10 và OQ-11 có hướng trong schema: idempotency key và QR version/`invalidated_at`; tại thời điểm thiết kế chưa enforce hoặc kiểm thử (đã enforce/kiểm thử ở M3/M4; xem cập nhật cuối task).
 - D-023: tuỳ chọn phẳng theo món.
 - D-024: phiên dùng chung, không token thiết bị.
 - D-025: cô lập tenant bằng service + integration test.
@@ -65,18 +65,18 @@ Ngoài phạm vi:
 
 ## Kiểm chứng và bằng chứng
 
-| Tuyên bố                                | Bằng chứng                                 | Kết quả quan sát                                  |
-| --------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| Schema khớp quy tắc nghiệp vụ           | Rà soát thủ công với bộ quy tắc            | Chưa chạy                                         |
-| Prisma schema hợp lệ                    | `prisma validate` sau khi có file          | Chưa chạy                                         |
-| Index phục vụ hàng đợi bếp và báo cáo   | Rà soát query chính                        | Chưa chạy                                         |
-| Bộ tài liệu database phản ánh DBML rev2 | Đối chiếu 21 bảng, 37 ref, enum và quy tắc | Đã tạo 11 file; chưa review độc lập               |
-| DBML rev2 đủ bảng/ref/enum              | Đếm trực tiếp từ `erd-full.dbml`           | 21/21 bảng, 37/37 ref, 14/14 enum                 |
-| Tài liệu database phủ đủ bảng/cột       | Đối chiếu script với DBML                  | 21/21 bảng có section; toàn bộ cột DBML xuất hiện |
-| Cấu trúc `.zen` hợp lệ                  | `zen doctor --strict`                      | 0 lỗi, 0 cảnh báo                                 |
-| Link tương đối trong bộ tài liệu        | Kiểm tra link                              | Không có link hỏng                                |
-| Review độc lập của owner                | Review thủ công                            | Chưa chạy                                         |
-| Prisma validate/migration/seed          | Prisma CLI                                 | Chưa chạy; Prisma chưa cài                        |
+| Tuyên bố                                | Bằng chứng                                 | Kết quả quan sát                                              |
+| --------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| Schema khớp quy tắc nghiệp vụ           | Rà soát thủ công với bộ quy tắc            | Chưa chạy                                                     |
+| Prisma schema hợp lệ                    | `prisma validate` sau khi có file          | Chưa chạy                                                     |
+| Index phục vụ hàng đợi bếp và báo cáo   | Rà soát query chính                        | Chưa chạy                                                     |
+| Bộ tài liệu database phản ánh DBML rev2 | Đối chiếu 21 bảng, 37 ref, enum và quy tắc | Đã tạo 11 file; chưa review độc lập                           |
+| DBML rev2 đủ bảng/ref/enum              | Đếm trực tiếp từ `erd-full.dbml`           | 21/21 bảng, 37/37 ref, 14/14 enum (lúc đóng task; hiện 45 FK) |
+| Tài liệu database phủ đủ bảng/cột       | Đối chiếu script với DBML                  | 21/21 bảng có section; toàn bộ cột DBML xuất hiện             |
+| Cấu trúc `.zen` hợp lệ                  | `zen doctor --strict`                      | 0 lỗi, 0 cảnh báo                                             |
+| Link tương đối trong bộ tài liệu        | Kiểm tra link                              | Không có link hỏng                                            |
+| Review độc lập của owner                | Review thủ công                            | Chưa chạy                                                     |
+| Prisma validate/migration/seed          | Prisma CLI                                 | Chưa chạy; Prisma chưa cài                                    |
 
 - Chưa chạy: `prisma validate`, migration, seed, integration test database.
 
@@ -98,12 +98,12 @@ Ngoài phạm vi:
 
 Task đóng ở mức thiết kế schema rev2. Đầu ra đã có:
 
-- DBML 21 bảng, 14 enum và 37 quan hệ.
+- DBML 21 bảng, 14 enum và 37 quan hệ tại thời điểm thiết kế (hiện đã đồng bộ 45 FK sau materialize).
 - ERD core/full và 8 sơ đồ Use Case, Class, Sequence, Activity.
 - 11 tài liệu database trong `knowledge/architecture/database/`.
 - Ánh xạ quy tắc `BR-*`/`D-*`, state machine, ma trận quyền, index/check và danh sách gap.
 
-Giới hạn: chưa materialize `prisma/schema.prisma`; Prisma CLI chưa cài; `prisma validate`, migration, seed và integration test chưa chạy; chưa có review độc lập của owner. Các gap nằm trong [schema-open-questions.md](../../../knowledge/architecture/database/schema-open-questions.md).
+Giới hạn (tại thời điểm đóng task): chưa materialize `prisma/schema.prisma`; Prisma CLI chưa cài; `prisma validate`, migration, seed và integration test chưa chạy; chưa có review độc lập của owner. Cập nhật 2026-12-20: M0 đã materialize `apps/api/prisma/schema.prisma`, chạy validate/migration/seed trên Neon `seatly_db` (gồm migration `transfer_reported_at` ngày 2026-12-20) và e2e tenant; ERD DBML/PlantUML và 6 sơ đồ UML đã được đồng bộ schema/luồng M0–M5 và render lại; các gap còn lại nằm trong [schema-open-questions.md](../../../knowledge/architecture/database/schema-open-questions.md).
 
 Bàn giao: bộ tài liệu và gap là đầu vào cho giai đoạn materialize; không cần handoff riêng vì tài liệu tự chứa. Schema là baseline sống, sẽ điều chỉnh khi yêu cầu hoặc bối cảnh thay đổi.
 

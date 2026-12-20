@@ -3,7 +3,7 @@ id: monorepo-scaffold
 title: Scaffold monorepo cho Seatly
 status: done
 created: 2026-12-09
-updated: 2026-12-16
+updated: 2026-12-20
 blockers: []
 risk: medium
 ---
@@ -44,24 +44,24 @@ Out of scope:
 
 Đã chốt toàn bộ stack.
 
-| Thành phần        | Đề xuất        | Ghi chú                                                                   |
-| ----------------- | -------------- | ------------------------------------------------------------------------- |
-| Node.js           | 24.19.0        | Đã chốt. LTS, đã có trên máy; Next 15, Nest 11 và pnpm 11 đều hỗ trợ      |
-| pnpm              | 11.5.0         | Đã chốt. Đã cài và đã thử; pnpm 12.28.0 là latest nhưng cần upgrade riêng |
-| Turborepo         | 2.11.14        | Latest stable tại thời điểm khảo sát                                      |
-| Next.js           | 15.5.29        | Đã chốt. Chọn vì quen Next 15; tránh thay đổi lớn từ 16                   |
-| React / React DOM | 19.3.1         | Next 15 peer hỗ trợ `^19`                                                 |
-| TypeScript        | 5.9.3          | Đã chốt. Khớp Nest 11 và Next 15; tránh TS 6/7                            |
-| NestJS            | 11.2.12        | Đã chốt. Bản mới nhất mà `nestjs-zod@5.6.0` hỗ trợ; Nest 12 chưa có peer  |
-| `@nestjs/cli`     | 11.0.24        | CLI mới nhất của Nest 11                                                  |
-| `@nestjs/swagger` | 11.4.8         | Khớp Nest 11 và peer của `nestjs-zod@5.6.0`                               |
-| `nestjs-zod`      | 5.6.0          | Đã chốt. Hỗ trợ Zod 3.25+ và 4; peer Nest 10/11                           |
-| Tailwind CSS      | 4.3.5          | Latest stable; shadcn/ui hỗ trợ Tailwind v4                               |
-| shadcn CLI        | 4.24.1         | Đã chốt. Dùng preset `radix` trong `apps/web`                             |
-| Zod               | 4.6.7          | Đã chốt. Dùng cho shared contract                                         |
-| Prisma            | 7.10.1 (defer) | Stable; latest 8.0.0-rc.42 là RC; chưa làm schema                         |
-| ESLint            | 9.39.5         | Next 15 peer chỉ hỗ trợ ESLint 7/8/9                                      |
-| Vitest            | 5.1.2          | Đề xuất cho test skeleton; Nest starter dùng 4.1.2                        |
+| Thành phần        | Đề xuất        | Ghi chú                                                                              |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------ |
+| Node.js           | 24.19.0        | Đã chốt. LTS, đã có trên máy; Next 15, Nest 11 và pnpm 11 đều hỗ trợ                 |
+| pnpm              | 11.5.0         | Đã chốt. Đã cài và đã thử; pnpm 12.28.0 là latest nhưng cần upgrade riêng            |
+| Turborepo         | 2.11.14        | Latest stable tại thời điểm khảo sát                                                 |
+| Next.js           | 15.5.29        | Đã chốt. Chọn vì quen Next 15; tránh thay đổi lớn từ 16                              |
+| React / React DOM | 19.3.1         | Next 15 peer hỗ trợ `^19`                                                            |
+| TypeScript        | 5.9.3          | Đã chốt. Khớp Nest 11 và Next 15; tránh TS 6/7                                       |
+| NestJS            | 11.2.12        | Đã chốt. Bản mới nhất mà `nestjs-zod@5.6.0` hỗ trợ; Nest 12 chưa có peer             |
+| `@nestjs/cli`     | 11.0.24        | CLI mới nhất của Nest 11                                                             |
+| `@nestjs/swagger` | 11.4.8         | Khớp Nest 11 và peer của `nestjs-zod@5.6.0`                                          |
+| `nestjs-zod`      | 5.6.0          | Đã chốt. Hỗ trợ Zod 3.25+ và 4; peer Nest 10/11                                      |
+| Tailwind CSS      | 4.3.5          | Latest stable; shadcn/ui hỗ trợ Tailwind v4                                          |
+| shadcn CLI        | 4.24.1         | Đã chốt. Dùng preset `radix` trong `apps/web`                                        |
+| Zod               | 4.6.7          | Đã chốt. Dùng cho shared contract                                                    |
+| Prisma            | 7.10.1 (defer) | Stable; latest 8.0.0-rc.42 là RC; lúc scaffold chưa làm schema (đã materialize ở M0) |
+| ESLint            | 9.39.5         | Next 15 peer chỉ hỗ trợ ESLint 7/8/9                                                 |
+| Vitest            | 5.1.2          | Đề xuất cho test skeleton; Nest starter dùng 4.1.2                                   |
 
 Ghi chú:
 
@@ -145,7 +145,7 @@ Task đóng ở mức scaffold monorepo chạy được: root workspace pnpm + T
 
 Bằng chứng đã ghi nhận ngày 2026-12-09: install, build, lint, typecheck, unit test và E2E health đều pass. Giới hạn: chưa chạy dev server thực tế với `GET /health` và chưa quan sát lần chạy GitHub Actions CI; cả hai được ghi rõ là `not run`, không còn blocker trong phạm vi task.
 
-Bàn giao: các thay đổi scaffold đã nằm trên `dev` và đồng bộ `origin/dev` tại `3d9575d`. Không cần handoff riêng vì task đã đóng; phần tiếp theo thuộc schema/domain hoặc task khác. Bản cập nhật trạng thái task này chưa commit/push.
+Bàn giao: các thay đổi scaffold đã nằm trên `dev` và đồng bộ `origin/dev` tại `3d9575d`. Không cần handoff riêng vì task đã đóng; phần tiếp theo thuộc schema/domain hoặc task khác. Cập nhật 2026-12-20: thay đổi trạng thái task đã nằm trên `dev`; repo tiếp tục qua M0–M4 và M5.
 
 ## Close checklist
 

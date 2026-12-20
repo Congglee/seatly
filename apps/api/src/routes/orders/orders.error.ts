@@ -1,0 +1,25 @@
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common'
+
+export const MenuItemUnavailableException = new ConflictException('Error.MenuItemUnavailable')
+export const MenuOptionUnavailableException = new UnprocessableEntityException('Error.MenuOptionUnavailable')
+export const OrderItemNotFoundException = new NotFoundException('Error.OrderItemNotFound')
+export const OrderItemStatusConflictException = new ConflictException('Error.OrderItemStatusConflict')
+export const OrderItemReasonRequiredException = new UnprocessableEntityException('Error.OrderItemReasonRequired')
+export const OrderAmountLimitExceededException = new UnprocessableEntityException('Error.OrderAmountLimitExceeded')
+
+export type OrderDomainErrorCode =
+  | 'SESSION_NOT_FOUND'
+  | 'SESSION_CLOSED'
+  | 'RESTAURANT_SUSPENDED'
+  | 'ITEM_UNAVAILABLE'
+  | 'OPTION_UNAVAILABLE'
+  | 'ITEM_NOT_FOUND'
+  | 'ITEM_STATUS_CONFLICT'
+  | 'REASON_REQUIRED'
+  | 'AMOUNT_LIMIT_EXCEEDED'
+
+export class OrderDomainError extends Error {
+  constructor(public readonly code: OrderDomainErrorCode) {
+    super(code)
+  }
+}

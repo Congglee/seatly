@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common'
 import { MenuService } from '../menu/menu.service'
 import { StaffRole } from '../../shared/constants/role.constant'
+import { TokenService } from '../../shared/services/token.service'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   GuestQrInvalidException,
@@ -38,6 +39,7 @@ export class SessionsService {
   constructor(
     private readonly sessionsRepository: SessionsRepository,
     private readonly menuService: MenuService,
+    private readonly tokenService: TokenService,
   ) {}
 
   async getGuestTablePreview(qrToken: string) {
@@ -85,7 +87,18 @@ export class SessionsService {
       this.rethrowDomainError(error)
     }
 
-    return this.getGuestSessionDetail(result.sessionId)
+    const session = await this.getGuestSessionDetail(result.sessionId)
+    const credential = this.tokenService.signGuestSessionToken({
+      role: 'GUEST',
+      sessionId: session.id,
+      restaurantId: session.restaurant.id,
+    })
+
+    return {
+      ...session,
+      guestSessionToken: credential.token,
+      guestSessionTokenExpiresAt: credential.expiresAt,
+    }
   }
 
   async getGuestSessionDetail(sessionId: string) {
@@ -97,6 +110,15 @@ export class SessionsService {
   async getGuestMenu(sessionId: string) {
     const session = await this.findOpenGuestSession(sessionId)
     return this.menuService.getGuestMenu(session.restaurantId)
+  }
+
+  async getGuestRealtimeToken(sessionId: string) {
+    const session = await this.findOpenGuestSession(sessionId)
+    return this.tokenService.signRealtimeToken({
+      role: 'GUEST',
+      restaurantId: session.restaurantId,
+      sessionId: session.id,
+    })
   }
 
   async openStaffSession(user: AccessTokenPayload, body: StaffOpenSessionBodyType) {

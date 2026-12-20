@@ -9,13 +9,13 @@ const breadcrumbs = [
 ]
 
 export default async function Dashboard() {
-  await requireStaffProfile([StaffRole.OWNER, StaffRole.EMPLOYEE])
+  await requireStaffProfile([StaffRole.OWNER])
 
   return (
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
       heading="Tổng quan"
-      description="Theo dõi doanh thu, đơn đã thanh toán, bàn đang hoạt động và hiệu suất món ăn"
+      description="Doanh thu thực nhận, đối soát thanh toán và hoạt động đang diễn ra trong quán"
       hasManageFilters={false}
     >
       <DashboardView />

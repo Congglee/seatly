@@ -2,7 +2,7 @@
 title: Core business use cases
 type: knowledge
 status: active
-updated: 2026-12-01
+updated: 2026-12-20
 ---
 
 # Use case lõi
@@ -12,6 +12,8 @@ updated: 2026-12-01
 ## Context
 
 Mỗi use case mô tả một luồng hoàn chỉnh từ kích hoạt đến kết thúc, kèm luồng thay thế và ngoại lệ. Các mã `BR-xxx` tham chiếu [quy tắc nghiệp vụ](./rules-business-rules.md); mã `D-xxx` tham chiếu [nhật ký quyết định](./decisions-business-log.md).
+
+Hiện trạng 2026-12-20: UC-01–UC-05 và UC-07 (báo cáo mỏng) đã triển khai/kiểm chứng qua M1–M4; UC-06 chuyển bàn, UC-08 Employee tạo đơn hộ và các chỉ số báo cáo nâng cao của UC-07 vẫn chưa làm (mức `P`/`S`). Xem [roadmap](../roadmap-implementation.md).
 
 ## UC-01 — Khách vào bàn và gọi món
 

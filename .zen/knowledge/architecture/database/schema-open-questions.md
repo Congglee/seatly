@@ -2,12 +2,12 @@
 title: Câu hỏi mở và khoảng trống của schema
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Câu hỏi mở và khoảng trống của schema
 
-> TL;DR: Gate M0 đã đạt ngày 2026-12-16: các quyết định schema đã chốt, `apps/api/prisma/schema.prisma` hợp lệ, migration đã apply trên Neon database `seatly_db` (branch `development`), seed chạy thành công và integration test tenant skeleton pass. Bước tiếp theo là M1 — auth staff và tenant guard.
+> TL;DR: Gate M0 đã đạt ngày 2026-12-16: các quyết định schema đã chốt, `apps/api/prisma/schema.prisma` hợp lệ, migration đã apply trên Neon database `seatly_db` (branch `development`), seed chạy thành công và integration test tenant skeleton pass. Cập nhật 2026-12-20: M1–M4 đã hoàn tất, migration `20261220000000_add_payment_qr_transfer_reported_at` đã apply; M5 đã xong e2e demo/reset/benchmark và còn 2 đầu việc tài liệu/đóng gói.
 
 Tài liệu này ban đầu là danh sách gap trước materialize. Sau khi chốt ngày 2026-12-16, nó ghi lại các quyết định đã xử lý, phần còn nợ và các mục chủ động defer. Prisma schema và migration đã áp dụng là nguồn cấu trúc hiện tại; tài liệu này là bản giải thích kèm.
 
@@ -38,14 +38,14 @@ Tài liệu này ban đầu là danh sách gap trước materialize. Sau khi ch�
 - Auth/tenant: `users.password_hash`; timestamps `created_at`/`updated_at`; `refresh_tokens.created_at` + `replaced_by_token_id`; defaults cho `restaurant_settings`, `restaurant_limits`, `membership.status`; FK `RESTRICT`.
 - Bàn/thực đơn: `dining_tables.capacity` nullable; `menu_options.sort_order`; timestamps mutable; chưa thêm `menu_categories.sort_order`/`is_active`.
 - Phiên/đơn: `sessions.opened_at`, `opened_by_type`, `opened_by_membership_id`, `closed_by_membership_id`, `close_note`; `updated_at`; `order_items.created_at`/`updated_at`; snapshot option có `sort_order`; unique `(order_item_id, option_id)`.
-- Lịch sử món: `order_item_status_history.note`, `actor_membership_id`, `actor_type`; CHECK cặp actor và lý do sẽ bổ sung trong SQL migration.
-- Yêu cầu/thanh toán/audit: `service_requests` có actor nhận/đóng, không có `cancelled_reason`; `payments` có `reconciliation_note`, `confirmed_by_membership_id`; `audit_logs` có `old_values`/`new_values` JSONB; `payment_qrs` có version/active unique ở migration.
+- Lịch sử món: `order_item_status_history.note`, `actor_membership_id`, `actor_type`; CHECK cặp actor và lý do đã bổ sung trong migration init SQL.
+- Yêu cầu/thanh toán/audit: `service_requests` có actor nhận/đóng, không có `cancelled_reason`; `payments` có `reconciliation_note`, `confirmed_by_membership_id`; `audit_logs` có `old_values`/`new_values` JSONB; `payment_qrs` có version/active unique ở migration và `transfer_reported_at` nullable (migration 2026-12-20).
 - Tất cả timestamp dùng `@db.Timestamptz(3)`; ID `uuid` default `gen_random_uuid()`.
 - Prisma schema: `apps/api/prisma/schema.prisma`; generator `prisma-client` xuất vào `apps/api/src/generated/prisma` (ignored), `moduleFormat = "cjs"`; cấu hình CLI ở `apps/api/prisma.config.ts`.
 
-## 4. Constraint cần bổ sung trong SQL migration
+## 4. Constraint đã bổ sung trong SQL migration
 
-Phần Prisma schema không biểu diễn trực tiếp gồm:
+Các constraint phần Prisma schema không biểu diễn trực tiếp đã được đưa vào migration init (2026-12-16) và apply trên Neon `seatly_db`:
 
 - Partial unique: một phiên `OPEN` mỗi bàn; một yêu cầu mở mỗi loại; một QR còn hiệu lực mỗi phiên; một Owner `ACTIVE` mỗi quán; tên bàn `ACTIVE` unique theo quán với `lower(btrim(name))`.
 - Partial index hàng đợi bếp `(restaurant_id, due_at, created_at) WHERE status IN ('PENDING','ACCEPTED','PREPARING')`.
@@ -56,7 +56,7 @@ Phần Prisma schema không biểu diễn trực tiếp gồm:
 
 - Composite tenant FK/RLS (giữ D-025: service scoping + integration test).
 - `kitchen_shifts`; `menu_categories.sort_order`/`is_active`; rush workflow (`is_rushed` reason); audit mở rộng phiên/đơn/thanh toán; audit before/after đầy đủ.
-- `order_batches.request_hash`; `payment_qrs.transfer_reported_at`; `payment_qrs.expires_at`; unique tên món/danh mục/tuỳ chọn; refresh-chain traversal/family revoke.
+- `order_batches.request_hash`; `payment_qrs.expires_at`; unique tên món/danh mục/tuỳ chọn; refresh-chain traversal/family revoke.
 - `AuditEntityType.RESTAURANT`; bảng permission/device/payment gateway của schema tham chiếu.
 
 ## 6. Checklist materialize
@@ -70,8 +70,9 @@ Phần Prisma schema không biểu diễn trực tiếp gồm:
 7. [x] Viết seed 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món, 27 tuỳ chọn, 4 phiên, 7 order item; `prisma db seed` chạy thành công.
 8. [x] Viết integration test tenant skeleton (`tenant-isolation.e2e-spec.ts`): 4 test pass.
 9. [x] Cập nhật bằng chứng và đánh dấu M0 hoàn thành trong roadmap ngày 2026-12-16.
+10. [x] Áp dụng migration `20261220000000_add_payment_qr_transfer_reported_at` (cột nullable `payment_qrs.transfer_reported_at`) ngày 2026-12-20 cho M4 VietQR thủ công.
 
-Ghi chú: migration được apply qua Neon MCP transaction, sau đó đánh dấu lịch sử bằng `prisma migrate resolve --applied 20261216000000_init`; `prisma migrate status` xác nhận schema up to date.
+Ghi chú: migration init được apply qua Neon MCP transaction, sau đó đánh dấu lịch sử bằng `prisma migrate resolve --applied 20261216000000_init`; migration bổ sung `transfer_reported_at` được apply qua `prisma migrate deploy`; `prisma migrate status` xác nhận schema up to date. Cập nhật 2026-12-20: M1–M4 đã hoàn tất và M5 đã xong e2e demo + `db:reset-demo` + benchmark; các gap còn lại ở mục 5 và follow-up vận hành/auth/upload vẫn mở.
 
 ## 7. Liên kết
 

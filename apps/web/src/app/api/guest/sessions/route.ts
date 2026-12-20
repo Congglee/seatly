@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { fetchBackend } from '@/lib/auth/server'
-import { setGuestSessionCookie } from '@/lib/guest/cookies'
+import { setGuestSessionCookies } from '@/lib/guest/cookies'
 
 export const POST = async (request: NextRequest) => {
   let body: unknown
@@ -30,13 +30,22 @@ export const POST = async (request: NextRequest) => {
     })
   }
 
-  const response = NextResponse.json(payload)
-  const sessionId =
-    payload && typeof payload === 'object' && 'id' in payload && typeof payload.id === 'string' ? payload.id : null
-
-  if (sessionId) {
-    setGuestSessionCookie(response, sessionId)
+  if (!payload || typeof payload !== 'object') {
+    return NextResponse.json({ message: 'Unable to open table session.' }, { status: 502 })
   }
+
+  const sessionPayload = { ...(payload as Record<string, unknown>) }
+  const guestSessionToken = sessionPayload.guestSessionToken
+  delete sessionPayload.guestSessionToken
+  delete sessionPayload.guestSessionTokenExpiresAt
+  const sessionId = typeof sessionPayload.id === 'string' ? sessionPayload.id : null
+
+  if (!sessionId || typeof guestSessionToken !== 'string') {
+    return NextResponse.json({ message: 'Unable to open table session.' }, { status: 502 })
+  }
+
+  const response = NextResponse.json(sessionPayload)
+  setGuestSessionCookies(response, sessionId, guestSessionToken)
 
   return response
 }

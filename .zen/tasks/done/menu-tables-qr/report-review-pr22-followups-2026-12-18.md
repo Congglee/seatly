@@ -2,7 +2,7 @@
 title: Ghi chú review PR #22 và follow-up M2
 type: task
 status: active
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 # Ghi chú review PR #22 và follow-up M2
@@ -23,10 +23,18 @@ updated: 2026-12-18
 - **`F-004` (medium) — Mất draft form khi sửa tuỳ chọn món:** `EditDish` reset form theo object `dish`; mutation tuỳ chọn invalidate danh sách món nên refetch làm mất các trường chưa lưu. Hướng sửa: chỉ reset khi mở sheet hoặc đổi `dish.id`, giữ draft khi chỉ refetch options; chưa xử lý trong đợt này.
 - **`F-005` (medium) — Trạng thái bàn/cảnh báo phiên bị stale:** `useTablesQuery` không có `refetchInterval`, `QueryProvider` tắt `refetchOnWindowFocus`, còn `elapsedMinutes`/`isLongSession` tính tại thời điểm API query. Cần thêm polling ngắn cho màn hình quản lý bàn (và cân nhắc guest session) nếu muốn cảnh báo tự cập nhật trong M2, hoặc quyết định chấp nhận defer sang realtime M3; chưa xử lý trong đợt này.
 
+## Cập nhật trạng thái (2026-12-20)
+
+- **PR #22:** đã merge vào `dev` tại `2563b86` (2026-12-18).
+- **`F-003`:** vẫn mở — `apps/api/src/app.module.ts` vẫn log `req.url`/`req.params` chứa QR token/session ID; chưa redact.
+- **`F-004`:** vẫn mở — `EditDish` vẫn `form.reset` theo object `dish` nên refetch sau mutation tuỳ chọn có thể ghi đè draft.
+- **`F-005`:** cải thiện một phần ở M4/M5 — `EditTable` có `useOrderRealtime` và invalidate `['tables']` khi thanh toán/đóng phiên lúc sheet mở; danh sách bàn chưa có polling/realtime liên tục, vẫn nên theo dõi trước production.
+- M2 cũng được bổ sung upload ảnh món ở PR #24 (UploadThing), ngoài phạm vi review này.
+
 ## Kiểm chứng
 
 - Pass (2026-12-18): `pnpm --filter @seatly/api typecheck`, `pnpm --filter @seatly/api lint`, `pnpm --filter @seatly/web typecheck`, `pnpm --filter @seatly/web lint`, `pnpm --filter @seatly/api test` (1/1).
-- Chưa chạy: `pnpm --filter @seatly/api test:e2e` (cần môi trường local/Neon; chưa có yêu cầu chạy), chưa thêm test đồng thời mới cho các race vừa sửa, chưa build lại web.
+- Chưa chạy tại thời điểm review: `pnpm --filter @seatly/api test:e2e`; về sau M2–M5 đã có e2e cho menu/bàn/phiên, nhưng các finding trên chưa có test hồi quy riêng.
 
 ## Liên kết
 

@@ -2,7 +2,7 @@
 title: Check, unique đề xuất và FK
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Check, unique đề xuất và FK
@@ -66,7 +66,7 @@ ADD CONSTRAINT payment_qrs_version_positive
 CHECK (version >= 1 AND amount_vnd >= 0);
 ```
 
-Các check này đã được chốt ngày 2026-12-16 và sẽ nằm trong migration SQL đầu tiên (Prisma schema không biểu diễn CHECK). Bổ sung thêm các check đã chốt:
+Các check này đã được chốt ngày 2026-12-16 và đã nằm trong migration SQL đầu tiên (Prisma schema không biểu diễn CHECK). Bổ sung thêm các check đã chốt:
 
 ```sql
 -- users: email đã chuẩn hoá lowercase + trim
@@ -120,7 +120,7 @@ ALTER TABLE refresh_tokens ADD CONSTRAINT refresh_tokens_replacement_check CHECK
 
 ### 1.3. Check lịch sử trạng thái
 
-Brief rev2 nói "giữ history CHECK" nhưng chưa nêu biểu thức. Đề xuất tối thiểu:
+Brief rev2 nói "giữ history CHECK" nhưng chưa nêu biểu thức. Đã đưa vào migration SQL:
 
 ```sql
 ALTER TABLE order_item_status_history
@@ -132,7 +132,7 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 
 ### 1.4. Check nhất quán phiên và thanh toán
 
-Đề xuất service-level, không nhất thiết DB:
+Cập nhật 2026-12-20: các check tương ứng đã có trong migration; `payments.amount_due_vnd` khớp bill do service/transaction đảm bảo:
 
 - `sessions.status = 'CLOSED'` thì `closed_at` và `close_reason` phải có giá trị.
 - `sessions.status = 'OPEN'` thì `closed_at` và `close_reason` phải null.
@@ -153,7 +153,7 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 
 ## 3. FK và on delete
 
-- Brief rev2 chọn `RESTRICT`; chưa có DDL thật.
+- Brief rev2 chọn `RESTRICT`; DDL đã materialize trong migration init với FK `onDelete: Restrict`, `onUpdate: Restrict`.
 - Không dùng `CASCADE` cho dữ liệu lịch sử (`order_item_options`, `order_item_status_history`, `audit_logs`).
 - Các bảng one-to-one dùng PK = FK; xoá quán sẽ bị chặn bởi `RESTRICT`.
 - Composite FK `(restaurant_id, id)` là hardening, chưa dùng ở v1 (D-025).
@@ -169,9 +169,9 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 7. [x] Thêm unique `order_batches(session_id, idempotency_key)`.
 8. [x] Thêm `users.password_hash`; chốt refresh token TTL/rotation/replaced_by.
 9. [x] Chốt default cho `id`, `created_at`, `updated_at`, `status`, settings/limits.
-10. [x] Chốt các unique/partial unique ở mục 2; phần `CHECK` sẽ nằm trong SQL migration.
+10. [x] Chốt các unique/partial unique ở mục 2; phần `CHECK` đã nằm trong SQL migration.
 
-Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Kiểm thử âm chi tiết cho từng constraint và test concurrency sẽ bổ sung khi làm các flow tương ứng ở M1–M4.
+Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Cập nhật 2026-12-20: các flow M1–M4 và M5 đã có e2e kiểm chứng state machine, idempotency, thanh toán/QR, quota, audit và concurrency ở các điểm chính; kiểm thử âm từng CHECK constraint vật lý đầy đủ vẫn chưa chạy.
 
 ## Liên kết
 

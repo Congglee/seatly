@@ -1,5 +1,6 @@
-// Seatly — ERD core (12 bảng chính)
-// Nguồn: .zen/knowledge/domain/rules-business-rules.md + data-constraints.md
+// Seatly — ERD core (12 bảng chính, cột trọng tâm)
+// Nguồn hiện tại: apps/api/prisma/schema.prisma + migration SQL; xem erd-full.dbml cho đầy đủ cột
+// Cập nhật: 2026-12-20 (M0–M5)
 
 Enum RestaurantStatus {
   ACTIVE
@@ -31,6 +32,12 @@ Enum MenuItemStatus {
 Enum SessionStatus {
   OPEN
   CLOSED
+}
+
+Enum SessionCloseReason {
+  PAYMENT_CONFIRMED
+  ABANDONED_UNPAID
+  VOIDED
 }
 
 Enum OrderItemStatus {
@@ -69,6 +76,7 @@ Enum ReconciliationStatus {
 Table users {
   id uuid [pk]
   email varchar(254) [unique, not null]
+  password_hash varchar(255) [not null]
   display_name varchar(100) [not null]
 }
 
@@ -80,7 +88,7 @@ Table restaurants {
 
 Table memberships {
   id uuid [pk]
-  user_id uuid [not null]
+  user_id uuid [unique, not null]
   restaurant_id uuid [not null]
   role StaffRole [not null]
   status MembershipStatus [not null]
@@ -90,6 +98,7 @@ Table dining_tables {
   id uuid [pk]
   restaurant_id uuid [not null]
   name varchar(40) [not null]
+  capacity integer
   qr_token varchar(64) [unique, not null]
   status DiningTableStatus [not null]
 }
@@ -106,9 +115,11 @@ Table menu_items {
 
 Table menu_options {
   id uuid [pk]
+  restaurant_id uuid [not null]
   menu_item_id uuid [not null]
   name varchar(80) [not null]
   is_active boolean [not null]
+  sort_order integer [not null]
 }
 
 Table sessions {
@@ -116,7 +127,14 @@ Table sessions {
   restaurant_id uuid [not null]
   table_id uuid [not null]
   status SessionStatus [not null]
+  guest_display_name varchar(50)
   payment_reference varchar(20) [unique, not null]
+  opened_at timestamptz(3) [not null]
+  opened_by_type varchar(20) [not null]
+  opened_by_membership_id uuid
+  closed_at timestamptz(3)
+  close_reason SessionCloseReason
+  closed_by_membership_id uuid
 }
 
 Table order_batches {
@@ -125,6 +143,11 @@ Table order_batches {
   session_id uuid [not null]
   idempotency_key uuid [not null]
   created_by_membership_id uuid
+  created_at timestamptz(3) [not null]
+
+  indexes {
+    (session_id, idempotency_key) [unique]
+  }
 }
 
 Table order_items {
@@ -133,45 +156,77 @@ Table order_items {
   session_id uuid [not null]
   batch_id uuid [not null]
   menu_item_id uuid [not null]
+  name_snapshot varchar(120) [not null]
+  unit_price_vnd integer [not null]
+  quantity integer [not null]
+  note varchar(200)
+  option_set_key varchar(64) [not null]
   status OrderItemStatus [not null]
-  due_at timestamptz [not null]
+  prep_minutes integer [not null]
+  due_at timestamptz(3) [not null]
+  is_rushed boolean [not null]
 }
 
 Table service_requests {
   id uuid [pk]
+  restaurant_id uuid [not null]
   session_id uuid [not null]
   type ServiceRequestType [not null]
   status ServiceRequestStatus [not null]
+  created_at timestamptz(3) [not null]
+  acknowledged_at timestamptz(3)
+  closed_at timestamptz(3)
 }
 
 Table payments {
   id uuid [pk]
+  restaurant_id uuid [not null]
   session_id uuid [unique, not null]
   method PaymentMethod [not null]
   amount_due_vnd integer [not null]
   amount_received_vnd integer [not null]
   reconciliation ReconciliationStatus [not null]
+  reconciliation_note varchar(200)
+  confirmed_at timestamptz(3) [not null]
+  confirmed_by_membership_id uuid [not null]
 }
 
 Table payment_qrs {
   id uuid [pk]
+  restaurant_id uuid [not null]
   session_id uuid [not null]
   version integer [not null]
   amount_vnd integer [not null]
-  invalidated_at timestamptz
+  created_at timestamptz(3) [not null]
+  invalidated_at timestamptz(3)
+  transfer_reported_at timestamptz(3)
+
+  indexes {
+    (session_id, version) [unique]
+  }
 }
 
 Ref: memberships.user_id - users.id
 Ref: memberships.restaurant_id > restaurants.id
 Ref: dining_tables.restaurant_id > restaurants.id
 Ref: menu_items.restaurant_id > restaurants.id
+Ref: menu_options.restaurant_id > restaurants.id
 Ref: menu_options.menu_item_id > menu_items.id
 Ref: sessions.restaurant_id > restaurants.id
 Ref: sessions.table_id > dining_tables.id
+Ref: sessions.opened_by_membership_id >? memberships.id
+Ref: sessions.closed_by_membership_id >? memberships.id
+Ref: order_batches.restaurant_id > restaurants.id
 Ref: order_batches.session_id > sessions.id
+Ref: order_batches.created_by_membership_id >? memberships.id
+Ref: order_items.restaurant_id > restaurants.id
 Ref: order_items.session_id > sessions.id
 Ref: order_items.batch_id > order_batches.id
 Ref: order_items.menu_item_id > menu_items.id
+Ref: service_requests.restaurant_id > restaurants.id
 Ref: service_requests.session_id > sessions.id
+Ref: payments.restaurant_id > restaurants.id
 Ref: payments.session_id - sessions.id
+Ref: payments.confirmed_by_membership_id > memberships.id
+Ref: payment_qrs.restaurant_id > restaurants.id
 Ref: payment_qrs.session_id > sessions.id
