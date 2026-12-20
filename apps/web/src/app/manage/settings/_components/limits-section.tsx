@@ -30,7 +30,7 @@ export default function LimitsSection() {
           label: 'Nhân viên',
           used: limits.usedStaff,
           max: limits.maxStaff,
-          hint: 'Không tính Chủ quán; chưa áp dụng chặn khi tạo tài khoản.',
+          hint: 'Không tính Chủ quán; áp dụng khi tạo hoặc kích hoạt nhân viên.',
           icon: Users,
         },
       ]

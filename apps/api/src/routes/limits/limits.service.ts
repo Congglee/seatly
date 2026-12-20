@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import type { Prisma } from '../../generated/prisma/client'
-import { createMenuItemLimitExceededException, createTableLimitExceededException } from './limits.error'
+import {
+  createMenuItemLimitExceededException,
+  createStaffLimitExceededException,
+  createTableLimitExceededException,
+} from './limits.error'
 import { DEFAULT_RESTAURANT_LIMITS, type RestaurantLimitsResType } from './limits.model'
 import { LimitsRepository } from './limits.repo'
 
@@ -49,6 +53,16 @@ export class LimitsService {
 
     if (usedMenuItems >= maxMenuItems) {
       throw createMenuItemLimitExceededException(maxMenuItems)
+    }
+  }
+
+  async assertCanActivateStaff(tx: Prisma.TransactionClient, restaurantId: string) {
+    const limit = await this.limitsRepository.findRestaurantLimitInTransaction(tx, restaurantId)
+    const maxStaff = limit?.maxStaff ?? DEFAULT_RESTAURANT_LIMITS.maxStaff
+    const usedStaff = await this.limitsRepository.countUsedStaffInTransaction(tx, restaurantId)
+
+    if (usedStaff >= maxStaff) {
+      throw createStaffLimitExceededException(maxStaff)
     }
   }
 }
