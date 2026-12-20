@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import type { FinalDeliveryOutcome, SessionSettlementState } from '../../shared/payment/settlement'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import { RealtimeGateway } from '../realtime/realtime.gateway'
 import {
@@ -14,6 +15,7 @@ import {
   OrderAmountLimitExceededException,
   OrderItemReasonRequiredException,
   OrderItemStatusConflictException,
+  OrderingPausedException,
 } from './orders.error'
 import type {
   CreateOrderBatchBodyType,
@@ -132,6 +134,13 @@ const toKitchenQueueItem = (item: KitchenItemRecord): KitchenQueueItemType => ({
   session: toSessionContext(item.session),
 })
 
+interface SettlementEventResult {
+  sessionId: string
+  reviewIds: string[]
+  deliveryOutcome: FinalDeliveryOutcome | null
+  settlementState: SessionSettlementState | null
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -218,6 +227,8 @@ export class OrdersService {
         })
       }
 
+      this.emitSettlementEvents(session.restaurantId, result)
+
       return item
     } catch (error) {
       this.rethrowDomainError(error)
@@ -281,6 +292,8 @@ export class OrdersService {
         })
       }
 
+      this.emitSettlementEvents(user.restaurantId, result)
+
       return item
     } catch (error) {
       this.rethrowDomainError(error)
@@ -339,9 +352,95 @@ export class OrdersService {
         })
       }
 
+      this.emitSettlementEvents(user.restaurantId, result)
+
       return item
     } catch (error) {
       this.rethrowDomainError(error)
+    }
+  }
+
+  private emitSettlementEvents(restaurantId: string, result: SettlementEventResult) {
+    const outcome = result.deliveryOutcome
+    const updatedAt = new Date().toISOString()
+    const state = result.settlementState ?? outcome?.state ?? null
+
+    if (outcome?.action === 'APPLIED') {
+      this.realtimeGateway.emitPaymentConfirmed({
+        restaurantId,
+        payload: {
+          sessionId: outcome.sessionId,
+          paymentId: outcome.payment.id,
+          method: outcome.payment.method,
+          amountDueVnd: outcome.payment.amountDueVnd,
+          amountReceivedVnd: outcome.payment.amountReceivedVnd,
+          reconciliation: outcome.payment.reconciliation,
+          confirmedAt: outcome.payment.confirmedAt.toISOString(),
+        },
+      })
+    }
+
+    if (outcome && outcome.action !== 'NONE' && outcome.qrInvalidated) {
+      this.realtimeGateway.emitPaymentQrChanged({
+        restaurantId,
+        payload: {
+          sessionId: result.sessionId,
+          qrId: null,
+          change: 'invalidated',
+        },
+      })
+    }
+
+    const shouldEmitSettlement =
+      Boolean(state) &&
+      (outcome?.action === 'APPLIED' ||
+        outcome?.action === 'REVIEW' ||
+        outcome?.action === 'WAITING_SERVICE' ||
+        (outcome?.action !== 'NONE' && Boolean(state)) ||
+        result.reviewIds.length > 0)
+
+    if (shouldEmitSettlement && state) {
+      this.realtimeGateway.emitPaymentSettlementChanged({
+        restaurantId,
+        payload: {
+          sessionId: result.sessionId,
+          settlementStatus: state.settlementStatus,
+          orderingPaused: state.orderingPaused,
+          updatedAt,
+        },
+      })
+    }
+
+    if (outcome?.action === 'APPLIED') {
+      this.realtimeGateway.emitSessionClosed({
+        restaurantId,
+        payload: {
+          sessionId: outcome.sessionId,
+          closeReason: 'PAYMENT_CONFIRMED',
+          closedAt: outcome.closedAt.toISOString(),
+        },
+      })
+    }
+
+    const reviewIds = new Set(result.reviewIds)
+
+    if (outcome?.action === 'REVIEW') {
+      if (outcome.transactionId) {
+        reviewIds.add(outcome.transactionId)
+      }
+
+      for (const reviewId of outcome.reviewIds) {
+        reviewIds.add(reviewId)
+      }
+    }
+
+    for (const reviewId of reviewIds) {
+      this.realtimeGateway.emitPaymentReviewChanged({
+        restaurantId,
+        payload: {
+          reviewId,
+        },
+      })
     }
   }
 
@@ -384,6 +483,8 @@ export class OrdersService {
           throw OrderItemReasonRequiredException
         case 'AMOUNT_LIMIT_EXCEEDED':
           throw OrderAmountLimitExceededException
+        case 'ORDERING_PAUSED':
+          throw OrderingPausedException
       }
     }
 

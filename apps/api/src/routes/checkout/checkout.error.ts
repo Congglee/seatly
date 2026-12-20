@@ -7,6 +7,7 @@ export const ReconciliationNoteNotAllowedException = new UnprocessableEntityExce
 export const PaymentAlreadyExistsException = new ConflictException('Error.PaymentAlreadyExists')
 export const PaymentAccountUnavailableException = new UnprocessableEntityException('Error.PaymentAccountUnavailable')
 export const PaymentQrTransferPendingException = new ConflictException('Error.PaymentQrTransferPending')
+export const PaymentUnderReviewException = new ConflictException('Error.PaymentUnderReview')
 export const PaymentQrRequiredException = new UnprocessableEntityException('Error.PaymentQrRequired')
 export const BillChangedException = new ConflictException('Error.BillChanged')
 export const PaymentAmountLimitExceededException = new UnprocessableEntityException('Error.PaymentAmountLimitExceeded')
@@ -23,6 +24,7 @@ export type CheckoutDomainErrorCode =
   | 'PAYMENT_ALREADY_EXISTS'
   | 'PAYMENT_ACCOUNT_UNAVAILABLE'
   | 'PAYMENT_QR_TRANSFER_PENDING'
+  | 'PAYMENT_UNDER_REVIEW'
   | 'PAYMENT_QR_REQUIRED'
   | 'PAYMENT_QR_INVALID'
   | 'PAYMENT_QR_NOT_FOUND'

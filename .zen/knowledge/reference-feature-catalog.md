@@ -1,194 +1,115 @@
 ---
-title: Danh mục tính năng và phân loại ưu tiên Seatly
+title: Danh mục tính năng Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
-# Danh mục tính năng và phân loại ưu tiên Seatly
+# Danh mục tính năng Seatly cho một quán ăn
 
-> TL;DR: Danh mục này bổ sung cho [lộ trình triển khai](roadmap-implementation.md): chia phạm vi sản phẩm theo nhóm chức năng, gắn từng tính năng với mức ưu tiên `M` (bắt buộc), `P` (ưu tiên), `S` (nên phát triển thêm), `F` (tương lai xa), phase dự kiến và ghi chú quyết định/quy tắc liên quan. MVP chỉ gồm các mục `M`; khi deadline gấp, cắt `P → S → F` và giữ nguyên `M`.
+> Một nhóm khách có thể gọi nhiều đợt bằng nhiều điện thoại. Bếp xử lý từng món, nhân viên phục vụ theo bàn và quán thu một hóa đơn cho cả phiên. Đối soát chuyển khoản qua SePay đã có trong mã nguồn, mặc định tắt; đã kiểm chứng ở local bằng giao dịch thật, staging/production chờ deploy, migrate và cấu hình tài khoản nhận tiền.
 
 ## 1. Cách đọc
 
-- Nguồn phạm vi: roadmap M0–M5, tài liệu nghiệp vụ `D-*`/`BR-*`/`UC-*`, schema rev2 21 bảng.
-- `Phase` cho biết nơi dự kiến triển khai; khi thứ tự phase và mức ưu tiên xung đột, mức ưu tiên thắng.
-- Mục `F` ghi rõ điểm ngoài phạm vi hoặc cần quyết định mới; không tự đưa vào MVP.
-- Mã tham chiếu trong ngoặc là nguồn kiểm tra khi cần chi tiết quy tắc.
+[Lộ trình](roadmap-implementation.md) mô tả thứ tự thực hiện và tiêu chí nghiệm thu. Tài liệu này xác định phạm vi từng nghiệp vụ. [Danh sách màn hình](reference-frontend-pages.md) cho biết người dùng thực hiện nghiệp vụ ở đâu và phần nào còn dùng dữ liệu mẫu.
 
-| Mức | Tên                 | Ý nghĩa                                                   | Khi deadline gấp           |
-| --- | ------------------- | --------------------------------------------------------- | -------------------------- |
-| `M` | Bắt buộc phải có    | Thuộc MVP core/demo nghiệm thu                            | Không cắt                  |
-| `P` | Ưu tiên             | Nên có trong MVP mở rộng hoặc ngay sau core               | Cắt nếu không đủ thời gian |
-| `S` | Nên phát triển thêm | Sau MVP; tăng độ hoàn thiện/giá trị sử dụng               | Không làm trước `M`        |
-| `F` | Tương lai xa        | Ngoài phạm vi hiện tại; cần quyết định/schema/hạ tầng mới | Chỉ làm sau quyết định mới |
+Mức ưu tiên áp dụng cho phạm vi một quán từ ngày 21/12/2026:
 
-## 2. Danh mục theo nhóm chức năng
+- `M` — Cốt lõi của sản phẩm đích. Tách rõ phần đang có và phần còn thiếu; mức này không xác nhận điều kiện duyệt của giảng viên.
+- `P` — Ưu tiên sau luồng chính. Chỉ đưa vào bản trình diễn khi đã kiểm tra được kết quả.
+- `S` — Đề xuất mở rộng, cần cân nhắc nhu cầu của quán và thời gian còn lại.
+- `F` — Ngoài phạm vi đồ án hiện tại. Cần quyết định mới nếu muốn đưa vào.
 
-### 2.1. Nền tảng, dữ liệu & vận hành
+**Đã có** nghĩa là đã tìm thấy phần xử lý trong mã nguồn hoặc hồ sơ kiểm chứng tương ứng. **Một phần** nêu rõ giới hạn. **Mục tiêu** và **đề xuất** chưa phải chức năng đã bàn giao. M0–M5 là các mốc lịch sử; không dùng số mốc để suy ra mức ưu tiên.
 
-| Tính năng                                                                                                                                    | Mức | Phase  | Ghi chú                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| Monorepo pnpm + Turborepo với `apps/api`, `apps/web`, `packages/shared`                                                                      | `M` | M0     | Nền đã có; giữ ổn định khi thêm module                                                                      |
-| Hợp đồng Zod và type dùng chung trong `@seatly/shared`                                                                                       | `M` | M0     | Tránh lệch contract API–web                                                                                 |
-| Hạ tầng API nền: config env, Pino, validation/serialization Zod, filter lỗi, health, Swagger, Helmet, throttler, auth guard mặc định private | `M` | M0     | Nền cho mọi route; route công khai phải khai báo rõ                                                         |
-| Chốt `business-analysis` và các `OQ-DB` chặn; materialize `schema.prisma` rev2, migration, `prisma validate`                                 | `M` | M0     | Gate trước khi code nghiệp vụ trên DB                                                                       |
-| Seed nền 2–3 quán, 30 bàn/quán, món, tuỳ chọn, phiên, đơn mẫu                                                                                | `M` | M0     | Dùng cho test cô lập tenant và demo                                                                         |
-| CI lint/typecheck/test/build + `.env.example` và cấu hình môi trường local                                                                   | `M` | M0     | CI GitHub Actions chạy lint/typecheck/test/build; e2e chưa nằm trong CI                                     |
-| Hạ tầng gửi email giao dịch (Resend + React Email)                                                                                           | `S` | M5/sau | Đã có `EmailService` + template `OtpEmail` ở PR #26; chưa nối luồng OTP/quên mật khẩu và chưa có test riêng |
-| Unit/integration test cho quy tắc trọng yếu: tenant, một phiên mở/bàn, state machine, payment, quota, idempotency                            | `M` | M1–M5  | Đã có 10 suite e2e/54 test + web unit 9/9; Neon đôi lúc lỗi tạm thời khi chạy full dài                      |
+Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-business-log.md), [quy tắc](domain/rules-business-rules.md) và [luồng nghiệp vụ](domain/use-cases-core-flows.md). Đọc `D-036`–`D-041` khi đối chiếu phạm vi cũ với mục tiêu hiện tại.
 
-### 2.2. Danh tính, tenant & phân quyền
+## 2. Chuẩn bị quán và phân quyền
 
-| Tính năng                                                                | Mức | Phase        | Ghi chú                                                                                                                    |
-| ------------------------------------------------------------------------ | --- | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Đăng nhập staff (Owner/Employee/Kitchen) bằng email + mật khẩu, lưu hash | `M` | M1           | Chốt `users.password_hash` ở M0                                                                                            |
-| Refresh token, logout, thu hồi token                                     | `M` | M1           | Chốt TTL/rotation (`OQ-DB-08`)                                                                                             |
-| Membership user–quán–vai trò; một user một quán/vai trò                  | `M` | M1           | Nguồn quyền và tenant                                                                                                      |
-| Role guard theo hành động cho Owner/Employee/Kitchen                     | `M` | M1           | Owner toàn quyền; Kitchen chỉ hàng đợi; Employee bị chặn cấu hình/hạn mức/ngưng mục                                        |
-| Tenant scoping từ membership; chặn truy cập chéo quán (403/404)          | `M` | M1           | Không tin `restaurantId` từ client                                                                                         |
-| Route guard + menu staff theo role                                       | `M` | M1           | Nối UI shell hiện có với auth thật                                                                                         |
-| Giới hạn đăng nhập 5 lần/phút theo email và IP                           | `M` | M1           | `BR-100`                                                                                                                   |
-| Quản lý tài khoản nhân viên: Owner tạo/sửa/ngưng, gán role               | `P` | M1/M4        | Dùng seed trước nếu gấp                                                                                                    |
-| Quên mật khẩu/OTP, OAuth2, 2FA                                           | `F` | Tương lai xa | Chưa có nghiệp vụ/quyết định; PR #26 đã có `EmailService` (Resend) + template `OtpEmail`, chưa nối luồng OTP/quên mật khẩu |
-| PlatformAdmin, multi-branch, subscription                                | `F` | Tương lai xa | Ngoài phạm vi `D-020`                                                                                                      |
+### Tài khoản và quyền truy cập
 
-### 2.3. Thực đơn & quản lý món
+- `M` · **Đã có (M1).** `Owner`, `Employee`, `Kitchen` đăng nhập bằng email và mật khẩu, làm mới phiên và đăng xuất. Backend lấy quán và quyền từ tư cách thành viên (`Membership`). Giữ kiểm tra chéo quán và giới hạn truy cập theo vai trò cả khi chỉ vận hành một quán.
+- `M` · **Đã có.** `Guest` không cần tài khoản. QR bàn cho phép tham gia phiên của bàn đó; khách không có quyền thu tiền, sửa thực đơn hay xem báo cáo.
+- `M` · **Đã có (M1).** `LoginRateLimitGuard` áp dụng `BR-100` theo cặp email đã chuẩn hóa và IP. `apps/api/test/auth.e2e-spec.ts` kiểm tra lần thứ sáu trong một phút trả HTTP 429.
+- `P` · **Một phần.** Chủ quán quản lý tài khoản nhân viên, gán vai trò và ngưng tài khoản. Hiện màn hình dùng dữ liệu mẫu. Dùng tài khoản khởi tạo sẵn để trình diễn phân quyền; chưa tính việc tạo tài khoản, đổi mật khẩu hay sửa hồ sơ là hoàn tất.
+- `F` · Đăng ký quán công khai, quản trị viên nền tảng, quản lý nhiều chi nhánh, thuê bao và ví nội bộ. Chưa đưa đăng nhập ngoài, xác thực hai bước hoặc khôi phục mật khẩu vào luồng chính. Hạ tầng gửi thư Resend và mẫu `OtpEmail` đã có riêng.
 
-| Tính năng                                                                 | Mức | Phase        | Ghi chú                                                                                                                                                      |
-| ------------------------------------------------------------------------- | --- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CRUD danh mục và món (tên, giá VND, prep time, mô tả, ảnh URL)            | `M` | M2           | `D-026`; ảnh lưu URL                                                                                                                                         |
-| Tuỳ chọn phẳng theo món, chọn nhiều, không nhóm/min-max/đổi giá           | `M` | M2           | `D-014`, `D-023`                                                                                                                                             |
-| Trạng thái món `ACTIVE`/`SOLD_OUT`/`HIDDEN` và quyền bật/tắt              | `M` | M2           | `BR-102`                                                                                                                                                     |
-| Không xoá cứng món; chỉ ẩn/ngưng; chỉ Owner được ngưng/ẩn                 | `M` | M2           | `BR-030`                                                                                                                                                     |
-| Guest menu: danh mục, món đang bán, tuỳ chọn, trạng thái bán              | `M` | M2           | `HIDDEN` không hiện; `SOLD_OUT` không đặt được                                                                                                               |
-| Tìm kiếm/lọc món theo danh mục/trạng thái                                 | `P` | M2           | UI đã có; backend filter nếu kịp                                                                                                                             |
-| Sắp xếp thứ tự món/danh mục, bật/tắt danh mục (`sort_order`, `is_active`) | `P` | M2           | Cắt nếu gấp; cần bổ sung DB                                                                                                                                  |
-| Upload ảnh món lên storage riêng                                          | `S` | Sau MVP      | Đã làm sớm ở PR #24: UploadThing qua `POST /uploads/images` (Owner/Employee), JPG/PNG/WEBP ≤4MB, lưu URL vào `menu_items.image_url`; chưa có cleanup file cũ |
-| Tuỳ chọn đổi giá/nhóm min-max; quản lý kho/công thức/giá vốn              | `F` | Tương lai xa | `D-020`, `OQ-05`                                                                                                                                             |
+### Thực đơn và bàn
 
-### 2.4. Bàn & QR
+- `M` · **Đã có (M2).** Quản lý danh mục, món, giá VND, thời gian chế biến, mô tả và ảnh. Tùy chọn phẳng cho phép chọn nhiều, không thay đổi giá (`D-014`, `D-023`, `D-026`). Có thể nhập URL hoặc tải ảnh JPG/PNG/WEBP tối đa 4 MB qua UploadThing khi đã cấu hình.
+- `M` · **Đã có.** Khách thấy món `ACTIVE`, thấy nhưng không đặt được món `SOLD_OUT`, không thấy món `HIDDEN`. Phân biệt hết tạm thời với ẩn món; chỉ chủ quán được ẩn món hoặc ngưng bàn. Giữ lịch sử, không xóa cứng món và bàn (`D-011`, `D-027`).
+- `M` · **Đã có.** Quản lý bàn, sức chứa, `ACTIVE`/`INACTIVE`, xem trước và in QR tĩnh. Trạng thái đang có khách phụ thuộc phiên mở, độc lập với trạng thái cho phép sử dụng bàn.
+- `P` · **Một phần.** Đã có tìm kiếm và lọc trên giao diện. Sắp xếp danh mục, cấu hình bật/tắt danh mục và dọn ảnh cũ là các việc riêng.
+- `F` · QR bàn luân phiên, tùy chọn theo nhóm có phụ thu, kho, công thức và giá vốn. QR tĩnh vẫn có rủi ro khi đường dẫn bị chia sẻ (`OQ-02`).
 
-| Tính năng                                                      | Mức | Phase        | Ghi chú                      |
-| -------------------------------------------------------------- | --- | ------------ | ---------------------------- |
-| CRUD bàn: số bàn, sức chứa, trạng thái `ACTIVE`/`INACTIVE`     | `M` | M2           | Không xoá cứng; chỉ ngưng    |
-| QR tĩnh theo bàn, token ≥128 bit, link mở bàn; xem trước/in QR | `M` | M2           | `BR-100`; `D-024`            |
-| Chỉ Owner được ngưng/ẩn bàn                                    | `M` | M2           | `BR-030`                     |
-| QR rotation/QR ngắn hạn/chống quét từ xa                       | `F` | Tương lai xa | `OQ-02`; rủi ro đã chấp nhận |
+## 3. Phục vụ tại bàn
 
-### 2.5. Phiên phục vụ & khách
+### Mở phiên và gọi món
 
-| Tính năng                                                                                      | Mức | Phase        | Ghi chú                             |
-| ---------------------------------------------------------------------------------------------- | --- | ------------ | ----------------------------------- |
-| Quét QR mở phiên mới nếu bàn trống hoặc join phiên đang mở                                     | `M` | M2           | `BR-001`..`BR-003`                  |
-| Một phiên mở tối đa mỗi bàn (DB + service)                                                     | `M` | M2           | Partial unique; test quét hai lần   |
-| Phiên dùng chung nhiều thiết bị, không token thiết bị                                          | `M` | M2           | `D-024`                             |
-| Tên hiển thị tuỳ chọn (mặc định "Bàn X"; người mở đặt, staff sửa, người sau không)             | `M` | M2           | `D-015`, `BR-008`                   |
-| Owner/Employee mở phiên thay khách                                                             | `M` | M2           | `D-002`, `BR-002`                   |
-| Cảnh báo phiên dài: khách thấy thời lượng + món chưa thanh toán; staff cảnh báo ngưỡng 90 phút | `M` | M2           | `BR-007`; ngưỡng cấu hình theo quán |
-| Trạng thái bàn trống/có khách phản ánh theo phiên đang mở                                      | `M` | M2           | `BR-006`                            |
-| Chuyển bàn sang bàn trống, giữ món/lịch sử, ghi log                                            | `P` | M2/M4        | `D-016`; cắt ngay nếu gấp           |
-| Gộp bàn                                                                                        | `F` | Tương lai xa | `D-020`, `OQ-03`                    |
-| Tự động đóng phiên                                                                             | `F` | Tương lai xa | Đã loại ở `D-003`                   |
+- `M` · **Đã có (M2).** Quét QR mở phiên khi bàn trống hoặc tham gia phiên đang mở. Mỗi bàn có tối đa một phiên mở. Người mở có thể đặt tên hiển thị; nhân viên có thể mở phiên hộ và sửa tên. Cảnh báo phiên dài với ngưỡng mặc định 90 phút (`BR-001`–`BR-008`).
+- `M` · **Đã có (M3).** Mỗi lần gửi tạo một `OrderBatch` gồm các `OrderItem`. Lưu tên, giá, tùy chọn và ghi chú khi đặt. Gửi lại cùng khóa trong một phiên trả về đợt đã tạo (`D-034`). Bếp nhận món ngay khi khách gửi.
+- `P` · **Chưa hoàn thiện.** Nhân viên tạo đơn hộ và lưu người tạo (`UC-08`); chuyển sang bàn trống, giữ món và lịch sử (`UC-06`). Mở phiên hộ chưa bao gồm gọi món hộ.
 
-### 2.6. Gọi món, bếp & realtime
+### Bếp, giao món và yêu cầu hỗ trợ
 
-| Tính năng                                                                                                              | Mức | Phase        | Ghi chú                                   |
-| ---------------------------------------------------------------------------------------------------------------------- | --- | ------------ | ----------------------------------------- |
-| Gửi món nhiều đợt: tạo `OrderBatch` + `OrderItem`; bếp thấy món ngay khi khách gửi, không qua nhân viên xác nhận       | `M` | M3           | `BR-020`, `D-004`; món vào `PENDING`      |
-| Snapshot tên, giá, tuỳ chọn, ghi chú tại thời điểm gửi                                                                 | `M` | M3           | `BR-021`                                  |
-| Idempotency key chống gửi trùng batch (unique theo phiên)                                                              | `M` | M3           | `OQ-10`; chốt ràng buộc ở M0              |
-| Gộp hiển thị món cùng món + cùng tập tuỳ chọn + cùng ghi chú                                                           | `P` | M3           | `BR-031`; dữ liệu vẫn lưu item            |
-| Khách huỷ món khi `PENDING`; Owner/Employee huỷ trạng thái sau có lý do; Kitchen từ chối chỉ khi `PENDING`/`ACCEPTED`  | `M` | M3           | `BR-023`, `BR-024`                        |
-| State machine `PENDING→ACCEPTED→PREPARING→READY→SERVED`; `REJECTED`/`CANCELLED` đúng quyền; ghi lịch sử mọi lần chuyển | `M` | M3           | `D-005`, `BR-025`..`BR-027`               |
-| Chống hai Kitchen cùng nhận một món (transaction/optimistic lock)                                                      | `M` | M3           | `BR-026`                                  |
-| Hàng đợi bếp sắp theo `dueAt`; tính `dueAt = gửi + prep + buffer 5'`; nhãn sắp trễ/trễ                                 | `M` | M3           | `BR-040`..`BR-043`                        |
-| Kitchen chỉ thấy hàng đợi hoạt động + món vừa xong; không thấy doanh thu                                               | `M` | M3           | `BR-047`                                  |
-| Realtime Socket.IO: room theo quán/vai trò/phiên; sự kiện phiên/batch/món/trạng thái bán/yêu cầu/thanh toán            | `M` | M3–M4        | `BR-095`..`BR-097`; REST là nguồn sự thật |
-| Guest theo dõi trạng thái món; refetch khi nối lại                                                                     | `M` | M3           | `BR-095`; `BR-099` kiểm tra ở M5          |
-| Kitchen cảnh báo mất kết nối trong 5 giây, refetch trước thao tác                                                      | `P` | M3/M5        | `BR-099`                                  |
-| ETA cơ bản khoảng 5 phút, capacity mặc định 2, thông báo "lâu hơn dự kiến"                                             | `P` | M3           | `BR-045`, `BR-046`                        |
-| Cảnh báo quán đông (≥20 món chưa xong hoặc lâu nhất >15 phút)                                                          | `P` | M3           | `BR-042`                                  |
-| Cờ gấp do Owner/Employee đặt, giảm `dueAt` 5 phút; Kitchen chỉ thấy                                                    | `S` | Sau MVP      | `BR-044`; roadmap để sau                  |
-| Employee tạo đơn thay khách, ghi `created_by_membership_id`                                                            | `P` | M3           | `D-028`, `BR-101`; cắt nếu gấp            |
-| Ca bếp (`kitchen_shifts`)                                                                                              | `S` | Sau MVP      | `OQ-DB-11`; cần bảng mới                  |
-| ETA tự hiệu chỉnh theo dữ liệu thực                                                                                    | `F` | Tương lai xa | `OQ-06`                                   |
+- `M` · **Đã có (M3).** Theo dõi từng món qua `PENDING → ACCEPTED → PREPARING → READY → SERVED`. Hai người cùng nhận một món chỉ có một lần chuyển trạng thái hợp lệ. Khách chỉ hủy khi `PENDING`; bếp từ chối khi `PENDING` hoặc `ACCEPTED`. Ghi lịch sử và lý do khi nhân viên hủy hoặc bếp từ chối (`BR-023`–`BR-027`).
+- `M` · **Đã có.** Xếp hàng đợi theo `dueAt`, sau đó theo thời điểm tạo. Hạn dự kiến bằng lúc gửi cộng thời gian chế biến và thời gian đệm, mặc định 5 phút. Bếp thấy món đang làm và vừa hoàn thành. Nhân viên xác nhận đã giao riêng; `READY` vẫn chưa phải `SERVED`.
+- `M` · **Đã có (M4).** Khách gọi nhân viên (`CALL_STAFF`) hoặc yêu cầu tính tiền (`REQUEST_BILL`). Mỗi loại có tối đa một yêu cầu đang mở trong phiên. Nhân viên nhận và hoàn thành; khách có thể hủy khi còn `PENDING`. Yêu cầu tính tiền không chứng minh khách đã trả.
+- `M` · **Đã có (M3–M5).** Socket.IO phát sự kiện theo quán, vai trò và phiên. Khi nối lại, tải dữ liệu mới qua API. `Kitchen` không nhận thông tin thanh toán hoặc doanh thu.
+- `P` · **Đề xuất.** Gom hiển thị khi món, tùy chọn và ghi chú trùng nhau; giữ số lượng theo từng bàn. Kiểm chứng cảnh báo quán đông (ít nhất 20 món chưa xong hoặc món lâu nhất chờ quá 15 phút), ước lượng thời gian và sức xử lý bếp trước khi cam kết với khách (`BR-042`–`BR-046`).
+- `S` · **Đề xuất.** Cờ gấp, thống kê thời gian chế biến và tỷ lệ đúng hạn. Ca bếp phục vụ điều phối nhân sự khác với chốt tiền cuối ca ở mục 5.
 
-### 2.7. Yêu cầu dịch vụ
+## 4. Thanh toán và đóng phiên
 
-| Tính năng                                                                                                   | Mức | Phase   | Ghi chú                                 |
-| ----------------------------------------------------------------------------------------------------------- | --- | ------- | --------------------------------------- |
-| Gọi nhân viên `CALL_STAFF` và yêu cầu bill `REQUEST_BILL`                                                   | `M` | M4      | `BR-055`                                |
-| Tối đa một yêu cầu mở mỗi loại/phiên; bấm lại trả yêu cầu hiện có                                           | `M` | M4      | `BR-057`                                |
-| Trạng thái `PENDING→ACKNOWLEDGED→DONE`, có `CANCELLED`; khách huỷ khi `PENDING`, sau đó Owner/Employee đóng | `M` | M4      | `BR-056`, `BR-058`                      |
-| Realtime cho yêu cầu + lưu timestamp tạo/nhận/xong; không chat/ghi chú tự do                                | `M` | M4      | `BR-059`, `BR-097`                      |
-| Chỉ Owner/Employee xử lý yêu cầu                                                                            | `M` | M4      | Kitchen không tham gia hàng đợi yêu cầu |
-| Thời gian phản hồi yêu cầu trong báo cáo                                                                    | `S` | Sau MVP | `BR-059`; thuộc báo cáo nâng cao        |
+### `M` · Đã có (M4)
 
-### 2.8. Thanh toán & đóng phiên
+1. `Owner` hoặc `Employee` lập hóa đơn từ các món chưa bị hủy hoặc từ chối. Cảnh báo món chưa giao; nhân viên xử lý từng món trước khi xác nhận. Kiểm tra `billVersion` để phát hiện hóa đơn đã thay đổi.
+2. Với `CASH`, nhân viên nhập số thực nhận. Với `VIETQR`, quán tạo QR đúng số tiền và mã tham chiếu phiên. Khách có thể báo đã chuyển; nhân viên kiểm tra tiền về rồi xác nhận. `Kitchen` bị chặn (`BR-065`–`BR-072`).
+3. `EXACT` không kèm lý do. `UNDERPAID` và `OVERPAID` đều phải có lý do (`D-029`). Khi xác nhận, ghi một khoản thanh toán cho phiên, vô hiệu QR, đóng các yêu cầu còn mở, trả bàn và chặn đặt thêm. Món không có trạng thái `PAID`.
+4. Hóa đơn thay đổi làm QR cũ mất hiệu lực. Nếu khách đã báo chuyển, giữ thông tin để đối chiếu trước khi cấp QR khác hoặc đổi tài khoản nhận tiền (`D-035`). Khi khách bỏ về, `ABANDONED_UNPAID` đóng phiên mà không tạo khoản thu.
 
-| Tính năng                                                                                                                                                     | Mức | Phase        | Ghi chú                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------------ | ------------------------------------------------------ |
-| Lập bill từ món chưa `CANCELLED`/`REJECTED`; cảnh báo món chưa `SERVED` khi đóng; huỷ món đã làm có lý do và đánh dấu hao hụt                                 | `M` | M4           | `BR-065`, `BR-066`, `BR-103`                           |
-| Thanh toán tiền mặt; nhập số thực nhận; phân loại `EXACT`/`UNDERPAID`/`OVERPAID`; thiếu có lý do; không hoàn tiền                                             | `M` | M4           | `BR-067`, `BR-069`                                     |
-| Thanh toán VietQR thủ công: cấu hình tài khoản nhận tiền của quán, sinh QR đúng số tiền + nội dung tham chiếu, khách báo chuyển, nhân viên đối chiếu xác nhận | `M` | M4           | `BR-072`; chốt format `payment_reference` (`OQ-DB-09`) |
-| Chỉ Owner/Employee xác nhận thanh toán; Kitchen bị chặn                                                                                                       | `M` | M4           | `BR-068`                                               |
-| Xác nhận thanh toán đóng phiên, trả bàn trống, chặn món mới; một khoản thanh toán mỗi phiên; không có trạng thái `PAID` trên món                              | `M` | M4           | `BR-029`, `BR-067`, `BR-070`, `D-021`                  |
-| Đóng phiên khách bỏ về (`ABANDONED_UNPAID`); bill vẫn ghi đủ và tách báo cáo                                                                                  | `P` | M4           | `BR-071`; làm nếu kịp                                  |
-| Huỷ phiên `VOIDED` có lý do, phân biệt với `ABANDONED_UNPAID`                                                                                                 | `S` | Sau MVP      | `OQ-DB-14` cần chốt trước                              |
-| Sinh lại QR thanh toán và vô hiệu QR cũ khi bill đổi                                                                                                          | `P` | M4           | `OQ-11`; QR chỉ hiện ở màn hình đóng phiên             |
-| Webhook thanh toán, đối soát tự động, hoàn tiền, tranh chấp                                                                                                   | `F` | Tương lai xa | `D-020`, `D-021`                                       |
-| Tách bill, công nợ/đòi nợ khách bỏ về                                                                                                                         | `F` | Tương lai xa | `D-020`, `OQ-04`, `OQ-14`                              |
+### `M` · SePay — đã triển khai, mặc định tắt
 
-### 2.9. Báo cáo, cấu hình quán, audit & hạn mức
+SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật và phần còn chờ xác nhận trên staging/production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi phiên tự đóng.
 
-| Tính năng                                                                                                                       | Mức | Phase        | Ghi chú                                  |
-| ------------------------------------------------------------------------------------------------------------------------------- | --- | ------------ | ---------------------------------------- |
-| Dashboard/báo cáo mỏng: doanh thu ngày theo số thực nhận (`Asia/Ho_Chi_Minh`), số phiên, top món                                | `M` | M4           | `D-019`, `BR-073`; chỉ Owner             |
-| Dashboard vận hành mỏng: phiên đang mở, đơn chờ                                                                                 | `M` | M4           | Thuộc MVP theo roadmap                   |
-| Phân quyền báo cáo: chỉ Owner; Employee/Kitchen bị chặn                                                                         | `M` | M4           | `BR-080`                                 |
-| Tách thiếu/thừa/bỏ về trong báo cáo                                                                                             | `P` | M4           | `BR-069`, `BR-071`, `BR-073`; nếu kịp    |
-| Báo cáo nâng cao 8 nhóm chỉ số: tỷ lệ từ chối, thời gian chế biến, tỷ lệ đúng hẹn, thời gian phản hồi yêu cầu, phân bố theo giờ | `S` | Sau MVP      | `D-019`; roadmap để sau                  |
-| Audit tối thiểu thay đổi món/bàn: ai, lúc nào                                                                                   | `M` | M4           | `BR-082`                                 |
-| Audit before/after đầy đủ và mở rộng phiên/đơn/thanh toán                                                                       | `S` | Sau MVP      | `BR-082`; cần bổ sung cột `audit_logs`   |
-| Quota cơ bản: chặn cứng 30 bàn/60 món/8 nhân viên khi tạo/kích hoạt, kiểm tra transaction, thông báo số cụ thể                  | `M` | M4           | `D-017`, `BR-083`..`BR-085`              |
-| Owner xem hạn mức (chỉ đọc; không sửa)                                                                                          | `M` | M4           | `BR-086`; `OQ-01` không có PlatformAdmin |
-| Cấu hình quán: cảnh báo phiên, buffer, ngưỡng đông, capacity (mặc định + UI chỉnh sửa nếu kịp)                                  | `P` | M1/M4        | `BR-007`, `BR-040`, `BR-042`, `BR-046`   |
-| Sửa hạn mức qua giao diện/PlatformAdmin                                                                                         | `F` | Tương lai xa | `OQ-01`, `D-020`                         |
-| Chính sách lưu trữ, sao lưu, xoá dữ liệu dài hạn                                                                                | `F` | Tương lai xa | `OQ-07`                                  |
-| Module ngoài phạm vi khác: đặt bàn, giao hàng, loyalty/marketing, ERP/HR, POS/máy in, tên miền riêng, phân tích nâng cao/AI     | `F` | Tương lai xa | `D-020`                                  |
+Sơ đồ mô tả khi nào một thông báo được phép dẫn tới đóng bàn trong thiết kế đích.
 
-### 2.10. Giao diện theo vai trò & trải nghiệm
+```mermaid
+flowchart TD
+  A["Nhận thông báo"] --> B{"Nguồn gửi hợp lệ?"}
+  B -->|Không| C["Từ chối, giữ nguyên dữ liệu"]
+  B -->|Có| D{"Đã xử lý giao dịch này?"}
+  D -->|Có| E["Không ghi thu lần nữa"]
+  D -->|Chưa| F{"Tiền vào khớp QR và hóa đơn đang mở?"}
+  F -->|Không| G["Chỉ chủ quán xử lý ngoại lệ"]
+  F -->|Có| H{"Đã giao đủ món tính tiền?"}
+  H -->|Chưa| J["Giữ bàn bận, tạm khóa gọi thêm"]
+  J -->|Giao món cuối| K{"Kiểm tra lại còn khớp?"}
+  J -->|Hóa đơn đổi| G
+  K -->|Không| G
+  K -->|Có| I
+  H -->|Rồi| I["Ghi thu một lần và đóng phiên"]
+```
 
-| Tính năng                                                                                                    | Mức | Phase        | Ghi chú                                              |
-| ------------------------------------------------------------------------------------------------------------ | --- | ------------ | ---------------------------------------------------- |
-| Guest mobile flow: join/nhập tên, menu, giỏ/gửi món, theo dõi đơn, gọi nhân viên/yêu cầu bill, QR thanh toán | `M` | M2–M4        | Nối UI shell hiện có với API thật                    |
-| Kitchen screen: hàng đợi, nhận/từ chối/bắt đầu/xong                                                          | M   | M3           | BR-047; cảnh báo mất kết nối là mục P ở nhóm gọi món |
-| Owner/Employee screens: quản lý món, bàn, đơn, yêu cầu, thanh toán, báo cáo, cấu hình                        | `M` | M2–M4        | Dùng layout hiện có của `apps/web`                   |
-| Giao diện tiếng Việt, responsive (guest mobile, staff desktop), trạng thái loading/empty/error và toast      | `M` | M1–M5        | `D-022`                                              |
-| Polish UI: dark mode, animation, landing/register đầy đủ                                                     | `S` | M5/sau MVP   | Roadmap polish ở M5; landing chưa có                 |
-| Đa ngôn ngữ (i18n)                                                                                           | `F` | Tương lai xa | `D-022`; hiện chỉ tiếng Việt                         |
+- **Điều kiện tự động:** đúng tài khoản nhận, đúng mã và phiên bản QR còn hiệu lực, đúng hóa đơn, đúng số tiền, phiên còn mở và mọi món tính tiền đều `SERVED`. Kiểm tra lại ngay khi ghi thu để tránh xung đột với thu tiền mặt hoặc gọi thêm món.
+- **Tiền khớp nhưng còn món chưa giao:** lưu giao dịch, giữ bàn bận, tạm khóa đợt gọi mới và báo nhân viên. Khách vẫn theo dõi món và gọi nhân viên. Khi nhân viên đánh dấu món cuối `SERVED`, Seatly tự kiểm tra lại và hoàn tất nếu vẫn khớp. Khách báo đã chuyển chưa đủ để khóa gọi thêm.
+- **Ngoại lệ:** chỉ `Owner` của quán được tra cứu và giải quyết giao dịch đến muộn, thiếu/thừa, không xác định được phiên hoặc hai giao dịch thật cho cùng hóa đơn. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn để tránh thu thêm. Không mở lại phiên đã đóng.
+- **Bằng chứng cần có:** mã giao dịch duy nhất, liên kết với QR khi xác định được, kết quả khớp hoặc lý do cần kiểm tra, nguồn xác nhận và thời điểm. Khách và nhân viên nhận trạng thái mới sau khi ghi thành công.
 
-### 2.11. Demo, chất lượng & bàn giao
+`S` · Hủy phiên `VOIDED` cần chốt quy tắc riêng. `F` · Hoàn tiền, tranh chấp, công nợ, gộp bàn, tách hóa đơn, tự đóng vì hết giờ và tích hợp thêm cổng thanh toán.
 
-| Tính năng                                                                    | Mức | Phase        | Ghi chú                                                                                                               |
-| ---------------------------------------------------------------------------- | --- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| E2E luồng demo chính: QR → gọi 2 đợt → bếp → giao món → thanh toán → báo cáo | `M` | M5           | Đã xong: `demo-flow.e2e-spec.ts`; 10 suite/54 test, chạy riêng pass; full run có thể gặp Neon transient               |
-| Seed sạch và lệnh reset dữ liệu demo                                         | `M` | M5           | Đã xong: `db:reset-demo` reset 3 tenant seed A/B/C, giữ tenant khác, đã chạy thử trên Neon                            |
-| Demo script quán B: 10 bàn, 3 danh mục, 10 món, 10 bàn; tài khoản demo       | `M` | M5           | Còn lại: README + demo script + tài khoản demo                                                                        |
-| Xử lý lỗi phổ biến, thông báo tiếng Việt; kiểm tra realtime mất mạng/nối lại | `M` | M5           | Đã xong phần chính: retry online/visibility, terminal token toast, mapping lỗi, web unit 9/9; UI live Chrome DevTools |
-| Đo nhanh hiệu năng API đọc/ghi                                               | `P` | M5           | Đã xong: `benchmark:api` (p50 đọc 124–500ms, ghi 843–1260ms trên local + Neon; tuần tự, chưa load test)               |
-| README: lệnh chạy, seed, tài khoản demo, kiến trúc ngắn, demo script         | `M` | M5           | Còn lại: root `README.md` hiện mới có tiêu đề                                                                         |
-| Ảnh chụp màn hình cho báo cáo                                                | `P` | M5           | Còn lại                                                                                                               |
-| Đóng gói repo/demo chạy local                                                | `M` | M5           | Còn lại; ưu tiên demo local trước                                                                                     |
-| Public release nếu cần                                                       | `S` | M5/sau       | Còn lại; cắt nếu demo local đủ                                                                                        |
-| Load test đầy đủ, cam kết p95 production                                     | `F` | Tương lai xa | `BR-098` là mục tiêu, chưa đo                                                                                         |
+## 5. Doanh thu và kiểm soát vận hành
 
-## 3. Liên kết
+- `M` · **Đã có (M4).** Chỉ `Owner` xem doanh thu theo số thực nhận tại thời điểm xác nhận, ngày theo `Asia/Ho_Chi_Minh`. Có số phiên, món chờ bếp, món bán chạy và các nhóm khớp, thiếu, thừa, bỏ về (`BR-073`, `BR-080`). Giao dịch đang chờ đối soát chưa phải khoản thu đã xác nhận.
+- `M` · **Đã có.** Chủ quán cấu hình tài khoản nhận tiền, xem lịch sử thay đổi món, tùy chọn và bàn, và xử lý ngoại lệ thanh toán tại `/manage/payment-reviews`. Giữ hạn mức kỹ thuật hiện có: 30 bàn, 60 món, 8 nhân viên. Đã kiểm soát bàn và món; phần quản lý tài khoản nhân viên còn thiếu. Các ngưỡng này không đại diện cho gói thuê bao.
+- `P` · **Đề xuất chốt ca thu ngân.** Ghi tiền mặt đầu ca, tổng hợp riêng tiền mặt và chuyển khoản, nhập tiền kiểm đếm, lưu chênh lệch và lý do. Ví dụ không có thu chi khác: đầu ca 500.000 ₫, thu tiền mặt 3.200.000 ₫, dự kiến 3.700.000 ₫; đếm được 3.650.000 ₫ thì thiếu 50.000 ₫. Cần chốt quyền mở/đóng ca và cách xử lý ca qua ngày.
+- `S` · **Đề xuất.** Cấu hình ngưỡng vận hành, báo cáo theo giờ, thời gian phản hồi yêu cầu và mở rộng lịch sử thay đổi. Đối soát giao dịch SePay vẫn thuộc mục 4 dù chưa làm chốt ca.
+- `F` · Đặt bàn, giao hàng, khuyến mại, tích điểm, kế toán, quản trị nhân sự, máy in, tích hợp POS và dự báo nâng cao.
 
-- [Lộ trình triển khai](roadmap-implementation.md)
-- [Danh sách page và khoảng trống frontend](reference-frontend-pages.md)
-- [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
-- [Nhật ký quyết định](domain/decisions-business-log.md)
-- [Use case lõi](domain/use-cases-core-flows.md)
-- [Tổng quan schema](architecture/database/schema-overview.md)
+## 6. Nền tảng, chất lượng và bàn giao
+
+- `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực, phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Xem [tổng quan dữ liệu](architecture/database/schema-overview.md) và [xác thực](architecture/architecture-authentication.md).
+- `M` · **Một phần (M5).** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local bằng giao dịch thật, trang đối soát và công cụ đặt lại dữ liệu mẫu. Còn deploy/migrate staging/production, hướng dẫn chạy/đóng gói và ảnh minh họa. Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
+- `P` · **Một phần.** Đã đo API tuần tự; cần ảnh minh họa và bằng chứng giao diện. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
+- `S` · Công khai kho mã nếu cần và khi được phép. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.

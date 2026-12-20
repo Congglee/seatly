@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { RealtimeConnectionStatus } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
@@ -52,17 +53,23 @@ export default function OrdersHeader({ session, hasOrders, realtimeStatus }: Ord
             {session.guestDisplayName || session.table.name} · Đã {session.elapsedMinutes} phút
           </p>
         </div>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="h-9 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
-        >
-          <Link href="/guest/menu">
-            <Plus className="size-3.5" strokeWidth={2} />
-            Thêm món
-          </Link>
-        </Button>
+        {session.orderingPaused ? (
+          <Badge variant="outline" className="shrink-0 border-amber-500/30 px-2.5 py-1 text-[11px] font-medium">
+            Tạm khóa gọi thêm
+          </Badge>
+        ) : (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
+          >
+            <Link href="/guest/menu">
+              <Plus className="size-3.5" strokeWidth={2} />
+              Thêm món
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   )

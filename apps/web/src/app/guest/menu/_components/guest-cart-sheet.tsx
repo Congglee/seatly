@@ -12,6 +12,7 @@ interface GuestCartSheetProps {
   totalItems: number
   totalPrice: number
   isSubmitting: boolean
+  orderingPaused?: boolean
   onUpdateQuantity: (key: string, quantity: number) => void
   onNoteChange: (key: string, note: string) => void
   onRemove: (key: string) => void
@@ -25,6 +26,7 @@ export default function GuestCartSheet({
   totalItems,
   totalPrice,
   isSubmitting,
+  orderingPaused = false,
   onUpdateQuantity,
   onNoteChange,
   onRemove,
@@ -142,7 +144,7 @@ export default function GuestCartSheet({
           <Button
             type="button"
             size="lg"
-            disabled={lines.length === 0 || isSubmitting}
+            disabled={lines.length === 0 || isSubmitting || orderingPaused}
             onClick={onSubmit}
             className="h-12 w-full rounded-xl text-sm font-semibold"
           >
@@ -151,6 +153,8 @@ export default function GuestCartSheet({
                 <Loader2 className="size-4 animate-spin" />
                 Đang gửi tới bếp...
               </>
+            ) : orderingPaused ? (
+              'Tạm khóa gọi thêm món'
             ) : (
               'Gửi món'
             )}

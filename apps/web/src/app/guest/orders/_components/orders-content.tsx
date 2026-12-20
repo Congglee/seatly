@@ -4,8 +4,10 @@ import OrdersBatchList from '@/app/guest/orders/_components/orders-batch-list'
 import OrdersHeader from '@/app/guest/orders/_components/orders-header'
 import OrdersSummaryFooter from '@/app/guest/orders/_components/orders-summary-footer'
 import OrdersViewState from '@/app/guest/orders/_components/orders-view-state'
+import GuestPaymentSuccess from '@/components/guest-payment-success'
 import { Separator } from '@/components/ui/separator'
 import { useConfirm } from '@/hooks/use-confirm'
+import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { isMissingGuestSession } from '@/lib/guest/errors'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
@@ -31,6 +33,10 @@ export default function OrdersContent() {
     'destructive',
   )
   const session = sessionQuery.data
+  const { paidResult, isResolving, handleRealtimeEvent } = useGuestSessionOutcome({
+    session,
+    sessionError: sessionQuery.error,
+  })
   const syncAfterConnect = async () => {
     await Promise.all([
       queryClient.cancelQueries({ queryKey: orderQueryKeys.guestOrders }),
@@ -47,8 +53,9 @@ export default function OrdersContent() {
   }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'guest',
-    enabled: Boolean(session),
-    onEvent: () => {
+    enabled: Boolean(session) && !paidResult,
+    onEvent: (event) => {
+      if (handleRealtimeEvent(event)) return
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
       void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.guest })
@@ -93,7 +100,17 @@ export default function OrdersContent() {
     }
   }
 
-  if (isLoading) {
+  if (paidResult) {
+    return (
+      <GuestPaymentSuccess
+        tableName={paidResult.tableName}
+        guestDisplayName={paidResult.guestDisplayName}
+        payment={paidResult.payment}
+      />
+    )
+  }
+
+  if (isLoading || isResolving) {
     return <OrdersViewState state="loading" />
   }
 
@@ -117,7 +134,11 @@ export default function OrdersContent() {
         cancellingItemId={cancellingItemId}
         onCancel={(selectedItem) => void handleCancelItem(selectedItem)}
       />
-      <OrdersSummaryFooter totalAmount={summary.totalAmount} itemCount={summary.itemCount} />
+      <OrdersSummaryFooter
+        totalAmount={summary.totalAmount}
+        itemCount={summary.itemCount}
+        orderingPaused={session.orderingPaused}
+      />
       <ConfirmationDialog />
     </>
   )

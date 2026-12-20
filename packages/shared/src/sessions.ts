@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paymentMethodSchema, reconciliationStatusSchema, settlementStatusSchema } from './checkout'
 
 export const sessionOpenedByTypeSchema = z.enum(['GUEST', 'OWNER', 'EMPLOYEE'])
 
@@ -52,6 +53,8 @@ export const sessionDetailSchema = z.object({
   isLongSession: z.boolean(),
   sessionWarningMinutes: z.number().int(),
   unpaidItemCount: z.number().int(),
+  settlementStatus: settlementStatusSchema,
+  orderingPaused: z.boolean(),
 })
 
 export type SessionDetailType = z.infer<typeof sessionDetailSchema>
@@ -62,6 +65,27 @@ export const guestOpenSessionResSchema = sessionDetailSchema.extend({
 })
 
 export type GuestOpenSessionResType = z.infer<typeof guestOpenSessionResSchema>
+
+export const guestPaymentResultPaymentSchema = z.object({
+  method: paymentMethodSchema,
+  amountDueVnd: z.number().int(),
+  amountReceivedVnd: z.number().int(),
+  reconciliation: reconciliationStatusSchema,
+  confirmedAt: z.iso.datetime(),
+})
+
+export type GuestPaymentResultPaymentType = z.infer<typeof guestPaymentResultPaymentSchema>
+
+export const guestPaymentResultSchema = z.object({
+  sessionId: z.string().uuid(),
+  status: z.enum(['OPEN', 'PAID', 'CLOSED']),
+  tableName: z.string(),
+  guestDisplayName: z.string().nullable(),
+  closedAt: z.iso.datetime().nullable(),
+  payment: guestPaymentResultPaymentSchema.nullable(),
+})
+
+export type GuestPaymentResultType = z.infer<typeof guestPaymentResultSchema>
 
 export const staffOpenSessionBodySchema = z
   .object({

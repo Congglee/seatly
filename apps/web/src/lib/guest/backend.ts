@@ -43,7 +43,6 @@ export const forwardGuestSessionRequest = async (
       : null
   const shouldClearGuestSession =
     (backendResponse.status === 404 && errorMessage === 'Error.SessionNotFound') ||
-    (backendResponse.status === 409 && errorMessage === 'Error.SessionClosed') ||
     (backendResponse.status === 401 && errorMessage !== null && INVALID_GUEST_TOKEN_MESSAGES.has(errorMessage))
 
   if (shouldClearGuestSession) {

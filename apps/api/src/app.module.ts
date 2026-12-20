@@ -15,6 +15,7 @@ import { MenuModule } from './routes/menu/menu.module'
 import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
 import { ReportsModule } from './routes/reports/reports.module'
+import { SepayModule } from './routes/sepay/sepay.module'
 import { ServiceRequestsModule } from './routes/service-requests/service-requests.module'
 import { SessionsModule } from './routes/sessions/sessions.module'
 import { TablesModule } from './routes/tables/tables.module'
@@ -77,6 +78,7 @@ import { SharedModule } from './shared/shared.module'
     RealtimeModule,
     OrdersModule,
     ReportsModule,
+    SepayModule,
     ServiceRequestsModule,
     UploadsModule,
   ],

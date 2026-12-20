@@ -6,11 +6,18 @@ import { ArrowRight, RotateCcw, ShoppingBag } from 'lucide-react'
 interface MenuOrderSummaryProps {
   totalItems: number
   totalPrice: number
+  orderingPaused?: boolean
   onOpenCart: () => void
   onReset: () => void
 }
 
-export default function MenuOrderSummary({ totalItems, totalPrice, onOpenCart, onReset }: MenuOrderSummaryProps) {
+export default function MenuOrderSummary({
+  totalItems,
+  totalPrice,
+  orderingPaused = false,
+  onOpenCart,
+  onReset,
+}: MenuOrderSummaryProps) {
   if (totalItems === 0) return null
 
   return (
@@ -42,9 +49,10 @@ export default function MenuOrderSummary({ totalItems, totalPrice, onOpenCart, o
             type="button"
             size="lg"
             onClick={onOpenCart}
+            disabled={orderingPaused}
             className="h-full min-h-0 flex-1 justify-between rounded-xl bg-primary px-4 py-0 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:translate-y-[1px] active:scale-[0.98]"
           >
-            <span>Xem giỏ & gửi món</span>
+            <span>{orderingPaused ? 'Tạm khóa gọi thêm món' : 'Xem giỏ & gửi món'}</span>
             <ArrowRight className="size-4" />
           </Button>
         </div>

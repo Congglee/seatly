@@ -47,6 +47,16 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.PaymentQrTransferPending':
     'Còn giao dịch VietQR khách đã báo chuyển khoản đang chờ đối chiếu. Vui lòng xử lý trước khi thay đổi tài khoản nhận tiền hoặc tạo mã QR mới.',
   'Error.BillChanged': 'Bill đã thay đổi. Vui lòng kiểm tra lại trước khi xác nhận thanh toán.',
+  'Error.PaymentUnderReview':
+    'Phiên đang có giao dịch chuyển khoản chờ xử lý. Vui lòng chờ chủ quán đối soát trước khi thu tiền hoặc đóng phiên.',
+  'Error.OrderingPaused': 'Đã nhận đủ tiền thanh toán. Tạm khóa gọi thêm món cho tới khi giao xong.',
+  'Error.PaymentReviewNotFound': 'Không tìm thấy giao dịch cần đối soát.',
+  'Error.PaymentReviewConflict': 'Giao dịch này đã được xử lý. Vui lòng tải lại danh sách.',
+  'Error.PaymentReviewNotApplicable':
+    'Không thể ghi nhận giao dịch này cho phiên hiện tại. Kiểm tra lại bàn, tài khoản nhận tiền hoặc trạng thái phiên.',
+  'Error.InvalidSepaySignature': 'Chữ ký thông báo thanh toán không hợp lệ.',
+  'Error.InvalidSepayPayload': 'Dữ liệu giao dịch thanh toán không hợp lệ.',
+  'Error.SepayNotConfigured': 'Tích hợp thanh toán SePay chưa được cấu hình.',
   'Error.PaymentAmountLimitExceeded': 'Tổng tiền vượt giới hạn hệ thống có thể ghi nhận.',
   'Error.OrderAmountLimitExceeded': 'Tổng tiền phiên vượt giới hạn hệ thống có thể ghi nhận.',
   'Error.CashierShiftAlreadyOpen': 'Đang có ca thu ngân mở. Vui lòng chốt ca hiện tại trước khi mở ca mới.',

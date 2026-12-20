@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { paymentMethodSchema, reconciliationStatusSchema } from './checkout'
+import { paymentMethodSchema, reconciliationStatusSchema, settlementStatusSchema } from './checkout'
 import { orderItemStatusSchema } from './orders'
 import { serviceRequestStatusSchema, serviceRequestTypeSchema } from './service-requests'
 
@@ -24,6 +24,14 @@ export const paymentRealtimeEvents = {
 
 export const paymentQrRealtimeEvents = {
   changed: 'payment.qr.changed',
+} as const
+
+export const paymentSettlementRealtimeEvents = {
+  changed: 'payment.settlement.changed',
+} as const
+
+export const paymentReviewRealtimeEvents = {
+  changed: 'payment.review.changed',
 } as const
 
 export const orderBatchCreatedEventSchema = z.object({
@@ -103,6 +111,21 @@ export const paymentQrChangedEventSchema = z.object({
 })
 
 export type PaymentQrChangedEventType = z.infer<typeof paymentQrChangedEventSchema>
+
+export const paymentSettlementChangedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  settlementStatus: settlementStatusSchema,
+  orderingPaused: z.boolean(),
+  updatedAt: z.iso.datetime(),
+})
+
+export type PaymentSettlementChangedEventType = z.infer<typeof paymentSettlementChangedEventSchema>
+
+export const paymentReviewChangedEventSchema = z.object({
+  reviewId: z.string().uuid(),
+})
+
+export type PaymentReviewChangedEventType = z.infer<typeof paymentReviewChangedEventSchema>
 
 export const realtimeTokenResSchema = z.object({
   token: z.string(),

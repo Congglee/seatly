@@ -1,21 +1,24 @@
 ---
-title: Business decision log
+title: Nhật ký quyết định nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Nhật ký quyết định nghiệp vụ
 
-> TL;DR: Các quyết định nghiệp vụ đã được người phụ trách dự án chấp nhận ngày 2026-12-01, bổ sung các quyết định schema ngày 2026-12-16, kèm lý do và phương án bị loại. Đây là nhật ký chỉ thêm; quyết định mới ghi tiếp, quyết định cũ không sửa.
+> Từ 21/12/2026, đọc `D-036`–`D-042` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản và đóng phiên. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. Các mục mới chỉ thay thế phần được nêu rõ.
 
-## Context
+## Cách đọc
 
 Nhật ký này lưu lại các quyết định định hình hệ thống mới, để sau này code, test và báo cáo cùng tham chiếu một chỗ. Nó không thay thế tài liệu phạm vi; nó giải thích những chỗ tài liệu phạm vi để mở hoặc đã lỗi thời.
 
-Trạng thái của mọi mục: **accepted** — người phụ trách dự án đã chọn. Cập nhật 2026-12-20: nhiều quyết định đã được triển khai/kiểm chứng ở M0–M5 (xem [roadmap](../roadmap-implementation.md), code và e2e); nhật ký này vẫn giữ nguyên lịch sử quyết định, không sửa lại các dòng cũ.
+Trạng thái **đã chấp nhận** ghi nhận lựa chọn của người phụ trách dự án tại thời điểm quyết định. [Lộ trình](../roadmap-implementation.md) và bằng chứng trong mã nguồn cho biết phần đã triển khai. Tích hợp SePay đã có trong mã nguồn, mặc định tắt cho tới khi cấu hình tài khoản/khóa thật; bằng chứng webhook thật còn mở.
 
-## Decisions
+## Quyết định ban đầu và các bổ sung đến 16/12/2026
+
+Các mục `D-001`–`D-020` ghi nhận phạm vi và cách vận hành ban đầu.
 
 | ID    | Quyết định                                                                                                                                                         | Lý do chính                                                  | Phương án bị loại                                           |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -40,36 +43,88 @@ Trạng thái của mọi mục: **accepted** — người phụ trách dự án
 | D-019 | Báo cáo B: doanh thu tại xác nhận thanh toán theo số thực nhận; thiếu/thừa/bỏ về tách riêng; Asia/Ho_Chi_Minh; chỉ Owner; tám nhóm chỉ số                          | Chứng minh phần tối ưu bếp có tác dụng                       | A (tối thiểu), C (đầy đủ)                                   |
 | D-020 | Giữ nguyên các loại trừ: không PlatformAdmin, không gộp bàn, không tách bill, không tuỳ chọn đổi giá, không webhook/hoàn tiền, không kho/giao hàng/loyalty/ERP/POS | Giữ phạm vi dự án                                            | Mở rộng từng phần                                           |
 
+Hai quyết định sau bổ sung cách xử lý sau thanh toán và ngôn ngữ giao diện.
+
+| ID    | Quyết định                                                                                             | Lý do chính                                                 | Phương án bị loại                                             |
+| ----- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------- |
 | D-021 | Không từ chối món sau khi thanh toán; thanh toán đóng phiên; sự cố sau thanh toán xử lý ngoài hệ thống | Nhất quán với quy tắc đóng phiên; tránh mở lại và hoàn tiền | B (Owner mở lại phiên), C (nghiệp vụ adjustment/refund riêng) |
-| D-022 | Giao diện chỉ tiếng Việt, chuỗi tập trung để sau này thêm i18n | Phù hợp người dùng mục tiêu; không tăng phạm vi dịch | B (song ngữ ngay), C (hardcode không chuẩn bị) |
+| D-022 | Giao diện chỉ tiếng Việt, chuỗi tập trung để sau này thêm i18n                                         | Phù hợp người dùng mục tiêu; không tăng phạm vi dịch        | B (song ngữ ngay), C (hardcode không chuẩn bị)                |
 
-| D-023 | Tuỳ chọn món dạng danh sách phẳng theo món; chọn nhiều; không nhóm, không min/max | Khớp D-014; giảm bảng và ràng buộc | B (nhóm min/max), C (nhóm chỉ hiển thị) |
-| D-024 | Phiên dùng chung, không token thiết bị; mọi thiết bị có QR đều thao tác được trong phiên | Đơn giản, khớp D-015; QR nằm trên bàn | B (token thiết bị) |
-| D-025 | Cô lập tenant bằng service scoping + integration test ở v1; composite FK là hardening | Giữ schema/Prisma đơn giản; đủ cho quy mô 100 quán | B (composite FK toàn bộ), C (hybrid) |
-| D-026 | `menu_items.image_url` nằm trong phạm vi; lưu URL ảnh món | Đề cương có quản lý hình ảnh; draft bỏ sót | Không có ảnh (mất tính năng) |
-| D-027 | `MenuItemStatus` thêm `SOLD_OUT`; Owner/Employee/Kitchen bật/tắt; `HIDDEN` chỉ Owner; quota tính `ACTIVE + SOLD_OUT` | Quy tắc "đánh dấu hết món" đã chốt; HIDDEN là dài hạn | Chỉ `ACTIVE/HIDDEN` (không biểu diễn hết món tạm thời) |
-| D-028 | Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`; khách trong phiên thấy đơn | Quyết định đã chốt ở vòng 9 nhưng chưa ghi vào tài liệu | Không cho tạo đơn hộ (quán phải dùng giấy) |
-| D-029 | Thanh toán dùng một cột `payments.reconciliation_note`; bắt buộc có lý do non-blank khi `UNDERPAID` hoặc `OVERPAID`, `NULL` khi `EXACT` | Thống nhất D-009 và BR-069; một khoản chỉ thiếu hoặc thừa nên một cột đủ | Hai cột `underpaid_reason`/`overpaid_reason` rời rạc |
-| D-030 | Bàn có `capacity` nullable kèm CHECK dương; tên bàn `ACTIVE` unique theo quán với `lower(btrim(name))` | Đáp ứng catalog sức chứa mà không chặn seed/UI; tránh gọi nhầm bàn trùng tên | Bỏ sức chứa hoặc unique tên bàn kể cả bàn `INACTIVE` |
-| D-031 | Đóng phiên lưu `closed_by_membership_id` và `close_note` (bắt buộc với `VOIDED`); đóng băng trạng thái món, loại phiên `CLOSED` khỏi kitchen queue, tự đóng service request còn mở trong transaction đóng phiên | Có bằng chứng ai đóng/lý do void; tránh món mồ côi trong hàng đợi bếp | Xoá món hoặc tự đánh dấu món chưa giao là `SERVED` |
-| D-032 | Giữ `refresh_tokens.replaced_by_token_id` nullable unique kèm CHECK self-reference/revoked; rotation atomic, chưa làm chain-walk/family revoke | Đủ audit rotation cho demo, không thêm phức tạp refresh đồng thời | Bỏ audit rotation hoặc reuse detection toàn chuỗi |
-| D-033 | `service_requests` không có ghi chú huỷ tự do; chỉ lưu actor và timestamp | BR-059 cấm ghi chú tự do trong yêu cầu | Thêm `cancelled_reason` khi chưa có nhu cầu báo cáo |
-| D-034 | Unique `order_batches(session_id, idempotency_key)`; retry cùng key trả batch đã tạo; chưa thêm `request_hash` ở M0 | Chống double-click/retry mạng theo OQ-10 với chi phí thấp | So sánh canonical payload bằng `request_hash` ở demo |
-| D-035 | Unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên; đổi bill vô hiệu QR cũ và sinh version mới trong transaction | Đáp ứng OQ-11, tránh khách chuyển theo QR cũ | Xoá QR cũ hoặc cho nhiều QR cùng hiệu lực |
+Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong dữ liệu và các ràng buộc khi xử lý.
 
-## Consequences
+| ID    | Quyết định                                                                                                                                                                                                      | Lý do chính                                                                  | Phương án bị loại                                      |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| D-023 | Tuỳ chọn món dạng danh sách phẳng theo món; chọn nhiều; không nhóm, không min/max                                                                                                                               | Khớp D-014; giảm bảng và ràng buộc                                           | B (nhóm min/max), C (nhóm chỉ hiển thị)                |
+| D-024 | Phiên dùng chung, không token thiết bị; mọi thiết bị có QR đều thao tác được trong phiên                                                                                                                        | Đơn giản, khớp D-015; QR nằm trên bàn                                        | B (token thiết bị)                                     |
+| D-025 | Cô lập tenant bằng service scoping + integration test ở v1; composite FK là hardening                                                                                                                           | Giữ schema/Prisma đơn giản; đủ cho quy mô 100 quán                           | B (composite FK toàn bộ), C (hybrid)                   |
+| D-026 | `menu_items.image_url` nằm trong phạm vi; lưu URL ảnh món                                                                                                                                                       | Đề cương có quản lý hình ảnh; draft bỏ sót                                   | Không có ảnh (mất tính năng)                           |
+| D-027 | `MenuItemStatus` thêm `SOLD_OUT`; Owner/Employee/Kitchen bật/tắt; `HIDDEN` chỉ Owner; quota tính `ACTIVE + SOLD_OUT`                                                                                            | Quy tắc "đánh dấu hết món" đã chốt; HIDDEN là dài hạn                        | Chỉ `ACTIVE/HIDDEN` (không biểu diễn hết món tạm thời) |
+| D-028 | Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`; khách trong phiên thấy đơn                                                                                                              | Quyết định đã chốt ở vòng 9 nhưng chưa ghi vào tài liệu                      | Không cho tạo đơn hộ (quán phải dùng giấy)             |
+| D-029 | Thanh toán dùng một cột `payments.reconciliation_note`; bắt buộc có lý do non-blank khi `UNDERPAID` hoặc `OVERPAID`, `NULL` khi `EXACT`                                                                         | Thống nhất D-009 và BR-069; một khoản chỉ thiếu hoặc thừa nên một cột đủ     | Hai cột `underpaid_reason`/`overpaid_reason` rời rạc   |
+| D-030 | Bàn có `capacity` nullable kèm CHECK dương; tên bàn `ACTIVE` unique theo quán với `lower(btrim(name))`                                                                                                          | Đáp ứng catalog sức chứa mà không chặn seed/UI; tránh gọi nhầm bàn trùng tên | Bỏ sức chứa hoặc unique tên bàn kể cả bàn `INACTIVE`   |
+| D-031 | Đóng phiên lưu `closed_by_membership_id` và `close_note` (bắt buộc với `VOIDED`); đóng băng trạng thái món, loại phiên `CLOSED` khỏi kitchen queue, tự đóng service request còn mở trong transaction đóng phiên | Có bằng chứng ai đóng/lý do void; tránh món mồ côi trong hàng đợi bếp        | Xoá món hoặc tự đánh dấu món chưa giao là `SERVED`     |
+| D-032 | Giữ `refresh_tokens.replaced_by_token_id` nullable unique kèm CHECK self-reference/revoked; rotation atomic, chưa làm chain-walk/family revoke                                                                  | Đủ audit rotation cho demo, không thêm phức tạp refresh đồng thời            | Bỏ audit rotation hoặc reuse detection toàn chuỗi      |
+| D-033 | `service_requests` không có ghi chú huỷ tự do; chỉ lưu actor và timestamp                                                                                                                                       | BR-059 cấm ghi chú tự do trong yêu cầu                                       | Thêm `cancelled_reason` khi chưa có nhu cầu báo cáo    |
+| D-034 | Unique `order_batches(session_id, idempotency_key)`; retry cùng key trả batch đã tạo; chưa thêm `request_hash` ở M0                                                                                             | Chống double-click/retry mạng theo OQ-10 với chi phí thấp                    | So sánh canonical payload bằng `request_hash` ở demo   |
+| D-035 | Unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên; đổi bill vô hiệu QR cũ và sinh version mới trong transaction                                                         | Đáp ứng OQ-11, tránh khách chuyển theo QR cũ                                 | Xoá QR cũ hoặc cho nhiều QR cùng hiệu lực              |
+
+## Quyết định ngày 21/12/2026
+
+### D-036 — Phục vụ một quán tại một địa điểm
+
+**Đã chấp nhận.** Chọn một chủ quán, một địa điểm và hồ sơ quán gia đình `D-001`. Tập trung vào phục vụ tại bàn, bếp, thu tiền và doanh thu của quán. Bỏ giả định thương mại hóa nền tảng cho khoảng 100 quán. Không cần đăng ký quán công khai, quản trị nền tảng, thuê bao hay tiền tệ nội bộ.
+
+**Phạm vi thay thế:** bỏ giả định quy mô trong lý do của `D-025`. Giữ cơ chế giới hạn truy cập theo quán, các kiểm thử chéo dữ liệu và hạn mức kỹ thuật `D-017`. Không cần xóa cấu trúc dữ liệu theo quán để giới hạn phạm vi vận hành. Tên quán và khảo sát thực tế còn mở (`OQ-15`).
+
+### D-037 — Bổ sung đối soát chuyển khoản qua SePay
+
+**Đã chấp nhận về hướng sản phẩm, chưa triển khai.** VietQR hướng dẫn khách chuyển khoản. SePay dự kiến gửi thông báo giao dịch về máy chủ để quán kiểm tra tiền vào. Giữ tiền mặt và xác nhận thủ công cho `Owner` hoặc `Employee`. Tín hiệu do khách tự báo không đủ để xác nhận đã thu tiền.
+
+**Phạm vi thay thế:** gỡ phần loại trừ webhook chuyển khoản trong `D-020`. Giới hạn yêu cầu người xác nhận trong `D-009` và `D-031` cho luồng thủ công; luồng tự động phải truy được nguồn xác nhận. Giữ `D-019`, `D-021`, `D-029`, `D-035`: một khoản thu cho cả phiên, tính doanh thu theo thực nhận, kiểm soát chênh lệch và hiệu lực QR. Hoàn tiền và tranh chấp vẫn ngoài phạm vi.
+
+### D-038 — Chỉ tự đóng khi giao dịch khớp và đã giao đủ món
+
+**Đã chấp nhận cho luồng tự động.** Khi giao dịch chuyển vào khớp tài khoản, phiên bản QR, hóa đơn và số tiền của phiên đang mở, chỉ tự đóng nếu mọi món tính tiền đều `SERVED`. Nếu còn món chưa giao, lưu giao dịch, giữ bàn bận và báo nhân viên. Cách hoàn tất sau khi giao món cuối còn mở (`OQ-17`).
+
+**Phạm vi thay thế:** bổ sung ngoại lệ có điều kiện cho `D-003`. Giữ việc cảnh báo phiên dài, cấm tự đóng theo thời gian và giữ quyền xử lý thủ công theo `D-008`. Bếp báo `READY` chưa chứng minh khách đã nhận món. Đóng bàn ngay khi tiền về có thể làm món đang nấu biến mất khỏi hàng đợi (`D-031`). Không bổ sung trạng thái riêng cho bàn đã trả tiền nhưng còn khách trong đợt này.
+
+### D-039 — Tự hoàn tất khi giao món cuối
+
+**Đã chấp nhận cho `UC-09`.** Khi tiền đã khớp và nhân viên đánh dấu món tính tiền cuối cùng là `SERVED`, Seatly tự kiểm tra lại toàn bộ điều kiện của `D-038`. Nếu vẫn khớp, hệ thống ghi thu một lần và đóng phiên. Nhân viên không cần xác nhận tiền lần nữa. Nếu mất điều kiện khớp, giữ kết quả giao món, không tự ghi thu và chuyển giao dịch cho chủ quán kiểm tra.
+
+**Lý do:** SePay có thể đã gửi thông báo duy nhất trước khi món cuối được giao. Nhân viên xác nhận đã giao món; hệ thống chịu trách nhiệm xác nhận tiền trong nhánh này. Quyết định này giải quyết phần hoàn tất của `OQ-17`.
+
+### D-040 — Tạm khóa gọi thêm khi đã nhận đủ tiền
+
+**Đã chấp nhận cho `UC-09`.** Khi giao dịch khớp đủ tiền nhưng còn món chưa giao, tạm ngừng tạo đợt gọi mới trên mọi thiết bị của phiên. Khách vẫn theo dõi món và gọi nhân viên. Bếp tiếp tục chế biến, nhân viên tiếp tục giao món. Khách chỉ bấm báo đã chuyển chưa đủ để kích hoạt giới hạn này.
+
+**Lý do:** tránh phát sinh khoản phải thu thứ hai cho cùng phiên trong lúc chờ giao món. Quyết định này giải quyết phần gọi thêm của `OQ-17` và giữ nguyên nguyên tắc một hóa đơn chung.
+
+### D-041 — Chỉ chủ quán xử lý giao dịch bất thường
+
+**Đã chấp nhận cho `UC-09`.** Chỉ `Owner` của quán được xem danh sách ngoại lệ, đối chiếu và kết thúc xử lý kèm lý do. `Employee` thấy cảnh báo của bàn để tránh thu thêm. `Kitchen` và `Guest` không được truy cập thông tin đối soát nội bộ.
+
+**Phạm vi:** giải quyết `OQ-19` cho các khoản thiếu, thừa, chuyển hai lần, đến muộn hoặc không ghép được hóa đơn. Giữ quyền thu thủ công thông thường của `Owner` và `Employee` theo `UC-04`. Không cho dùng quyền này để bỏ qua ngoại lệ. Khi có chênh lệch trong luồng SePay, quán phải chờ chủ quán xử lý. Không tự mở lại phiên hoặc hoàn tiền.
+
+### D-042 — Triển khai SePay thật, tương thích cấu hình API Key của bản legacy
+
+**Đã chấp nhận trong triển khai.** Cài đặt `UC-09` bằng webhook public HTTPS, xác thực HMAC-SHA256 hoặc API Key kiểu SePay (`Authorization: Apikey ...`), mã QR EMV thật theo từng phiên bản và nguồn xác nhận `MANUAL`/`SEPAY`. Chấp nhận cả các đường dẫn legacy `/sepay/webhook`, `/payments/sepay/webhook` và các biến `PAYMENT_API_KEY`, `SEPAY_EXPECTED_GATEWAY` để tái sử dụng cấu hình SePay hiện có; nếu SePay trả `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Tài khoản nhận tiền khai báo trong cài đặt quán và phải khớp BIN/gateway. `SEPAY_ENABLED` mặc định tắt.
+
+**Giới hạn:** cần cấu hình tài khoản ngân hàng thật, mã nhận diện `SQ` trên SePay và webhook public để kiểm chứng thực tế. E2E hiện dùng webhook ký mô phỏng; chưa có bằng chứng giao dịch thật hoặc SePay Test mode.
+
+## Hệ quả của các quyết định ban đầu
 
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
 - Phần tối ưu bếp từ chỗ là câu khẩu hiệu trở thành bộ quy tắc kiểm chứng được: `dueAt`, EDD, ngưỡng đông, ETA khoảng, capacity.
 - Ba khoảng trống của phạm vi ban đầu được lấp: yêu cầu gọi nhân viên, tuỳ chọn món, và quyền của Employee khi Owner vắng.
 - Định hướng kỹ thuật ban đầu ghi Fastify; định hướng hiện tại là NestJS. Tài liệu kiến trúc/roadmap đã cập nhật sang NestJS; đây không phải quyết định nghiệp vụ.
 
-## Unknowns
+## Nội dung cần kiểm chứng
 
 - Phần lớn quyết định lõi đã có code/e2e; các mục `P`/`S`/`F` chưa làm (chuyển bàn, ETA/cảnh báo quán đông, cờ gấp, Employee tạo đơn hộ, báo cáo nâng cao, tài khoản nhân viên) vẫn chưa có bằng chứng runtime.
 - Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 là giá trị khởi điểm, cần kiểm chứng khi demo.
 
-## Related
+## Tài liệu nghiệp vụ
 
 - [Bối cảnh và phạm vi](./context-seatly-business.md)
 - [Quy tắc nghiệp vụ](./rules-business-rules.md)

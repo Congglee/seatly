@@ -240,8 +240,9 @@ describe('MVP demo flow (e2e)', () => {
         }
 
         await prisma.auditLog.deleteMany({ where })
-        await prisma.paymentQr.deleteMany({ where })
         await prisma.payment.deleteMany({ where })
+        await prisma.sepayTransaction.deleteMany({ where })
+        await prisma.paymentQr.deleteMany({ where })
         await prisma.serviceRequest.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({

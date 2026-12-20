@@ -1,60 +1,69 @@
 ---
-title: Open business questions
+title: Câu hỏi nghiệp vụ và giới hạn đã biết
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
-# Câu hỏi mở và giới hạn đã biết
+# Câu hỏi nghiệp vụ và giới hạn đã biết
 
-> TL;DR: Những điểm chưa chốt, giả định đang dùng và giới hạn của phạm vi dự án. Mỗi mục ghi rõ tác động và bước tiếp theo để không bị biến thành quyết định ngầm.
+> `OQ-17`, `OQ-18` và `OQ-19` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai và kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật qua SePay; staging/production vẫn chờ deploy, migration và xác nhận webhook. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
 
-## Context
+## Cần xác nhận cho bản trình diễn
 
-Bộ tài liệu nghiệp vụ đã chốt phần lớn luồng chính. Tài liệu này giữ lại những chỗ còn mở, để người làm code và người viết báo cáo không tự quyết thay người phụ trách dự án.
+### OQ-15 — Quán nào là đối tượng áp dụng?
 
-## Câu hỏi mở
+Chưa có tên quán, kết quả khảo sát hoặc xác nhận triển khai thực tế. Nếu có quán cụ thể, đối chiếu số bàn, nhân sự, cách chuyển đơn xuống bếp và cách kiểm tra tiền về. Nếu dùng hồ sơ giả định, ghi rõ nguồn và phạm vi giả định trong báo cáo. Quán B trong bộ dữ liệu mẫu không chứng minh đã khảo sát quán thật.
 
-| ID    | Câu hỏi                                                              | Tác động                                                         | Bước tiếp theo                                                                                        |
-| ----- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| OQ-01 | Ai đổi hạn mức khi không có PlatformAdmin?                           | Hiện phải sửa dữ liệu hoặc cấu hình; không có giao diện quản trị | Ghi là giới hạn đã biết; nếu cần demo, dùng seed hoặc script                                          |
-| OQ-02 | QR tĩnh có thể bị quét từ xa; có cần cơ chế chống lạm dụng không?    | Người ngoài có thể mở phiên hoặc xem thực đơn nếu có URL         | Chấp nhận rủi ro trong phiên bản này; ghi hướng phát triển là QR ngắn hạn hoặc xác nhận của nhân viên |
-| OQ-03 | Gộp bàn có cần làm đầy đủ không?                                     | Quán kê bàn cho nhóm đông phải dùng QR bàn chính                 | Giữ ngoài phạm vi; ghi workaround và hướng mở rộng                                                    |
-| OQ-04 | Tách bill có cần không?                                              | Một số nhóm muốn trả riêng                                       | Giữ ngoài phạm vi; một phiên một khoản thanh toán                                                     |
-| OQ-05 | Tuỳ chọn món có đổi giá (size, topping) có cần không?                | Ảnh hưởng mô hình món và bill                                    | Giữ ngoài phạm vi; preset không đổi giá là bản đã chốt                                                |
-| OQ-06 | Có tự hiệu chỉnh capacity bếp từ dữ liệu thật không?                 | ETA chính xác hơn nhưng cần dữ liệu và vòng phản hồi             | Ghi là hướng phát triển; phiên bản này dùng cấu hình, mặc định 2                                      |
-| OQ-07 | Chính sách lưu trữ, sao lưu và xoá dữ liệu dài hạn là gì?            | Chưa có cam kết nào; dữ liệu demo giữ toàn bộ                    | Ghi là giới hạn; quyết định trước khi triển khai thật                                                 |
-| OQ-08 | Định hướng kỹ thuật ban đầu ghi Fastify nhưng hiện tại là NestJS     | Lệch tài liệu kiến trúc                                          | Đã chuyển sang NestJS và cập nhật tài liệu kiến trúc/roadmap; không sửa lịch sử quyết định            |
-| OQ-09 | Các ngưỡng 20 món, 15 phút, buffer 5 phút, capacity 2 có đúng không? | Ảnh hưởng ETA và nhãn trễ                                        | Kiểm chứng bằng kịch bản demo; điều chỉnh sau khi đo                                                  |
-| OQ-14 | Khoản khách bỏ về có cần theo dõi công nợ riêng không?               | Báo cáo doanh thu và đối soát                                    | Hiện chỉ tách trong báo cáo; chưa có workflow đòi nợ                                                  |
+### OQ-16 — Giảng viên yêu cầu chứng minh thanh toán ở mức nào?
 
-## Đã đóng
+Cần xác nhận phạm vi một quán, mốc phải trình diễn xác nhận tự động, việc chấp nhận SePay Webhooks và môi trường thử nghiệm hay giao dịch thật. Giữ riêng bằng chứng của VietQR thủ công, kiểm thử bằng dữ liệu tự tạo, mô phỏng từ nhà cung cấp và giao dịch thật. Chưa coi một hình thức là đủ điều kiện duyệt khi chưa có phản hồi.
 
-| OQ    | Quyết định | Ghi chú                                                                 |
-| ----- | ---------- | ----------------------------------------------------------------------- |
-| OQ-12 | D-021      | Không từ chối món sau khi thanh toán; thanh toán đóng phiên             |
-| OQ-13 | D-022      | Giao diện tiếng Việt, chuỗi tập trung để sau này thêm i18n              |
-| OQ-10 | D-034      | Unique `order_batches(session_id, idempotency_key)`; retry trả batch cũ |
-| OQ-11 | D-035      | QR versioning và partial unique QR còn hiệu lực; đổi bill sinh QR mới   |
+## Đối soát qua SePay
 
-## Giả định đang dùng
+### OQ-17 — Tiền đã về, ai hoàn tất sau khi giao món cuối?
 
-- Một hoá đơn cho cả bàn; tách bill ngoài phạm vi.
-- QR tĩnh trên bàn; khách vào lại bằng cách quét lại.
-- Mỗi tài khoản nhân viên thuộc một quán và một vai trò; Owner toàn quyền trong quán.
-- Không có PlatformAdmin; hạn mức do dữ liệu hoặc cấu hình hệ thống quyết định.
-- Realtime là lớp đẩy sự kiện; REST là nguồn sự thật.
-- Giao diện tiếng Việt; báo cáo dùng múi giờ Asia/Ho_Chi_Minh.
+**Đã giải quyết theo `D-039`, `D-040`.** Khi đã khớp đủ tiền, tạm khóa gọi thêm và tiếp tục giao món. Lần giao cuối kích hoạt kiểm tra lại. Nếu vẫn khớp, hệ thống tự ghi thu và đóng phiên. Nếu mất điều kiện khớp, chuyển sang kiểm tra. Khách bấm báo chuyển chưa đủ để khóa gọi món.
 
-## Giới hạn đã biết
+### OQ-18 — Nhận diện từng QR và nguồn xác nhận bằng cách nào?
 
-- Hệ thống đã triển khai M0–M4 và phần lớn M5 (xem [roadmap](../roadmap-implementation.md)); quy tắc lõi đã có code/test, các mục `P`/`S`/`F` còn lại vẫn là ý định hoặc defer.
-- Chỉ có benchmark API tuần tự nhẹ ở M5 (`apps/api/scripts/benchmark-api.ts`): p50 đọc khoảng 124–500ms, ghi 843–1260ms trên local + Neon; chưa có load test đồng thời, chưa đo p95 theo tải/số kết nối nên các ngưỡng BR-098 vẫn là mục tiêu.
-- Không có cơ chế quản trị nền tảng, không có thu phí, không có đối soát thanh toán tự động.
-- Không có gộp bàn, tách bill, tuỳ chọn đổi giá, quản lý kho, giao hàng, loyalty, ERP, POS.
+Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, tổng tiền có thể không đổi dù QR cũ đã bị vô hiệu. Cần xác định cách liên kết giao dịch với đúng phiên bản QR, xác thực nguồn thông báo và ghi nhận hệ thống là nguồn xác nhận khi không có người bấm thu tiền. Xem [ràng buộc dữ liệu](data-constraints.md).
 
-## Related
+**Đã triển khai:** mỗi lần cấp phiên bản QR mới có mã `SQ` riêng; xác thực bằng HMAC-SHA256 hoặc API Key kiểu SePay/legacy; `id` của SePay là khóa chống trùng; `MANUAL`/`SEPAY` phân biệt nguồn. Hỗ trợ `POST /webhooks/sepay` và các đường dẫn legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`; nếu `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Xem [hợp đồng UC-09](use-cases-core-flows.md#hợp-đồng-uc-09) và [dữ liệu đối soát](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai).
 
-- [Bối cảnh và phạm vi](./context-seatly-business.md)
-- [Nhật ký quyết định](./decisions-business-log.md)
-- [Quy tắc nghiệp vụ](./rules-business-rules.md)
+**Đã kiểm chứng ở local:** lấy cấu hình webhook API Key và tài khoản TPBank từ SePay Console, cập nhật tài khoản nhận tiền Quán B trên DB local, xác nhận thông báo gửi thử trả HTTP 200 (không lưu giao dịch thử) và thực hiện 2 giao dịch chuyển khoản thật 5.000 đ (TPBank và MB Bank) qua tunnel HTTPS local. Webhook ghi `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng bằng `SEPAY`, mã `SQ` trong `content` được nhận diện; giao diện khách chuyển sang trạng thái thanh toán thành công. Chưa xác nhận webhook trên staging/production vì bản mới chưa được deploy và migrate.
+
+### OQ-19 — Ai xử lý giao dịch bất thường và kết thúc đối soát?
+
+**Đã giải quyết theo `D-041`.** Chỉ `Owner` của quán được xem danh sách và kết thúc xử lý ngoại lệ có lý do. `Employee` thấy cảnh báo tại bàn, vẫn được thu thủ công thông thường. Nếu chủ quán vắng mặt, ngoại lệ phải chờ xử lý. Hoàn tiền và tranh chấp nằm ngoài phạm vi.
+
+## Chỉ cần quyết định khi mở rộng
+
+- **OQ-20 — Chốt ca thu ngân.** Có đưa vào phạm vi bàn giao không? Nếu có, cần xác định người mở/đóng ca, tiền đầu ca, khoản thu chi, chênh lệch kiểm đếm và giao dịch qua ngày. Báo cáo theo ngày vẫn dùng `Asia/Ho_Chi_Minh`.
+- **OQ-09 — Ngưỡng bếp.** Kiểm chứng ngưỡng 20 món chưa xong hoặc món lâu nhất trên 15 phút, thời gian đệm 5 phút và khả năng làm song song 2 món trước khi hứa thời gian chờ với khách.
+- **OQ-06 — Tự hiệu chỉnh năng lực bếp.** Chưa có dữ liệu để tự điều chỉnh. Giữ cấu hình khởi điểm; chỉ xem xét lại khi có lịch sử chế biến phù hợp.
+- **OQ-07 — Lưu trữ và sao lưu.** Giữ dữ liệu trong phạm vi dự án. Chốt thời hạn lưu, sao lưu, xóa và ẩn danh trước khi xử lý dữ liệu thật dài hạn.
+
+## Giới hạn đã chấp nhận trong phạm vi hiện tại
+
+- **OQ-01:** không có quản trị nền tảng. Chủ quán chỉ xem hạn mức; thay đổi thông qua dữ liệu hoặc cấu hình hệ thống. Không xây giao diện bán gói sử dụng.
+- **OQ-02:** QR bàn tĩnh có thể bị chia sẻ từ xa. Nếu cần tăng kiểm soát, cân nhắc QR ngắn hạn hoặc xác nhận tại quán; chưa có cơ chế này.
+- **OQ-03:** không gộp bàn. Nhóm khách kê thêm bàn có thể dùng chung QR của bàn chính.
+- **OQ-04:** không tách hóa đơn. Một phiên có tối đa một khoản thu đã xác nhận.
+- **OQ-05:** tùy chọn đặt sẵn không thay đổi giá. Không thêm nhóm kích cỡ hoặc phụ thu.
+- **OQ-14:** tách phiên khách bỏ về trên báo cáo, không quản lý công nợ hay đòi nợ.
+
+## Đã giải quyết
+
+- **OQ-08:** dự án hiện dùng NestJS. Tham chiếu Fastify trong tài liệu cũ phản ánh lịch sử chọn công nghệ.
+- **OQ-10 → D-034:** khóa duy nhất `order_batches(session_id, idempotency_key)`, gửi lại cùng khóa trả đợt đã tạo.
+- **OQ-11 → D-035:** quản lý phiên bản QR, tối đa một QR còn hiệu lực cho phiên. Việc nhận diện phiên bản từ giao dịch của ngân hàng là câu hỏi riêng `OQ-18`.
+- **OQ-12 → D-021:** xác nhận thanh toán đóng phiên; không từ chối món sau thanh toán.
+- **OQ-13 → D-022:** giao diện tiếng Việt; giữ khả năng tập trung chuỗi để bổ sung ngôn ngữ về sau.
+
+## Giới hạn bằng chứng
+
+Theo [hồ sơ M5](../../tasks/active/m5-hardening/m5-hardening.md), `apps/api/scripts/benchmark-api.ts` đo tuần tự trên máy phát triển và Neon: p50 đọc khoảng 124–500 ms, ghi 843–1.260 ms. Chưa đo tải đồng thời theo `BR-098`. Không dùng kết quả này để cam kết hiệu năng thực tế.
+
+Xem [bối cảnh và phạm vi](context-seatly-business.md), [nhật ký quyết định](decisions-business-log.md), [quy tắc nghiệp vụ](rules-business-rules.md) và [lộ trình](../roadmap-implementation.md) để đối chiếu khi đóng từng câu hỏi.

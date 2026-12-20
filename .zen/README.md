@@ -1,10 +1,12 @@
 # Project Knowledge Base (`.zen`)
 
-`Seatly` is a multi-tenant web platform for QR table ordering and real-time table service management, designed for family restaurants with 15–30 tables.
+Seatly supports QR ordering and real-time table service at one family restaurant in one location. A group can order over several rounds and pay one bill. Additional sample restaurants help test data isolation.
+
+The [business context](knowledge/domain/context-seatly-business.md) describes the current cash and manual VietQR flows plus configurable SePay reconciliation, implemented and disabled by default. When reading older material, use [decisions D-036 through D-041](knowledge/domain/decisions-business-log.md#quyết-định-ngày-21122026) for the current scope, automatic settlement, ordering restrictions, and exception handling.
 
 `.zen` is the project-local knowledge base for humans and agents. It stores durable knowledge, dated research, task dossiers, shared resources, raw evidence, and archived material.
 
-It is not a source-code repository, a deployment console, or a live state store. It is the map and memory that help a reader or agent find the right source, understand past decisions, and continue work without rediscovering context.
+Use the knowledge base to understand decisions and find evidence. Verify current behavior against the code, tests, and running application.
 
 ## How to start
 
@@ -14,6 +16,8 @@ It is not a source-code repository, a deployment console, or a live state store.
 - Start with the smallest authoritative surface; link to code, tests, and runtime instead of copying them.
 
 ## Zones
+
+Choose a zone by the question you need to answer.
 
 | Zone         | Question it answers                                    | Typical contents                                       |
 | ------------ | ------------------------------------------------------ | ------------------------------------------------------ |

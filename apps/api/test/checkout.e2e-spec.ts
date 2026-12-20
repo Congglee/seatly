@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { io, type Socket } from 'socket.io-client'
 import request from 'supertest'
 import { App } from 'supertest/types'
@@ -46,6 +46,62 @@ interface CheckoutFixture {
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const toVietnamDate = (value: string | Date) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(value))
+
+  const getPart = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value
+
+  return `${getPart('year')}-${getPart('month')}-${getPart('day')}`
+}
+
+const SEPAY_SECRET = 'seatly-e2e-webhook-secret-2026'
+const SEPAY_ENV_KEYS = [
+  'SEPAY_ENABLED',
+  'SEPAY_RESTAURANT_ID',
+  'SEPAY_WEBHOOK_SECRET',
+  'SEPAY_API_KEY',
+  'PAYMENT_API_KEY',
+  'SEPAY_GATEWAY',
+  'SEPAY_EXPECTED_GATEWAY',
+  'SEPAY_BANK_BIN',
+] as const
+let sepaySequence = 0
+
+const nextProviderTransactionId = () => {
+  sepaySequence += 1
+  return Date.now() * 1000 + sepaySequence
+}
+
+const clearSepayEnv = () => {
+  for (const key of SEPAY_ENV_KEYS) {
+    delete process.env[key]
+  }
+}
+
+const configureSepay = (
+  restaurantId: string,
+  overrides: Partial<Record<(typeof SEPAY_ENV_KEYS)[number], string>> = {},
+) => {
+  process.env.SEPAY_ENABLED = 'true'
+  process.env.SEPAY_RESTAURANT_ID = restaurantId
+  process.env.SEPAY_WEBHOOK_SECRET = SEPAY_SECRET
+  process.env.SEPAY_GATEWAY = 'Vietcombank'
+  process.env.SEPAY_BANK_BIN = '970436'
+
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) {
+      delete process.env[key]
+    } else {
+      process.env[key] = value
+    }
+  }
+}
 
 const waitForEvent = <T>(socket: Socket, event: string, timeoutMs = 3000) =>
   new Promise<T>((resolve, reject) => {
@@ -258,6 +314,87 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     return response.body.billVersion as string
   }
 
+  const enableVietQrAccount = async (tenant: TenantFixture) => {
+    const response = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970436',
+      accountNumber: '0123456789',
+      accountHolderName: 'NGUYEN VAN A',
+      isEnabled: true,
+    })
+    expect(response.status).toBe(200)
+    return response.body.account as { bankBin: string; accountNumber: string }
+  }
+
+  const createPaymentQr = async (fixture: CheckoutFixture, tenant: TenantFixture) => {
+    const response = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    expect(response.status).toBe(200)
+    return response.body as {
+      paymentReference: string
+      settlementStatus: string
+      orderingPaused: boolean
+      qr: { id: string; version: number; amountVnd: number; payload: string; paymentReference: string }
+    }
+  }
+
+  const buildSepayBody = (overrides: Record<string, unknown> = {}) => {
+    const paymentReference = (overrides.paymentReference ?? overrides.code ?? 'SQ000000000000') as string
+
+    return {
+      id: nextProviderTransactionId(),
+      gateway: 'Vietcombank',
+      transactionDate: '2026-12-21 10:00:00',
+      accountNumber: '0123456789',
+      subAccount: '',
+      code: paymentReference,
+      content: `${paymentReference} chuyen tien`,
+      transferType: 'in',
+      description: 'Khach chuyen khoan',
+      transferAmount: 145_000,
+      accumulated: 500_000,
+      referenceCode: `FT-${randomUUID()}`,
+      ...overrides,
+    }
+  }
+
+  const postSepayWebhook = (
+    body: Record<string, unknown>,
+    options: {
+      timestamp?: number | null
+      secret?: string
+      signature?: string | null
+      sentBody?: string
+      signedBody?: string
+    } = {},
+  ) => {
+    const rawBody = JSON.stringify(body)
+    const signedBody = options.signedBody ?? rawBody
+    const timestamp = options.timestamp === undefined ? Math.floor(Date.now() / 1000) : options.timestamp
+    const signature =
+      options.signature === undefined
+        ? `sha256=${createHmac('sha256', options.secret ?? SEPAY_SECRET)
+            .update(`${timestamp}.${signedBody}`)
+            .digest('hex')}`
+        : options.signature
+    const requestBuilder = http().post('/webhooks/sepay').set('Content-Type', 'application/json')
+
+    if (timestamp !== null) {
+      requestBuilder.set('x-sepay-timestamp', String(timestamp))
+    }
+
+    if (signature !== null) {
+      requestBuilder.set('x-sepay-signature', signature)
+    }
+
+    return requestBuilder.send(options.sentBody ?? rawBody)
+  }
+
+  const getReviewList = (tenant: TenantFixture) =>
+    http().get('/payment-reviews').query({ status: 'REVIEW' }).set(auth(tenant, 'owner'))
+
+  afterEach(() => {
+    clearSepayEnv()
+  })
+
   const createServiceRequest = (fixture: CheckoutFixture, type: 'CALL_STAFF' | 'REQUEST_BILL') => {
     return http().post(`/guest/sessions/${fixture.sessionId}/service-requests`).set(guestAuth(fixture)).send({ type })
   }
@@ -307,7 +444,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       imports: [AppModule],
     }).compile()
 
-    app = moduleFixture.createNestApplication()
+    app = moduleFixture.createNestApplication({ rawBody: true })
     await app.listen(0)
     prisma = app.get(PrismaService)
     hashingService = app.get(HashingService)
@@ -336,8 +473,9 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
           },
         }
 
-        await prisma.paymentQr.deleteMany({ where })
         await prisma.payment.deleteMany({ where })
+        await prisma.sepayTransaction.deleteMany({ where })
+        await prisma.paymentQr.deleteMany({ where })
         await prisma.serviceRequest.deleteMany({ where })
         await prisma.restaurantPaymentAccount.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
@@ -866,9 +1004,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       invalidatedAt: null,
       transferReportedAt: null,
     })
-    expect(createQrResponse.body.paymentReference).toMatch(/^SL[0-9A-F]{12}$/)
+    expect(createQrResponse.body.paymentReference).toMatch(/^SQ[0-9A-F]{12}$/)
     expect(createQrResponse.body.qr.paymentReference).toBe(createQrResponse.body.paymentReference)
     expect(createQrResponse.body.qr.payload).toContain(createQrResponse.body.paymentReference)
+    expect(createQrResponse.body.settlementStatus).toBe('UNCONFIRMED')
+    expect(createQrResponse.body.orderingPaused).toBe(false)
     expect(createQrResponse.body.qr.payload).toContain('5406145000')
     expect(createQrResponse.body.qr.payload.startsWith('000201')).toBe(true)
 
@@ -1356,5 +1496,828 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(sessionRow.status).toBe('CLOSED')
     expect(sessionRow.closeReason).toBe('PAYMENT_CONFIRMED')
+  })
+
+  it('rejects SePay webhook calls unless integration is configured and the raw body is validly signed', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-auth')
+    const fixture = await createCheckoutFixture(tenant)
+
+    clearSepayEnv()
+    const disabledResponse = await postSepayWebhook(buildSepayBody())
+    expect(disabledResponse.status).toBe(503)
+    expect(disabledResponse.body.message).toBe('Error.SepayNotConfigured')
+
+    configureSepay(tenant.restaurantId, { SEPAY_WEBHOOK_SECRET: undefined })
+    const invalidConfigResponse = await postSepayWebhook(buildSepayBody())
+    expect(invalidConfigResponse.status).toBe(503)
+    expect(invalidConfigResponse.body.message).toBe('Error.SepayNotConfigured')
+
+    configureSepay(tenant.restaurantId)
+    const body = buildSepayBody({ content: 'khong co ma hop le' })
+    const badSignature = await postSepayWebhook(body, { signature: `sha256=${'0'.repeat(64)}` })
+    expect(badSignature.status).toBe(401)
+    expect(badSignature.body.message).toBe('Error.InvalidSepaySignature')
+
+    const missingSignature = await postSepayWebhook(body, { signature: null })
+    expect(missingSignature.status).toBe(401)
+
+    const expiredTimestamp = Math.floor(Date.now() / 1000) - 301
+    const expiredResponse = await postSepayWebhook(body, { timestamp: expiredTimestamp })
+    expect(expiredResponse.status).toBe(401)
+
+    const futureTimestamp = Math.floor(Date.now() / 1000) + 301
+    const futureResponse = await postSepayWebhook(body, { timestamp: futureTimestamp })
+    expect(futureResponse.status).toBe(401)
+
+    const signedBody = JSON.stringify(body)
+    const tamperedBody = JSON.stringify({ ...body, transferAmount: 140_000 })
+    const tamperedResponse = await postSepayWebhook(body, { signedBody, sentBody: tamperedBody })
+    expect(tamperedResponse.status).toBe(401)
+
+    const invalidPayloadResponse = await postSepayWebhook({ id: 1, gateway: 'Vietcombank' })
+    expect(invalidPayloadResponse.status).toBe(400)
+    expect(invalidPayloadResponse.body.message).toBe('Error.InvalidSepayPayload')
+
+    const outgoingResponse = await postSepayWebhook(buildSepayBody({ transferType: 'out' }))
+    expect(outgoingResponse.status).toBe(200)
+    expect(outgoingResponse.body).toEqual({ success: true })
+
+    configureSepay(tenant.restaurantId, {
+      SEPAY_WEBHOOK_SECRET: undefined,
+      PAYMENT_API_KEY: 'seatly-legacy-webhook-key',
+      SEPAY_GATEWAY: undefined,
+      SEPAY_EXPECTED_GATEWAY: 'Vietcombank',
+    })
+    const apiKeyBody = JSON.stringify(buildSepayBody({ transferType: 'out' }))
+    const invalidApiKey = await http()
+      .post('/sepay/webhook')
+      .set('Content-Type', 'application/json')
+      .set('Authorization', 'Apikey wrong-key')
+      .send(apiKeyBody)
+    expect(invalidApiKey.status).toBe(401)
+    const missingApiKey = await http().post('/sepay/webhook').set('Content-Type', 'application/json').send(apiKeyBody)
+    expect(missingApiKey.status).toBe(401)
+    const validApiKey = await http()
+      .post('/sepay/webhook')
+      .set('Content-Type', 'application/json')
+      .set('Authorization', 'Apikey seatly-legacy-webhook-key')
+      .send(apiKeyBody)
+    expect(validApiKey.status).toBe(200)
+    expect(validApiKey.body).toEqual({ success: true })
+
+    const legacyPathApiKey = await http()
+      .post('/payments/sepay/webhook')
+      .set('Content-Type', 'application/json')
+      .set('Authorization', 'Apikey seatly-legacy-webhook-key')
+      .send(apiKeyBody)
+    expect(legacyPathApiKey.status).toBe(200)
+    expect(legacyPathApiKey.body).toEqual({ success: true })
+
+    const providerTestPayload = JSON.stringify(
+      buildSepayBody({
+        id: 0,
+        gateway: 'SePay',
+        accountNumber: '0000000000',
+        subAccount: null,
+        code: 'SEPAYTEST',
+        content: 'SEPAY TEST WEBHOOK',
+        transferAmount: 10_000,
+        description: 'SePay test webhook delivery',
+      }),
+    )
+    const providerTestResponse = await http()
+      .post('/payments/sepay/webhook')
+      .set('Content-Type', 'application/json')
+      .set('Authorization', 'Apikey seatly-legacy-webhook-key')
+      .send(providerTestPayload)
+    expect(providerTestResponse.status).toBe(200)
+    expect(providerTestResponse.body).toEqual({ success: true })
+
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenant.restaurantId },
+      }),
+    ).toBe(0)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(0)
+  })
+
+  it('keeps a paid session waiting, pauses ordering, blocks double collection, and auto-settles on final delivery', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-waiting')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    const serviceRequest = await createServiceRequest(fixture, 'CALL_STAFF')
+    expect(serviceRequest.status).toBe(200)
+
+    configureSepay(tenant.restaurantId)
+    const webhookBody = buildSepayBody({
+      paymentReference: qrResponse.paymentReference,
+      transferAmount: 145_000,
+      code: null,
+    })
+    const webhookResponse = await postSepayWebhook(webhookBody)
+    expect(webhookResponse.status).toBe(200)
+    expect(webhookResponse.body).toEqual({ success: true })
+
+    const transactions = await prisma.sepayTransaction.findMany({
+      where: { restaurantId: tenant.restaurantId },
+    })
+    expect(transactions).toHaveLength(1)
+    expect(transactions[0]).toMatchObject({
+      status: 'WAITING_SERVICE',
+      accountMatched: true,
+      paymentQrId: qrResponse.qr.id,
+      providerTransactionId: BigInt(webhookBody.id),
+    })
+    expect(transactions[0].waitingStartedAt).not.toBeNull()
+
+    const sessionWhileWaiting = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(sessionWhileWaiting.status).toBe('OPEN')
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(0)
+
+    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'employee'))
+    expect(billResponse.status).toBe(200)
+    expect(billResponse.body).toMatchObject({
+      settlementStatus: 'WAITING_SERVICE',
+      orderingPaused: true,
+      unservedItemCount: 2,
+    })
+
+    const guestSessionResponse = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
+    expect(guestSessionResponse.status).toBe(200)
+    expect(guestSessionResponse.body).toMatchObject({
+      settlementStatus: 'WAITING_SERVICE',
+      orderingPaused: true,
+    })
+
+    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    expect(guestQrResponse.status).toBe(200)
+    expect(guestQrResponse.body).toMatchObject({
+      qr: null,
+      paymentReference: null,
+      settlementStatus: 'WAITING_SERVICE',
+      orderingPaused: true,
+    })
+
+    const pausedOrderResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(guestAuth(fixture))
+      .send({
+        idempotencyKey: randomUUID(),
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(pausedOrderResponse.status).toBe(409)
+    expect(pausedOrderResponse.body.message).toBe('Error.OrderingPaused')
+
+    const existingBatch = await prisma.orderBatch.findFirstOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    const repeatBatchResponse = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(guestAuth(fixture))
+      .send({
+        idempotencyKey: existingBatch.idempotencyKey,
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(repeatBatchResponse.status).toBe(201)
+    expect(repeatBatchResponse.body.id).toBe(existingBatch.id)
+    expect(
+      await prisma.orderBatch.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(1)
+
+    const blockedPayment = await http()
+      .post(`/sessions/${fixture.sessionId}/payment`)
+      .set(auth(tenant, 'employee'))
+      .send({
+        method: 'CASH',
+        billVersion: billResponse.body.billVersion,
+        amountReceivedVnd: 145_000,
+      })
+    expect(blockedPayment.status).toBe(409)
+    expect(blockedPayment.body.message).toBe('Error.PaymentUnderReview')
+
+    const blockedAbandon = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenant, 'employee'))
+    expect(blockedAbandon.status).toBe(409)
+    expect(blockedAbandon.body.message).toBe('Error.PaymentUnderReview')
+
+    const blockedQr = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    expect(blockedQr.status).toBe(409)
+    expect(blockedQr.body.message).toBe('Error.PaymentUnderReview')
+
+    const blockedAccountChange = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
+      bankBin: '970422',
+      accountNumber: '9876543210',
+      accountHolderName: 'NGUYEN VAN B',
+      isEnabled: true,
+    })
+    expect(blockedAccountChange.status).toBe(409)
+    expect(blockedAccountChange.body.message).toBe('Error.PaymentUnderReview')
+
+    const serveResponse = await http()
+      .patch(`/orders/items/${fixture.itemIds[0]}/status`)
+      .set(auth(tenant, 'employee'))
+      .send({ status: 'SERVED' })
+    expect(serveResponse.status).toBe(200)
+    expect(serveResponse.body.status).toBe('SERVED')
+
+    const closedSession = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(closedSession).toMatchObject({
+      status: 'CLOSED',
+      closeReason: 'PAYMENT_CONFIRMED',
+      closeSource: 'SEPAY',
+      closedByMembershipId: null,
+    })
+    expect(closedSession.closedAt).not.toBeNull()
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    expect(payment).toMatchObject({
+      method: 'VIETQR',
+      amountDueVnd: 145_000,
+      amountReceivedVnd: 145_000,
+      reconciliation: 'EXACT',
+      reconciliationNote: null,
+      confirmationSource: 'SEPAY',
+      confirmedByMembershipId: null,
+      sepayTransactionId: transactions[0].id,
+    })
+
+    const appliedTransaction = await prisma.sepayTransaction.findUniqueOrThrow({
+      where: { id: transactions[0].id },
+    })
+    expect(appliedTransaction).toMatchObject({
+      status: 'APPLIED',
+      resolvedAt: expect.anything(),
+      resolvedByMembershipId: null,
+      resolutionNote: null,
+    })
+
+    const invalidatedQr = await prisma.paymentQr.findUniqueOrThrow({
+      where: { id: qrResponse.qr.id },
+    })
+    expect(invalidatedQr.invalidatedAt).not.toBeNull()
+
+    const cancelledRequest = await prisma.serviceRequest.findUniqueOrThrow({
+      where: { id: serviceRequest.body.id as string },
+    })
+    expect(cancelledRequest).toMatchObject({
+      status: 'CANCELLED',
+      closedByMembershipId: null,
+    })
+    expect(cancelledRequest.closedAt).not.toBeNull()
+
+    const duplicateResponse = await postSepayWebhook(webhookBody)
+    expect(duplicateResponse.status).toBe(200)
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenant.restaurantId },
+      }),
+    ).toBe(1)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(1)
+
+    const reportDate = toVietnamDate(payment.confirmedAt)
+    const reportResponse = await http()
+      .get('/reports/overview')
+      .query({ from: reportDate, to: reportDate })
+      .set(auth(tenant, 'owner'))
+    expect(reportResponse.status).toBe(200)
+    expect(reportResponse.body.summary).toMatchObject({
+      revenueVnd: 145_000,
+      paidSessionCount: 1,
+      closedSessionCount: 1,
+    })
+  })
+
+  it('moves a waiting transfer to review when the bill changes and allows only the owner to resolve it', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-bill-change')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    const webhookResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 145_000,
+      }),
+    )
+    expect(webhookResponse.status).toBe(200)
+
+    const cancelResponse = await http()
+      .patch(`/orders/items/${fixture.itemIds[0]}/status`)
+      .set(auth(tenant, 'employee'))
+      .send({ status: 'CANCELLED', note: 'Khách đổi ý' })
+    expect(cancelResponse.status).toBe(200)
+
+    const reviewTransaction = await prisma.sepayTransaction.findFirstOrThrow({
+      where: { restaurantId: tenant.restaurantId },
+    })
+    expect(reviewTransaction).toMatchObject({
+      status: 'REVIEW',
+      reasonCode: 'BILL_CHANGED',
+    })
+    expect(reviewTransaction.waitingStartedAt).not.toBeNull()
+
+    const sessionWhileReview = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(sessionWhileReview.status).toBe('OPEN')
+
+    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'employee'))
+    expect(billResponse.body).toMatchObject({
+      settlementStatus: 'REVIEW',
+      orderingPaused: true,
+      amountDueVnd: 5_000,
+      unservedItemCount: 0,
+    })
+
+    const blockedOrder = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(guestAuth(fixture))
+      .send({
+        idempotencyKey: randomUUID(),
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(blockedOrder.status).toBe(409)
+    expect(blockedOrder.body.message).toBe('Error.OrderingPaused')
+
+    const employeeList = await getReviewList(tenant).set(auth(tenant, 'employee'))
+    expect(employeeList.status).toBe(403)
+
+    const employeeResolve = await http()
+      .post(`/payment-reviews/${reviewTransaction.id}/resolve`)
+      .set(auth(tenant, 'employee'))
+      .send({ action: 'DISMISS', reason: 'Nhân viên tự xử lý' })
+    expect(employeeResolve.status).toBe(403)
+
+    const ownerList = await getReviewList(tenant)
+    expect(ownerList.status).toBe(200)
+    expect(ownerList.body.items).toHaveLength(1)
+    expect(ownerList.body.items[0]).toMatchObject({
+      id: reviewTransaction.id,
+      sessionId: fixture.sessionId,
+      tableName: fixture.tableName,
+      sessionStatus: 'OPEN',
+      billAmountDueVnd: 5_000,
+      billUnservedItemCount: 0,
+      amountVnd: '145000',
+      reasonCode: 'BILL_CHANGED',
+      accountMatched: true,
+      transferCode: qrResponse.paymentReference,
+    })
+    expect(ownerList.body.items[0].billVersion).toEqual(expect.any(String))
+
+    const missingReason = await http()
+      .post(`/payment-reviews/${reviewTransaction.id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({ action: 'DISMISS', reason: '   ' })
+    expect(missingReason.status).toBe(422)
+
+    const dismissResponse = await http()
+      .post(`/payment-reviews/${reviewTransaction.id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({ action: 'DISMISS', reason: 'Khách chuyển nhầm, đã liên hệ xử lý ngoài hệ thống' })
+    expect(dismissResponse.status).toBe(200)
+    expect(dismissResponse.body).toMatchObject({
+      id: reviewTransaction.id,
+      status: 'DISMISSED',
+      sessionId: fixture.sessionId,
+      sessionStatus: 'OPEN',
+      orderingPaused: false,
+      settlementStatus: 'UNCONFIRMED',
+      paymentId: null,
+    })
+
+    const dismissedTransaction = await prisma.sepayTransaction.findUniqueOrThrow({
+      where: { id: reviewTransaction.id },
+    })
+    expect(dismissedTransaction).toMatchObject({
+      status: 'DISMISSED',
+      resolvedByMembershipId: tenant.membershipIds.owner,
+      resolutionNote: 'Khách chuyển nhầm, đã liên hệ xử lý ngoài hệ thống',
+    })
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(0)
+
+    const secondResolve = await http()
+      .post(`/payment-reviews/${reviewTransaction.id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({ action: 'DISMISS', reason: 'Xử lý lại' })
+    expect(secondResolve.status).toBe(409)
+    expect(secondResolve.body.message).toBe('Error.PaymentReviewConflict')
+
+    const listAfterResolve = await getReviewList(tenant)
+    expect(listAfterResolve.body.items).toHaveLength(0)
+
+    const orderAfterDismiss = await http()
+      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .set(guestAuth(fixture))
+      .send({
+        idempotencyKey: randomUUID(),
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(orderAfterDismiss.status).toBe(201)
+  })
+
+  it('lets the owner apply a mismatched transfer with reconciliation details and records it as a manual source', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-owner-apply')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    const webhookResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 140_000,
+      }),
+    )
+    expect(webhookResponse.status).toBe(200)
+
+    const reviewTransaction = await prisma.sepayTransaction.findFirstOrThrow({
+      where: { restaurantId: tenant.restaurantId },
+    })
+    expect(reviewTransaction).toMatchObject({
+      status: 'REVIEW',
+      reasonCode: 'AMOUNT_MISMATCH',
+      accountMatched: true,
+    })
+    expect(reviewTransaction.waitingStartedAt).toBeNull()
+
+    const ownerList = await getReviewList(tenant)
+    expect(ownerList.status).toBe(200)
+    expect(ownerList.body.items[0]).toMatchObject({
+      id: reviewTransaction.id,
+      reasonCode: 'AMOUNT_MISMATCH',
+      amountVnd: '140000',
+      billAmountDueVnd: 145_000,
+      sessionStatus: 'OPEN',
+    })
+    const billVersion = ownerList.body.items[0].billVersion as string
+
+    const server = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
+    expect(server.body.orderingPaused).toBe(false)
+
+    const blockedManualPayment = await http()
+      .post(`/sessions/${fixture.sessionId}/payment`)
+      .set(auth(tenant, 'employee'))
+      .send({
+        method: 'VIETQR',
+        billVersion,
+        amountReceivedVnd: 140_000,
+        reconciliationNote: 'Khách chuyển thiếu 5.000đ',
+      })
+    expect(blockedManualPayment.status).toBe(409)
+    expect(blockedManualPayment.body.message).toBe('Error.PaymentUnderReview')
+
+    const reason = 'Khách chuyển thiếu 5.000đ, thu bù bằng tiền mặt'
+    const resolveResponse = await http()
+      .post(`/payment-reviews/${reviewTransaction.id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({
+        action: 'APPLY',
+        reason,
+        billVersion,
+      })
+    expect(resolveResponse.status).toBe(200)
+    expect(resolveResponse.body).toMatchObject({
+      id: reviewTransaction.id,
+      status: 'APPLIED',
+      sessionId: fixture.sessionId,
+      sessionStatus: 'CLOSED',
+      orderingPaused: false,
+      settlementStatus: 'PAID',
+      paymentId: expect.any(String),
+    })
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    expect(payment).toMatchObject({
+      id: resolveResponse.body.paymentId,
+      method: 'VIETQR',
+      amountDueVnd: 145_000,
+      amountReceivedVnd: 140_000,
+      reconciliation: 'UNDERPAID',
+      reconciliationNote: reason,
+      confirmationSource: 'MANUAL',
+      confirmedByMembershipId: tenant.membershipIds.owner,
+      sepayTransactionId: reviewTransaction.id,
+    })
+
+    const appliedTransaction = await prisma.sepayTransaction.findUniqueOrThrow({
+      where: { id: reviewTransaction.id },
+    })
+    expect(appliedTransaction).toMatchObject({
+      status: 'APPLIED',
+      resolvedByMembershipId: tenant.membershipIds.owner,
+      resolutionNote: reason,
+    })
+
+    const closedSession = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(closedSession).toMatchObject({
+      status: 'CLOSED',
+      closeReason: 'PAYMENT_CONFIRMED',
+      closeSource: 'MANUAL',
+      closedByMembershipId: tenant.membershipIds.owner,
+    })
+
+    expect((await getReviewList(tenant)).body.items).toHaveLength(0)
+  })
+
+  it('keeps two real transfers distinct, preserves the pause until all are resolved, and ignores webhook retries', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-multiple')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    const firstBody = buildSepayBody({
+      paymentReference: qrResponse.paymentReference,
+      transferAmount: 145_000,
+    })
+    const secondBody = {
+      ...buildSepayBody({
+        paymentReference: qrResponse.paymentReference,
+        transferAmount: 145_000,
+      }),
+      referenceCode: `FT-${randomUUID()}`,
+    }
+    expect((await postSepayWebhook(firstBody)).status).toBe(200)
+    expect((await postSepayWebhook(secondBody)).status).toBe(200)
+
+    const transactions = await prisma.sepayTransaction.findMany({
+      where: { restaurantId: tenant.restaurantId },
+      orderBy: { receivedAt: 'asc' },
+    })
+    expect(transactions).toHaveLength(2)
+    expect(transactions.every((transaction) => transaction.status === 'REVIEW')).toBe(true)
+    expect(transactions.every((transaction) => transaction.reasonCode === 'MULTIPLE_TRANSFERS')).toBe(true)
+    expect(transactions.every((transaction) => transaction.waitingStartedAt !== null)).toBe(true)
+
+    const duplicateSecond = await postSepayWebhook(secondBody)
+    expect(duplicateSecond.status).toBe(200)
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenant.restaurantId },
+      }),
+    ).toBe(2)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(0)
+
+    const qrAfterMultiple = await prisma.paymentQr.findUniqueOrThrow({
+      where: { id: qrResponse.qr.id },
+    })
+    expect(qrAfterMultiple.invalidatedAt).not.toBeNull()
+
+    const listResponse = await getReviewList(tenant)
+    expect(listResponse.body.items).toHaveLength(2)
+
+    const dismissFirst = await http()
+      .post(`/payment-reviews/${transactions[0].id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({ action: 'DISMISS', reason: 'Giữ lại giao dịch còn lại để kiểm tra' })
+    expect(dismissFirst.status).toBe(200)
+    expect(dismissFirst.body).toMatchObject({
+      sessionStatus: 'OPEN',
+      orderingPaused: true,
+      settlementStatus: 'REVIEW',
+    })
+
+    const dismissSecond = await http()
+      .post(`/payment-reviews/${transactions[1].id}/resolve`)
+      .set(auth(tenant, 'owner'))
+      .send({ action: 'DISMISS', reason: 'Đã hoàn trả ngoài hệ thống' })
+    expect(dismissSecond.status).toBe(200)
+    expect(dismissSecond.body).toMatchObject({
+      sessionStatus: 'OPEN',
+      orderingPaused: false,
+      settlementStatus: 'UNCONFIRMED',
+    })
+  })
+
+  it('does not link a transfer from another tenant or an unknown code to another table', async () => {
+    const tenantA = await createTenantFixture('sepay-e2e-tenant-a')
+    const tenantB = await createTenantFixture('sepay-e2e-tenant-b')
+    await enableVietQrAccount(tenantA)
+    await enableVietQrAccount(tenantB)
+    const fixtureB = await createCheckoutFixture(tenantB)
+    const qrB = await createPaymentQr(fixtureB, tenantB)
+    configureSepay(tenantA.restaurantId)
+
+    const crossTenantResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: qrB.paymentReference,
+        transferAmount: 145_000,
+      }),
+    )
+    expect(crossTenantResponse.status).toBe(200)
+
+    const crossTenantTransaction = await prisma.sepayTransaction.findFirstOrThrow({
+      where: { restaurantId: tenantA.restaurantId, reasonCode: 'CROSS_TENANT_CODE' },
+    })
+    expect(crossTenantTransaction).toMatchObject({
+      status: 'REVIEW',
+      paymentQrId: null,
+      transferCode: null,
+    })
+
+    const unknownCodeResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: 'SQFFFFFFFFFFFF',
+        transferAmount: 145_000,
+      }),
+    )
+    expect(unknownCodeResponse.status).toBe(200)
+
+    const unknownTransaction = await prisma.sepayTransaction.findFirstOrThrow({
+      where: { restaurantId: tenantA.restaurantId, reasonCode: 'QR_NOT_FOUND' },
+    })
+    expect(unknownTransaction).toMatchObject({
+      status: 'REVIEW',
+      paymentQrId: null,
+      transferCode: 'SQFFFFFFFFFFFF',
+    })
+
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenantB.restaurantId },
+      }),
+    ).toBe(0)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixtureB.sessionId },
+      }),
+    ).toBe(0)
+    expect((await prisma.session.findUniqueOrThrow({ where: { id: fixtureB.sessionId } })).status).toBe('OPEN')
+    expect((await getReviewList(tenantB)).body.items).toHaveLength(0)
+    expect((await getReviewList(tenantA)).body.items).toHaveLength(2)
+  })
+
+  it('settles exactly once when a matching webhook and final delivery race', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-race-delivery')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    const [webhookResponse, serveResponse] = await Promise.all([
+      postSepayWebhook(
+        buildSepayBody({
+          paymentReference: qrResponse.paymentReference,
+          transferAmount: 145_000,
+        }),
+      ),
+      http()
+        .patch(`/orders/items/${fixture.itemIds[0]}/status`)
+        .set(auth(tenant, 'employee'))
+        .send({ status: 'SERVED' }),
+    ])
+
+    expect(webhookResponse.status).toBe(200)
+    expect(serveResponse.status).toBe(200)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(1)
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenant.restaurantId },
+      }),
+    ).toBe(1)
+
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { sessionId: fixture.sessionId },
+    })
+    expect(payment).toMatchObject({
+      confirmationSource: 'SEPAY',
+      method: 'VIETQR',
+      amountReceivedVnd: 145_000,
+    })
+    const session = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(session).toMatchObject({
+      status: 'CLOSED',
+      closeSource: 'SEPAY',
+    })
+  })
+
+  it('prevents double collection when manual confirmation races with a matching webhook', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-race-manual')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+    await prisma.orderItem.updateMany({
+      where: { id: { in: fixture.itemIds } },
+      data: { status: 'SERVED' },
+    })
+    const qrResponse = await createPaymentQr(fixture, tenant)
+    const billVersion = await getBillVersion(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+
+    const [webhookResponse, manualResponse] = await Promise.all([
+      postSepayWebhook(
+        buildSepayBody({
+          paymentReference: qrResponse.paymentReference,
+          transferAmount: 145_000,
+        }),
+      ),
+      http().post(`/sessions/${fixture.sessionId}/payment`).set(auth(tenant, 'employee')).send({
+        method: 'CASH',
+        billVersion,
+        amountReceivedVnd: 145_000,
+      }),
+    ])
+
+    expect(webhookResponse.status).toBe(200)
+    expect([200, 409]).toContain(manualResponse.status)
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(1)
+    expect(
+      await prisma.sepayTransaction.count({
+        where: { restaurantId: tenant.restaurantId },
+      }),
+    ).toBe(1)
+
+    const session = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(session.status).toBe('CLOSED')
+    expect(session.closeReason).toBe('PAYMENT_CONFIRMED')
+
+    const transaction = await prisma.sepayTransaction.findFirstOrThrow({
+      where: { restaurantId: tenant.restaurantId },
+    })
+    expect(['APPLIED', 'REVIEW']).toContain(transaction.status)
+
+    if (manualResponse.status === 200) {
+      expect(transaction.status).toBe('REVIEW')
+    }
   })
 })
