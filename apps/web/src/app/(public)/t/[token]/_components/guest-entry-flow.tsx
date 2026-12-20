@@ -1,5 +1,6 @@
 'use client'
 
+import GuestEntrySkeleton from '@/app/(public)/t/[token]/_components/guest-entry-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,7 +9,7 @@ import SubmitButton from '@/components/submit-button'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { guestQueryKeys, useGuestTablePreviewQuery, useOpenGuestSessionMutation } from '@/queries/use-guest'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Loader2, RefreshCw, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, RefreshCw, Users, UtensilsCrossed } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -48,12 +49,7 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
   }
 
   if (previewQuery.isLoading) {
-    return (
-      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-border bg-card p-8 shadow-sm">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Đang kiểm tra mã QR của bàn...</p>
-      </div>
-    )
+    return <GuestEntrySkeleton />
   }
 
   if (previewQuery.isError || !previewQuery.data) {

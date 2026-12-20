@@ -1,6 +1,7 @@
 'use client'
 
 import ManageFooter from '@/app/manage/_components/manage-footer'
+import ManageNav from '@/app/manage/_components/manage-nav'
 import Sidebar from '@/app/manage/_components/sidebar'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
@@ -21,6 +22,7 @@ export default function ManagePanelLayout({ children }: ManagePanelLayoutProps) 
           sidebarOpen ? 'md:ml-72' : 'md:ml-[90px]',
         )}
       >
+        <ManageNav />
         {children}
       </main>
       <footer

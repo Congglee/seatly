@@ -20,7 +20,7 @@ export default function GuestPaymentQrPanel() {
   const pendingTransfer = paymentQrQuery.data?.pendingTransfer
   const settlementStatus = paymentQrQuery.data?.settlementStatus ?? 'UNCONFIRMED'
 
-  if (paymentQrQuery.isLoading || paymentQrQuery.isFetching || paymentQrQuery.isError) {
+  if (paymentQrQuery.isLoading || (paymentQrQuery.isError && !paymentQrQuery.data)) {
     return null
   }
 

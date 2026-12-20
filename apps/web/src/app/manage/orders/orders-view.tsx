@@ -281,7 +281,11 @@ export default function OrdersView() {
               <Card key={stat.label}>
                 <CardHeader className="gap-1 space-y-0 p-4">
                   <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
-                  <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+                  {ordersQuery.isLoading ? (
+                    <Skeleton className="h-8 w-12" />
+                  ) : (
+                    <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+                  )}
                 </CardHeader>
               </Card>
             ))}
@@ -307,9 +311,10 @@ export default function OrdersView() {
       </ToggleGroup>
 
       {ordersQuery.isLoading ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3" role="status" aria-live="polite" aria-busy="true">
+          <span className="sr-only">Đang tải danh sách đơn...</span>
           {Array.from({ length: 3 }).map((_, index) => (
-            <Card key={index}>
+            <Card key={index} aria-hidden="true">
               <CardContent className="flex flex-col gap-2 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <Skeleton className="h-5 w-36" />
