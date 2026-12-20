@@ -21,6 +21,7 @@ const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
 const AUDIT_FIELD_ORDER = [
   'name',
   'email',
+  'avatarUrl',
   'role',
   'categoryName',
   'priceVnd',
@@ -36,6 +37,7 @@ const AUDIT_FIELD_ORDER = [
 const AUDIT_FIELD_LABELS: Record<(typeof AUDIT_FIELD_ORDER)[number], string> = {
   name: 'Tên',
   email: 'Email',
+  avatarUrl: 'Ảnh đại diện',
   role: 'Vai trò',
   categoryName: 'Danh mục',
   priceVnd: 'Giá',
@@ -77,6 +79,7 @@ const formatAuditValue = (entityType: AuditEntityType, key: (typeof AUDIT_FIELD_
     return 'Không có'
   }
 
+  if (key === 'avatarUrl') return 'Đã đặt ảnh'
   if (key === 'priceVnd' && typeof value === 'number') return formatCurrency(value)
   if (key === 'prepMinutes' && typeof value === 'number') return `${value} phút`
   if (key === 'capacity' && typeof value === 'number') return `${value} khách`

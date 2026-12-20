@@ -9,7 +9,7 @@ import {
   UploadStorageFailedException,
   UploadStorageNotConfiguredException,
 } from './uploads.error'
-import { MAX_MENU_IMAGE_SIZE } from './uploads.model'
+import { MAX_IMAGE_SIZE } from './uploads.model'
 
 const IMAGE_SIGNATURES = [
   {
@@ -57,12 +57,12 @@ export class UploadsService {
     return this.utapi
   }
 
-  async uploadMenuImage(file: Express.Multer.File | undefined) {
+  async uploadImage(file: Express.Multer.File | undefined) {
     if (!file) {
       throw UploadFileRequiredException
     }
 
-    if (file.size > MAX_MENU_IMAGE_SIZE) {
+    if (file.size > MAX_IMAGE_SIZE) {
       throw UploadFileTooLargeException
     }
 
@@ -72,7 +72,7 @@ export class UploadsService {
       throw UploadFileTypeInvalidException
     }
 
-    const filename = generateRandomFilename(`menu-image${imageType.extension}`)
+    const filename = generateRandomFilename(`image${imageType.extension}`)
     const uploadFile = new UTFile([new Uint8Array(file.buffer)], filename, { type: imageType.contentType })
     const uploaded = await this.getClient()
       .uploadFiles(uploadFile)

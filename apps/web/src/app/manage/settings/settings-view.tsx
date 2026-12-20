@@ -6,7 +6,7 @@ import LimitsSection from '@/app/manage/settings/_components/limits-section'
 import PaymentAccountSection from '@/app/manage/settings/_components/payment-account-section'
 import ProfileSection from '@/app/manage/settings/_components/profile-section'
 import SecuritySection from '@/app/manage/settings/_components/security-section'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
@@ -49,6 +49,9 @@ export default function SettingsView() {
     <div className="mt-6 space-y-6">
       <div className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
         <Avatar className="size-16 rounded-xl border border-border/60">
+          {profile.avatarUrl ? (
+            <AvatarImage src={profile.avatarUrl} alt={profile.displayName} className="rounded-xl" />
+          ) : null}
           <AvatarFallback className="rounded-xl bg-muted text-lg font-semibold">
             {getInitials(profile.displayName, 'ST')}
           </AvatarFallback>

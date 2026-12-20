@@ -29,7 +29,7 @@ Nguồn đối chiếu là `apps/api/prisma/schema.prisma` và `apps/api/prisma/
 
 ### Thực đơn, bàn và gọi món
 
-- Không xóa cứng món hoặc bàn. `ACTIVE` và `SOLD_OUT` đều tính vào hạn mức món; `HIDDEN` không tính. Ảnh món lưu URL trong `image_url`, có thể nhập trực tiếp hoặc tải lên UploadThing qua `POST /uploads/images`.
+- Không xóa cứng món hoặc bàn. `ACTIVE` và `SOLD_OUT` đều tính vào hạn mức món; `HIDDEN` không tính. Ảnh món lưu URL trong `image_url`, có thể nhập trực tiếp hoặc tải lên UploadThing qua `POST /uploads/images`. Ảnh đại diện lưu URL trong `users.avatar_url`; Owner/Employee tự cập nhật qua `PATCH /auth/me`, Owner cập nhật cho mọi tài khoản qua `PATCH /accounts/:id`.
 - Sức chứa bàn `capacity` có thể trống, nếu nhập phải dương. Tên bàn đang hoạt động duy nhất trong quán sau khi bỏ khoảng trắng hai đầu và chuyển chữ thường (`D-030`).
 - Một bàn có tối đa một phiên mở. Ngưỡng cảnh báo `session_warning_minutes` mặc định 90 phút. Nhiều thiết bị dùng chung phiên; không có định danh riêng từng thiết bị để phân món theo người (`D-024`).
 - Mỗi đợt gọi giữ nguyên thông tin món, giá, tùy chọn và ghi chú khi gửi. Tùy chọn phẳng, chọn nhiều, không đổi giá. `order_batches(session_id, idempotency_key)` duy nhất; gửi lại cùng khóa trả về đợt cũ (`OQ-10`, `D-034`).

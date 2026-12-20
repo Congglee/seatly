@@ -1,6 +1,6 @@
 'use client'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +40,7 @@ export default function UserNav() {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger className="relative outline-none">
         <Avatar className="size-9 transition hover:opacity-75">
+          {profile.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt={profile.displayName} /> : null}
           <AvatarFallback className="flex items-center justify-center font-medium">
             {getInitials(profile.displayName, 'ST')}
           </AvatarFallback>
@@ -48,6 +49,7 @@ export default function UserNav() {
       <DropdownMenuContent align="end" side="bottom" className="w-56" sideOffset={10}>
         <div className="flex flex-col items-center justify-center gap-2 px-2.5 py-4">
           <Avatar className="size-[52px]">
+            {profile.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt={profile.displayName} /> : null}
             <AvatarFallback className="flex items-center justify-center text-xl font-medium">
               {getInitials(profile.displayName, 'ST')}
             </AvatarFallback>

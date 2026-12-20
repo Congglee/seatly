@@ -6,30 +6,42 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
+import { useUpdateMeMutation } from '@/queries/use-auth'
 import { Lock, ShieldCheck, UserCog } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 export default function ProfileSection() {
+  const router = useRouter()
   const { profile } = useAuth()
+  const updateMeMutation = useUpdateMeMutation()
   const [name, setName] = useState(profile.displayName)
-  const [avatar, setAvatar] = useState<string | undefined>(undefined)
+  const [avatar, setAvatar] = useState<string | undefined>(profile.avatarUrl ?? undefined)
   const [nameError, setNameError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const [avatarKey, setAvatarKey] = useState(0)
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false)
 
   const isOwner = profile.role === StaffRole.OWNER
+  const originalAvatar = profile.avatarUrl ?? undefined
+  const isBusy = updateMeMutation.isPending || isAvatarUploading
 
   const handleResetProfileForm = () => {
     setName(profile.displayName)
-    setAvatar(undefined)
+    setAvatar(originalAvatar)
     setNameError(null)
+    setFormError(null)
     setAvatarKey((current) => current + 1)
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    if (isBusy) return
 
     const trimmedName = name.trim()
 
@@ -39,21 +51,46 @@ export default function ProfileSection() {
     }
 
     setNameError(null)
-    toast.success('Cập nhật hồ sơ thành công')
+    setFormError(null)
+
+    try {
+      await updateMeMutation.mutateAsync({
+        displayName: trimmedName,
+        avatarUrl: avatar ?? null,
+      })
+      toast.success('Cập nhật hồ sơ thành công')
+      router.refresh()
+    } catch (error) {
+      const message = getApiErrorMessage(error)
+      setFormError(message)
+      toast.error(message)
+    }
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit}>
+    <form noValidate onSubmit={(event) => void handleSubmit(event)}>
       <SettingsSection
         title="Hồ sơ"
         description="Cập nhật cách tài khoản của bạn hiển thị trong hệ thống."
         icon={UserCog}
         footer={
           <>
-            <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={handleResetProfileForm}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full sm:w-auto"
+              disabled={isBusy}
+              onClick={handleResetProfileForm}
+            >
               Đặt lại
             </Button>
-            <SubmitButton className="w-full sm:w-auto">Lưu thay đổi</SubmitButton>
+            <SubmitButton
+              className="w-full sm:w-auto"
+              isLoading={updateMeMutation.isPending}
+              disabled={isAvatarUploading}
+            >
+              Lưu thay đổi
+            </SubmitButton>
           </>
         }
       >
@@ -64,8 +101,10 @@ export default function ProfileSection() {
               key={avatarKey}
               value={avatar}
               onChange={setAvatar}
-              originalValue={undefined}
+              originalValue={originalAvatar}
               fallbackText={name}
+              disabled={updateMeMutation.isPending}
+              onUploadingChange={setIsAvatarUploading}
             />
           </div>
 
@@ -113,6 +152,12 @@ export default function ProfileSection() {
                 {STAFF_ROLE_LABELS[profile.role]}
               </Badge>
             </div>
+
+            {formError ? (
+              <p className="text-sm font-medium text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
           </div>
         </div>
       </SettingsSection>

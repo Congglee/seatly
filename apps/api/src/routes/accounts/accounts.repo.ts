@@ -8,6 +8,7 @@ const accountUserSelect = {
     id: true,
     email: true,
     displayName: true,
+    avatarUrl: true,
   },
 } as const
 
@@ -57,12 +58,14 @@ export class AccountsRepository {
       email: string
       passwordHash: string
       role: StaffAccountRoleType
+      avatarUrl?: string | null
     },
   ) {
     const user = await tx.user.create({
       data: {
         email: params.email,
         displayName: params.displayName,
+        avatarUrl: params.avatarUrl ?? null,
         passwordHash: params.passwordHash,
       },
       select: { id: true },
@@ -86,16 +89,19 @@ export class AccountsRepository {
       userId: string
       displayName?: string
       email?: string
+      avatarUrl?: string | null
       passwordHash?: string
       role?: StaffAccountRoleType
       status?: MembershipStatusType
     },
   ) {
-    const userData: { displayName?: string; email?: string; passwordHash?: string } = {}
+    const userData: { displayName?: string; email?: string; avatarUrl?: string | null; passwordHash?: string } = {}
 
     if (params.displayName !== undefined) userData.displayName = params.displayName
 
     if (params.email !== undefined) userData.email = params.email
+
+    if (params.avatarUrl !== undefined) userData.avatarUrl = params.avatarUrl
 
     if (params.passwordHash !== undefined) userData.passwordHash = params.passwordHash
 

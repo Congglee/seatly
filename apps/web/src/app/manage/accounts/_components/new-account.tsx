@@ -1,7 +1,9 @@
+import AccountAvatarUpload from '@/components/account-avatar-upload'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { StaffRole } from '@/constants/auth'
 import { accountAssignableRoleOptions } from '@/constants/options'
@@ -27,11 +29,13 @@ const defaultValues: NewAccountFormValues = {
   password: '',
   confirmPassword: '',
   role: StaffRole.EMPLOYEE,
+  avatarUrl: undefined,
 }
 
 export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
   const createMutation = useCreateStaffAccountMutation()
   const [formError, setFormError] = useState<string | null>(null)
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false)
   const form = useForm<NewAccountFormValues>({
     defaultValues,
   })
@@ -39,6 +43,7 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
   const handleResetNewAccountForm = () => {
     form.reset(defaultValues)
     setFormError(null)
+    setIsAvatarUploading(false)
   }
 
   const handleSheetOpenChange = (value: boolean) => {
@@ -50,7 +55,7 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
   }
 
   const onSubmit = form.handleSubmit(async (values) => {
-    if (createMutation.isPending) return
+    if (createMutation.isPending || isAvatarUploading) return
 
     setFormError(null)
 
@@ -60,6 +65,7 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
         email: values.email.trim().toLowerCase(),
         password: values.password,
         role: values.role,
+        avatarUrl: values.avatarUrl?.trim() || null,
       })
       toast.success('Tạo tài khoản thành công')
       handleSheetOpenChange(false)
@@ -97,6 +103,16 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 </FormItem>
               )}
             />
+            <div className="space-y-2">
+              <Label>Ảnh đại diện</Label>
+              <AccountAvatarUpload
+                value={form.watch('avatarUrl') ?? undefined}
+                onChange={(value) => form.setValue('avatarUrl', value, { shouldDirty: true })}
+                fallbackText={form.watch('displayName')}
+                disabled={createMutation.isPending}
+                onUploadingChange={setIsAvatarUploading}
+              />
+            </div>
             <FormField
               name="email"
               control={form.control}
@@ -176,7 +192,7 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 {formError}
               </p>
             ) : null}
-            <SubmitButton className="!mt-6 w-full" isLoading={createMutation.isPending}>
+            <SubmitButton className="!mt-6 w-full" isLoading={createMutation.isPending} disabled={isAvatarUploading}>
               Tạo tài khoản
             </SubmitButton>
           </form>

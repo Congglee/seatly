@@ -1,5 +1,5 @@
 import AccountActions from '@/app/manage/accounts/_components/account-actions'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -82,6 +82,7 @@ export const createAccountColumns = ({
     cell: ({ row }) => (
       <div className="flex items-center gap-3">
         <Avatar className="size-10 border border-border/60">
+          {row.original.avatarUrl ? <AvatarImage src={row.original.avatarUrl} alt={row.original.displayName} /> : null}
           <AvatarFallback>{getInitials(row.original.displayName)}</AvatarFallback>
         </Avatar>
         <div className="space-y-0.5">

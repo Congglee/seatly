@@ -2,8 +2,8 @@
 title: Bảng chú giải thuật ngữ kỹ thuật Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
-last_verified: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Bảng chú giải thuật ngữ kỹ thuật Seatly
@@ -77,7 +77,7 @@ last_verified: 2026-12-20
 | **Tenant isolation** | Cô lập dữ liệu theo quán. v1 dùng service scoping + integration/e2e test; composite FK là hardening (D-025).                                                                                                                      |
 | **Service scoping**  | Mọi truy vấn service giới hạn theo tenant lấy từ membership, không tin `restaurant_id` do client gửi.                                                                                                                             |
 | **Zod / nestjs-zod** | Thư viện schema validation dùng chung `packages/shared`; API dùng `nestjs-zod` để validate DTO và serialize response.                                                                                                             |
-| **UploadThing**      | Dịch vụ object storage cho ảnh món; API gọi `UTApi.uploadFiles` qua `POST /uploads/images` (Owner/Employee), giới hạn JPG/PNG/WEBP ≤4MB, trả URL lưu vào `menu_items.image_url`.                                                  |
+| **UploadThing**      | Dịch vụ object storage cho ảnh món và ảnh đại diện; API gọi `UTApi.uploadFiles` qua `POST /uploads/images` (Owner/Employee), giới hạn JPG/PNG/WEBP ≤4MB, trả URL lưu vào `menu_items.image_url` hoặc `users.avatar_url`.          |
 | **Resend**           | Dịch vụ gửi email; `EmailService` trong `SharedModule` dùng `RESEND_API_KEY` + `MAIL_FROM`.                                                                                                                                       |
 | **React Email**      | Thư viện template email dạng React; `OtpEmail` hiện là template mẫu, chưa nối luồng OTP/quên mật khẩu.                                                                                                                            |
 | **Monorepo**         | Một repository chứa nhiều app/package; Seatly dùng `pnpm` 11.5.0 + `Turborepo` 2.11.14.                                                                                                                                           |

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { AUTH_COOKIE_ACCESS, AUTH_COOKIE_REFRESH } from '@/constants/auth'
+import { forwardStaffRequest, parseJsonBody } from '@/lib/auth/backend-proxy'
 import { clearAuthCookies, setAuthCookies } from '@/lib/auth/cookies'
 import { fetchBackend } from '@/lib/auth/server'
 import type { BackendAuthTokens } from '@/schemas/auth.schema'
@@ -104,4 +105,14 @@ export async function GET(request: NextRequest) {
   }
 
   return withAuthCookies({ data: await profileResponse.json() }, 200, tokens)
+}
+
+export async function PATCH(request: NextRequest) {
+  const parsedBody = await parseJsonBody(request)
+
+  if (!parsedBody.ok) {
+    return parsedBody.response
+  }
+
+  return forwardStaffRequest(request, '/auth/me', { method: 'PATCH', body: parsedBody.body })
 }

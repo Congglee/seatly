@@ -19,11 +19,19 @@ import type {
 } from './accounts.model'
 import { AccountsRepository, type StaffAccountRecord } from './accounts.repo'
 
+const normalizeAvatarUrl = (value: string | null | undefined) => {
+  if (value === undefined) return undefined
+
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : null
+}
+
 const toAccount = (record: StaffAccountRecord): StaffAccountType => ({
   id: record.id,
   userId: record.user.id,
   displayName: record.user.displayName,
   email: record.user.email,
+  avatarUrl: record.user.avatarUrl,
   role: record.role,
   status: record.status,
   createdAt: record.createdAt.toISOString(),
@@ -33,6 +41,7 @@ const toAccount = (record: StaffAccountRecord): StaffAccountType => ({
 const toAuditValues = (record: StaffAccountRecord) => ({
   name: record.user.displayName,
   email: record.user.email,
+  avatarUrl: record.user.avatarUrl,
   role: record.role,
   status: record.status,
 })
@@ -72,6 +81,7 @@ export class AccountsService {
           restaurantId: user.restaurantId,
           displayName: body.displayName.trim(),
           email: body.email.trim().toLowerCase(),
+          avatarUrl: normalizeAvatarUrl(body.avatarUrl) ?? null,
           passwordHash,
           role: body.role,
         })
@@ -116,6 +126,8 @@ export class AccountsService {
 
         const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : existing.user.displayName
         const nextEmail = body.email !== undefined ? body.email.trim().toLowerCase() : existing.user.email
+        const nextAvatarUrl =
+          body.avatarUrl !== undefined ? (normalizeAvatarUrl(body.avatarUrl) ?? null) : existing.user.avatarUrl
         const nextRole = body.role ?? existing.role
         const nextStatus = body.status ?? existing.status
         const isSelf = existing.id === user.membershipId
@@ -161,6 +173,7 @@ export class AccountsService {
         const hasProfileChange =
           nextDisplayName !== existing.user.displayName ||
           nextEmail !== existing.user.email ||
+          nextAvatarUrl !== existing.user.avatarUrl ||
           nextRole !== existing.role ||
           nextStatus !== existing.status
         const hasPasswordChange = passwordHash !== undefined
@@ -174,6 +187,7 @@ export class AccountsService {
           userId: existing.user.id,
           displayName: nextDisplayName,
           email: nextEmail,
+          ...(nextAvatarUrl !== existing.user.avatarUrl ? { avatarUrl: nextAvatarUrl } : {}),
           ...(passwordHash !== undefined ? { passwordHash } : {}),
           ...(nextRole !== existing.role ? { role: nextRole } : {}),
           ...(nextStatus !== existing.status ? { status: nextStatus } : {}),
@@ -189,6 +203,7 @@ export class AccountsService {
           nextStatus !== existing.status &&
           nextDisplayName === existing.user.displayName &&
           nextEmail === existing.user.email &&
+          nextAvatarUrl === existing.user.avatarUrl &&
           nextRole === existing.role &&
           !hasPasswordChange
 

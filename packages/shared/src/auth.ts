@@ -1,5 +1,27 @@
 import { z } from 'zod'
 
+export const profileDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Tên hiển thị phải có ít nhất 2 ký tự')
+  .max(100, 'Tên hiển thị tối đa 100 ký tự')
+
+export const avatarUrlSchema = z
+  .string()
+  .trim()
+  .url('URL ảnh đại diện không hợp lệ')
+  .max(2048, 'URL ảnh đại diện tối đa 2048 ký tự')
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' && (url.hostname.endsWith('.ufs.sh') || url.hostname.endsWith('.ufs.io'))
+    } catch {
+      return false
+    }
+  }, 'URL ảnh đại diện phải là liên kết UploadThing hợp lệ.')
+
+export const avatarUrlInputSchema = z.union([z.literal(''), avatarUrlSchema]).nullable()
+
 export const loginBodySchema = z
   .object({
     email: z
@@ -44,6 +66,7 @@ export const meResSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
   displayName: z.string(),
+  avatarUrl: avatarUrlSchema.nullable(),
   membershipId: z.string().uuid(),
   restaurantId: z.string().uuid(),
   restaurantName: z.string(),
@@ -53,3 +76,15 @@ export const meResSchema = z.object({
 export type MeResType = z.infer<typeof meResSchema>
 
 export type AuthProfile = MeResType
+
+export const updateMeBodySchema = z
+  .object({
+    displayName: profileDisplayNameSchema.optional(),
+    avatarUrl: avatarUrlInputSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Cần ít nhất một trường để cập nhật',
+  })
+
+export type UpdateMeBodyType = z.infer<typeof updateMeBodySchema>

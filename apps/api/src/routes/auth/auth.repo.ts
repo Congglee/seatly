@@ -2,6 +2,27 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { RefreshTokenRotationConflictError } from './auth.error'
 
+const userProfileSelect = {
+  id: true,
+  email: true,
+  displayName: true,
+  avatarUrl: true,
+  membership: {
+    select: {
+      id: true,
+      role: true,
+      status: true,
+      restaurant: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+        },
+      },
+    },
+  },
+} as const
+
 @Injectable()
 export class AuthRepository {
   constructor(private readonly prismaService: PrismaService) {}
@@ -35,25 +56,15 @@ export class AuthRepository {
   findUserByIdWithMembership(userId: string) {
     return this.prismaService.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        membership: {
-          select: {
-            id: true,
-            role: true,
-            status: true,
-            restaurant: {
-              select: {
-                id: true,
-                name: true,
-                status: true,
-              },
-            },
-          },
-        },
-      },
+      select: userProfileSelect,
+    })
+  }
+
+  updateUserProfile(userId: string, data: { displayName?: string; avatarUrl?: string | null }) {
+    return this.prismaService.user.update({
+      where: { id: userId },
+      data,
+      select: userProfileSelect,
     })
   }
 

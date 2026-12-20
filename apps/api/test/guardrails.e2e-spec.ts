@@ -852,9 +852,11 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     expect(inactiveLogin.body.message).toBe('Error.InactiveMembership')
 
     const employeeEmail = `new-employee-${randomUUID()}@seatly.local`
+    const createdAvatarUrl = 'https://demo.ufs.sh/f/employee-create.png'
     const createEmployee = await http().post('/accounts').set(ownerAuth).send({
       displayName: 'Nhân viên mới',
       email: employeeEmail,
+      avatarUrl: createdAvatarUrl,
       password: 'secret123',
       role: 'EMPLOYEE',
     })
@@ -862,6 +864,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     expect(createEmployee.body).toMatchObject({
       displayName: 'Nhân viên mới',
       email: employeeEmail,
+      avatarUrl: createdAvatarUrl,
       role: 'EMPLOYEE',
       status: 'ACTIVE',
     })
@@ -889,9 +892,11 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     expect(blockedOwnerPromotion.body.message).toBe('Error.OwnerAlreadyExists')
 
     const updatedEmail = `updated-employee-${randomUUID()}@seatly.local`
+    const updatedAvatarUrl = 'https://demo.ufs.sh/f/employee-update.png'
     const updateEmployee = await http().patch(`/accounts/${employeeMembershipId}`).set(ownerAuth).send({
       displayName: 'Nhân viên cập nhật',
       email: updatedEmail,
+      avatarUrl: updatedAvatarUrl,
       role: 'KITCHEN',
       password: 'newsecret123',
     })
@@ -899,8 +904,15 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     expect(updateEmployee.body).toMatchObject({
       displayName: 'Nhân viên cập nhật',
       email: updatedEmail,
+      avatarUrl: updatedAvatarUrl,
       role: 'KITCHEN',
     })
+
+    const invalidAvatar = await http()
+      .patch(`/accounts/${employeeMembershipId}`)
+      .set(ownerAuth)
+      .send({ avatarUrl: 'https://example.com/avatar.png' })
+    expect(invalidAvatar.status).toBe(422)
 
     const oldPasswordLogin = await http().post('/auth/login').send({ email: employeeEmail, password: 'secret123' })
     expect(oldPasswordLogin.status).toBe(401)
@@ -927,6 +939,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
           newValues: expect.objectContaining({
             name: 'Nhân viên mới',
             email: employeeEmail,
+            avatarUrl: createdAvatarUrl,
             role: 'EMPLOYEE',
             status: 'ACTIVE',
           }),
@@ -935,10 +948,15 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
           action: 'UPDATE',
           actorRole: 'OWNER',
           entityType: 'MEMBERSHIP',
-          oldValues: expect.objectContaining({ name: 'Nhân viên mới', role: 'EMPLOYEE' }),
+          oldValues: expect.objectContaining({
+            name: 'Nhân viên mới',
+            avatarUrl: createdAvatarUrl,
+            role: 'EMPLOYEE',
+          }),
           newValues: expect.objectContaining({
             name: 'Nhân viên cập nhật',
             email: updatedEmail,
+            avatarUrl: updatedAvatarUrl,
             role: 'KITCHEN',
           }),
         }),
