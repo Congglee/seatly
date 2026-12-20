@@ -2,14 +2,16 @@
 title: Đánh giá các câu trả lời trước về monorepo, pnpm và Turborepo
 type: research
 date: 2026-12-09
-status: open
+status: done
 confidence: high
-updated: 2026-12-09
+updated: 2026-12-20
 ---
 
 # Đánh giá các câu trả lời trước về monorepo, pnpm và Turborepo
 
 > Câu hỏi: Những câu trả lời trước đúng ở đâu, sai hoặc thiếu ở đâu, và cần sửa gì trước khi dùng làm nền?
+
+> Cập nhật 2026-12-20: kết luận đã được dùng cho quyết định scaffold M0; tài liệu giữ làm research lịch sử ngày 2026-12-09.
 
 ## Phạm vi
 

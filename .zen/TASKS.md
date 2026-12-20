@@ -20,9 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID             | Task                    | Status | Updated    | Next action                                                                                          |
-| -------------- | ----------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------- |
-| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-20 | Review the first three M5 items; plan README/demo script, screenshots, and repo packaging after that |
+| ID             | Task                    | Status | Updated    | Next action                                                                                                                   |
+| -------------- | ----------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-20 | Review updated knowledge base; plan the remaining M5 items (README/demo script/screenshots and repo packaging/public release) |
 
 ## Pending
 

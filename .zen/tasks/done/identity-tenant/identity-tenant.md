@@ -3,7 +3,7 @@ id: identity-tenant
 title: 'M1 — Danh tính và tenant'
 status: done
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-20
 blockers: []
 risk: high
 ---
@@ -103,7 +103,7 @@ Out of scope:
 | Fix refresh error UI          | Chrome DevTools page cô lập với fetch refresh mock `503/409/401`            | Pass: lỗi `503/409` ở lại `/refresh-token`, hiển thị lỗi + `Thử lại`/`Đăng nhập lại`; `Thử lại` gửi lại request; `401` thật chuyển `/login` không lặp; `Đăng nhập lại` xóa phiên cục bộ rồi về `/login` (2026-12-16)                                                                                                                                                                 |
 | Next.js production build      | `pnpm --filter @seatly/web build` + `next start` smoke                      | Pass (2026-12-16): Next 15.5.29 compile/lint/typecheck pass, tạo 20 static pages; `/login` 200, `/manage/dashboard` 307 về `/login?redirect=%2Fmanage%2Fdashboard`, `/api/auth/refresh-token` không cookie trả 401                                                                                                                                                                   |
 
-- Not run / unknown: test `403/404` chéo tenant cấp resource (thuộc M2 — Thực đơn, bàn, QR, khi có endpoint nghiệp vụ đầu tiên).
+- Not run / unknown (tại thời điểm đóng task): test `403/404` chéo tenant cấp resource (thuộc M2 — Thực đơn, bàn, QR, khi có endpoint nghiệp vụ đầu tiên). Cập nhật 2026-12-20: đã xác minh `403/404` chéo tenant trên resource M2–M4 qua e2e/UI live; ba follow-up `medium` auth vẫn còn mở trong [report-auth-review-followups-2026-12-16.md](report-auth-review-followups-2026-12-16.md).
 
 ## Links
 

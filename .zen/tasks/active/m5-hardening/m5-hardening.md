@@ -4,7 +4,7 @@ title: 'M5 — Hardening và demo'
 status: active
 created: 2026-12-20
 updated: 2026-12-20
-next_action: 'Chờ người dùng review diff 3 đầu việc đầu tiên; sau khi thống nhất làm tiếp README/demo script, ảnh chụp màn hình và đóng gói repo cho M5'
+next_action: 'Chờ chuẩn bị và trao đổi cho 2 đầu việc còn lại của M5: README/demo script/ảnh chụp màn hình và đóng gói repo/public release'
 blockers: []
 risk: medium
 ---
@@ -18,8 +18,9 @@ Chuẩn bị cho bản demo MVP theo [roadmap](../../../knowledge/roadmap-implem
 ## Căn cứ và hiện trạng
 
 - **Authoritative:** [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md) (nhóm demo/chất lượng M5), [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md) §5 M5 và §7.
-- **Observed (2026-12-20, `dev` tại `b7fba2c`):** full e2e 53/53 (9 suite) kiểm tra từng module nhưng chưa có một suite gộp toàn luồng demo; `apps/api/prisma/seed.ts` upsert theo ID cố định nhưng chưa xoá dữ liệu phát sinh khi chạy lại; realtime client đã có retry, refetch khi `onConnect`, xử lý token lỗi terminal ở một số trang nhưng chưa phản ứng ngay khi trình duyệt `online` trở lại; `api-error.ts` còn thiếu vài mã lỗi phổ biến.
-- **Khoảng trống:** chưa có lệnh reset dữ liệu demo; chưa có bằng chứng đo hiệu năng API đọc/ghi; một số nhánh lỗi realtime/terminal token đang im lặng hoặc chưa có test.
+- **Observed ban đầu (2026-12-20, `dev` tại `b7fba2c`):** full e2e 53/53 (9 suite) kiểm tra từng module nhưng chưa có một suite gộp toàn luồng demo; `apps/api/prisma/seed.ts` upsert theo ID cố định nhưng chưa xoá dữ liệu phát sinh khi chạy lại; realtime client đã có retry, refetch khi `onConnect`, xử lý token lỗi terminal ở một số trang nhưng chưa phản ứng ngay khi trình duyệt `online` trở lại; `api-error.ts` còn thiếu vài mã lỗi phổ biến.
+- **Khoảng trống ban đầu:** chưa có lệnh reset dữ liệu demo; chưa có bằng chứng đo hiệu năng API đọc/ghi; một số nhánh lỗi realtime/terminal token đang im lặng hoặc chưa có test.
+- **Observed hiện tại (2026-12-20, `dev` tại `b08cf17`):** 3 đầu việc đầu tiên đã hoàn tất, commit/push lên `dev`; `dev` đồng thời chứa PR #24 (UploadThing upload ảnh món) và #26 (Resend `EmailService` + `React Email` template OTP) đã merge trước đó. 2 đầu việc còn lại của M5 đang chờ chuẩn bị và trao đổi.
 
 ## Phạm vi (3 đầu việc trước mắt)
 
@@ -27,18 +28,22 @@ Chuẩn bị cho bản demo MVP theo [roadmap](../../../knowledge/roadmap-implem
 2. **Realtime mất mạng/nối lại và lỗi phổ biến:** retry ngay khi trình duyệt `online` trở lại, giữ nhịp backoff và refetch REST sau connect; xử lý terminal token error ở các trang staff thay vì im lặng; bổ sung mapping mã lỗi API còn thiếu; thêm test cho các nhánh này.
 3. **Đo nhanh hiệu năng API đọc/ghi:** thêm script benchmark nhẹ tạo fixture tenant tạm, gọi các API đọc/ghi đại diện, dọn fixture và báo p50/p95/max; chạy trên API local cùng Neon, không phải load test đầy đủ.
 
-Ngoài phạm vi đợt này:
+Phần còn lại của M5 (chưa làm, chờ chuẩn bị/trao đổi):
 
 - README, lệnh chạy, tài khoản seed, demo script, ảnh chụp màn hình cho báo cáo.
-- Đóng gói repo/demo, public release.
+- Đóng gói repo/demo chạy local; public release nếu cần.
+
+Ngoài phạm vi đợt này:
+
 - Sửa các mục `P`/`S` ngoài M5, feedback realtime, hay tối ưu hiệu năng sâu.
+- Luồng sản phẩm dùng `EmailService`/OTP và cleanup file UploadThing cũ (xem ghi chú ở docs kiến trúc).
 
 ## Quyết định đã chốt
 
 - `db:reset-demo` chỉ reset 3 tenant seed A/B/C và refresh token staff seed, giữ nguyên tenant khác; được phép chạy thử trên Neon `seatly_db` sau khi implement.
 - Thêm script benchmark nhẹ trong `apps/api/scripts/benchmark-api.ts` kèm lệnh `benchmark:api`, dùng fixture tenant tạm và tự dọn.
-- Tạo dossier này cho M5; các đầu việc còn lại sẽ bổ sung vào đây khi triển khai.
-- Giữ changes chưa commit để người dùng xem diff; chỉ commit/push khi được yêu cầu rõ.
+- Tạo dossier này cho M5; 2 đầu việc còn lại sẽ bổ sung vào đây khi triển khai.
+- Giữ changes chưa commit để người dùng xem diff; chỉ commit/push khi được yêu cầu rõ. Ba đầu việc đầu tiên đã được commit/push theo yêu cầu tại `b08cf17`.
 
 ## Kết quả và bằng chứng (2026-12-20)
 
@@ -64,12 +69,13 @@ Ngoài phạm vi đợt này:
 | `POST /guest/sessions/:id/orders`           | 1283.5 | 1260.5 | 1318.4 | 1763.8 |
 
 - **Follow-up hiệu năng:** số ghi cao hơn đọc đáng kể (0,85–1,28s so với 0,13–0,5s), chủ yếu do transaction + độ trễ Neon từ local; chỉ là đo tuần tự 1 client, chưa phải load test/throughput. Có thể tối ưu sau bằng transaction gọn hơn, giảm round-trip, hoặc chạy API gần DB khi demo.
-- **Kiểm chứng cuối:** API/web lint pass, API/web typecheck pass, Prettier pass trên file thay đổi, API unit 1/1, web unit 9/9, API build pass, web production build pass 39 route/static outputs. Full e2e có 10 suite/54 test; 3 lần chạy full đều dừng ở 53/54 do 1 lỗi `500` `ErrorEvent` Neon tạm thời ở suite ngẫu nhiên (`order-kitchen` 2 lần, `demo-flow` 1 lần); rerun riêng từng suite lỗi đều pass (`order-kitchen` 5/5, `demo-flow` 1/1) trên cùng code. Không claim một lần full e2e 54/54 liền mạch; đây là flake hạ tầng Neon đã ghi nhận từ M2/M3.
-- **Chưa làm / chưa rõ:** các đầu việc còn lại của M5 (README/demo script, ảnh chụp màn hình, đóng gói repo, public release); chưa đo tải đồng thời/p95 theo tải; chưa thử rớt mạng vật lý trên thiết bị thật.
+- **Kiểm chứng cuối:** API/web lint pass, API/web typecheck pass, Prettier pass trên file thay đổi, API unit 1/1, web unit 9/9, API build pass; web production build pass **40 route/static outputs** sau khi rebuild `@seatly/shared` và gồm BFF `/api/uploads/images` (PR #24). Full e2e có 10 suite/54 test; 3 lần chạy full đều dừng ở 53/54 do 1 lỗi `500` `ErrorEvent` Neon tạm thời ở suite ngẫu nhiên (`order-kitchen` 2 lần, `demo-flow` 1 lần); rerun riêng từng suite lỗi đều pass (`order-kitchen` 5/5, `demo-flow` 1/1) trên cùng code. Không claim một lần full e2e 54/54 liền mạch; đây là flake hạ tầng Neon đã ghi nhận từ M2/M3.
+- **Delivery:** commit `b08cf17` (`chore: harden demo flow and sync project docs`) đã push lên `origin/dev`, hiện `dev` khớp `origin/dev`; commit đã rebase trên `ff99b42` (PR #24/#26) và giữ cả thay đổi remote lẫn thay đổi M5.
+- **Chưa làm / chưa rõ:** 2 đầu việc còn lại của M5 (README/demo script/ảnh chụp màn hình; đóng gói repo/public release); chưa đo tải đồng thời/p95 theo tải; chưa thử rớt mạng vật lý trên thiết bị thật; upload ảnh và EmailService chưa có test riêng/cleanup file cũ.
 
 ## Lịch sử trạng thái
 
-| Ngày       | Từ     | Đến    | Lý do                                                                                                                  |
-| ---------- | ------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-20 | —      | active | Tạo dossier khi bắt đầu 3 đầu việc đầu tiên của M5                                                                     |
-| 2026-12-20 | active | active | Hoàn tất 3 đầu việc đầu tiên (e2e demo + reset, realtime/lỗi phổ biến, benchmark API) và ghi evidence; chờ review diff |
+| Ngày       | Từ     | Đến    | Lý do                                                                                                                                                                                                                                 |
+| ---------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 | —      | active | Tạo dossier khi bắt đầu 3 đầu việc đầu tiên của M5                                                                                                                                                                                    |
+| 2026-12-20 | active | active | Hoàn tất 3 đầu việc đầu tiên (e2e demo + reset, realtime/lỗi phổ biến, benchmark API) và ghi evidence; commit/push `b08cf17` lên `dev`; rà soát toàn bộ `.zen` theo trạng thái repo hiện tại; còn 2 đầu việc M5 chờ chuẩn bị/trao đổi |

@@ -2,14 +2,16 @@
 title: So sánh package manager cho monorepo và Turborepo
 type: research
 date: 2026-12-09
-status: open
+status: done
 confidence: medium
-updated: 2026-12-09
+updated: 2026-12-20
 ---
 
 # So sánh package manager cho monorepo và Turborepo
 
 > Câu hỏi: pnpm có bắt buộc cho monorepo/Turborepo không? npm, Yarn và Bun có dùng được không, và khác gì so với pnpm?
+
+> Cập nhật 2026-12-20: kết luận đã được dùng cho quyết định scaffold M0 (chọn pnpm 11.5.0); tài liệu giữ làm research lịch sử ngày 2026-12-09.
 
 ## Phạm vi
 

@@ -2,14 +2,16 @@
 title: Monorepo và microservices — quan hệ và khác biệt
 type: research
 date: 2026-12-09
-status: open
+status: done
 confidence: high
-updated: 2026-12-09
+updated: 2026-12-20
 ---
 
 # Monorepo và microservices: quan hệ và khác biệt
 
 > Câu hỏi: Monorepo và microservices có liên quan gì nhau? Có thể dùng monorepo cho microservices không?
+
+> Cập nhật 2026-12-20: kết luận đã được dùng cho quyết định scaffold M0 (monorepo pnpm + Turborepo, NestJS/Next.js); tài liệu giữ làm research lịch sử ngày 2026-12-09.
 
 ## Phạm vi
 

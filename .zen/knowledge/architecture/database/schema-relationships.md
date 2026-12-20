@@ -2,12 +2,12 @@
 title: Quan hệ giữa các bảng
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Quan hệ giữa các bảng
 
-> TL;DR: 37 quan hệ trong DBML, chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items` và `menu_items`. Có năm quan hệ one-to-one và một quan hệ many-to-one cho phép null. Mọi FK hiện là đơn cột; cô lập tenant dựa vào service và integration test, composite FK là hardening. Cập nhật 2026-12-16: schema Prisma có thêm FK actor đóng phiên/người chuyển bàn/người nhận-đóng yêu cầu/người xác nhận thanh toán/người thay token; xem `apps/api/prisma/schema.prisma` là nguồn cấu trúc hiện tại, tài liệu này giữ bản đồ quan hệ rev2.
+> TL;DR: Schema Prisma và ERD hiện tại có 45 quan hệ (37 quan hệ thiết kế rev2 + 8 FK bổ sung khi materialize), chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items` và `menu_items`. Có sáu quan hệ one-to-one (gồm self FK thay refresh token) và sáu FK many-to-one cho phép null. Mọi FK hiện là đơn cột; cô lập tenant dựa vào service và integration test, composite FK là hardening. Cập nhật 2026-12-20: tài liệu và ERD đã đồng bộ theo `apps/api/prisma/schema.prisma`.
 
 ## 1. Cách đọc
 
@@ -16,22 +16,23 @@ updated: 2026-12-16
 - `1 — 0..N`: phía con có thể chưa có dòng nào.
 - `1 — 1`: phía con bắt buộc có đúng một dòng; thường dùng PK = FK.
 - `>?` trong DBML là many-to-one cho phép null.
-- On delete/update: brief rev2 chọn `RESTRICT`; chưa materialize nên chưa có DDL thật.
+- On delete/update: brief rev2 chọn `RESTRICT`; đã materialize trong Prisma/migration với `onDelete: Restrict`, `onUpdate: Restrict`.
 
 ## 2. Nhóm danh tính và tenant
 
-| Quan hệ                                       | Cardinality | FK                                          | Null  | Ghi chú                             |
-| --------------------------------------------- | ----------- | ------------------------------------------- | ----- | ----------------------------------- |
-| `users` — `refresh_tokens`                    | 1 — 0..N    | `refresh_tokens.user_id`                    | Không | Một user có nhiều refresh token     |
-| `users` — `memberships`                       | 1 — 0..1    | `memberships.user_id`                       | Không | `user_id` unique; một user một quán |
-| `restaurants` — `memberships`                 | 1 — 0..N    | `memberships.restaurant_id`                 | Không | Nhân viên của quán                  |
-| `restaurants` — `restaurant_settings`         | 1 — 1       | `restaurant_settings.restaurant_id`         | Không | PK = FK                             |
-| `restaurants` — `restaurant_limits`           | 1 — 1       | `restaurant_limits.restaurant_id`           | Không | PK = FK                             |
-| `restaurants` — `restaurant_payment_accounts` | 1 — 1       | `restaurant_payment_accounts.restaurant_id` | Không | PK = FK                             |
+| Quan hệ                                       | Cardinality | FK                                          | Null  | Ghi chú                                   |
+| --------------------------------------------- | ----------- | ------------------------------------------- | ----- | ----------------------------------------- |
+| `users` — `refresh_tokens`                    | 1 — 0..N    | `refresh_tokens.user_id`                    | Không | Một user có nhiều refresh token           |
+| `refresh_tokens` — `refresh_tokens`           | 0..1 — 0..1 | `refresh_tokens.replaced_by_token_id`       | Có    | Token mới thay token cũ (self FK; unique) |
+| `users` — `memberships`                       | 1 — 0..1    | `memberships.user_id`                       | Không | `user_id` unique; một user một quán       |
+| `restaurants` — `memberships`                 | 1 — 0..N    | `memberships.restaurant_id`                 | Không | Nhân viên của quán                        |
+| `restaurants` — `restaurant_settings`         | 1 — 1       | `restaurant_settings.restaurant_id`         | Không | PK = FK                                   |
+| `restaurants` — `restaurant_limits`           | 1 — 1       | `restaurant_limits.restaurant_id`           | Không | PK = FK                                   |
+| `restaurants` — `restaurant_payment_accounts` | 1 — 1       | `restaurant_payment_accounts.restaurant_id` | Không | PK = FK                                   |
 
 Service phải kiểm tra các điểm sau khi tạo membership:
 
-- `memberships.user_id` unique chặn một user thuộc hai quán, nhưng không chặn hai Owner `ACTIVE` trong cùng một quán. Nếu muốn enforce "một Owner một quán", cần partial unique trên `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`.
+- `memberships.user_id` unique chặn một user thuộc hai quán; "một Owner một quán" đã enforce bằng partial unique `memberships_one_active_owner` trên `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`.
 - `refresh_tokens` là bảng toàn cục, không có `restaurant_id`; token chỉ gắn với user.
 - `restaurant_settings`, `restaurant_limits`, `restaurant_payment_accounts` không có `id` riêng; `restaurant_id` vừa là PK vừa là FK.
 
@@ -54,25 +55,29 @@ Các FK dưới đây có thể trỏ chéo tenant nếu service không kiểm t
 
 ## 4. Nhóm phiên và đơn
 
-| Quan hệ                                               | Cardinality | FK                                        | Null  | Ghi chú                                                               |
-| ----------------------------------------------------- | ----------- | ----------------------------------------- | ----- | --------------------------------------------------------------------- |
-| `restaurants` — `sessions`                            | 1 — 0..N    | `sessions.restaurant_id`                  | Không | Phiên của quán                                                        |
-| `dining_tables` — `sessions`                          | 1 — 0..N    | `sessions.table_id`                       | Không | Một bàn có nhiều phiên theo thời gian; tối đa một phiên `OPEN`        |
-| `restaurants` — `session_table_moves`                 | 1 — 0..N    | `session_table_moves.restaurant_id`       | Không | Log chuyển bàn                                                        |
-| `sessions` — `session_table_moves`                    | 1 — 0..N    | `session_table_moves.session_id`          | Không | Lịch sử chuyển bàn của phiên                                          |
-| `dining_tables` — `session_table_moves.from_table_id` | 1 — 0..N    | `session_table_moves.from_table_id`       | Không | Bàn nguồn                                                             |
-| `dining_tables` — `session_table_moves.to_table_id`   | 1 — 0..N    | `session_table_moves.to_table_id`         | Không | Bàn đích                                                              |
-| `restaurants` — `order_batches`                       | 1 — 0..N    | `order_batches.restaurant_id`             | Không | Batch của quán                                                        |
-| `sessions` — `order_batches`                          | 1 — 0..N    | `order_batches.session_id`                | Không | Batch trong phiên                                                     |
-| `memberships` — `order_batches`                       | 1 — 0..N    | `order_batches.created_by_membership_id`  | Có    | NULL = khách gửi; có giá trị = Employee tạo hộ                        |
-| `restaurants` — `order_items`                         | 1 — 0..N    | `order_items.restaurant_id`               | Không | Món trong quán                                                        |
-| `sessions` — `order_items`                            | 1 — 0..N    | `order_items.session_id`                  | Không | Món trong phiên                                                       |
-| `order_batches` — `order_items`                       | 1 — 0..N    | `order_items.batch_id`                    | Không | DB cho phép batch rỗng; service phải tạo batch cùng ít nhất một dòng  |
-| `menu_items` — `order_items`                          | 1 — 0..N    | `order_items.menu_item_id`                | Không | Món gốc; dòng món giữ snapshot                                        |
-| `order_items` — `order_item_options`                  | 1 — 0..N    | `order_item_options.order_item_id`        | Không | Tuỳ chọn snapshot                                                     |
-| `menu_options` — `order_item_options`                 | 1 — 0..N    | `order_item_options.option_id`            | Không | Tuỳ chọn gốc                                                          |
-| `restaurants` — `order_item_status_history`           | 1 — 0..N    | `order_item_status_history.restaurant_id` | Không | Lịch sử trạng thái theo quán                                          |
-| `order_items` — `order_item_status_history`           | 1 — 0..N    | `order_item_status_history.order_item_id` | Không | DB cho phép chưa có lịch sử; service ghi bản ghi đầu tiên khi tạo món |
+| Quan hệ                                                         | Cardinality | FK                                              | Null  | Ghi chú                                                               |
+| --------------------------------------------------------------- | ----------- | ----------------------------------------------- | ----- | --------------------------------------------------------------------- |
+| `restaurants` — `sessions`                                      | 1 — 0..N    | `sessions.restaurant_id`                        | Không | Phiên của quán                                                        |
+| `dining_tables` — `sessions`                                    | 1 — 0..N    | `sessions.table_id`                             | Không | Một bàn có nhiều phiên theo thời gian; tối đa một phiên `OPEN`        |
+| `memberships` — `sessions.opened_by_membership_id`              | 1 — 0..N    | `sessions.opened_by_membership_id`              | Có    | Staff mở phiên (`NULL` khi Guest mở)                                  |
+| `memberships` — `sessions.closed_by_membership_id`              | 1 — 0..N    | `sessions.closed_by_membership_id`              | Có    | Staff đóng phiên                                                      |
+| `restaurants` — `session_table_moves`                           | 1 — 0..N    | `session_table_moves.restaurant_id`             | Không | Log chuyển bàn                                                        |
+| `sessions` — `session_table_moves`                              | 1 — 0..N    | `session_table_moves.session_id`                | Không | Lịch sử chuyển bàn của phiên                                          |
+| `dining_tables` — `session_table_moves.from_table_id`           | 1 — 0..N    | `session_table_moves.from_table_id`             | Không | Bàn nguồn                                                             |
+| `dining_tables` — `session_table_moves.to_table_id`             | 1 — 0..N    | `session_table_moves.to_table_id`               | Không | Bàn đích                                                              |
+| `memberships` — `session_table_moves.moved_by_membership_id`    | 1 — 0..N    | `session_table_moves.moved_by_membership_id`    | Không | Người thực hiện chuyển bàn                                            |
+| `restaurants` — `order_batches`                                 | 1 — 0..N    | `order_batches.restaurant_id`                   | Không | Batch của quán                                                        |
+| `sessions` — `order_batches`                                    | 1 — 0..N    | `order_batches.session_id`                      | Không | Batch trong phiên                                                     |
+| `memberships` — `order_batches`                                 | 1 — 0..N    | `order_batches.created_by_membership_id`        | Có    | NULL = khách gửi; có giá trị = Employee tạo hộ                        |
+| `restaurants` — `order_items`                                   | 1 — 0..N    | `order_items.restaurant_id`                     | Không | Món trong quán                                                        |
+| `sessions` — `order_items`                                      | 1 — 0..N    | `order_items.session_id`                        | Không | Món trong phiên                                                       |
+| `order_batches` — `order_items`                                 | 1 — 0..N    | `order_items.batch_id`                          | Không | DB cho phép batch rỗng; service phải tạo batch cùng ít nhất một dòng  |
+| `menu_items` — `order_items`                                    | 1 — 0..N    | `order_items.menu_item_id`                      | Không | Món gốc; dòng món giữ snapshot                                        |
+| `order_items` — `order_item_options`                            | 1 — 0..N    | `order_item_options.order_item_id`              | Không | Tuỳ chọn snapshot                                                     |
+| `menu_options` — `order_item_options`                           | 1 — 0..N    | `order_item_options.option_id`                  | Không | Tuỳ chọn gốc                                                          |
+| `restaurants` — `order_item_status_history`                     | 1 — 0..N    | `order_item_status_history.restaurant_id`       | Không | Lịch sử trạng thái theo quán                                          |
+| `order_items` — `order_item_status_history`                     | 1 — 0..N    | `order_item_status_history.order_item_id`       | Không | DB cho phép chưa có lịch sử; service ghi bản ghi đầu tiên khi tạo món |
+| `memberships` — `order_item_status_history.actor_membership_id` | 1 — 0..N    | `order_item_status_history.actor_membership_id` | Có    | Người chuyển trạng thái (`NULL` khi Guest)                            |
 
 Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 
@@ -85,21 +90,24 @@ Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 
 ## 5. Nhóm dịch vụ, thanh toán và audit
 
-| Quan hệ                            | Cardinality | FK                               | Null  | Ghi chú                                  |
-| ---------------------------------- | ----------- | -------------------------------- | ----- | ---------------------------------------- |
-| `restaurants` — `service_requests` | 1 — 0..N    | `service_requests.restaurant_id` | Không | Yêu cầu của quán                         |
-| `sessions` — `service_requests`    | 1 — 0..N    | `service_requests.session_id`    | Không | Yêu cầu trong phiên                      |
-| `restaurants` — `payments`         | 1 — 0..N    | `payments.restaurant_id`         | Không | Thanh toán của quán                      |
-| `sessions` — `payments`            | 1 — 0..1    | `payments.session_id`            | Không | `session_id` unique; một khoản mỗi phiên |
-| `restaurants` — `payment_qrs`      | 1 — 0..N    | `payment_qrs.restaurant_id`      | Không | QR của quán                              |
-| `sessions` — `payment_qrs`         | 1 — 0..N    | `payment_qrs.session_id`         | Không | Nhiều version QR trong phiên             |
-| `restaurants` — `audit_logs`       | 1 — 0..N    | `audit_logs.restaurant_id`       | Không | Audit của quán                           |
-| `memberships` — `audit_logs`       | 1 — 0..N    | `audit_logs.actor_membership_id` | Không | Người thực hiện                          |
+| Quan hệ                                                          | Cardinality | FK                                               | Null  | Ghi chú                                        |
+| ---------------------------------------------------------------- | ----------- | ------------------------------------------------ | ----- | ---------------------------------------------- |
+| `restaurants` — `service_requests`                               | 1 — 0..N    | `service_requests.restaurant_id`                 | Không | Yêu cầu của quán                               |
+| `sessions` — `service_requests`                                  | 1 — 0..N    | `service_requests.session_id`                    | Không | Yêu cầu trong phiên                            |
+| `memberships` — `service_requests.acknowledged_by_membership_id` | 1 — 0..N    | `service_requests.acknowledged_by_membership_id` | Có    | Người nhận yêu cầu                             |
+| `memberships` — `service_requests.closed_by_membership_id`       | 1 — 0..N    | `service_requests.closed_by_membership_id`       | Có    | Người đóng yêu cầu (staff hoặc khi đóng phiên) |
+| `restaurants` — `payments`                                       | 1 — 0..N    | `payments.restaurant_id`                         | Không | Thanh toán của quán                            |
+| `sessions` — `payments`                                          | 1 — 0..1    | `payments.session_id`                            | Không | `session_id` unique; một khoản mỗi phiên       |
+| `memberships` — `payments.confirmed_by_membership_id`            | 1 — 0..N    | `payments.confirmed_by_membership_id`            | Không | Người xác nhận thanh toán                      |
+| `restaurants` — `payment_qrs`                                    | 1 — 0..N    | `payment_qrs.restaurant_id`                      | Không | QR của quán                                    |
+| `sessions` — `payment_qrs`                                       | 1 — 0..N    | `payment_qrs.session_id`                         | Không | Nhiều version QR trong phiên                   |
+| `restaurants` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.restaurant_id`                       | Không | Audit của quán                                 |
+| `memberships` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.actor_membership_id`                 | Không | Người thực hiện                                |
 
 Các bảng này cần kiểm tra tenant và tính nhất quán khi ghi:
 
 - `payments.session_id` unique enforce một khoản/phiên; `payments.restaurant_id` phải khớp `sessions.restaurant_id`.
-- `payment_qrs.session_id` không unique vì có version; cần unique `(session_id, version)` và partial unique QR còn hiệu lực.
+- `payment_qrs.session_id` không unique vì có version; đã có unique `(session_id, version)` và partial unique QR còn hiệu lực (`invalidated_at IS NULL`).
 - `service_requests.session_id` phải cùng quán; partial unique mở theo `(session_id, type)`.
 - `audit_logs.actor_membership_id` not null; không ghi được thao tác của Guest/system. Nếu cần, thêm `actor_type` hoặc cho phép null.
 - `audit_logs.entity_id` là UUID nhưng không có FK đa hình; không thể enforce referential integrity cho mọi `entity_type`. Service phải kiểm tra.
@@ -114,7 +122,7 @@ Các bảng này cần kiểm tra tenant và tính nhất quán khi ghi:
 
 ## 7. On delete và on update
 
-- Brief rev2 chọn `RESTRICT`; phù hợp với quy tắc không xoá cứng món/bàn.
+- Brief rev2 chọn `RESTRICT`; đã materialize trong migration và phù hợp với quy tắc không xoá cứng món/bàn.
 - `restaurant_settings`, `restaurant_limits`, `restaurant_payment_accounts` dùng `RESTRICT` khi xoá quán; nhưng quán cũng không nên bị xoá cứng.
 - `order_item_options` và `order_item_status_history` không nên cascade delete; giữ lịch sử.
 - Nếu sau này cần xoá mềm, dùng trạng thái thay vì `ON DELETE CASCADE`.

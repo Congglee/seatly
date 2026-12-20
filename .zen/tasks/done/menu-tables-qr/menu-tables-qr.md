@@ -3,7 +3,7 @@ id: menu-tables-qr
 title: 'M2 — Thực đơn, bàn, QR'
 status: done
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-20
 blockers: []
 risk: high
 ---
@@ -39,7 +39,7 @@ Out of scope:
 - Review follow-up (2026-12-18): Đã xử lý `F-001`/`F-002`/`M-001` trong PR #22 bằng transaction/lock và điều kiện trạng thái; các follow-up `F-003`/`F-004`/`F-005` ghi tại report review PR #22.
 - In progress: Không.
 - Pending: Không trong phạm vi M2; order chặn `SOLD_OUT` chính thức thuộc M3; chuyển bàn (P) và audit/quota thuộc M4.
-- Not run: CI chưa chạy e2e; chưa commit/push/PR (chờ người dùng yêu cầu); chưa kiểm thử upload ảnh (ngoài phạm vi).
+- Not run (tại thời điểm đóng task 2026-12-18): CI chưa chạy e2e; chưa commit/push/PR; chưa kiểm thử upload ảnh (ngoài phạm vi). Cập nhật 2026-12-20: PR #22 đã merge vào `dev` tại `2563b86` (2026-12-18); upload ảnh món được triển khai sau đó ở PR #24 (UploadThing), CI vẫn chưa chạy e2e.
 
 ## Decisions
 
@@ -95,14 +95,15 @@ Out of scope:
 
 ## Status history
 
-| Date       | From   | To     | Reason                                                                                     |
-| ---------- | ------ | ------ | ------------------------------------------------------------------------------------------ |
-| 2026-12-18 | —      | active | Bắt đầu M2 theo quyết định đã chốt với người dùng                                          |
-| 2026-12-18 | active | done   | Đủ backend, BFF/UI, e2e 21/21 (suite M2 8/8), build pass và UI live pass; dọn sạch fixture |
+| Date       | From   | To     | Reason                                                                                                                 |
+| ---------- | ------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-18 | —      | active | Bắt đầu M2 theo quyết định đã chốt với người dùng                                                                      |
+| 2026-12-18 | active | done   | Đủ backend, BFF/UI, e2e 21/21 (suite M2 8/8), build pass và UI live pass; dọn sạch fixture                             |
+| 2026-12-20 | done   | done   | Ghi nhận PR #22 đã merge vào `dev` tại `2563b86`; upload ảnh món bổ sung ở PR #24; cập nhật trạng thái tài liệu `.zen` |
 
 ## Result
 
-M2 đạt gate ngày 2026-12-18. Backend có CRUD danh mục/món/tuỳ chọn, bàn + QR token tĩnh, mở/join phiên theo QR/staff, cảnh báo phiên dài và guest menu lọc `HIDDEN`/đánh dấu `SOLD_OUT`; mọi endpoint staff lấy tenant từ token và trả 404 cho resource chéo tenant. Frontend nối API thật qua BFF cho `/manage/dishes` (gồm quản lý danh mục, tuỳ chọn), `/manage/tables` (QR, in QR, phiên phục vụ), `/t/[token]` và `/guest/menu`. Kiểm chứng bằng lint/typecheck, unit 1/1, e2e 21/21 (M2 8/8), Next build 27 pages và UI live Chrome DevTools; fixture kiểm thử đã dọn sạch. Chưa commit/push/PR và chưa chạy e2e trên CI.
+M2 đạt gate ngày 2026-12-18. Backend có CRUD danh mục/món/tuỳ chọn, bàn + QR token tĩnh, mở/join phiên theo QR/staff, cảnh báo phiên dài và guest menu lọc `HIDDEN`/đánh dấu `SOLD_OUT`; mọi endpoint staff lấy tenant từ token và trả 404 cho resource chéo tenant. Frontend nối API thật qua BFF cho `/manage/dishes` (gồm quản lý danh mục, tuỳ chọn), `/manage/tables` (QR, in QR, phiên phục vụ), `/t/[token]` và `/guest/menu`. Kiểm chứng bằng lint/typecheck, unit 1/1, e2e 21/21 (M2 8/8), Next build 27 pages và UI live Chrome DevTools; fixture kiểm thử đã dọn sạch. Cập nhật 2026-12-20: PR #22 đã merge vào `dev` tại `2563b86` (2026-12-18); upload ảnh món được bổ sung ở PR #24; CI vẫn chưa chạy e2e.
 
 ## Close checklist
 
@@ -110,7 +111,7 @@ M2 đạt gate ngày 2026-12-18. Backend có CRUD danh mục/món/tuỳ chọn, 
 - [x] Material claims are classified.
 - [x] Completion proof is claim-matched and linked, or `not run` is stated explicitly.
 - [x] Missing capabilities and unknowns are recorded.
-- [x] Delivery status is recorded (nhánh `feat/menu-tables-qr`; chưa commit/PR theo yêu cầu quy trình).
+- [x] Delivery status is recorded (PR #22 đã merge vào `dev` tại `2563b86`; cập nhật 2026-12-20).
 - [x] Open issues and residual risks are listed.
 - [x] Không cần handoff riêng; task đã ghi đủ trạng thái và follow-up.
 - [x] Related knowledge, research, and shared resources are linked.

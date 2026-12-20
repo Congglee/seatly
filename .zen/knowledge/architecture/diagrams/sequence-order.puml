@@ -2,7 +2,7 @@
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
-skinparam maxMessageSize 140
+skinparam maxMessageSize 150
 skinparam sequenceArrowColor #333333
 skinparam participantBackgroundColor #E8F0FE
 skinparam actorBackgroundColor #FFF4E5
@@ -13,38 +13,47 @@ participant "Web app" as Web
 participant "API" as API
 database "PostgreSQL" as DB
 participant "Realtime" as RT
+participant "Staff" as Staff
 participant "Kitchen" as Kitchen
 
 Guest -> Web : Quét QR tại bàn
-Web -> API : GET /public/tables/{qrToken}
-API -> DB : Tìm bàn, quán, phiên mở
-DB --> API : table + restaurant + session?
-alt Chưa có phiên mở
-  API -> DB : Tạo DiningSession (OPEN)
-  DB --> API : session
-else Đã có phiên mở
-  API -> DB : Đọc phiên đang mở
-  DB --> API : session
-end
-API --> Web : session + quán
-Web -> API : GET /public/sessions/{id}/menu
-API -> DB : Đọc menu đang bán
+Web -> API : GET /guest/tables/{qrToken}
+API -> DB : Tìm bàn, quán ACTIVE, phiên OPEN
+DB --> API : table + openSession?
+API --> Web : preview bàn + phiên mở
+Guest -> Web : Nhập tên hiển thị (hoặc bỏ qua)
+Web -> API : POST /guest/sessions\n(qrToken, guestDisplayName)
+API -> DB : BEGIN; lock bàn;\ntạo phiên OPEN hoặc dùng phiên hiện có
+note over API, DB : UNIQUE một phiên OPEN / bàn
+DB --> API : session + guestSessionToken
+API --> Web : session detail + token phiên khách
+Web -> API : GET /guest/sessions/{id}/menu
+API -> DB : Đọc menu đang bán (ẩn HIDDEN)
 DB --> API : menu
 API --> Web : menu
 Guest -> Web : Chọn món + tuỳ chọn + ghi chú
-Web -> API : POST /sessions/{id}/orders\n(idempotencyKey, items)
-API -> DB : BEGIN; kiểm tra phiên OPEN;\ninsert batch + items + history
-note over API, DB : Transaction + UNIQUE (restaurant_id, idempotency_key)
+Web -> API : POST /guest/sessions/{id}/orders\n(idempotencyKey, items)
+API -> DB : BEGIN; lock phiên; kiểm tra OPEN,\nmón ACTIVE, option hợp lệ;\ninsert batch + items + history;\nvô hiệu QR đang hiệu lực
+note over API, DB : UNIQUE (session_id, idempotency_key)\nRetry cùng key trả lại batch cũ
 DB --> API : batch
-API -> RT : emit order.batch.created
+API -> RT : emit order.batch.created\n(nếu batch mới)
+API -> RT : emit payment.qr.changed\n(change=invalidated, nếu batch mới)
 RT --> Kitchen : batch mới
+RT --> Staff : batch mới
 RT --> Guest : batch mới
 API --> Web : 201 batch
 Web --> Guest : Đã gửi, theo dõi trạng thái
-Kitchen -> API : PATCH /order-items/{id}/accept
-API -> DB : UPDATE status + history
+Kitchen -> API : PATCH /kitchen/items/{id}/status\n(ACCEPTED/PREPARING/READY/REJECTED, note?)
+API -> DB : Transaction: lock item;\nkiểm tra state; update status + history
 DB --> API : item
-API -> RT : emit item.status.changed
+API -> RT : emit order.item.status_changed
 RT --> Guest : trạng thái mới
+RT --> Staff : trạng thái mới
+RT --> Kitchen : trạng thái mới
+Staff -> API : PATCH /orders/items/{id}/status\n(SERVED/CANCELLED, note?)
+API -> DB : Kiểm tra state; update status + history
+DB --> API : item
+API -> RT : emit order.item.status_changed
+RT --> Guest : SERVED / trạng thái cuối
 
 @enduml

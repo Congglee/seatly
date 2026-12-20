@@ -2,14 +2,16 @@
 title: Turborepo — vai trò, task graph, cache và giới hạn
 type: research
 date: 2026-12-09
-status: open
+status: done
 confidence: high
-updated: 2026-12-09
+updated: 2026-12-20
 ---
 
 # Turborepo: vai trò, task graph, cache và giới hạn
 
 > Câu hỏi: Turborepo làm gì, không làm gì, và liên quan thế nào đến monorepo, package manager và microservices?
+
+> Cập nhật 2026-12-20: kết luận đã được dùng cho quyết định scaffold M0 (Turborepo 2.11.14 trong monorepo pnpm); tài liệu giữ làm research lịch sử ngày 2026-12-09.
 
 ## Phạm vi
 

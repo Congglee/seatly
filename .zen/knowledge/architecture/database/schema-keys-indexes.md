@@ -2,17 +2,17 @@
 title: Khóa và index schema
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Khóa và index schema
 
-> TL;DR: Schema Prisma đã materialize và validate ngày 2026-12-16; các unique thường nằm trong Prisma schema, còn partial unique/partial index/CHECK sẽ nằm trong migration SQL. Tài liệu này gom khóa, index và phần còn phải đưa vào migration SQL; check constraint nằm ở `schema-constraints.md`.
+> TL;DR: Schema Prisma đã materialize và validate ngày 2026-12-16; các unique thường nằm trong Prisma schema, còn partial unique/partial index/CHECK đã nằm trong migration SQL và apply trên Neon `seatly_db`. Tài liệu này gom khóa, unique và index hiện có; check constraint nằm ở `schema-constraints.md`.
 
 ## 1. Trạng thái nguồn
 
 - `apps/api/prisma/schema.prisma` đã có: PK, unique, FK, index thường và default; `prisma validate` đã pass.
-- `erd-full.dbml` là thiết kế gốc, không còn phản ánh các bổ sung ngày 2026-12-16.
+- `erd-full.dbml` đã đồng bộ schema ngày 2026-12-20, gồm PK/FK, unique cột và composite unique; partial unique/CHECK/index hiệu năng vẫn nằm trong migration SQL.
 - Partial unique/partial index/CHECK nằm trong migration đầu tiên `apps/api/prisma/migrations/20261216000000_init/migration.sql` và đã apply thành công trên Neon database `seatly_db`; đã xác nhận 6 partial index tồn tại.
 
 ## 2. Khóa chính
@@ -26,18 +26,22 @@ Tất cả bảng dùng `uuid` làm khóa chính, trừ ba bảng one-to-one dù
 | `restaurant_payment_accounts` | `restaurant_id` |
 | Các bảng còn lại              | `id`            |
 
-Đề xuất default `gen_random_uuid()` cho các cột `id`; DBML chưa ghi default.
+Các cột `id` dùng default `gen_random_uuid()` trong Prisma/migration (DBML không ghi default).
 
 ## 3. Unique có trong DBML
 
-| Bảng             | Cột                 | Ghi chú                        |
-| ---------------- | ------------------- | ------------------------------ |
-| `users`          | `email`             | Unique toàn cục                |
-| `refresh_tokens` | `token_hash`        | Unique; hash SHA-256           |
-| `memberships`    | `user_id`           | Một user một quán              |
-| `dining_tables`  | `qr_token`          | Unique toàn cục                |
-| `sessions`       | `payment_reference` | Unique; 6–20 ký tự             |
-| `payments`       | `session_id`        | Một khoản thanh toán mỗi phiên |
+| Bảng                 | Cột                             | Ghi chú                                     |
+| -------------------- | ------------------------------- | ------------------------------------------- |
+| `users`              | `email`                         | Unique toàn cục                             |
+| `refresh_tokens`     | `token_hash`                    | Unique; hash SHA-256                        |
+| `refresh_tokens`     | `replaced_by_token_id`          | Unique; self FK, cho phép `NULL`            |
+| `memberships`        | `user_id`                       | Một user một quán                           |
+| `dining_tables`      | `qr_token`                      | Unique toàn cục                             |
+| `sessions`           | `payment_reference`             | Unique; 6–20 ký tự                          |
+| `order_batches`      | `(session_id, idempotency_key)` | Composite unique; chặn gửi trùng theo phiên |
+| `order_item_options` | `(order_item_id, option_id)`    | Composite unique; chống trùng option        |
+| `payments`           | `session_id`                    | Một khoản thanh toán mỗi phiên              |
+| `payment_qrs`        | `(session_id, version)`         | Composite unique; version QR                |
 
 ## 4. Partial unique bắt buộc
 
@@ -68,7 +72,7 @@ CREATE UNIQUE INDEX order_batches_idempotency
 ON order_batches (session_id, idempotency_key);
 ```
 
-Nguồn: OQ-10 và brief rev2. DBML chưa khai báo unique; phải bổ sung trước khi làm API gửi món.
+Nguồn: OQ-10 và brief rev2. DBML hiện tại đã khai báo composite unique; Prisma schema/migration enforce và có test e2e M3.
 
 ### 4.4. Version QR và QR còn hiệu lực
 
@@ -117,7 +121,7 @@ ON order_items (restaurant_id, due_at, created_at)
 WHERE status IN ('PENDING', 'ACCEPTED', 'PREPARING');
 ```
 
-`order_items.created_at` đã có trong schema Prisma; partial index này đưa vào migration SQL. Query bếp phải join/lọc thêm `sessions.status = 'OPEN'` để loại phiên đã đóng.
+`order_items.created_at` đã có trong schema Prisma; partial index này đã đưa vào migration SQL. Query bếp phải join/lọc thêm `sessions.status = 'OPEN'` để loại phiên đã đóng.
 
 ### 5.2. Báo cáo doanh thu
 
@@ -198,7 +202,7 @@ CREATE INDEX audit_logs_entity_time
 ON audit_logs (entity_type, entity_id, occurred_at);
 ```
 
-Các index này là đề xuất dựa trên truy vấn chính; chưa có benchmark hay `EXPLAIN` vì chưa có database. Index `menu_options_item_active` dùng `sort_order`, hiện chưa có trong DBML; chỉ tạo được sau khi bổ sung cột.
+Các index này đã được tạo trong Prisma/migration init; database `seatly_db` đã có dữ liệu và e2e M1–M5 chạy trên đó. Chưa chạy `EXPLAIN`/benchmark query sâu; benchmark API nhẹ M5 đo end-to-end tuần tự (xem [m5-hardening](../../../tasks/active/m5-hardening/m5-hardening.md)). Index `menu_options_item_active` dùng `sort_order`, cột đã được bổ sung khi materialize.
 
 ## Liên kết
 

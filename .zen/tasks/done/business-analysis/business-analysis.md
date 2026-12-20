@@ -3,7 +3,7 @@ id: business-analysis
 title: Hoàn thiện tài liệu nghiệp vụ Seatly
 status: done
 created: 2026-12-01
-updated: 2026-12-16
+updated: 2026-12-20
 blockers: []
 risk: medium
 ---
@@ -46,7 +46,7 @@ Toàn bộ quyết định nằm trong [nhật ký quyết định](../../../kno
 
 ## Rủi ro và cách xử lý
 
-- Rủi ro: tài liệu bị đọc như đặc tả đã kiểm chứng, trong khi hệ thống chưa được triển khai.
+- Rủi ro (tại thời điểm đóng task): tài liệu bị đọc như đặc tả đã kiểm chứng, trong khi hệ thống chưa được triển khai.
 - Giảm thiểu: mọi tài liệu ghi rõ Authority là ý định đã chấp nhận, chưa phải Observed.
 - Khôi phục: nếu một quy tắc sai khi làm, thêm quyết định mới vào nhật ký và sửa quy tắc; không sửa lịch sử quyết định.
 
@@ -71,7 +71,7 @@ Toàn bộ quyết định nằm trong [nhật ký quyết định](../../../kno
 | Năm tài liệu tồn tại và có frontmatter | Kiểm tra frontmatter và link nội bộ        | 5/5 tài liệu có frontmatter; link không lỗi (2026-12-16)                |
 | Nội dung khớp quyết định đã chốt       | Rà soát thủ công của người phụ trách dự án | Người phụ trách xác nhận 2026-12-16                                     |
 
-- Chưa chạy / chưa rõ: kiểm thử hành vi, vì chưa có code nghiệp vụ.
+- Chưa chạy / chưa rõ (tại thời điểm đóng task): kiểm thử hành vi, vì chưa có code nghiệp vụ. Cập nhật 2026-12-20: hệ thống đã triển khai M0–M4 và phần lớn M5; hành vi lõi đã có e2e/benchmark, còn các mục `P`/`S`/`F` vẫn theo dõi ở roadmap/feature catalog.
 
 ## Liên kết
 

@@ -1,5 +1,5 @@
 @startuml
-' Superseded by erd-full.dbml (dbdiagram.io). Kept as fallback.
+' Fallback source. Canonical ERD: erd-full.dbml (dbdiagram.io), đồng bộ schema 2026-12-20.
 hide circle
 skinparam linetype ortho
 skinparam shadowing false
@@ -11,25 +11,43 @@ skinparam ranksep 28
 entity "users" as users #E8F0FE {
   * id : uuid <<PK>>
   --
-  email : varchar(254)
+  email : varchar(254) <<unique>>
+  password_hash : varchar(255)
+  display_name : varchar(100)
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "refresh_tokens" as refresh_tokens #E8F0FE {
   * id : uuid <<PK>>
   --
   user_id : uuid <<FK>>
-  token_hash : varchar(64)
+  token_hash : varchar(64) <<unique>>
+  expires_at : timestamptz(3)
+  revoked_at : timestamptz(3)
+  replaced_by_token_id : uuid <<FK,unique>>
+  created_at : timestamptz(3)
 }
 
 entity "restaurants" as restaurants #E6F4EA {
   * id : uuid <<PK>>
   --
   name : varchar(120)
+  address : varchar(240)
+  phone : varchar(20)
+  status : RestaurantStatus
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "restaurant_settings" as restaurant_settings #E6F4EA {
   * restaurant_id : uuid <<PK,FK>>
   --
   kitchen_capacity : integer
+  kitchen_buffer_minutes : integer
+  crowded_item_threshold : integer
+  crowded_wait_minutes : integer
   session_warning_minutes : integer
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "restaurant_limits" as restaurant_limits #E6F4EA {
   * restaurant_id : uuid <<PK,FK>>
@@ -37,19 +55,28 @@ entity "restaurant_limits" as restaurant_limits #E6F4EA {
   max_tables : integer
   max_menu_items : integer
   max_staff : integer
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "restaurant_payment_accounts" as restaurant_payment_accounts #E6F4EA {
   * restaurant_id : uuid <<PK,FK>>
   --
   bank_bin : varchar(6)
   account_number : varchar(19)
+  account_holder_name : varchar(120)
+  is_enabled : boolean
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "memberships" as memberships #E6F4EA {
   * id : uuid <<PK>>
   --
-  user_id : uuid <<FK>>
+  user_id : uuid <<FK,unique>>
   restaurant_id : uuid <<FK>>
   role : StaffRole
+  status : MembershipStatus
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 
 entity "dining_tables" as dining_tables #FFF4E5 {
@@ -57,13 +84,19 @@ entity "dining_tables" as dining_tables #FFF4E5 {
   --
   restaurant_id : uuid <<FK>>
   name : varchar(40)
-  qr_token : varchar(64)
+  capacity : integer
+  qr_token : varchar(64) <<unique>>
+  status : DiningTableStatus
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "menu_categories" as menu_categories #FFF4E5 {
   * id : uuid <<PK>>
   --
   restaurant_id : uuid <<FK>>
   name : varchar(80)
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "menu_items" as menu_items #FFF4E5 {
   * id : uuid <<PK>>
@@ -71,13 +104,24 @@ entity "menu_items" as menu_items #FFF4E5 {
   restaurant_id : uuid <<FK>>
   category_id : uuid <<FK>>
   name : varchar(120)
+  description : text
+  image_url : text
+  price_vnd : integer
+  prep_minutes : integer
   status : MenuItemStatus
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "menu_options" as menu_options #FFF4E5 {
   * id : uuid <<PK>>
   --
+  restaurant_id : uuid <<FK>>
   menu_item_id : uuid <<FK>>
   name : varchar(80)
+  is_active : boolean
+  sort_order : integer
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 
 entity "sessions" as sessions #FCE8E6 {
@@ -86,14 +130,26 @@ entity "sessions" as sessions #FCE8E6 {
   restaurant_id : uuid <<FK>>
   table_id : uuid <<FK>>
   status : SessionStatus
-  payment_reference : varchar(20)
+  guest_display_name : varchar(50)
+  payment_reference : varchar(20) <<unique>>
+  opened_at : timestamptz(3)
+  opened_by_type : varchar(20)
+  opened_by_membership_id : uuid <<FK>>
+  closed_at : timestamptz(3)
+  close_reason : SessionCloseReason
+  closed_by_membership_id : uuid <<FK>>
+  close_note : varchar(200)
+  updated_at : timestamptz(3)
 }
 entity "session_table_moves" as session_table_moves #FCE8E6 {
   * id : uuid <<PK>>
   --
+  restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
   from_table_id : uuid <<FK>>
   to_table_id : uuid <<FK>>
+  moved_at : timestamptz(3)
+  moved_by_membership_id : uuid <<FK>>
 }
 entity "order_batches" as order_batches #FCE8E6 {
   * id : uuid <<PK>>
@@ -101,6 +157,8 @@ entity "order_batches" as order_batches #FCE8E6 {
   restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
   idempotency_key : uuid
+  created_by_membership_id : uuid <<FK>>
+  created_at : timestamptz(3)
 }
 entity "order_items" as order_items #FCE8E6 {
   * id : uuid <<PK>>
@@ -109,13 +167,26 @@ entity "order_items" as order_items #FCE8E6 {
   session_id : uuid <<FK>>
   batch_id : uuid <<FK>>
   menu_item_id : uuid <<FK>>
+  name_snapshot : varchar(120)
+  unit_price_vnd : integer
+  quantity : integer
+  note : varchar(200)
+  option_set_key : varchar(64)
   status : OrderItemStatus
+  prep_minutes : integer
+  due_at : timestamptz(3)
+  is_rushed : boolean
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
 }
 entity "order_item_options" as order_item_options #FCE8E6 {
   * id : uuid <<PK>>
   --
   order_item_id : uuid <<FK>>
   option_id : uuid <<FK>>
+  option_name_snapshot : varchar(80)
+  sort_order : integer
+  created_at : timestamptz(3)
 }
 entity "order_item_status_history" as order_item_status_history #FCE8E6 {
   * id : uuid <<PK>>
@@ -124,6 +195,10 @@ entity "order_item_status_history" as order_item_status_history #FCE8E6 {
   order_item_id : uuid <<FK>>
   from_status : OrderItemStatus
   to_status : OrderItemStatus
+  actor_type : varchar(20)
+  actor_membership_id : uuid <<FK>>
+  occurred_at : timestamptz(3)
+  note : varchar(200)
 }
 
 entity "service_requests" as service_requests #F3E8FD {
@@ -133,14 +208,25 @@ entity "service_requests" as service_requests #F3E8FD {
   session_id : uuid <<FK>>
   type : ServiceRequestType
   status : ServiceRequestStatus
+  created_at : timestamptz(3)
+  acknowledged_at : timestamptz(3)
+  acknowledged_by_membership_id : uuid <<FK>>
+  closed_at : timestamptz(3)
+  closed_by_membership_id : uuid <<FK>>
+  updated_at : timestamptz(3)
 }
 entity "payments" as payments #F3E8FD {
   * id : uuid <<PK>>
   --
   restaurant_id : uuid <<FK>>
-  session_id : uuid <<FK>>
+  session_id : uuid <<FK,unique>>
   method : PaymentMethod
+  amount_due_vnd : integer
   amount_received_vnd : integer
+  reconciliation : ReconciliationStatus
+  reconciliation_note : varchar(200)
+  confirmed_at : timestamptz(3)
+  confirmed_by_membership_id : uuid <<FK>>
 }
 entity "payment_qrs" as payment_qrs #F3E8FD {
   * id : uuid <<PK>>
@@ -149,6 +235,10 @@ entity "payment_qrs" as payment_qrs #F3E8FD {
   session_id : uuid <<FK>>
   version : integer
   amount_vnd : integer
+  payload : text
+  created_at : timestamptz(3)
+  invalidated_at : timestamptz(3)
+  transfer_reported_at : timestamptz(3)
 }
 
 entity "audit_logs" as audit_logs #F1F3F4 {
@@ -156,34 +246,56 @@ entity "audit_logs" as audit_logs #F1F3F4 {
   --
   restaurant_id : uuid <<FK>>
   actor_membership_id : uuid <<FK>>
+  actor_role : StaffRole
   entity_type : AuditEntityType
+  entity_id : uuid
+  action : AuditAction
+  old_values : jsonb
+  new_values : jsonb
+  occurred_at : timestamptz(3)
 }
 
-users ||--o| memberships : "thuộc"
 users ||--o{ refresh_tokens : "có"
+refresh_tokens ||--o| refresh_tokens : "thay thế"
+users ||--o| memberships : "thuộc"
+restaurants ||--o{ memberships : "có"
 restaurants ||--|| restaurant_settings : "cấu hình"
 restaurants ||--|| restaurant_limits : "hạn mức"
 restaurants ||--o| restaurant_payment_accounts : "nhận tiền"
-restaurants ||--o{ memberships : "có"
 restaurants ||--o{ dining_tables : "có"
 restaurants ||--o{ menu_categories : "có"
 restaurants ||--o{ menu_items : "có"
-restaurants ||--o{ sessions : "có"
-restaurants ||--o{ audit_logs : "có"
 menu_categories ||--o{ menu_items : "chứa"
+restaurants ||--o{ menu_options : "có"
 menu_items ||--o{ menu_options : "có"
+restaurants ||--o{ sessions : "có"
 dining_tables ||--o{ sessions : "mở"
+memberships ||--o{ sessions : "mở/đóng"
+restaurants ||--o{ session_table_moves : "có"
 sessions ||--o{ session_table_moves : "ghi log"
+dining_tables ||--o{ session_table_moves : "nguồn/đích"
+memberships ||--o{ session_table_moves : "thực hiện"
+restaurants ||--o{ order_batches : "có"
 sessions ||--o{ order_batches : "gồm"
+memberships ||--o{ order_batches : "tạo hộ"
+restaurants ||--o{ order_items : "có"
 sessions ||--o{ order_items : "gồm"
-sessions ||--o{ service_requests : "có"
-sessions ||--o| payments : "thanh toán"
-sessions ||--o{ payment_qrs : "sinh QR"
 order_batches ||--o{ order_items : "chứa"
 menu_items ||--o{ order_items : "được gọi"
-menu_options ||--o{ order_item_options : "nguồn"
 order_items ||--o{ order_item_options : "snapshot"
+menu_options ||--o{ order_item_options : "nguồn"
+restaurants ||--o{ order_item_status_history : "có"
 order_items ||--o{ order_item_status_history : "lịch sử"
+memberships ||--o{ order_item_status_history : "thực hiện"
+restaurants ||--o{ service_requests : "có"
+sessions ||--o{ service_requests : "có"
+memberships ||--o{ service_requests : "nhận/đóng"
+restaurants ||--o{ payments : "có"
+sessions ||--o| payments : "thanh toán"
+memberships ||--o{ payments : "xác nhận"
+restaurants ||--o{ payment_qrs : "có"
+sessions ||--o{ payment_qrs : "sinh QR"
+restaurants ||--o{ audit_logs : "có"
 memberships ||--o{ audit_logs : "thực hiện"
 
 @enduml

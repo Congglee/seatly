@@ -1,5 +1,5 @@
 @startuml
-' Superseded by erd-core.dbml (dbdiagram.io). Kept as fallback.
+' Fallback source. Canonical ERD: erd-core.dbml (dbdiagram.io), đồng bộ schema 2026-12-20.
 hide circle
 skinparam linetype ortho
 skinparam shadowing false
@@ -18,14 +18,15 @@ entity "restaurants" as restaurants #E6F4EA {
 entity "users" as users #E8F0FE {
   * id : uuid <<PK>>
   --
-  email : varchar(254)
+  email : varchar(254) <<unique>>
+  password_hash : varchar(255)
   display_name : varchar(100)
 }
 
 entity "memberships" as memberships #E8F0FE {
   * id : uuid <<PK>>
   --
-  user_id : uuid <<FK>>
+  user_id : uuid <<FK,unique>>
   restaurant_id : uuid <<FK>>
   role : StaffRole
   status : MembershipStatus
@@ -36,7 +37,8 @@ entity "dining_tables" as dining_tables #FFF4E5 {
   --
   restaurant_id : uuid <<FK>>
   name : varchar(40)
-  qr_token : varchar(64)
+  capacity : integer
+  qr_token : varchar(64) <<unique>>
   status : DiningTableStatus
 }
 
@@ -47,15 +49,18 @@ entity "menu_items" as menu_items #FFF4E5 {
   name : varchar(120)
   price_vnd : integer
   prep_minutes : integer
+  image_url : text
   status : MenuItemStatus
 }
 
 entity "menu_options" as menu_options #FFF4E5 {
   * id : uuid <<PK>>
   --
+  restaurant_id : uuid <<FK>>
   menu_item_id : uuid <<FK>>
   name : varchar(80)
   is_active : boolean
+  sort_order : integer
 }
 
 entity "sessions" as sessions #FCE8E6 {
@@ -64,7 +69,14 @@ entity "sessions" as sessions #FCE8E6 {
   restaurant_id : uuid <<FK>>
   table_id : uuid <<FK>>
   status : SessionStatus
-  payment_reference : varchar(20)
+  guest_display_name : varchar(50)
+  payment_reference : varchar(20) <<unique>>
+  opened_at : timestamptz(3)
+  opened_by_type : varchar(20)
+  opened_by_membership_id : uuid <<FK>>
+  closed_at : timestamptz(3)
+  close_reason : SessionCloseReason
+  closed_by_membership_id : uuid <<FK>>
 }
 
 entity "order_batches" as order_batches #FCE8E6 {
@@ -74,6 +86,7 @@ entity "order_batches" as order_batches #FCE8E6 {
   session_id : uuid <<FK>>
   idempotency_key : uuid
   created_by_membership_id : uuid <<FK>>
+  created_at : timestamptz(3)
 }
 
 entity "order_items" as order_items #FCE8E6 {
@@ -83,50 +96,77 @@ entity "order_items" as order_items #FCE8E6 {
   session_id : uuid <<FK>>
   batch_id : uuid <<FK>>
   menu_item_id : uuid <<FK>>
+  name_snapshot : varchar(120)
+  unit_price_vnd : integer
+  quantity : integer
+  note : varchar(200)
+  option_set_key : varchar(64)
   status : OrderItemStatus
-  due_at : timestamptz
+  prep_minutes : integer
+  due_at : timestamptz(3)
+  is_rushed : boolean
 }
 
 entity "service_requests" as service_requests #F3E8FD {
   * id : uuid <<PK>>
   --
+  restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
   type : ServiceRequestType
   status : ServiceRequestStatus
+  created_at : timestamptz(3)
+  acknowledged_at : timestamptz(3)
+  closed_at : timestamptz(3)
 }
 
 entity "payments" as payments #F3E8FD {
   * id : uuid <<PK>>
   --
-  session_id : uuid <<FK>>
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK,unique>>
   method : PaymentMethod
   amount_due_vnd : integer
   amount_received_vnd : integer
   reconciliation : ReconciliationStatus
+  reconciliation_note : varchar(200)
+  confirmed_at : timestamptz(3)
+  confirmed_by_membership_id : uuid <<FK>>
 }
 
 entity "payment_qrs" as payment_qrs #F3E8FD {
   * id : uuid <<PK>>
   --
+  restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
   version : integer
   amount_vnd : integer
-  invalidated_at : timestamptz
+  created_at : timestamptz(3)
+  invalidated_at : timestamptz(3)
+  transfer_reported_at : timestamptz(3)
 }
 
 users ||--o| memberships : "thuộc"
 restaurants ||--o{ memberships : "có"
 restaurants ||--o{ dining_tables : "có"
 restaurants ||--o{ menu_items : "có"
-restaurants ||--o{ sessions : "có"
+restaurants ||--o{ menu_options : "có"
 menu_items ||--o{ menu_options : "có"
+restaurants ||--o{ sessions : "có"
 dining_tables ||--o{ sessions : "mở"
+memberships ||--o{ sessions : "mở/đóng"
+restaurants ||--o{ order_batches : "có"
 sessions ||--o{ order_batches : "gồm"
+memberships ||--o{ order_batches : "tạo hộ"
+restaurants ||--o{ order_items : "có"
 sessions ||--o{ order_items : "gồm"
 order_batches ||--o{ order_items : "chứa"
 menu_items ||--o{ order_items : "được gọi"
+restaurants ||--o{ service_requests : "có"
 sessions ||--o{ service_requests : "có"
+restaurants ||--o{ payments : "có"
 sessions ||--o| payments : "thanh toán"
+memberships ||--o{ payments : "xác nhận"
+restaurants ||--o{ payment_qrs : "có"
 sessions ||--o{ payment_qrs : "sinh QR"
 
 @enduml

@@ -2,7 +2,7 @@
 title: Authentication trong NestJS: JWT, refresh token, OAuth2, OTP và 2FA
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Authentication trong NestJS: JWT, refresh token, OAuth2, OTP và 2FA
@@ -92,6 +92,8 @@ Logout:
 Trong mọi `try/catch`, nếu gặp `HttpException` do chính mình ném ra thì `throw error` lại trước khi đổi sang lỗi chung. Nếu không, lỗi 401/403 sẽ bị nuốt thành 500 hoặc lỗi sai mã.
 
 ## 5. OTP qua email
+
+Hiện trạng Seatly (2026-12-20): PR #26 đã thêm `EmailService` trong `SharedModule` dùng Resend (`RESEND_API_KEY`, `MAIL_FROM`, lỗi `Error.MailNotConfigured`/`Error.MailSendFailed`) và template `OtpEmail` bằng React Email; **chưa** có bảng `VerificationCode`, endpoint gửi/xác thực OTP hay nối vào đăng nhập/quên mật khẩu/2FA. Phần dưới là pattern tham chiếu khi làm các luồng đó.
 
 Mẫu OTP dùng chung cho đăng ký, quên mật khẩu và xác thực 2FA:
 

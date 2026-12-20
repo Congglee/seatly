@@ -2,7 +2,7 @@
 title: Business decision log
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Nhật ký quyết định nghiệp vụ
@@ -13,7 +13,7 @@ updated: 2026-12-16
 
 Nhật ký này lưu lại các quyết định định hình hệ thống mới, để sau này code, test và báo cáo cùng tham chiếu một chỗ. Nó không thay thế tài liệu phạm vi; nó giải thích những chỗ tài liệu phạm vi để mở hoặc đã lỗi thời.
 
-Trạng thái của mọi mục: **accepted** — người phụ trách dự án đã chọn. Chưa mục nào là **observed**, vì hệ thống mới chưa được triển khai.
+Trạng thái của mọi mục: **accepted** — người phụ trách dự án đã chọn. Cập nhật 2026-12-20: nhiều quyết định đã được triển khai/kiểm chứng ở M0–M5 (xem [roadmap](../roadmap-implementation.md), code và e2e); nhật ký này vẫn giữ nguyên lịch sử quyết định, không sửa lại các dòng cũ.
 
 ## Decisions
 
@@ -62,11 +62,11 @@ Trạng thái của mọi mục: **accepted** — người phụ trách dự án
 - Mô hình phiên, đơn và thanh toán khác căn bản so với code cũ: code cũ tạo `Guest` theo thiết bị, `Order` là một dòng món và gắn `Paid` vào từng món.
 - Phần tối ưu bếp từ chỗ là câu khẩu hiệu trở thành bộ quy tắc kiểm chứng được: `dueAt`, EDD, ngưỡng đông, ETA khoảng, capacity.
 - Ba khoảng trống của phạm vi ban đầu được lấp: yêu cầu gọi nhân viên, tuỳ chọn món, và quyền của Employee khi Owner vắng.
-- Định hướng kỹ thuật ban đầu ghi Fastify; định hướng hiện tại là NestJS. Đây là lệch tài liệu cần xử lý trong tài liệu kiến trúc, không phải quyết định nghiệp vụ.
+- Định hướng kỹ thuật ban đầu ghi Fastify; định hướng hiện tại là NestJS. Tài liệu kiến trúc/roadmap đã cập nhật sang NestJS; đây không phải quyết định nghiệp vụ.
 
 ## Unknowns
 
-- Chưa có bằng chứng runtime cho bất kỳ quy tắc nào.
+- Phần lớn quyết định lõi đã có code/e2e; các mục `P`/`S`/`F` chưa làm (chuyển bàn, ETA/cảnh báo quán đông, cờ gấp, Employee tạo đơn hộ, báo cáo nâng cao, tài khoản nhân viên) vẫn chưa có bằng chứng runtime.
 - Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 là giá trị khởi điểm, cần kiểm chứng khi demo.
 
 ## Related

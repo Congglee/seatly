@@ -2,8 +2,8 @@
 title: Next.js 15 so với Next.js 14, trong bối cảnh Next.js 16
 type: knowledge
 status: active
-updated: 2026-12-13
-last_verified: 2026-12-13
+updated: 2026-12-20
+last_verified: 2026-12-20
 ---
 
 # Next.js 15 so với Next.js 14, trong bối cảnh Next.js 16
@@ -12,7 +12,7 @@ last_verified: 2026-12-13
 
 ## 1. Phạm vi
 
-Tài liệu ghi lại khác biệt giữa Next.js 15 và 14, đối chiếu với trạng thái hiện tại khi Next.js đã có 16. Nội dung được cập nhật theo blog và tài liệu chính thức đến ngày 13/12/2026.
+Tài liệu ghi lại khác biệt giữa Next.js 15 và 14, đối chiếu với trạng thái hiện tại khi Next.js đã có 16. Nội dung được cập nhật theo blog và tài liệu chính thức đến ngày 13/12/2026; đối chiếu repo Seatly ngày 20/12/2026 vẫn ghim `next@15.5.29` và `react@19.3.1`.
 
 Phạm vi: App Router; không hướng dẫn migration từng bước; không đi sâu Pages Router. Phiên bản tham chiếu: 15.0 stable 21/10/2024, 15.5 18/8/2025, 16.5.1 10/12/2026.
 

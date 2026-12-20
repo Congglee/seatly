@@ -1,5 +1,7 @@
-// Seatly — ERD full (21 bảng)
-// Nguồn: .zen/knowledge/domain/rules-business-rules.md + data-constraints.md
+// Seatly — ERD full (21 bảng, 14 enum, 45 quan hệ)
+// Nguồn hiện tại: apps/api/prisma/schema.prisma + migration SQL (CHECK, partial unique/index)
+// Cập nhật: 2026-12-20 (M0–M5)
+// Ghi chú: DBML hiển thị PK/FK/unique cơ bản; CHECK, partial unique và index hiệu năng nằm trong migration SQL.
 
 Enum RestaurantStatus {
   ACTIVE
@@ -92,16 +94,20 @@ Enum AuditAction {
 Table users {
   id uuid [pk]
   email varchar(254) [unique, not null]
+  password_hash varchar(255) [not null]
   display_name varchar(100) [not null]
-  created_at timestamptz [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table refresh_tokens {
   id uuid [pk]
   user_id uuid [not null]
   token_hash varchar(64) [unique, not null]
-  expires_at timestamptz [not null]
-  revoked_at timestamptz
+  expires_at timestamptz(3) [not null]
+  revoked_at timestamptz(3)
+  replaced_by_token_id uuid [unique]
+  created_at timestamptz(3) [not null]
 }
 
 Table restaurants {
@@ -110,7 +116,8 @@ Table restaurants {
   address varchar(240)
   phone varchar(20)
   status RestaurantStatus [not null]
-  created_at timestamptz [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table restaurant_settings {
@@ -120,6 +127,8 @@ Table restaurant_settings {
   crowded_item_threshold integer [not null]
   crowded_wait_minutes integer [not null]
   session_warning_minutes integer [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table restaurant_limits {
@@ -127,6 +136,8 @@ Table restaurant_limits {
   max_tables integer [not null]
   max_menu_items integer [not null]
   max_staff integer [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table restaurant_payment_accounts {
@@ -135,6 +146,8 @@ Table restaurant_payment_accounts {
   account_number varchar(19) [not null]
   account_holder_name varchar(120) [not null]
   is_enabled boolean [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table memberships {
@@ -143,20 +156,27 @@ Table memberships {
   restaurant_id uuid [not null]
   role StaffRole [not null]
   status MembershipStatus [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table dining_tables {
   id uuid [pk]
   restaurant_id uuid [not null]
   name varchar(40) [not null]
+  capacity integer
   qr_token varchar(64) [unique, not null]
   status DiningTableStatus [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table menu_categories {
   id uuid [pk]
   restaurant_id uuid [not null]
   name varchar(80) [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table menu_items {
@@ -169,6 +189,8 @@ Table menu_items {
   price_vnd integer [not null]
   prep_minutes integer [not null]
   status MenuItemStatus [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table menu_options {
@@ -177,6 +199,9 @@ Table menu_options {
   menu_item_id uuid [not null]
   name varchar(80) [not null]
   is_active boolean [not null]
+  sort_order integer [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table sessions {
@@ -186,9 +211,14 @@ Table sessions {
   status SessionStatus [not null]
   guest_display_name varchar(50)
   payment_reference varchar(20) [unique, not null]
+  opened_at timestamptz(3) [not null]
   opened_by_type varchar(20) [not null]
-  closed_at timestamptz
+  opened_by_membership_id uuid
+  closed_at timestamptz(3)
   close_reason SessionCloseReason
+  closed_by_membership_id uuid
+  close_note varchar(200)
+  updated_at timestamptz(3) [not null]
 }
 
 Table session_table_moves {
@@ -197,7 +227,8 @@ Table session_table_moves {
   session_id uuid [not null]
   from_table_id uuid [not null]
   to_table_id uuid [not null]
-  moved_at timestamptz [not null]
+  moved_at timestamptz(3) [not null]
+  moved_by_membership_id uuid [not null]
 }
 
 Table order_batches {
@@ -206,7 +237,11 @@ Table order_batches {
   session_id uuid [not null]
   idempotency_key uuid [not null]
   created_by_membership_id uuid
-  created_at timestamptz [not null]
+  created_at timestamptz(3) [not null]
+
+  indexes {
+    (session_id, idempotency_key) [unique]
+  }
 }
 
 Table order_items {
@@ -222,8 +257,10 @@ Table order_items {
   option_set_key varchar(64) [not null]
   status OrderItemStatus [not null]
   prep_minutes integer [not null]
-  due_at timestamptz [not null]
+  due_at timestamptz(3) [not null]
   is_rushed boolean [not null]
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
 }
 
 Table order_item_options {
@@ -231,6 +268,12 @@ Table order_item_options {
   order_item_id uuid [not null]
   option_id uuid [not null]
   option_name_snapshot varchar(80) [not null]
+  sort_order integer [not null]
+  created_at timestamptz(3) [not null]
+
+  indexes {
+    (order_item_id, option_id) [unique]
+  }
 }
 
 Table order_item_status_history {
@@ -240,7 +283,9 @@ Table order_item_status_history {
   from_status OrderItemStatus
   to_status OrderItemStatus [not null]
   actor_type varchar(20) [not null]
-  occurred_at timestamptz [not null]
+  actor_membership_id uuid
+  occurred_at timestamptz(3) [not null]
+  note varchar(200)
 }
 
 Table service_requests {
@@ -249,9 +294,12 @@ Table service_requests {
   session_id uuid [not null]
   type ServiceRequestType [not null]
   status ServiceRequestStatus [not null]
-  created_at timestamptz [not null]
-  acknowledged_at timestamptz
-  closed_at timestamptz
+  created_at timestamptz(3) [not null]
+  acknowledged_at timestamptz(3)
+  acknowledged_by_membership_id uuid
+  closed_at timestamptz(3)
+  closed_by_membership_id uuid
+  updated_at timestamptz(3) [not null]
 }
 
 Table payments {
@@ -262,7 +310,9 @@ Table payments {
   amount_due_vnd integer [not null]
   amount_received_vnd integer [not null]
   reconciliation ReconciliationStatus [not null]
-  confirmed_at timestamptz [not null]
+  reconciliation_note varchar(200)
+  confirmed_at timestamptz(3) [not null]
+  confirmed_by_membership_id uuid [not null]
 }
 
 Table payment_qrs {
@@ -272,8 +322,13 @@ Table payment_qrs {
   version integer [not null]
   amount_vnd integer [not null]
   payload text [not null]
-  created_at timestamptz [not null]
-  invalidated_at timestamptz
+  created_at timestamptz(3) [not null]
+  invalidated_at timestamptz(3)
+  transfer_reported_at timestamptz(3)
+
+  indexes {
+    (session_id, version) [unique]
+  }
 }
 
 Table audit_logs {
@@ -284,10 +339,13 @@ Table audit_logs {
   entity_type AuditEntityType [not null]
   entity_id uuid [not null]
   action AuditAction [not null]
-  occurred_at timestamptz [not null]
+  old_values jsonb
+  new_values jsonb
+  occurred_at timestamptz(3) [not null]
 }
 
 Ref: refresh_tokens.user_id > users.id
+Ref: refresh_tokens.replaced_by_token_id - refresh_tokens.id
 Ref: memberships.user_id - users.id
 Ref: memberships.restaurant_id > restaurants.id
 Ref: restaurant_settings.restaurant_id - restaurants.id
@@ -301,10 +359,13 @@ Ref: menu_options.restaurant_id > restaurants.id
 Ref: menu_options.menu_item_id > menu_items.id
 Ref: sessions.restaurant_id > restaurants.id
 Ref: sessions.table_id > dining_tables.id
+Ref: sessions.opened_by_membership_id >? memberships.id
+Ref: sessions.closed_by_membership_id >? memberships.id
 Ref: session_table_moves.restaurant_id > restaurants.id
 Ref: session_table_moves.session_id > sessions.id
 Ref: session_table_moves.from_table_id > dining_tables.id
 Ref: session_table_moves.to_table_id > dining_tables.id
+Ref: session_table_moves.moved_by_membership_id > memberships.id
 Ref: order_batches.restaurant_id > restaurants.id
 Ref: order_batches.session_id > sessions.id
 Ref: order_batches.created_by_membership_id >? memberships.id
@@ -316,10 +377,14 @@ Ref: order_item_options.order_item_id > order_items.id
 Ref: order_item_options.option_id > menu_options.id
 Ref: order_item_status_history.restaurant_id > restaurants.id
 Ref: order_item_status_history.order_item_id > order_items.id
+Ref: order_item_status_history.actor_membership_id >? memberships.id
 Ref: service_requests.restaurant_id > restaurants.id
 Ref: service_requests.session_id > sessions.id
+Ref: service_requests.acknowledged_by_membership_id >? memberships.id
+Ref: service_requests.closed_by_membership_id >? memberships.id
 Ref: payments.restaurant_id > restaurants.id
 Ref: payments.session_id - sessions.id
+Ref: payments.confirmed_by_membership_id > memberships.id
 Ref: payment_qrs.restaurant_id > restaurants.id
 Ref: payment_qrs.session_id > sessions.id
 Ref: audit_logs.restaurant_id > restaurants.id

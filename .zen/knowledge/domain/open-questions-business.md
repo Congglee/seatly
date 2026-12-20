@@ -2,7 +2,7 @@
 title: Open business questions
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Câu hỏi mở và giới hạn đã biết
@@ -24,7 +24,7 @@ Bộ tài liệu nghiệp vụ đã chốt phần lớn luồng chính. Tài li�
 | OQ-05 | Tuỳ chọn món có đổi giá (size, topping) có cần không?                | Ảnh hưởng mô hình món và bill                                    | Giữ ngoài phạm vi; preset không đổi giá là bản đã chốt                                                |
 | OQ-06 | Có tự hiệu chỉnh capacity bếp từ dữ liệu thật không?                 | ETA chính xác hơn nhưng cần dữ liệu và vòng phản hồi             | Ghi là hướng phát triển; phiên bản này dùng cấu hình, mặc định 2                                      |
 | OQ-07 | Chính sách lưu trữ, sao lưu và xoá dữ liệu dài hạn là gì?            | Chưa có cam kết nào; dữ liệu demo giữ toàn bộ                    | Ghi là giới hạn; quyết định trước khi triển khai thật                                                 |
-| OQ-08 | Định hướng kỹ thuật ban đầu ghi Fastify nhưng hiện tại là NestJS     | Lệch tài liệu kiến trúc                                          | Cập nhật tài liệu kiến trúc; không tự sửa lịch sử quyết định                                          |
+| OQ-08 | Định hướng kỹ thuật ban đầu ghi Fastify nhưng hiện tại là NestJS     | Lệch tài liệu kiến trúc                                          | Đã chuyển sang NestJS và cập nhật tài liệu kiến trúc/roadmap; không sửa lịch sử quyết định            |
 | OQ-09 | Các ngưỡng 20 món, 15 phút, buffer 5 phút, capacity 2 có đúng không? | Ảnh hưởng ETA và nhãn trễ                                        | Kiểm chứng bằng kịch bản demo; điều chỉnh sau khi đo                                                  |
 | OQ-14 | Khoản khách bỏ về có cần theo dõi công nợ riêng không?               | Báo cáo doanh thu và đối soát                                    | Hiện chỉ tách trong báo cáo; chưa có workflow đòi nợ                                                  |
 
@@ -48,8 +48,8 @@ Bộ tài liệu nghiệp vụ đã chốt phần lớn luồng chính. Tài li�
 
 ## Giới hạn đã biết
 
-- Hệ thống mới chưa được triển khai; mọi quy tắc là ý định đã chấp nhận, chưa phải hành vi quan sát được.
-- Không có bằng chứng hiệu năng; các ngưỡng p95 và số kết nối là mục tiêu, chưa đo.
+- Hệ thống đã triển khai M0–M4 và phần lớn M5 (xem [roadmap](../roadmap-implementation.md)); quy tắc lõi đã có code/test, các mục `P`/`S`/`F` còn lại vẫn là ý định hoặc defer.
+- Chỉ có benchmark API tuần tự nhẹ ở M5 (`apps/api/scripts/benchmark-api.ts`): p50 đọc khoảng 124–500ms, ghi 843–1260ms trên local + Neon; chưa có load test đồng thời, chưa đo p95 theo tải/số kết nối nên các ngưỡng BR-098 vẫn là mục tiêu.
 - Không có cơ chế quản trị nền tảng, không có thu phí, không có đối soát thanh toán tự động.
 - Không có gộp bàn, tách bill, tuỳ chọn đổi giá, quản lý kho, giao hàng, loyalty, ERP, POS.
 
