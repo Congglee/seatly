@@ -1,6 +1,7 @@
 import OrdersSkeleton from '@/app/guest/orders/_components/orders-skeleton'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
 import { QrCode, RefreshCw } from 'lucide-react'
 
 interface OrdersViewStateProps {
@@ -12,10 +13,16 @@ interface OrdersViewStateProps {
 export default function OrdersViewState({ state, errorMessage, onRetry }: OrdersViewStateProps) {
   if (state === 'loading') {
     return (
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-5 pb-8">
-        <div className="flex flex-col gap-1">
+      <div
+        className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pt-5 pb-8"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <span className="sr-only">Đang tải đơn hàng...</span>
+        <div className="flex flex-col gap-2">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
-          <p className="text-sm text-muted-foreground">Đang tải các đợt món đã gửi...</p>
+          <Skeleton className="h-4 w-44" />
         </div>
         <OrdersSkeleton />
       </div>

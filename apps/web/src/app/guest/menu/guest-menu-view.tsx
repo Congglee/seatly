@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useGuestCart } from '@/app/guest/menu/hooks/use-guest-cart'
 import { useConfirm } from '@/hooks/use-confirm'
 import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
@@ -189,10 +190,16 @@ export default function GuestMenuView() {
 
   if (sessionQuery.isLoading || menuQuery.isLoading || isResolving) {
     return (
-      <div className="mx-auto w-full max-w-lg space-y-4 px-4 pt-5 pb-8">
-        <div className="space-y-1">
+      <div
+        className="mx-auto w-full max-w-lg space-y-4 px-4 pt-5 pb-8"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <span className="sr-only">Đang tải thực đơn...</span>
+        <div className="space-y-2">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Thực đơn</h1>
-          <p className="text-sm text-muted-foreground">Đang tải thực đơn của bàn...</p>
+          <Skeleton className="h-4 w-52" />
         </div>
         <MenuSkeleton />
       </div>

@@ -1,11 +1,11 @@
 'use client'
 
 import CurrentShiftCard from '@/app/manage/cashier-shifts/_components/current-shift-card'
+import CurrentShiftSkeleton from '@/app/manage/cashier-shifts/_components/current-shift-skeleton'
 import OpenShiftCard from '@/app/manage/cashier-shifts/_components/open-shift-card'
 import ShiftHistoryCard from '@/app/manage/cashier-shifts/_components/shift-history-card'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCashierShiftHistoryQuery, useCurrentCashierShiftQuery } from '@/queries/use-cashier-shifts'
 import { AlertCircle, RefreshCw } from 'lucide-react'
@@ -18,7 +18,7 @@ export default function CashierShiftsView() {
   return (
     <div className="mt-8 space-y-6">
       {currentQuery.isLoading ? (
-        <Skeleton className="h-72 w-full rounded-lg" />
+        <CurrentShiftSkeleton />
       ) : currentQuery.isError ? (
         <Alert variant="destructive">
           <AlertCircle />

@@ -1,5 +1,5 @@
-import Loader from '@/components/loader'
+import ManagePageSkeleton from '@/app/manage/_components/manage-page-skeleton'
 
 export default function ManageLoading() {
-  return <Loader fullPage message="Đang tải trang quản lý..." />
+  return <ManagePageSkeleton />
 }

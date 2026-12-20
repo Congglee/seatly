@@ -154,6 +154,7 @@ export default function KitchenContent() {
         inProgressCount={inProgressCount}
         readyCount={readyItems.length}
         attentionCount={attentionCount}
+        isLoading={queueQuery.isLoading}
       />
 
       <KitchenPerformanceCard

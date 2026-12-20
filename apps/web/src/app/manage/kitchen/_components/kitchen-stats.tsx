@@ -1,4 +1,5 @@
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 interface KitchenStatsProps {
@@ -6,9 +7,16 @@ interface KitchenStatsProps {
   inProgressCount: number
   readyCount: number
   attentionCount: number
+  isLoading?: boolean
 }
 
-export default function KitchenStats({ pendingCount, inProgressCount, readyCount, attentionCount }: KitchenStatsProps) {
+export default function KitchenStats({
+  pendingCount,
+  inProgressCount,
+  readyCount,
+  attentionCount,
+  isLoading = false,
+}: KitchenStatsProps) {
   const stats = [
     { label: 'Chờ nhận', value: pendingCount, tone: 'text-amber-700 dark:text-amber-300' },
     { label: 'Đang làm', value: inProgressCount, tone: 'text-sky-700 dark:text-sky-300' },
@@ -22,7 +30,11 @@ export default function KitchenStats({ pendingCount, inProgressCount, readyCount
         <Card key={stat.label}>
           <CardHeader className="gap-1 space-y-0 p-4">
             <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
-            <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+            {isLoading ? (
+              <Skeleton className="h-8 w-12" />
+            ) : (
+              <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
+            )}
           </CardHeader>
         </Card>
       ))}
