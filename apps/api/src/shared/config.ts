@@ -35,6 +35,14 @@ const configSchema = z.object({
   UPLOADTHING_TOKEN: z.string().min(1).optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(1).optional(),
+  SEPAY_ENABLED: z.string().optional(),
+  SEPAY_RESTAURANT_ID: z.string().optional(),
+  SEPAY_WEBHOOK_SECRET: z.string().optional(),
+  SEPAY_API_KEY: z.string().optional(),
+  PAYMENT_API_KEY: z.string().optional(),
+  SEPAY_GATEWAY: z.string().optional(),
+  SEPAY_EXPECTED_GATEWAY: z.string().optional(),
+  SEPAY_BANK_BIN: z.string().optional(),
 })
 
 const configServer = configSchema.safeParse(process.env)

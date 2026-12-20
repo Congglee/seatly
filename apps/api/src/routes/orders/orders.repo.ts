@@ -1,11 +1,20 @@
 import { Injectable } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { readSepayConfig } from '../../shared/payment/sepay-config'
+import {
+  attemptSettlementOnFinalDelivery,
+  downgradeWaitingTransactions,
+  getSessionOrderingPaused,
+  getSessionSettlement,
+  invalidateActiveSessionQrs,
+} from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import type { Prisma } from '../../generated/prisma/client'
 import {
   MAX_VND_AMOUNT,
   type CreateOrderBatchBodyType,
+  type KitchenStatsType,
   type OrderItemStatus,
   type StaffOrdersQueryType,
 } from './orders.model'
@@ -95,12 +104,17 @@ export type KitchenItemRecord = Prisma.OrderItemGetPayload<{
 }>
 
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
-const getStartOfVietnamDay = () => {
-  const now = new Date()
+const getVietnamDayBounds = (now = new Date()) => {
   const local = new Date(now.getTime() + VIETNAM_OFFSET_MS)
+  const start = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - VIETNAM_OFFSET_MS)
 
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - VIETNAM_OFFSET_MS)
+  return {
+    start,
+    end: new Date(start.getTime() + DAY_MS),
+    date: local.toISOString().slice(0, 10),
+  }
 }
 
 @Injectable()
@@ -192,6 +206,10 @@ export class OrdersRepository {
 
         if (existingBatch) {
           return { batch: existingBatch, created: false }
+        }
+
+        if (await getSessionOrderingPaused(tx, session.id)) {
+          throw new OrderDomainError('ORDERING_PAUSED')
         }
 
         const menuItemIds = [...new Set(body.items.map((item) => item.menuItemId))]
@@ -303,15 +321,8 @@ export class OrdersRepository {
           include: batchInclude,
         })
 
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: session.id,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: submittedAt,
-          },
-        })
+        await invalidateActiveSessionQrs(tx, session.id, submittedAt)
+        await downgradeWaitingTransactions(tx, session.id, 'BILL_CHANGED')
 
         return { batch, created: true }
       })
@@ -413,6 +424,12 @@ export class OrdersRepository {
         throw new OrderDomainError('ITEM_STATUS_CONFLICT')
       }
 
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${item.restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
+
       const occurredAt = new Date()
 
       await tx.orderItem.update({
@@ -438,18 +455,26 @@ export class OrdersRepository {
       })
 
       const billChanged = params.toStatus === 'CANCELLED' || params.toStatus === 'REJECTED'
+      let reviewIds: string[] = []
 
       if (billChanged) {
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: item.sessionId,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: occurredAt,
-          },
-        })
+        await invalidateActiveSessionQrs(tx, item.sessionId, occurredAt)
+        reviewIds = await downgradeWaitingTransactions(tx, item.sessionId, 'BILL_CHANGED')
       }
+
+      const sepayConfigResult = readSepayConfig()
+      const deliveryOutcome =
+        params.toStatus === 'SERVED'
+          ? await attemptSettlementOnFinalDelivery({
+              tx,
+              restaurantId: params.restaurantId,
+              sessionId: item.sessionId,
+              config: sepayConfigResult.ok ? sepayConfigResult.config : null,
+              now: occurredAt,
+            })
+          : null
+      const settlementState =
+        deliveryOutcome?.state ?? (billChanged ? await getSessionSettlement(tx, item.sessionId) : null)
 
       const updatedItem = await tx.orderItem.findUniqueOrThrow({
         where: {
@@ -464,12 +489,15 @@ export class OrdersRepository {
         sessionId: item.sessionId,
         fromStatus: item.status,
         billChanged,
+        reviewIds,
+        deliveryOutcome,
+        settlementState,
       }
     })
   }
 
   async findKitchenQueue(restaurantId: string) {
-    const startOfDay = getStartOfVietnamDay()
+    const { start: startOfDay } = getVietnamDayBounds()
     const [active, ready, recentlyDone] = await Promise.all([
       this.prismaService.orderItem.findMany({
         where: {
@@ -519,6 +547,92 @@ export class OrdersRepository {
       active,
       ready,
       recentlyDone,
+    }
+  }
+
+  async findKitchenStats(restaurantId: string): Promise<KitchenStatsType> {
+    const { start, end, date } = getVietnamDayBounds()
+    const readyEvents = await this.prismaService.orderItemStatusHistory.findMany({
+      where: {
+        restaurantId,
+        toStatus: 'READY',
+        occurredAt: {
+          gte: start,
+          lt: end,
+        },
+      },
+      select: {
+        orderItemId: true,
+        occurredAt: true,
+        orderItem: {
+          select: {
+            dueAt: true,
+          },
+        },
+      },
+    })
+
+    if (readyEvents.length === 0) {
+      return {
+        date,
+        completedCount: 0,
+        onTimeCount: 0,
+        averagePrepMinutes: null,
+        onTimeRatePct: null,
+      }
+    }
+
+    const orderItemIds = [...new Set(readyEvents.map((event) => event.orderItemId))]
+    const preparingEvents = await this.prismaService.orderItemStatusHistory.findMany({
+      where: {
+        restaurantId,
+        orderItemId: {
+          in: orderItemIds,
+        },
+        toStatus: 'PREPARING',
+      },
+      select: {
+        orderItemId: true,
+        occurredAt: true,
+      },
+    })
+
+    const preparingAtByItemId = new Map<string, Date>()
+
+    for (const event of preparingEvents) {
+      const existing = preparingAtByItemId.get(event.orderItemId)
+
+      if (!existing || event.occurredAt < existing) {
+        preparingAtByItemId.set(event.orderItemId, event.occurredAt)
+      }
+    }
+
+    let onTimeCount = 0
+    let totalPrepDurationMs = 0
+    let prepDurationCount = 0
+
+    for (const event of readyEvents) {
+      if (event.occurredAt <= event.orderItem.dueAt) {
+        onTimeCount += 1
+      }
+
+      const preparingAt = preparingAtByItemId.get(event.orderItemId)
+
+      if (preparingAt && preparingAt <= event.occurredAt) {
+        totalPrepDurationMs += event.occurredAt.getTime() - preparingAt.getTime()
+        prepDurationCount += 1
+      }
+    }
+
+    const completedCount = readyEvents.length
+
+    return {
+      date,
+      completedCount,
+      onTimeCount,
+      averagePrepMinutes:
+        prepDurationCount > 0 ? Math.round((totalPrepDurationMs / prepDurationCount / 60_000) * 10) / 10 : null,
+      onTimeRatePct: Math.round((onTimeCount / completedCount) * 1000) / 10,
     }
   }
 

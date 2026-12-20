@@ -3,6 +3,49 @@ const CRC16_INITIAL = 0xffff
 
 const toTlv = (tag: string, value: string) => `${tag}${value.length.toString().padStart(2, '0')}${value}`
 
+const parseTlv = (value: string) => {
+  const result = new Map<string, string>()
+  let index = 0
+
+  while (index < value.length) {
+    if (index + 4 > value.length) return null
+
+    const tag = value.slice(index, index + 2)
+    const lengthText = value.slice(index + 2, index + 4)
+
+    if (!/^\d{2}$/.test(lengthText)) return null
+
+    const length = Number(lengthText)
+    const start = index + 4
+    const end = start + length
+
+    if (end > value.length) return null
+
+    result.set(tag, value.slice(start, end))
+    index = end
+  }
+
+  return result
+}
+
+export const parseVietQrBeneficiary = (payload: string) => {
+  const topLevel = parseTlv(payload)
+
+  if (!topLevel) return null
+
+  const merchant = topLevel.get('38')
+  const merchantFields = merchant ? parseTlv(merchant) : null
+  const beneficiary = merchantFields?.get('01')
+  const beneficiaryFields = beneficiary ? parseTlv(beneficiary) : null
+
+  if (!beneficiaryFields) return null
+
+  const bankBin = beneficiaryFields.get('00')
+  const accountNumber = beneficiaryFields.get('01')
+
+  return bankBin && accountNumber ? { bankBin, accountNumber } : null
+}
+
 const crc16CcittFalse = (value: string) => {
   let crc = CRC16_INITIAL
 

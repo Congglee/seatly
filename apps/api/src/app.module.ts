@@ -8,12 +8,14 @@ import pino from 'pino'
 import { AppController } from './app.controller'
 import { AuditModule } from './routes/audit/audit.module'
 import { AuthModule } from './routes/auth/auth.module'
+import { CashierShiftsModule } from './routes/cashier-shifts/cashier-shifts.module'
 import { CheckoutModule } from './routes/checkout/checkout.module'
 import { LimitsModule } from './routes/limits/limits.module'
 import { MenuModule } from './routes/menu/menu.module'
 import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
 import { ReportsModule } from './routes/reports/reports.module'
+import { SepayModule } from './routes/sepay/sepay.module'
 import { ServiceRequestsModule } from './routes/service-requests/service-requests.module'
 import { SessionsModule } from './routes/sessions/sessions.module'
 import { TablesModule } from './routes/tables/tables.module'
@@ -67,6 +69,7 @@ import { SharedModule } from './shared/shared.module'
     SharedModule,
     AuditModule,
     AuthModule,
+    CashierShiftsModule,
     CheckoutModule,
     LimitsModule,
     MenuModule,
@@ -75,6 +78,7 @@ import { SharedModule } from './shared/shared.module'
     RealtimeModule,
     OrdersModule,
     ReportsModule,
+    SepayModule,
     ServiceRequestsModule,
     UploadsModule,
   ],

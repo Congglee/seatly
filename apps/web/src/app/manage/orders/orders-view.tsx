@@ -99,6 +99,20 @@ export default function OrdersView() {
         toast.info('Khách đã báo chuyển khoản')
       }
 
+      if (event.type === 'payment.settlement.changed') {
+        void queryClient.invalidateQueries({ queryKey: ['tables'] })
+
+        if (event.payload.settlementStatus === 'WAITING_SERVICE') {
+          toast.info('Đã nhận đủ tiền thanh toán', {
+            description: 'Bàn đang tạm khóa gọi thêm và chờ giao đủ món.',
+          })
+        } else if (event.payload.settlementStatus === 'REVIEW') {
+          toast.warning('Bàn cần chủ quán đối soát thanh toán', {
+            description: 'Không thu thêm tiền hoặc đóng phiên cho tới khi xử lý xong.',
+          })
+        }
+      }
+
       if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {
         toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
       }

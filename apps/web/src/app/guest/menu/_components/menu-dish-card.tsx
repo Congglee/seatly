@@ -13,6 +13,7 @@ interface MenuDishCardProps {
   onIncrement: (dish: GuestMenuItemType) => void
   onDecrement: (dish: GuestMenuItemType) => void
   onOptionIdsChange: (dish: GuestMenuItemType, optionIds: string[]) => void
+  disabled?: boolean
 }
 
 export default function MenuDishCard({
@@ -22,8 +23,10 @@ export default function MenuDishCard({
   onIncrement,
   onDecrement,
   onOptionIdsChange,
+  disabled = false,
 }: MenuDishCardProps) {
-  const isUnavailable = dish.status === 'SOLD_OUT' || !dish.isOrderable
+  const isSoldOut = dish.status === 'SOLD_OUT' || !dish.isOrderable
+  const isUnavailable = isSoldOut || disabled
 
   return (
     <div
@@ -46,7 +49,7 @@ export default function MenuDishCard({
         {isUnavailable && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/60">
             <Badge variant="secondary" className="px-1.5 py-0.5 text-[10px] font-semibold">
-              Tạm hết
+              {isSoldOut ? 'Tạm hết' : 'Tạm khóa'}
             </Badge>
           </div>
         )}
@@ -82,6 +85,7 @@ export default function MenuDishCard({
                 size="sm"
                 value={selectedOptionIds}
                 onValueChange={(value) => onOptionIdsChange(dish, value)}
+                disabled={disabled}
                 aria-label={`Tuỳ chọn cho ${dish.name}`}
                 className="flex w-full flex-wrap gap-1.5 pt-0.5"
               >
@@ -104,12 +108,13 @@ export default function MenuDishCard({
           ) : null}
           <p className="pt-0.5 text-[10px] text-muted-foreground/70">Chuẩn bị ~{dish.prepMinutes} phút</p>
         </div>
-        {!isUnavailable ? (
+        {!isSoldOut ? (
           <div className="flex items-center justify-end gap-1 pt-0.5">
             <Button
               type="button"
               variant="outline"
               size="icon-xs"
+              disabled={disabled}
               onClick={() => onDecrement(dish)}
               aria-label={`Giảm số lượng ${dish.name}`}
               className={cn(
@@ -132,7 +137,7 @@ export default function MenuDishCard({
               variant="outline"
               size="icon-xs"
               onClick={() => onIncrement(dish)}
-              disabled={quantity >= 99}
+              disabled={disabled || quantity >= 99}
               aria-label={`Tăng số lượng ${dish.name}`}
               className="size-7 rounded-lg border-border/60 transition-transform duration-100 active:scale-95"
             >

@@ -147,8 +147,10 @@ async function main(): Promise<void> {
         ]
 
         await tx.auditLog.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
-        await tx.paymentQr.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.cashierShift.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.payment.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.sepayTransaction.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.paymentQr.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.serviceRequest.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.orderItemStatusHistory.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.orderItemOption.deleteMany({
@@ -360,6 +362,7 @@ async function main(): Promise<void> {
             openedByMembershipId: null,
             closedAt: historyClosedAt,
             closeReason: 'PAYMENT_CONFIRMED',
+            closeSource: 'MANUAL',
             closedByMembershipId: employeeMembershipId,
             closeNote: null,
           },
@@ -375,6 +378,7 @@ async function main(): Promise<void> {
             openedByMembershipId: null,
             closedAt: historyClosedAt,
             closeReason: 'PAYMENT_CONFIRMED',
+            closeSource: 'MANUAL',
             closedByMembershipId: employeeMembershipId,
             closeNote: null,
           },
@@ -607,6 +611,7 @@ async function main(): Promise<void> {
               openedByMembershipId: null,
               closedAt: null,
               closeReason: null,
+              closeSource: null,
               closedByMembershipId: null,
               closeNote: null,
             },

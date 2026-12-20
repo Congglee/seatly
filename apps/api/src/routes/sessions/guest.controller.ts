@@ -7,6 +7,7 @@ import { RealtimeTokenResDTO } from '../realtime/realtime.dto'
 import {
   GuestOpenSessionBodyDTO,
   GuestOpenSessionResDTO,
+  GuestPaymentResultResDTO,
   GuestTablePreviewDTO,
   SessionDetailResDTO,
 } from './sessions.dto'
@@ -35,6 +36,13 @@ export class GuestController {
   @ZodSerializerDto(SessionDetailResDTO)
   getSession(@Param('sessionId') sessionId: string) {
     return this.sessionsService.getGuestSessionDetail(sessionId)
+  }
+
+  @Get('sessions/:sessionId/payment-result')
+  @UseGuards(GuestSessionGuard)
+  @ZodSerializerDto(GuestPaymentResultResDTO)
+  getPaymentResult(@Param('sessionId') sessionId: string) {
+    return this.sessionsService.getGuestPaymentResult(sessionId)
   }
 
   @Get('sessions/:sessionId/menu')

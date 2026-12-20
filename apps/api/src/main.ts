@@ -8,7 +8,7 @@ import { AppModule } from './app.module'
 import envConfig from './shared/config'
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true })
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true })
 
   app.useLogger(app.get(Logger))
   app.use(helmet({ contentSecurityPolicy: false }))

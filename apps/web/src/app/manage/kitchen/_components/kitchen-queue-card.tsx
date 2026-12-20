@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { KITCHEN_PRIMARY_ACTIONS } from '@/constants/order-item-status'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToTimeString } from '@/lib/utils/date'
+import { getWaitLabel, isLongWaiting } from '@/lib/utils/kitchen-dispatch'
 import { getDueLabel, getDueState, getGuestDisplayLabel } from '@/lib/utils/order'
 import type { KitchenQueueItemType } from '@seatly/shared'
 import { Loader2, XCircle } from 'lucide-react'
@@ -29,6 +30,8 @@ export default function KitchenQueueCard({
 }: KitchenQueueCardProps) {
   const dueState = getDueState(item.dueAt, now)
   const dueLabel = getDueLabel(item.dueAt, now)
+  const waitLabel = getWaitLabel(item.createdAt, now)
+  const showLongWait = isLongWaiting(item.createdAt, now)
   const isActionDisabled = isPending || isBusy || actionsDisabled
   const primaryAction = KITCHEN_PRIMARY_ACTIONS[item.status]
   const PrimaryIcon = primaryAction?.icon
@@ -56,6 +59,11 @@ export default function KitchenQueueCard({
           {guestLabel ? <span className="truncate text-xs text-muted-foreground">{guestLabel}</span> : null}
           <OrderStatusBadge status={item.status} />
           {item.isRushed ? <Badge className="border-transparent bg-red-600 text-white">Gấp</Badge> : null}
+          {showLongWait ? (
+            <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+              Chờ lâu
+            </Badge>
+          ) : null}
         </div>
         <Badge variant="outline" className={cn('shrink-0 font-semibold tabular-nums', dueBadgeClassName)}>
           {dueLabel}
@@ -89,7 +97,7 @@ export default function KitchenQueueCard({
             </p>
           ) : null}
           <p className="text-[11px] text-muted-foreground tabular-nums">
-            Gửi lúc {formatDateTimeToTimeString(item.createdAt)} · Chuẩn bị ~{item.prepMinutes} phút
+            Gửi lúc {formatDateTimeToTimeString(item.createdAt)} · {waitLabel} · Chuẩn bị ~{item.prepMinutes} phút
           </p>
         </div>
 

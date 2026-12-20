@@ -20,9 +20,9 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 
 ## Active
 
-| ID             | Task                    | Status | Updated    | Next action                                                                                                                   |
-| -------------- | ----------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-20 | Review updated knowledge base; plan the remaining M5 items (README/demo script/screenshots and repo packaging/public release) |
+| ID             | Task                    | Status | Updated    | Next action                                                                                                                              |
+| -------------- | ----------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `m5-hardening` | M5 — Hardening and demo | active | 2026-12-21 | Verify the README/demo flow and add screenshots; connect a real SePay/bank webhook when credentials and a public endpoint are available. |
 
 ## Pending
 
@@ -36,7 +36,6 @@ Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Cl
 Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
 
 Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16); `menu-tables-qr` (2026-12-18); `order-kitchen` (2026-12-19); `service-payment-report` (2026-12-20).
-Deprecated: `public-release` (2026-12-09) — replaced by the `dev`-based branch workflow; dossier lives in `tasks/deprecated/`.
 
 ## Archived
 

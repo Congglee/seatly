@@ -22,7 +22,7 @@ Tài liệu mô tả thiết kế schema và các bổ sung đã chốt; cấu t
 - Nguồn cấu trúc hiện tại là `apps/api/prisma/schema.prisma` và migration SQL; `knowledge/architecture/diagrams/erd-full.dbml` (21 bảng) và bản core 12 bảng `erd-core.dbml` đã đồng bộ schema ngày 2026-12-20; các quyết định bổ sung ngày 2026-12-16 nằm trong `D-029..D-035`.
 - Prisma schema là nguồn cấu trúc hiện tại khi đã materialize; bộ tài liệu này giải thích kèm và cần cập nhật khi có migration mới.
 
-Cập nhật 2026-12-20: schema và phần lớn hành vi nghiệp vụ đã được thực thi/kiểm chứng qua M1–M4 và M5 (e2e, benchmark); các quy tắc chưa triển khai (`P`/`S`/`F`) hoặc chưa kiểm chứng vẫn là **ý định đã chấp nhận**, không phải hành vi quan sát được.
+Cập nhật 2026-12-21: schema đã bổ sung migration `20261221000000_sepay_reconciliation` (bảng `sepay_transactions`, cột xác nhận/đóng phiên, mã QR `SQ` và `bill_fingerprint`); luồng SePay đã triển khai, kiểm thử bằng webhook ký mô phỏng và kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật qua SePay. Staging/production vẫn chờ deploy và áp dụng migration. Các quy tắc chưa triển khai (`P`/`S`/`F`) hoặc chưa kiểm chứng vẫn là **ý định đã chấp nhận**, không phải hành vi quan sát được.
 
 ### 1.1. Schema là baseline sống
 

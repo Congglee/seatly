@@ -1,5 +1,7 @@
 import {
+  Banknote,
   ChefHat,
+  CircleDollarSign,
   LayoutGrid,
   type LucideIcon,
   Settings,
@@ -63,6 +65,13 @@ export const menuItems: MenuGroup[] = [
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
+      {
+        href: '/manage/cashier-shifts',
+        label: 'Ca thu ngân',
+        icon: Banknote,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
+        submenus: [],
+      },
     ],
   },
   {
@@ -80,6 +89,13 @@ export const menuItems: MenuGroup[] = [
   {
     label: 'Quản lý hệ thống',
     menus: [
+      {
+        href: '/manage/payment-reviews',
+        label: 'Đối soát thanh toán',
+        icon: CircleDollarSign,
+        roles: [StaffRole.OWNER],
+        submenus: [],
+      },
       {
         href: '/manage/accounts',
         label: 'Tài khoản',

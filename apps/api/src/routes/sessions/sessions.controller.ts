@@ -4,7 +4,12 @@ import { StaffRole } from '../../shared/constants/role.constant'
 import { ActiveUser } from '../../shared/decorators/active-user.decorator'
 import { Roles } from '../../shared/decorators/roles.decorator'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
-import { SessionDetailResDTO, StaffOpenSessionBodyDTO, UpdateSessionDisplayNameBodyDTO } from './sessions.dto'
+import {
+  MoveSessionTableBodyDTO,
+  SessionDetailResDTO,
+  StaffOpenSessionBodyDTO,
+  UpdateSessionDisplayNameBodyDTO,
+} from './sessions.dto'
 import { SessionsService } from './sessions.service'
 
 @Controller('sessions')
@@ -34,5 +39,12 @@ export class SessionsController {
     @Body() body: UpdateSessionDisplayNameBodyDTO,
   ) {
     return this.sessionsService.updateStaffSessionDisplayName(restaurantId, id, body)
+  }
+
+  @Patch(':id/table')
+  @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
+  @ZodSerializerDto(SessionDetailResDTO)
+  moveTable(@ActiveUser() user: AccessTokenPayload, @Param('id') id: string, @Body() body: MoveSessionTableBodyDTO) {
+    return this.sessionsService.moveStaffSessionTable(user, id, body)
   }
 }

@@ -1,203 +1,92 @@
 ---
-title: Lộ trình triển khai Seatly
+title: Lộ trình triển khai Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
-# Lộ trình triển khai Seatly
+# Lộ trình triển khai Seatly cho một quán ăn
 
-> TL;DR: Roadmap cho giai đoạn implementation, tối ưu cho demo sản phẩm solo. MVP là một quán chạy trọn một lượt phục vụ từ QR đến thanh toán và báo cáo doanh thu mỏng. Lộ trình chia M0–M5, mỗi phase có điều kiện thoát; chưa gán deadline tuần. Danh mục tính năng chi tiết theo nhóm và thang ưu tiên M/P/S/F nằm ở [reference-feature-catalog.md](reference-feature-catalog.md).
+> Seatly phục vụ một quán ăn gia đình tại một địa điểm. Mục tiêu là theo dõi trọn một lượt khách từ khi quét QR đến khi bếp hoàn thành món, nhân viên giao món, quán thu tiền và chủ quán kiểm tra doanh thu. Đối soát qua SePay đã có trong mã nguồn, mặc định tắt; đã kiểm chứng ở local bằng giao dịch thật, staging/production còn chờ deploy, migration và xác nhận webhook.
 
-## 1. Mục tiêu và giả định
+## 1. Phạm vi đồ án
 
-- Mục tiêu: demo sản phẩm, không phải pilot production.
-- Nguồn lực: một người làm solo 100%; không có frontend/QA riêng.
-- MVP gồm service request và báo cáo doanh thu cơ bản ở mức mỏng.
-- Nguồn nghiệp vụ hiện tại: `.zen/knowledge/domain/` và schema rev2 21 bảng.
-- Tài liệu `docs` trên các nhánh `main`, `dev`, `staging` chỉ dùng để tham khảo cách chia sprint và danh sách màn hình; schema, trạng thái và role cũ không dùng làm nguồn.
-- Chưa gán tuần. Độ lớn S/M/L chỉ để xếp thứ tự, không phải cam kết thời gian: S = nhỏ, M = vừa, L = lớn.
+- **Đơn vị sử dụng:** một chủ quán, một thực đơn, một đội phục vụ và bếp, một tài khoản nhận tiền của quán tại một thời điểm. Tên quán và kết quả khảo sát thực tế chưa được xác nhận.
+- **Mô hình tham chiếu:** quán gia đình có 15–30 bàn, 3–6 nhân viên phục vụ và 1–2 người làm bếp. Một lượt khách thường kéo dài 30–60 phút. Nhiều người có thể gọi món từ các điện thoại khác nhau và thanh toán chung một hóa đơn.
+- **Phạm vi kỹ thuật:** giữ `Restaurant`, `Membership`, `restaurantId`, kiểm soát truy cập và kiểm thử cách ly dữ liệu. Các quán trong dữ liệu kiểm thử giúp phát hiện lỗi truy cập chéo. Khi trình diễn, chỉ vận hành một quán.
+- **Ngoài phạm vi:** mở đăng ký cho chủ quán khác, quản trị nền tảng, kiểm duyệt liên quán, thuê bao, ví nội bộ, đa chi nhánh và tên miền riêng cho từng quán. Các giới hạn sẵn có trong ứng dụng vẫn có hiệu lực.
 
-## 2. Định nghĩa MVP
+Ngày 21/12/2026, [bối cảnh nghiệp vụ](domain/context-seatly-business.md) và [nhật ký quyết định](domain/decisions-business-log.md) đã ghi nhận phạm vi một quán, điều kiện tự đóng phiên và quyền đối soát (`D-036`–`D-041`). Chưa có xác nhận của giảng viên về điều kiện duyệt hoặc hình thức thử thanh toán được chấp nhận.
 
-> MVP là một quán chạy trọn một lượt phục vụ từ lúc khách quét QR đến lúc đóng phiên và xem doanh thu, trên dữ liệu seed, với 2–3 tenant kiểm thử cô lập.
+## 2. Kịch bản dùng để đánh giá
 
-Đây là một vertical slice chạy được end-to-end, không phải bản demo chỉ có màn hình.
+Ví dụ với dữ liệu mẫu: chọn quán B có 10 bàn để trình diễn. Số bàn trong bộ dữ liệu này nhỏ hơn quy mô tham chiếu ở mục 1. Dùng một phiên tại bàn 3 cho toàn bộ kịch bản.
 
-| Nhóm                  | Trong MVP                                                                              | Để sau                                                       |
-| --------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Danh tính và tenant   | Owner, Employee, Kitchen đăng nhập; membership; role guard; tenant isolation           | PlatformAdmin, multi-branch, subscription                    |
-| Thực đơn và bàn       | Danh mục, món, tuỳ chọn phẳng, giá, prep time, `ACTIVE`/`SOLD_OUT`/`HIDDEN`; bàn và QR | Sort order nâng cao, category active, QR rotation/anti-abuse |
-| Phiên và khách        | QR mở hoặc join đúng phiên; tên hiển thị; cảnh báo phiên dài; gọi món nhiều đợt        | Chuyển bàn, gộp bàn, tách bill                               |
-| Đơn và bếp            | Batch/item, snapshot, idempotency; hàng đợi `due_at`; state machine món; realtime      | Cờ gấp nâng cao, ca bếp, ETA tự hiệu chỉnh                   |
-| Dịch vụ và thanh toán | Gọi nhân viên, yêu cầu bill; bill; tiền mặt/VietQR thủ công; đóng phiên                | Webhook, hoàn tiền, QR versioning đầy đủ                     |
-| Báo cáo và guardrail  | Doanh thu ngày, phiên mở, đơn chờ, top món; audit tối thiểu; quota cơ bản              | 8 nhóm báo cáo đầy đủ, audit before/after toàn diện          |
+1. Chủ quán kiểm tra thực đơn, QR bàn và doanh thu đầu ngày. Chuẩn bị sẵn tài khoản cho ba vai trò nhân sự.
+2. Hai khách quét cùng QR, lần lượt gửi hai đợt món. Kiểm tra cả hai thiết bị thấy cùng một phiên và bếp nhận đúng số lượng.
+3. Bếp từ chối một món hết hàng có lý do, chế biến các món còn lại và báo xong. Nhân viên giao món và xử lý yêu cầu hỗ trợ.
+4. Khách yêu cầu thanh toán. Nhân viên đối chiếu hóa đơn với từng đợt gọi; món đã hủy hoặc bị từ chối không tính tiền.
+5. Thu tiền theo một trong các nhánh ở mục 3. Sau khi đóng phiên, kiểm tra bàn trống, phiên cũ không nhận món mới và doanh thu tăng đúng số thực nhận.
 
-**Demo nghiệm thu MVP:** quán B có 10 bàn; Owner tạo 3 danh mục, 10 món, 10 bàn; Guest quét QR bàn 3, gọi 2 đợt; Kitchen nhận, làm, báo xong; Employee giao món, xử lý gọi nhân viên, đóng phiên, thu tiền mặt; Owner thấy doanh thu ngày.
+Chạy từng nhánh thanh toán trên phiên riêng. Đây là kịch bản đề xuất để kiểm tra trên giao diện. Bằng chứng tự động hiện có cho luồng tiền mặt được ghi riêng ở mục 5.
 
-## 3. Nguyên tắc thực thi
+## 3. Thứ tự thực hiện
 
-- Làm vertical slice trước, mở rộng sau. Mỗi phase phải có một luồng chạy được, không làm đủ màn hình nhưng không nối được API.
-- Backend-first cho mỗi slice; frontend chỉ đủ để demo, chưa polish UI.
-- Gate rõ: phase sau chỉ bắt đầu khi exit criteria của phase trước đạt.
-- Test quy tắc nghiệp vụ quan trọng ngay khi làm: một phiên mở mỗi bàn, state machine món, thanh toán đóng phiên, cô lập tenant.
-- Dùng seed data và demo script từ sớm; không chờ đến cuối mới ghép luồng.
-- Solo thì tuần tự hóa: schema → API → UI → realtime → test; không mở nhiều workstream song song.
+Mỗi bước dưới đây có một kết quả kiểm tra được. Các mức `M`, `P`, `S`, `F` và phạm vi từng tính năng nằm trong [danh mục tính năng](reference-feature-catalog.md).
 
-## 4. Roadmap M0–M5
+1. **Thống nhất phạm vi một quán.** Xác định quán áp dụng hoặc ghi rõ mô hình giả định. Đối chiếu quyết định, quy tắc, trường hợp sử dụng và [các màn hình](reference-frontend-pages.md). Chốt tiêu chí duyệt với giảng viên.
+2. **Giữ bản có thể trình diễn.** Hoàn thành phần bàn giao còn lại của M5. Chạy lại kịch bản với tiền mặt và VietQR có nhân viên xác nhận. Ghi rõ màn hình nào dùng dữ liệu mẫu.
+3. **Xác nhận chuyển khoản tự động.** Đã triển khai webhook, QR theo phiên bản, khóa gọi thêm, tự hoàn tất, trang đối soát và màn hình thanh toán thành công cho khách. Đã kiểm chứng ở local với SePay/tài khoản ngân hàng thật; còn deploy bản mới, áp dụng migration và xác nhận webhook trên staging/production theo mục 7.
+4. **Mở rộng sau khi luồng chính ổn định.** Ưu tiên thay dữ liệu mẫu trong quản lý nhân viên nếu cần trình diễn nghiệp vụ này. Chốt ca thu ngân và cải tiến điều phối bếp là đề xuất riêng, cần quyết định trước khi đưa vào kế hoạch thực hiện.
 
-Bảng dưới đây cho biết thứ tự phase, kết quả chính và điều kiện thoát. Phase sau chỉ bắt đầu khi phase trước đạt gate.
+## 4. Các mốc đã thực hiện
 
-| Phase                                 | Kết quả chính                                                                                                                                      | Điều kiện thoát                                                     | Độ lớn |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------ |
-| **M0 — Chốt nền tảng**                | Chốt `business-analysis`; xử lý các `OQ-DB` chính; chốt vị trí và materialize `schema.prisma`; scaffold monorepo NestJS/Next.js; seed; CI skeleton | `prisma validate` pass; app boot; seed chạy; test tenant skeleton   | M      |
-| **M1 — Danh tính và tenant**          | Auth, refresh token, membership, role guard, tenant scoping, staff shell                                                                           | Owner/Employee/Kitchen đăng nhập được; truy cập chéo tenant bị chặn | M      |
-| **M2 — Thực đơn, bàn, QR**            | CRUD danh mục/món/tuỳ chọn; bàn và QR; mở/join phiên; guest menu                                                                                   | Quét QR mở đúng phiên và đúng menu                                  | M      |
-| **M3 — Order và Kitchen**             | Batch/item, snapshot, idempotency; hàng đợi bếp; state machine; realtime; guest tracking                                                           | Một đơn chạy hết luồng khách → bếp → trạng thái realtime            | L      |
-| **M4 — Dịch vụ, thanh toán, báo cáo** | Service request; bill; tiền mặt/VietQR; đóng phiên; báo cáo mỏng; audit/quota                                                                      | Chạy trọn lượt phục vụ và xem doanh thu                             | L      |
-| **M5 — Hardening và demo**            | E2E, seed demo, xử lý lỗi, hiệu năng cơ bản, README/demo script, đóng gói repo                                                                     | Demo script pass; không còn P0/P1; tài liệu chạy đủ                 | M      |
+M0–M5 mô tả quá trình xây dựng bản ban đầu. Việc hoàn tất M4 chỉ chứng minh phạm vi thanh toán thủ công tại thời điểm đó.
 
-### 4.1. Trạng thái milestone
+- **M0 — Nền tảng, 16/12/2026.** Chốt thiết kế dữ liệu, tạo monorepo, áp dụng migration đầu tiên, tạo dữ liệu mẫu và kiểm tra cách ly. Xem [hồ sơ nền tảng](../tasks/done/monorepo-scaffold/monorepo-scaffold.md) và [thiết kế dữ liệu](../tasks/done/database-design/database-design.md).
+- **M1 — Danh tính, 16/12.** Đăng nhập, làm mới phiên, vai trò và phạm vi dữ liệu theo tài khoản. [Hồ sơ M1](../tasks/done/identity-tenant/identity-tenant.md) ghi nhận 13/13 kiểm thử đầu cuối.
+- **M2 — Thực đơn, bàn và QR, 18/12.** Mở hoặc tham gia phiên, lọc món theo trạng thái và kiểm tra truy cập chéo. [Hồ sơ M2](../tasks/done/menu-tables-qr/menu-tables-qr.md) ghi nhận 21/21 kiểm thử đầu cuối.
+- **M3 — Gọi món và bếp, 19–20/12.** Gọi nhiều đợt, lưu thông tin món khi đặt, chống gửi trùng, kiểm soát chuyển trạng thái và đồng bộ thời gian thực. [Hồ sơ M3](../tasks/done/order-kitchen/order-kitchen.md) ghi nhận 26/26 kiểm thử; các sửa đổi sau rà soát đã hợp nhất tại `f0c4ed0`.
+- **M4 — Phục vụ, thu tiền và báo cáo, 20/12.** Tiền mặt, VietQR thủ công, đóng phiên, báo cáo thực nhận, nhật ký và hạn mức. [Hồ sơ M4](../tasks/done/service-payment-report/service-payment-report.md) ghi nhận 53/53 kiểm thử tại mốc `b7fba2c`.
 
-Bảng dưới đây là nơi theo dõi tiến độ tổng thể; cập nhật trạng thái khi một milestone đạt gate.
+## 5. M5 — Kiểm tra và bàn giao bản trình diễn
 
-| Milestone                         | Trạng thái     | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0 — Chốt nền tảng                | Hoàn thành     | Đạt gate 2026-12-16: đóng `business-analysis`, chốt OQ-DB, schema validate, migration/seed trên Neon `seatly_db`, tenant e2e pass                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| M1 — Danh tính và tenant          | Hoàn thành     | Đạt gate 2026-12-16: backend auth + frontend BFF/HttpOnly cookie, staff shell, route guard/menu role; test HTTP e2e auth/role/tenant pass (13/13 e2e) và Next.js production build pass. Xác minh 403/404 chéo tenant trên resource nghiệp vụ thuộc M2 khi có endpoint đầu tiên; follow-up `medium` ghi trong task                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| M2 — Thực đơn, bàn, QR            | Hoàn thành     | Đạt gate 2026-12-18: CRUD danh mục/món/tuỳ chọn, bàn + QR tĩnh, mở/join phiên theo QR/staff, guest menu lọc `HIDDEN`/đánh dấu `SOLD_OUT`, cảnh báo phiên dài; e2e 21/21 (M2 8/8) gồm cross-tenant 404, Next build 27 pages và UI live Chrome DevTools. Chuyển bàn (P) và chặn order `SOLD_OUT` thuộc M3/M4                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| M3 — Order và Kitchen             | Hoàn thành     | Đạt gate 2026-12-19: order batch/item snapshot + idempotency, state machine + lịch sử + lock, hàng đợi bếp theo `dueAt`, Socket.IO room theo tenant/session, guest tracking/reconnect; UI `/guest/menu`, `/guest/orders`, `/manage/kitchen`, `/manage/orders`; web production build 32 pages, full e2e 26/26 (5 suites), lint/typecheck/unit pass, UI live Chrome DevTools; review PR #23 đã xử lý F-001..F-006/M-001/M-002 và merge vào `dev` tại `f0c4ed0` (2026-12-20). Các mục `P` và bổ sung `/manage/tables` để sau                                                                                                                                                                                                                             |
-| M4 — Dịch vụ, thanh toán, báo cáo | Hoàn thành     | Đạt gate 2026-12-20: đợt 1 — Service request & realtime, đợt 2 — Bill/tiền mặt/đóng phiên & `ABANDONED_UNPAID`, đợt 3 — VietQR thủ công, đợt 4 — Báo cáo Owner, đợt 5 — Audit (món/tuỳ chọn/bàn) & quota bàn/món; review PR #25 kèm `/review-change` + `$ai-review-arbiter` xử lý F-001..F-013, merge vào `dev` tại `b7fba2c`; full e2e 53/53 (9 suites), web production build 39 routes, lint/typecheck/unit/Prettier/CI/Vercel/UI live pass. Follow-up ngoài M4: quản lý tài khoản + quota nhân viên (`P`), cấu hình ngưỡng nghiệp vụ, báo cáo nâng cao                                                                                                                                                                                             |
-| M5 — Hardening và demo            | Đang thực hiện | Đã xong 3 đầu việc đầu tiên (2026-12-20, commit `b08cf17` trên `dev`): e2e luồng demo chính (`demo-flow.e2e-spec.ts`) + `db:reset-demo` chạy thử trên Neon, retry realtime khi online trở lại + xử lý lỗi phổ biến, script benchmark API nhẹ kèm số đo. Chưa có một lần full e2e 54/54 liền mạch do Neon transient; từng suite lỗi rerun pass. Còn 2 đầu việc chờ chuẩn bị/trao đổi: README/demo script/ảnh chụp màn hình và đóng gói repo/public release. Ngoài roadmap gốc, `dev` đã merge PR #24 (UploadThing upload ảnh món) và #26 (Resend EmailService + React Email OTP template); tài liệu kiến trúc/reference đã cập nhật; web build hiện tại 40 route/static outputs. Dossier: [m5-hardening](../tasks/active/m5-hardening/m5-hardening.md) |
+Theo [hồ sơ M5](../tasks/active/m5-hardening/m5-hardening.md), mốc `b08cf17` ngày 20/12 đã có:
 
-### 4.2. Phân loại tính năng theo mức ưu tiên
+- `apps/api/test/demo-flow.e2e-spec.ts`: gọi hai đợt, bếp xử lý, giao món, gọi nhân viên, thu tiền mặt 80.000 ₫, đóng phiên và kiểm tra báo cáo. Bài này đã đạt khi chạy riêng.
+- Lệnh `db:reset-demo` đặt lại dữ liệu của **cả ba quán mẫu A/B/C**. Chỉ dùng trên dữ liệu thử đã được phép đặt lại. Chọn một quán khi demo không làm thay đổi phạm vi của lệnh.
+- Kết nối lại khi có mạng, tải lại dữ liệu và thông báo lỗi thường gặp; đo sơ bộ API bằng `benchmark:api`. Các phép đo tuần tự chưa chứng minh hiệu năng khi quán đông.
 
-Danh mục từng tính năng, ghi chú quyết định/quy tắc và mapping phase chi tiết nằm ở [reference-feature-catalog.md](reference-feature-catalog.md). Thang ưu tiên dùng thống nhất cho mọi nhóm:
+Ba lần chạy đủ 10 bộ kiểm thử đều đạt 53/54 do lỗi tạm thời liên quan đến Neon. Các bộ lỗi đạt khi chạy riêng. Chưa có bằng chứng một lần chạy liên tục đạt 54/54.
 
-| Mức | Tên                 | Ý nghĩa                                                   | Khi deadline gấp           |
-| --- | ------------------- | --------------------------------------------------------- | -------------------------- |
-| `M` | Bắt buộc phải có    | Thuộc MVP core/demo nghiệm thu                            | Không cắt                  |
-| `P` | Ưu tiên             | Nên có trong MVP mở rộng hoặc ngay sau core               | Cắt nếu không đủ thời gian |
-| `S` | Nên phát triển thêm | Sau MVP; tăng độ hoàn thiện/giá trị sử dụng               | Không làm trước `M`        |
-| `F` | Tương lai xa        | Ngoài phạm vi hiện tại; cần quyết định/schema/hạ tầng mới | Chỉ làm sau quyết định mới |
+**Còn mở:** hướng dẫn chạy và chuẩn bị dữ liệu, kịch bản theo vai trò, ảnh minh họa, đóng gói bản chạy được. Chỉ công khai kho mã khi có quyết định riêng. Trạng thái công việc theo [TASKS.md](../TASKS.md).
 
-Các nhóm chức năng được bao phủ: nền tảng, dữ liệu & vận hành; danh tính, tenant & phân quyền; thực đơn & quản lý món; bàn & QR; phiên phục vụ & khách; gọi món, bếp & realtime; yêu cầu dịch vụ; thanh toán & đóng phiên; báo cáo, cấu hình quán, audit & hạn mức; giao diện theo vai trò & trải nghiệm; demo, chất lượng & bàn giao. Trọng tâm M và các mục P/S/F của từng nhóm nằm trong danh mục chi tiết.
+## 6. Ranh giới của thay đổi thanh toán
 
-## 5. Nội dung từng phase
+Khách vẫn có thể báo đã chuyển tiền; `Owner` hoặc `Employee` kiểm tra và xác nhận thủ công. Khi bật và cấu hình SePay, hệ thống có thể xác nhận một giao dịch chuyển khoản hợp lệ sau khi đã giao đủ món tính tiền; không tự đóng vì phiên mở lâu hoặc chỉ vì khách bấm báo chuyển.
 
-### M0 — Chốt nền tảng
+Giữ [UC-04 thủ công](domain/use-cases-core-flows.md#uc-04--nhân-viên-đóng-phiên-và-thu-tiền). [UC-09 và hợp đồng API](domain/use-cases-core-flows.md#hợp-đồng-uc-09) đã triển khai xác thực HMAC-SHA256 hoặc API Key kiểu SePay/legacy, nhận diện từng QR và kiểm tra lại hóa đơn khi ghi thu. Phần [dữ liệu đối soát](architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) tách giao dịch ngân hàng khỏi khoản thu trong migration `20261221000000_sepay_reconciliation`, đã áp dụng trên DB local/dev; staging và production cần áp dụng trước khi deploy. Cấu hình mẫu nằm ở `apps/api/.env.example`.
 
-- Review năm tài liệu nghiệp vụ và đóng `business-analysis` nếu nội dung ổn.
-- Chốt các điểm chặn schema: `users.password_hash`, `sessions.opened_at`, `order_items.created_at`, lý do từ chối/huỷ, audit before/after, unique idempotency, unique QR còn hiệu lực, format `payment_reference`.
-- Chốt vị trí schema: `prisma/schema.prisma` tạm hoặc `apps/api/prisma/schema.prisma` sau scaffold; materialize từ DBML và các bổ sung đã chốt; chạy `prisma validate`.
-- Scaffold monorepo Turborepo + pnpm; `apps/api` NestJS, `apps/web` Next.js.
-- Seed 2–3 quán, 30 bàn mỗi quán, món, tuỳ chọn, phiên, đơn mẫu.
-- Dựng CI tối thiểu: lint, typecheck, unit test; chưa cần E2E.
+Nếu tiền khớp trước khi giao đủ món, giữ phiên mở và tạm khóa gọi thêm. Lần giao cuối kích hoạt kiểm tra lại và tự hoàn tất nếu vẫn khớp. Chỉ `Owner` xử lý ngoại lệ, `Employee` tiếp tục phục vụ và thu thủ công thông thường. Các nhánh chi tiết nằm trong [danh mục tính năng](reference-feature-catalog.md#4-thanh-toán-và-đóng-phiên).
 
-### M1 — Danh tính và tenant
+## 7. Tiêu chí nghiệm thu
 
-- Auth staff: login, logout, refresh token; lưu hash; TTL/rotation theo quyết định ở M0.
-- Membership, role guard cho Owner/Employee/Kitchen; tenant lấy từ membership, không tin `restaurantId` client gửi.
-- App shell cho staff; route guard; phân quyền menu theo role.
-- Test: đăng nhập đúng/sai, role bị chặn, truy cập chéo tenant trả 403/404.
+**Bản hiện tại:** người khác làm theo hướng dẫn có thể chạy kịch bản ở mục 2, phân biệt `READY` với `SERVED`, thấy số tiền phải thu và thực nhận, đóng phiên đúng một lần và kiểm tra báo cáo trong ngày. Kiểm tra thêm gửi đơn trùng, mất kết nối, sai quyền và truy cập chéo dữ liệu. Ghi nhận các lỗi còn tồn tại và bước tái hiện.
 
-### M2 — Thực đơn, bàn, QR
+**Bản có SePay:** phần mã nguồn đã có kiểm thử tự động bằng webhook ký mô phỏng trong `apps/api/test/checkout.e2e-spec.ts`: xác thực HMAC/API Key, QR theo phiên bản, chờ giao món, khóa gọi thêm, tự đóng khi giao món cuối, đối soát của chủ quán, nhiều giao dịch và chống thu hai lần. Đã kiểm chứng ở local bằng thông báo gửi thử và **2 giao dịch chuyển khoản thật 5.000 đ** qua tunnel HTTPS tới đường dẫn legacy `/payments/sepay/webhook`: webhook trả HTTP 200, giao dịch `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng và giao diện khách hiển thị thanh toán thành công. Bằng chứng còn thiếu là xác nhận webhook trên staging/production sau khi deploy bản mới và áp dụng migration; chưa được coi là hoàn tất vận hành thực tế trên môi trường deploy.
 
-- CRUD danh mục, món, tuỳ chọn phẳng; giá, prep time, `ACTIVE`/`SOLD_OUT`/`HIDDEN`.
-- CRUD bàn, QR token; xem trước/in QR.
-- Mở phiên bằng QR hoặc staff; join phiên đang mở; tên hiển thị; cảnh báo phiên dài.
-- Guest menu: danh mục, món, tuỳ chọn, trạng thái bán.
-- Test: QR đúng bàn, một phiên mở mỗi bàn, món `SOLD_OUT` không đặt được.
+Các tình huống sau cụ thể hóa `BR-104`–`BR-112`; các kịch bản mô phỏng tương ứng đã được thêm vào e2e khi triển khai.
 
-### M3 — Order và Kitchen
+- Chữ ký sai, phần thân bị thay đổi hoặc thời gian ký quá hạn: không phát sinh giao dịch, khoản thu hay sự kiện thành công. Tiền ra không làm đổi doanh thu. Thử thêm tài khoản sai và mã thuộc quán khác: không tự đóng hoặc lộ dữ liệu chéo.
+- Hai bàn cùng tổng tiền, hai QR cùng phiên có tổng bằng nhau, món thay bằng món cùng giá: chỉ bản còn hiệu lực khớp đúng các dòng được xét. Riêng `READY → SERVED` phải giữ nguyên giá trị tính tiền.
+- Tiền khớp trước món cuối: bàn còn bận, bếp vẫn thấy món, nhân viên nhận cảnh báo và doanh thu chưa tăng. Khi nhân viên giao món cuối, hệ thống tự ghi thu một lần nếu vẫn khớp, kể cả khi không còn webhook nào khác. Đảo thứ tự hai thao tác và chạy đồng thời phải cho cùng kết quả.
+- Từ thiết bị thứ hai, thử gửi món mới trong lúc chờ: máy chủ từ chối và không tạo đợt mới. Khách vẫn xem đơn và gọi nhân viên. Gửi lại cùng khóa trả đợt đã nhận. Nếu chỉ bấm báo chuyển, vẫn gọi thêm được. Khi đơn mới ghi trước tiền vào, QR cũ không được tự đóng phiên.
+- Hủy hoặc từ chối món khi chờ: giữ bàn mở, chuyển sang đối soát, không tự thu dù đã hết món cần giao. Không cho đổi tài khoản nhận, cấp QR khác hoặc thu thêm khi còn khoản chờ gắn với phiên.
+- Thử cả giao diện và API: `Employee` thấy cảnh báo nhưng không thể xem danh sách, giải quyết ngoại lệ hoặc đóng bỏ về để bỏ qua đối soát. `Guest`, `Kitchen` và `Owner` khác quán không truy cập được. `Owner` đúng quán phải ghi lý do. Xử lý lại cùng ngoại lệ không ghi thu lần hai. Kiểm tra riêng `Employee` vẫn thu được trên bàn không vướng đối soát.
+- Gửi lại cùng `id` sau khi mất phản hồi: một giao dịch. Hai `id` khác nhau: hai giao dịch, tối đa một khoản thu. Chạy đồng thời với thu tiền mặt, báo khách bỏ về và đổi hóa đơn. Gây lỗi giữa lúc ghi thu và đóng phiên để kiểm tra khả năng hủy toàn bộ lần ghi và xử lý lại.
+- Tiền đến trước nửa đêm, xác nhận sau nửa đêm: doanh thu chỉ tăng vào ngày xác nhận theo `Asia/Ho_Chi_Minh`. Thử lại quyền xem, giải quyết ngoại lệ, mất kết nối và đường thu thủ công khi tắt tự động.
 
-- Tạo batch/item, snapshot tên/giá/tuỳ chọn/ghi chú; idempotency key.
-- State machine món: `PENDING → ACCEPTED → PREPARING → READY → SERVED`; `REJECTED`/`CANCELLED` đúng quyền.
-- Hàng đợi bếp theo `due_at`; nhãn sắp trễ/trễ; realtime khi có món mới hoặc đổi trạng thái.
-- Guest theo dõi trạng thái; refetch khi nối lại.
-- Test: hai Kitchen cùng nhận một món, huỷ sai quyền, batch trùng idempotency, realtime room theo tenant.
+[Chế độ thử của SePay](https://developer.sepay.vn/vi/sepay-webhooks/test-mode/so-sanh-voi-live) hỗ trợ mô phỏng giao dịch và gửi webhook. Dùng dữ liệu và cấu hình riêng. Trước khi thử tiền thật, kiểm tra tài khoản có hỗ trợ [webhook](https://docs.sepay.vn/tich-hop-webhooks.html) và xác nhận yêu cầu trình diễn (`OQ-16`).
 
-### M4 — Dịch vụ, thanh toán, báo cáo
-
-- Service request `CALL_STAFF`/`REQUEST_BILL`; tối đa một yêu cầu mở mỗi loại.
-- Bill từ món chưa huỷ/bị từ chối; đóng phiên; thanh toán tiền mặt/VietQR thủ công; thiếu/thừa ghi nhận.
-- Báo cáo mỏng: doanh thu ngày theo số thực nhận, số phiên, top món; tách thiếu/thừa/bỏ về nếu kịp.
-- Audit tối thiểu cho thay đổi món/bàn; quota cơ bản khi tạo hoặc kích hoạt.
-- Test: thanh toán đóng phiên, không nhận món sau đóng, yêu cầu trùng không tạo bản ghi mới.
-
-### M5 — Hardening và demo
-
-- E2E cho luồng demo chính; seed sạch; reset dữ liệu demo.
-- Kiểm tra realtime khi mất mạng/nối lại; xử lý lỗi phổ biến.
-- Đo nhanh hiệu năng API đọc/ghi; chưa cần load test đầy đủ.
-- README, lệnh chạy, tài khoản seed, demo script, ảnh chụp màn hình cho báo cáo.
-- Đóng gói repo/demo; public release nếu cần.
-
-## 6. Ưu tiên và cắt scope
-
-Thang phân loại `M`/`P`/`S`/`F` và danh mục theo nhóm chức năng nằm ở [reference-feature-catalog.md](reference-feature-catalog.md).
-
-Ưu tiên theo thứ tự:
-
-1. Luồng đặt món và xử lý bếp chạy được.
-2. Thanh toán và đóng phiên.
-3. Service request và báo cáo mỏng.
-4. Các guardrail: tenant, quyền, audit, quota.
-5. Polish UI và báo cáo nâng cao.
-
-Cắt ngay nếu thời gian thiếu:
-
-- Chuyển bàn, Employee tạo đơn hộ, QR regeneration/versioning.
-- Báo cáo nâng cao, kitchen shifts, menu sort order, category active.
-- Audit before/after đầy đủ; chỉ giữ audit tối thiểu.
-- Public release nếu demo chạy local vẫn đủ yêu cầu.
-
-## 7. Điều kiện hoàn thành MVP
-
-- Demo script chạy trên database sạch với seed.
-- 2–3 tenant kiểm thử cô lập; không lộ dữ liệu chéo.
-- Các quy tắc MVP có test hoặc bằng chứng kiểm thử thủ công: một phiên mở mỗi bàn, state machine món, thanh toán đóng phiên, quota.
-- Không còn lỗi P0/P1 trong luồng demo.
-- README nêu lệnh chạy, seed, tài khoản demo và kịch bản demo.
-- Realtime hoạt động trong demo; chưa cần cam kết p95 production.
-
-## 8. Rủi ro và điểm chặn
-
-Bảng dưới đây liệt kê các điểm có thể làm chậm hoặc lệch roadmap, kèm cách xử lý.
-
-| Rủi ro / điểm chặn                                                | Ảnh hưởng                            | Cách xử lý                                                                     |
-| ----------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `business-analysis` chưa review                                   | Có thể encode quy tắc chưa chốt      | Đã xử lý: review và đóng task 2026-12-16                                       |
-| `OQ-DB` về auth, timestamp, audit, payment reference, idempotency | Schema phải sửa sau khi đã code      | Đã chốt ở M0, materialize và migration 2026-12-16                              |
-| Schema chưa validate/migrate                                      | API và seed có thể lệch              | Đã xử lý: schema → validate → migration → seed hoàn tất                        |
-| Solo và scope rộng                                                | Dễ trễ demo                          | Cắt scope theo mục 6; mỗi phase phải có demo                                   |
-| Realtime và state machine phức tạp                                | Dễ phát sinh lỗi khó tái hiện        | Làm sau khi order CRUD ổn; test hai actor cùng thao tác                        |
-| UI polish quá sớm                                                 | Mất thời gian, không tăng điểm demo  | UI tối thiểu đến M4; polish còn lại ở M5                                       |
-| Neon transient lúc test/benchmark dài                             | Full e2e có thể lỗi 1 suite tạm thời | Ghi nhận flake; rerun suite lỗi; không claim full pass liền mạch khi chưa có   |
-| Còn 2 đầu việc M5 và follow-up production                         | Chưa đủ tài liệu bàn giao/đóng gói   | Làm README/demo/đóng gói sau; xử lý follow-up auth/log/upload trước production |
-
-## 9. Việc tiếp theo
-
-1. [x] Chốt `business-analysis`, các `OQ-DB`/khoảng trống DBML, tạo `apps/api/prisma/schema.prisma` và chạy `prisma validate` (2026-12-16).
-2. [x] Chạy migration SQL đã chuẩn bị trên Neon database `seatly_db` (branch `development`) ngày 2026-12-16; `prisma migrate status` up to date.
-3. [x] Viết và chạy seed 3 quán (A/C 30 bàn, B demo 10 bàn) cùng integration test tenant skeleton; 4 test pass.
-4. [x] Hoàn tất M1 — Auth staff, BFF/HttpOnly cookie, role guard và tenant scoping (2026-12-16).
-5. [x] Hoàn tất M2 — Thực đơn, bàn, QR, mở/join phiên và guest menu; e2e 21/21, Next build và UI live pass (2026-12-18).
-6. [x] Hoàn tất M3 — Order và Kitchen: backend/UI/realtime, web production build 32 pages, full e2e 26/26, UI live pass; review fixes đã merge vào `dev` tại `f0c4ed0` (2026-12-20).
-7. [x] Hoàn tất M4 — Dịch vụ, thanh toán, báo cáo: service request/realtime, bill & tiền mặt/VietQR thủ công, báo cáo Owner, audit/quota; review PR #25 đã merge vào `dev` tại `b7fba2c` (2026-12-20).
-8. [x] M5 (phần 1) — E2E luồng demo chính + reset dữ liệu demo, realtime mất mạng/nối lại & lỗi phổ biến, benchmark API nhẹ; commit `b08cf17` đã push lên `dev` (2026-12-20). Ngoài roadmap gốc, `dev` cũng đã merge PR #24 (UploadThing upload ảnh món) và #26 (Resend EmailService + React Email OTP template).
-9. [ ] M5 (phần 2) — README, lệnh chạy, tài khoản seed, demo script, ảnh chụp màn hình; đóng gói repo/demo và public release nếu cần. Chờ chuẩn bị và trao đổi thêm.
-
-## 10. Nguồn
-
-- [Bối cảnh và phạm vi nghiệp vụ](domain/context-seatly-business.md)
-- [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
-- [Use case lõi](domain/use-cases-core-flows.md)
-- [Câu hỏi mở nghiệp vụ](domain/open-questions-business.md)
-- [Tổng quan schema](architecture/database/schema-overview.md)
-- [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
-- [Danh sách page và khoảng trống frontend](reference-frontend-pages.md)
-- [Cơ chế xác thực trong web app Seatly](architecture/architecture-authentication.md)
-- Nghiên cứu nền cho M0: [monorepo và microservices](../research/analysis-monorepo-microservices-2026-12-09.md), [package manager](../research/analysis-package-managers-2026-12-09.md), [Turborepo](../research/analysis-turborepo-2026-12-09.md); [đánh giá các câu trả lời trước](../research/review-prior-answers-2026-12-09.md).
-- Tài liệu cũ trên `main`: `docs/vi/overview/PROJECT_BRIEF.md`, `PROJECT_ANALYSIS.md`.
-- Tài liệu cũ trên `dev`: `docs/project-management/sprint-01/`, `sprint-02/`.
+Ghi riêng bằng chứng kiểm thử API, trình diễn trên giao diện, giao dịch mô phỏng của nhà cung cấp và giao dịch thật. Tiêu chí kỹ thuật này dùng để đánh giá sản phẩm; điều kiện duyệt đồ án do giảng viên xác nhận.

@@ -1,98 +1,107 @@
 ---
-title: Danh sách page và khoảng trống frontend Seatly
+title: Màn hình và luồng trình diễn Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-20
-last_verified: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
-# Danh sách page và khoảng trống frontend Seatly
+# Màn hình và luồng trình diễn Seatly cho một quán ăn
 
-> TL;DR: Đối chiếu [roadmap](roadmap-implementation.md) và [feature catalog](reference-feature-catalog.md) với `apps/web` ngày 2026-12-20: M1 auth/BFF, M2 thực đơn/bàn/QR/guest menu, M3 order/kitchen/realtime, các đợt 1–5 M4 (service request, bill/checkout tiền mặt/VietQR, báo cáo Owner, audit, hạn mức) và upload ảnh món qua UploadThing (PR #24) đã nối API thật; còn thiếu hoặc còn mock tài khoản nhân viên và cấu hình ngưỡng nghiệp vụ.
+> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món và thu tiền. Chủ quán xem doanh thu và đối soát giao dịch bất thường. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Màn hình tài khoản nhân viên còn dùng dữ liệu mẫu.
 
-## 1. Phạm vi và nguồn
+## 1. Cách kiểm tra
 
-- Yêu cầu: [roadmap-implementation.md](roadmap-implementation.md) (M0–M5), [reference-feature-catalog.md](reference-feature-catalog.md) (mức `M`/`P`/`S`/`F`).
-- Hiện trạng quan sát: `apps/web/src/app` ngày 2026-12-20; M3 đã nối API/realtime cho guest menu/orders, kitchen và quản lý đơn; M4 đã nối API thật cho service request, bill/checkout tiền mặt/VietQR, cấu hình nhận tiền, báo cáo Owner, hạn mức và audit; `/manage/dishes` upload ảnh món qua UploadThing (PR #24); trang tài khoản vẫn mock.
-- Đã nối API thật qua BFF Next.js: luồng auth M1 (`/login`, `/refresh-token`, BFF `/api/auth/*`, route guard/menu role), M2 (`/t/[token]`, `/guest/menu`, `/manage/dishes`, `/manage/tables`, BFF `/api/menu|tables|sessions|guest/*`), M3 (`/guest/orders`, `/manage/kitchen`, `/manage/orders`, BFF `/api/orders|kitchen|guest/orders|realtime/*`, Socket.IO), M4 đợt 1–5 (`/guest/orders`, `/manage/orders`, `/manage/settings`, `/manage/dashboard`, BFF `/api/service-requests|sessions|settings|guest/payment-qr|reports|audit-logs/*`) và upload ảnh món (BFF `/api/uploads/images`).
-- Danh sách route dưới đây là đề xuất tổ chức; tên route có thể đổi khi triển khai, quan trọng là đủ nhóm màn hình.
+Đối chiếu 15 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 21/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
 
-## 2. Page cần thiết cho MVP (`M`)
+“Đã nối API” mô tả đường gọi trong mã nguồn, qua lớp API trung gian của Next.js và backend Seatly. Lần rà soát này chưa chạy lại trình duyệt. Xem [danh mục tính năng](reference-feature-catalog.md) để phân biệt phần đã có với mục tiêu và [lộ trình](roadmap-implementation.md) để xem tiêu chí nghiệm thu.
 
-| Page / route đề xuất                                    | Vai trò                                   | Phase | Nội dung chính                                                                                                             | Hiện trạng                                                                                                                                                                                                                                           |
-| ------------------------------------------------------- | ----------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/login`                                                | Staff                                     | M1    | Email + mật khẩu, lỗi đăng nhập, rate limit; logout/refresh ở shell                                                        | Đã nối API thật qua BFF `/api/auth/login` + HttpOnly cookie; đã bỏ nút Google/quên mật khẩu/đăng ký ngoài phạm vi                                                                                                                                    |
-| Auth guard + 403/session-expired                        | Staff                                     | M1    | Chặn route theo role, tenant và trạng thái đăng nhập                                                                       | Đã có middleware, server `requireStaffProfile`, `/refresh-token` + error state; đã xác minh chéo tenant 404 trên resource M2                                                                                                                         |
-| Staff shell + menu theo role                            | Owner/Employee/Kitchen                    | M1    | Layout staff, menu động theo role, Kitchen tách khỏi khu quản trị                                                          | Đã có `AuthProvider` profile thật, menu/route guard theo role; `/manage/dishes` và `/manage/tables` đã nối API thật                                                                                                                                  |
-| `/t/[token]` (alias `/tables/[number]?token=...`)       | Guest                                     | M2    | Validate token QR, mở/join phiên, tên hiển thị tuỳ chọn, cảnh báo phiên dài                                                | Đã nối API thật: preview bàn, mở/join phiên, tên tuỳ chọn cho người mở; người vào sau không nhập tên; alias redirect                                                                                                                                 |
-| `/guest/menu`                                           | Guest                                     | M2–M3 | Danh mục, món `ACTIVE`/`SOLD_OUT`/`HIDDEN`, tuỳ chọn phẳng, ghi chú, giỏ, gửi nhiều đợt                                    | Đã nối API thật: danh mục, món, tuỳ chọn active, ẩn `HIDDEN`, badge `SOLD_OUT`, cảnh báo phiên dài; giỏ tuỳ chọn/ghi chú/số lượng, gửi batch idempotent và link sang đơn                                                                             |
-| Quản lý danh mục (sheet trong `/manage/dishes`)         | Owner/Employee                            | M2    | CRUD danh mục món                                                                                                          | Đã có trong nút `Danh mục`: thêm, đổi tên, xoá danh mục rỗng                                                                                                                                                                                         |
-| `/manage/dishes` + dialog tuỳ chọn                      | Owner/Employee, ẩn/ngưng theo quyền Owner | M2    | CRUD món, giá, prep time, mô tả, ảnh (upload hoặc URL), status mới, tuỳ chọn phẳng, không xoá cứng                         | Đã nối API thật: tạo/sửa món, upload ảnh qua UploadThing hoặc nhập URL, trạng thái `ACTIVE`/`SOLD_OUT`/`HIDDEN`, thêm/đổi tên/tắt/xoá tuỳ chọn                                                                                                       |
-| `/manage/tables`                                        | Owner/Employee, ngưng bàn chỉ Owner       | M2    | CRUD bàn, sức chứa, `ACTIVE`/`INACTIVE`, trạng thái bận theo phiên, không xoá cứng                                         | Đã nối API thật: tạo/sửa bàn, QR tĩnh, trạng thái bận, mở phiên thay khách, sửa tên hiển thị; ngưng bàn chỉ Owner                                                                                                                                    |
-| Xem trước/in QR bàn                                     | Owner/Employee                            | M2    | QR tĩnh token ≥128 bit, link mở bàn, in QR                                                                                 | Đã có QR canvas, copy link `/t/[token]`, mở tab mới và trang in QR; base URL dùng `NEXT_PUBLIC_APP_URL` (fallback localhost)                                                                                                                         |
-| `/kitchen` hoặc `/manage/kitchen`                       | Kitchen                                   | M3    | Hàng đợi theo `due_at`, nhãn sắp trễ/trễ, nhận/từ chối/bắt đầu/xong, món vừa xong, không thấy doanh thu                    | Đã nối API thật: hàng đợi `dueAt`, nhãn trễ, nhận/từ chối/bắt đầu/báo xong, món vừa xong, realtime; không hiển thị doanh thu                                                                                                                         |
-| `/guest/orders`                                         | Guest                                     | M3    | Theo dõi batch/item status mới, realtime/refetch, huỷ món `PENDING`, ETA/cảnh báo quán đông (P)                            | Đã nối API thật: theo dõi trạng thái theo đợt, huỷ `PENDING`, realtime/refetch khi reconnect; đã bỏ QR thanh toán khỏi M3                                                                                                                            |
-| `/manage/orders`                                        | Owner/Employee                            | M3    | Đơn/món theo phiên, bàn, trạng thái; giao món, huỷ có lý do, lịch sử trạng thái                                            | Đã làm lại theo `OrderBatch`/`OrderItem`: view Đang phục vụ + Lịch sử, giao món, huỷ có lý do, lịch sử trạng thái; realtime                                                                                                                          |
-| `/manage/tables/[id]` hoặc `/manage/sessions/[id]`      | Owner/Employee                            | M2–M4 | Chi tiết bàn/phiên: phiên mở, mở phiên thay khách, tên hiển thị, cảnh báo >90 phút, chuyển bàn (P)                         | M2 đã có trong sheet sửa bàn: mở phiên, đổi tên, cảnh báo phiên dài; M4 đợt 5 mở checkout/đóng phiên và huỷ món từ sheet; chưa có trang chi tiết phiên riêng; chuyển bàn (P) chưa làm                                                                |
-| Bill & checkout trong session detail                    | Owner/Employee                            | M4    | Bill từ món chưa huỷ/từ chối, cảnh báo món chưa giao, tiền mặt/VietQR thủ công, số thực nhận, lý do thiếu/thừa, đóng phiên | Đợt 2–3 & review M4: `CheckoutSessionDialog` dùng trong `/manage/orders` và `/manage/tables`, xử lý tiền mặt (`EXACT`/`UNDERPAID`/`OVERPAID`), `ABANDONED_UNPAID`, VietQR, `billVersion`, pending transfer và đồng bộ realtime                       |
-| `/manage/service-requests` hoặc panel                   | Owner/Employee                            | M4    | Hàng đợi `CALL_STAFF`/`REQUEST_BILL`, nhận/xong/huỷ, timestamp, realtime                                                   | Đợt 1 M4: panel `ServiceRequestQueue` trong `/manage/orders` (hàng đợi realtime, nhận/hoàn tất/huỷ); chưa có page riêng                                                                                                                              |
-| Gọi nhân viên / yêu cầu bill / xem bill & QR phía guest | Guest                                     | M4    | Nút gọi nhân viên, yêu cầu bill, xem bill, QR thanh toán chờ nhân viên xác nhận                                            | Đợt 1 M4: `GuestServiceRequestPanel` gọi nhân viên/yêu cầu thanh toán; đợt 3 M4: `GuestPaymentQrPanel` hiển thị QR, số tiền, nội dung chuyển khoản và báo đã chuyển khoản                                                                            |
-| `/manage/dashboard`                                     | Owner                                     | M4    | Doanh thu ngày theo thực nhận (`Asia/Ho_Chi_Minh`), số phiên, top món; phiên mở, đơn chờ                                   | Đợt 4 M4: API thật `GET /reports/overview` Owner-only, lọc khoảng ngày, summary thực nhận/phiên đóng/phiên mở/món chờ bếp, đối soát `EXACT`/`UNDERPAID`/`OVERPAID`/`ABANDONED_UNPAID`, biểu đồ doanh thu ngày + top món, loading/empty/error/refresh |
-| `/manage/settings` + cấu hình quán/thanh toán           | Owner                                     | M4/P  | Thông tin quán, tài khoản nhận tiền/VietQR, ngưỡng cảnh báo phiên, buffer, ngưỡng đông, capacity (P)                       | Đợt 3 M4: tab `Nhận tiền` Owner-only cấu hình tài khoản VietQR (`PaymentAccountSection`); cấu hình ngưỡng nghiệp vụ khác để sau                                                                                                                      |
-| `/manage/limits` hoặc tab Hạn mức                       | Owner                                     | M4    | Xem read-only 30 bàn/60 món/8 nhân viên và mức đang dùng; cảnh báo khi vượt quota                                          | Đợt 5 M4: tab `Hạn mức` Owner-only read-only trong `/manage/settings` gọi `GET /settings/limits`; hiển thị mức đã dùng/giới hạn, cảnh báo khi đạt hạn mức                                                                                            |
-| Audit tối thiểu (page hoặc panel)                       | Owner                                     | M4    | Ai thay đổi món/bàn, lúc nào                                                                                               | Đợt 5 M4: tab `Lịch sử` Owner-only trong `/manage/settings` gọi `GET /audit-logs`; ghi actor, thời gian, giá trị trước/sau cho món/tuỳ chọn/bàn                                                                                                      |
+## 2. Điểm vào và xác thực
 
-**Khung dùng chung bắt buộc:** auth session + refresh token, route guard theo role, tenant scoping từ membership, menu theo role, realtime client cho Kitchen/Guest/Staff, loading/empty/error/toast states.
+- `/` — Chuyển người chưa đăng nhập đến `/login`. Khi có phiên nhân viên, `Owner` vào `/manage/dashboard`, `Employee` vào `/manage/orders`, `Kitchen` vào `/manage/kitchen`.
+- `/login` — Đăng nhập bằng email và mật khẩu qua `/api/auth/login`. Phiên nhân viên dùng cookie `HttpOnly`. Chuẩn bị sẵn tài khoản theo vai trò. Không có luồng tự đăng ký quán.
+- `/refresh-token` — Khôi phục phiên đăng nhập khi cần làm mới thông tin xác thực. Đây là đường dẫn kỹ thuật; không cần mục riêng trong trình đơn.
 
-## 3. Hạng mục `P`/`S`/`F` theo page
+## 3. Khách tại bàn
 
-| Hạng mục                                                 | Mức / Phase      | Vị trí                                            | Ghi chú                                                                                         |
-| -------------------------------------------------------- | ---------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Quản lý tài khoản nhân viên                              | `P` M1/M4        | `/manage/accounts`                                | Có UI mock; thiếu role Kitchen, đã bỏ xoá cứng; có thể defer dùng seed nếu gấp                  |
-| Employee tạo đơn thay khách                              | `P` M3           | Dialog trong `/manage/orders` hoặc session detail | Có `new-order.tsx` mock cũ, cần cập nhật snapshot/tuỳ chọn                                      |
-| Chuyển bàn sang bàn trống                                | `P` M2/M4        | Dialog trong session/table detail                 | Chưa có; cắt nếu gấp                                                                            |
-| Sinh lại QR thanh toán khi bill đổi                      | `P` M4           | Trong checkout                                    | Đã làm ở đợt 3: versioning, vô hiệu QR cũ khi bill đổi/đóng phiên                               |
-| Đóng phiên khách bỏ về `ABANDONED_UNPAID`                | `P` M4           | Action trong checkout                             | Đã làm ở đợt 2                                                                                  |
-| Cảnh báo mất kết nối Kitchen, ETA, cảnh báo quán đông    | `P` M3/M5        | Thành phần Kitchen/Guest orders                   | Cảnh báo mất kết nối + retry online/visibility đã có (M5); ETA/quán đông vẫn để sau             |
-| Upload ảnh món qua UploadThing                           | `S` (đã làm sớm) | `/manage/dishes`                                  | Đã làm ở PR #24: `DishImageUpload`, BFF `/api/uploads/images`, lưu URL; chưa có cleanup file cũ |
-| Tách thiếu/thừa/bỏ về trong báo cáo                      | `P` M4           | Dashboard/report                                  | Đã làm ở đợt 4: khối đối soát tách `EXACT`/`UNDERPAID`/`OVERPAID`/`ABANDONED_UNPAID`            |
-| Cấu hình ngưỡng nghiệp vụ                                | `P` M1/M4        | Phần cấu hình quán                                | Có thể dùng mặc định nếu gấp                                                                    |
-| Báo cáo nâng cao 8 nhóm chỉ số                           | `S` sau MVP      | Có thể thêm `/manage/reports/*` sau               | Không port lại 3 route báo cáo cũ đã bị xoá khỏi menu                                           |
-| Landing/register đầy đủ                                  | `S` M5/sau       | `/` redirect `/login` đủ cho MVP                  | Chưa cần page landing                                                                           |
-| Quên mật khẩu, Google OAuth, 2FA                         | `F`              | Không làm                                         | Đã bỏ các nút khỏi `/login`                                                                     |
-| QR rotation, kitchen shifts, PlatformAdmin, multi-branch | `F`              | Không làm                                         | Không cần page; đã bỏ đổi QR ở sửa bàn                                                          |
+Các trang sau dùng chung phiên bàn. Khi trình diễn, có thể mở hai điện thoại ở cùng bàn để kiểm tra hai đợt món cùng xuất hiện trên một hóa đơn.
 
-## 4. Hiện trạng `apps/web` sau dọn dẹp
+- `/t/[token]` — Xem trước bàn, mở hoặc tham gia phiên. Người mở có thể nhập tên hiển thị. Người quét sau tham gia phiên đang mở. Kiểm tra cả mã sai và cảnh báo phiên kéo dài.
+- `/tables/[number]?token=...` — Đường dẫn tương thích, chuyển sang `/t/[token]`. Thiếu mã thì hướng dẫn quét lại. Số bàn riêng lẻ không cấp quyền vào phiên.
+- `/guest/menu` — Đã nối API thực đơn và gọi món. Tìm theo tên hoặc danh mục, chọn tùy chọn, số lượng, ghi chú, kiểm tra giỏ rồi gửi. Kiểm tra món ẩn, món hết và thao tác gửi lại khi mạng chậm. Khi phiên có `orderingPaused`, giao diện hiển thị thông báo chờ giao đủ món hoặc chờ chủ quán đối soát, khóa thao tác chọn mới và cập nhật qua Socket.IO.
+- `/guest/orders` — Đã nối API và cập nhật thời gian thực. Xem từng đợt, hủy món `PENDING`, gọi nhân viên và yêu cầu tính tiền. `GuestPaymentQrPanel` hiển thị VietQR do quán tạo, số tiền và nội dung chuyển khoản; khi `settlementStatus` là `WAITING_SERVICE`, `REVIEW` hoặc `PAID`, ẩn QR và hiển thị trạng thái chờ giao/đối soát/đã thanh toán. Khi phiên đóng có xác nhận thanh toán, `/guest/orders` và `/guest/menu` chuyển sang màn hình `GuestPaymentSuccess` dùng dữ liệu `GET /guest/sessions/:sessionId/payment-result` và giữ trạng thái sau khi tải lại. Nút báo đã chuyển chỉ thông báo cho nhân viên và không làm khóa gọi thêm.
 
-| Route hiện tại      | Đang thể hiện                                          | Đánh giá                                                                                                                                                  |
-| ------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Redirect trang chủ theo role hoặc `/login`             | Ổn cho MVP; dùng `getRoleHomePath`                                                                                                                        |
-| `/login`            | Form đăng nhập + BFF `/api/auth/login`                 | Đã nối API thật, set cookie HttpOnly; đã bỏ nút ngoài phạm vi                                                                                             |
-| `/t/[token]`        | Preview bàn + mở/join phiên theo QR                    | Đã nối API thật qua BFF `/api/guest/*`; hiển thị phiên đang mở, tên tuỳ chọn cho người mở                                                                 |
-| `/tables/[number]`  | Alias redirect sang `/t/[token]`                       | Giữ tương thích link cũ; thiếu token hiển thị hướng dẫn quét lại QR                                                                                       |
-| `/guest/menu`       | Menu thật theo phiên + tìm kiếm + giỏ                  | Đã nối API thật; danh mục, tuỳ chọn, `SOLD_OUT`/`HIDDEN`, cảnh báo phiên dài; giỏ/gửi món nhiều đợt                                                       |
-| `/guest/orders`     | Theo dõi đơn thật theo đợt                             | Đã nối API thật: trạng thái mới, realtime/refetch, huỷ `PENDING`; đợt 1 M4 có gọi nhân viên/yêu cầu thanh toán; đợt 3 M4 có QR VietQR + báo chuyển khoản  |
-| `/manage/dashboard` | Báo cáo Owner thật                                     | Đã nối API thật: lọc ngày theo giờ Việt Nam, doanh thu thực nhận, đối soát, top món, phiên mở/món chờ bếp; Owner-only, Employee về `/manage/orders`       |
-| `/manage/orders`    | Đơn đang phục vụ + lịch sử theo batch/item             | Đã nối API thật: lọc theo trạng thái/từ khoá, giao món, huỷ có lý do, lịch sử trạng thái, panel yêu cầu dịch vụ, checkout/đóng phiên; bỏ mock order cũ    |
-| `/manage/kitchen`   | Hàng đợi bếp thật                                      | Đã nối API thật: `dueAt`, nhãn trễ, thao tác state machine, từ chối có lý do, món vừa xong, realtime, cảnh báo mất kết nối + retry online/visibility (M5) |
-| `/manage/tables`    | CRUD bàn thật + QR + phiên + checkout                  | Đã nối API thật: trạng thái `ACTIVE`/`INACTIVE`, bận/trống, QR + in QR, mở phiên, đổi tên, checkout/đóng phiên/huỷ món từ sheet và đồng bộ realtime       |
-| `/manage/dishes`    | CRUD món thật + danh mục + tuỳ chọn + upload ảnh       | Đã nối API thật: danh mục, món, tuỳ chọn phẳng, upload ảnh món qua UploadThing (JPG/PNG/WEBP ≤4MB) hoặc URL, trạng thái `ACTIVE`/`SOLD_OUT`/`HIDDEN`      |
-| `/manage/accounts`  | CRUD tài khoản mock                                    | Mức `P`; nếu giữ phải thêm Kitchen, dùng `INACTIVE` thay xoá                                                                                              |
-| `/manage/settings`  | Hồ sơ, bảo mật, giao diện, Nhận tiền, Hạn mức, Lịch sử | Đợt 3–5 M4: tab Owner-only `Nhận tiền`, `Hạn mức`, `Lịch sử` đã nối API thật; còn thiếu cấu hình ngưỡng nghiệp vụ; tab giao diện là polish S              |
+QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo lúc tính tiền. Khi hóa đơn thay đổi, không tiếp tục hướng khách dùng QR thanh toán cũ.
 
-## 5. Đã loại bỏ khỏi `apps/web` ngày 2026-12-16
+## 4. Màn hình vận hành
 
-- Route redirect `/manage/orders/pending` và `/manage/orders/cooking` cùng submenu tương ứng.
-- Khối comment menu báo cáo cũ `/manage/reports/*` không còn dùng.
-- Nút đăng nhập Google, quên mật khẩu, đăng ký trên `/login` và component `AuthSwitcher`.
-- Chức năng đổi mã QR trong sửa bàn và trường `changeToken` của schema mock.
-- Hành động xoá cứng bàn, món, tài khoản khỏi các bảng quản trị.
-- Các hằng số payment/token cũ không còn dùng trong `constants/type.ts` và thông báo đặt bàn ngoài phạm vi trong mock notifications.
+### `/manage/kitchen` — `Owner`, `Kitchen`
 
-## 6. Nội dung cũ cần thay ở phase tương ứng
+Đã nối API hàng đợi và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong. Kiểm tra thứ tự `dueAt`, nhãn trễ, món vừa hoàn thành và cảnh báo mất kết nối. `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
 
-- Mock status/role lệch schema: `MockRole` chưa có Kitchen (auth M1 đã dùng `StaffRole` thật); bàn/món M2, order M3 và các page M4 đã dùng trạng thái thật; `constants/type.ts` vẫn còn status mock cho account — page `/manage/accounts` vẫn mock.
-- `PaymentQRDialog` và copy “hệ thống tự xác nhận” trong guest orders vẫn còn file cũ nhưng không còn dùng; luồng thanh toán thật dùng `CheckoutSessionDialog` và `GuestPaymentQrPanel`.
-- `/manage/orders` đã bỏ mô hình order cũ khỏi luồng chính; các file mock cũ chưa dùng không còn được import, dọn tiếp nếu cần.
-- `/manage/settings` đã có tab hồ sơ/bảo mật/giao diện và các tab Owner-only `Nhận tiền`/`Hạn mức`/`Lịch sử`; còn thiếu cấu hình ngưỡng nghiệp vụ; tab giao diện là polish M5.
-- Page tài khoản vẫn dùng mock data; cấu hình ngưỡng nghiệp vụ để sau.
+### `/manage/orders` — `Owner`, `Employee`
+
+Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên và đợt, kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
+
+- `ServiceRequestQueue` nằm trong trang đơn hàng. Nhân viên nhận, hoàn tất hoặc hủy yêu cầu gọi phục vụ và tính tiền.
+- `CheckoutSessionDialog` dùng chung với trang bàn. Hộp thoại hiển thị món chưa giao, tổng tiền, số thực nhận và lý do chênh lệch. Khi phiên `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng phiên khi khách bỏ về khi không có giao dịch chờ.
+- Với VietQR, nhân viên tạo mã, xem thông báo từ khách và kiểm tra tiền về trước khi xác nhận. Mã hiển thị dùng nội dung `SQ` của phiên bản QR. Nếu hóa đơn thay đổi, tải lại số liệu và đối chiếu thông báo chuyển khoản còn chờ.
+
+### `/manage/tables` — `Owner`, `Employee`
+
+Đã nối API bàn và phiên. Tạo, sửa, xem sức chứa, trạng thái hoạt động và bàn đang có khách. Chủ quán có thể ngưng bàn. Xem trước, sao chép và in QR; kiểm tra `NEXT_PUBLIC_APP_URL` để điện thoại truy cập được liên kết.
+
+Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hiển thị, xem cảnh báo phiên dài, hủy món và mở hộp thoại thanh toán. Chưa có trang chi tiết phiên độc lập. Mở phiên hộ, gọi món hộ và chuyển bàn là ba thao tác khác nhau.
+
+### `/manage/dishes` — `Owner`, `Employee`
+
+Đã nối API danh mục, món và tùy chọn. Quản lý giá, thời gian chế biến, ảnh, trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN` theo quyền. Phần danh mục nằm trong trang món; chỉ xóa danh mục rỗng. Có thể nhập URL ảnh hoặc tải ảnh qua `/api/uploads/images` khi đã cấu hình UploadThing.
+
+## 5. Chủ quán và cài đặt
+
+### `/manage/dashboard` — `Owner`
+
+Đã nối `GET /reports/overview`. Chọn ngày theo `Asia/Ho_Chi_Minh`, xem doanh thu thực nhận, phiên mở/đóng, món chờ bếp, biểu đồ và món bán chạy. Đối chiếu `EXACT`, `UNDERPAID`, `OVERPAID` và `ABANDONED_UNPAID`. Khi demo, ghi số đầu kỳ rồi kiểm tra phần tăng sau mỗi lượt thanh toán. Báo cáo theo ngày chưa phải báo cáo chốt ca.
+
+### `/manage/payment-reviews` — `Owner`
+
+Đã nối API `/payment-reviews` và `/payment-reviews/:id/resolve`, cập nhật thời gian thực qua Socket.IO. Hiển thị giao dịch `REVIEW` kèm bàn, số tiền, tài khoản đã che, lý do cần kiểm tra, hóa đơn hiện tại, số món chưa giao và thời điểm nhận. Chủ quán nhập lý do bắt buộc rồi chọn ghi nhận đã thu (nếu giao dịch xác định được phiên mở và tài khoản) hoặc kết thúc kiểm tra. `Employee` không có mục trình đơn và bị backend chặn.
+
+### `/manage/accounts` — `Owner`
+
+**Dữ liệu mẫu.** `AccountTable` khởi tạo từ `mockAccounts` trong `manage/accounts/_components/account-table.tsx`. Không dùng thao tác trên bảng để chứng minh đã tạo được tài khoản đăng nhập. Muốn hoàn thiện cần nối API, hỗ trợ vai trò bếp, ngưng tài khoản theo quyền và kiểm tra đăng nhập lại sau khi thay đổi.
+
+### `/manage/settings` — `Owner`, `Employee`
+
+Phân biệt các phần đã lưu dữ liệu với các biểu mẫu mới xử lý ở trình duyệt:
+
+- **Nhận tiền, Hạn mức, Lịch sử:** chỉ `Owner`. Đã nối API tương ứng với `/settings/payment-account`, `/settings/limits` và `/audit-logs`. Tài khoản VietQR xác định nơi nhận tiền; khi bật SePay, BIN và số tài khoản này phải khớp cấu hình môi trường. Trang cài đặt không chứa webhook secret/API key.
+- **Hồ sơ:** đọc thông tin người dùng hiện tại. `profile-section.tsx` kiểm tra tên và hiển thị thông báo thành công, chưa gửi thay đổi lên máy chủ.
+- **Bảo mật:** `security-section.tsx` kiểm tra biểu mẫu, thông báo thành công rồi xóa nội dung nhập. Chưa có thao tác đổi mật khẩu trên máy chủ.
+- **Giao diện:** tùy chỉnh cách hiển thị. Chưa có phần cấu hình đầy đủ các ngưỡng cảnh báo và sức xử lý bếp.
+
+## 6. Thanh toán tự động và các phần còn lại
+
+### `M` · Thanh toán tự động, đã triển khai
+
+Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
+
+1. **Khách, `/guest/menu` và `/guest/orders`:** khi đã khớp đủ tiền nhưng còn món, tạm khóa gửi đợt mới trên mọi thiết bị, ẩn QR và giải thích đang chờ giao món. Vẫn cho xem đơn và gọi nhân viên. Nếu khách chỉ báo đã chuyển, chưa khóa gọi thêm. Khi có ngoại lệ, nhắc khách chờ quán kiểm tra và không chuyển lại. Khi phiên đóng có thanh toán, hiển thị màn hình “Thanh toán thành công” và giữ trạng thái khi tải lại; không suy ra đã thanh toán chỉ từ việc mất quyền vào phiên.
+2. **Nhân viên, `/manage/orders` và `/manage/tables`:** dùng chung trạng thái trong `CheckoutSessionDialog`; hiển thị món chưa giao và cảnh báo không thu thêm. Giữ thao tác giao món. Sau lần giao cuối, chỉ hiển thị bàn trống khi máy chủ xác nhận đã đóng phiên. `Employee` chỉ thấy cảnh báo, không có quyền xử lý ngoại lệ.
+3. **Chủ quán, `/manage/payment-reviews`:** chỉ `Owner` được xem danh sách giao dịch `REVIEW` và xử lý ghi nhận đã thu hoặc kết thúc kiểm tra kèm lý do. Danh sách có phân trang theo cursor, cập nhật qua Socket.IO khi có thay đổi. Trên `/manage/dashboard`, chỉ tính khoản đã xác nhận một lần. Không hiển thị thông tin ngân hàng cho bếp.
+4. **Mất kết nối:** khi mở lại trang hoặc nối lại mạng, tải trạng thái từ máy chủ trước khi cho xác nhận tiếp. Socket.IO phát sự kiện trạng thái thanh toán và đối soát cho đúng quyền/phòng.
+
+`guest/orders/_components/payment-qr-dialog.tsx` là thành phần cũ. Luồng khách đang dùng `GuestPaymentQrPanel` trong `guest/orders/_components/orders-content.tsx`. Kiểm thử giao diện tự động chưa có; cần kiểm tra thủ công trên trình duyệt với cấu hình thật.
+
+### Các phần có thể làm sau
+
+- `P` — Hoàn thiện tài khoản nhân viên, gọi món hộ và chuyển bàn nếu phạm vi yêu cầu. Chốt ca thu ngân mới là đề xuất; chưa có trang hay quyền thao tác được chốt.
+- `S` — Cân nhắc cấu hình ngưỡng vận hành, thống kê thời gian chế biến và thời gian phản hồi. Tận dụng màn hình bếp và báo cáo hiện có nếu phù hợp.
+- `F` — Không thiết kế trang đăng ký quán, chọn chi nhánh, quản trị nền tảng, nạp tiền hay quản lý thuê bao cho bản một quán.
+
+## 7. Kiểm tra nhanh trước khi trình diễn
+
+- Dùng các phiên trình duyệt riêng cho chủ quán, phục vụ, bếp và khách. Kiểm tra cả quyền vào bằng đường dẫn trực tiếp.
+- Gọi hai đợt, từ chối một món và giao các món còn lại. So sánh trạng thái trên điện thoại, bếp và trang đơn hàng.
+- Chạy riêng một phiên tiền mặt và một phiên VietQR thủ công. Kiểm tra thông báo đã chuyển của khách chưa làm bàn trống. Sau xác nhận, tải lại trang bàn và báo cáo để đối chiếu.
+- Bỏ qua thao tác ghi tài khoản, hồ sơ và mật khẩu khi trình diễn dữ liệu thật. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).

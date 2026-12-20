@@ -2,7 +2,8 @@
 title: Schema phiên phục vụ
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Schema phiên phục vụ
@@ -43,7 +44,7 @@ Phiên phục vụ của một bàn.
 
 - Phiên mở khi khách quét QR hợp lệ trên bàn trống, hoặc Owner/Employee mở (BR-002).
 - Khách quét QR khi bàn đang mở thì vào phiên đó, không tạo phiên mới (BR-003).
-- Chỉ Owner/Employee đóng phiên, khi xác nhận thanh toán hoặc huỷ có lý do (BR-004); không auto-close (BR-005).
+- Hiện Owner/Employee đóng phiên khi thu tiền hoặc ghi nhận khách bỏ về (`BR-004`). Không tự đóng theo thời gian (`BR-005`).
 - Đóng phiên đưa bàn về trạng thái trống (BR-006). Bàn trống suy ra từ không có phiên `OPEN`; `dining_tables.status` chỉ là `ACTIVE`/`INACTIVE`.
 - Cảnh báo phiên dùng `restaurant_settings.session_warning_minutes`, mặc định 90 phút (BR-007).
 - Tên hiển thị mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không (BR-008, D-015).
@@ -52,6 +53,16 @@ Phiên phục vụ của một bàn.
 - Đã bổ sung `opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `opened_by_type` CHECK `GUEST`/`OWNER`/`EMPLOYEE` kèm pairing.
 - `payment_reference` format `^SL[0-9A-F]{12}$` đã chốt (`OQ-DB-09`) và CHECK trong migration.
 - Đã có CHECK trạng thái/actor đóng và `VOIDED` cần `close_note`; `ABANDONED_UNPAID`/`VOIDED` phân biệt theo D-031/OQ-DB-14 (workflow UI `VOIDED` chưa làm).
+
+### Đóng phiên tự động (đã triển khai)
+
+`sessions_closed_state_check` đã được thay bằng `close_source` (`MANUAL` hoặc `SEPAY`) trong migration `20261221000000_sepay_reconciliation`. Các phiên đã đóng trước đó được điền `MANUAL`; dùng điều kiện `IS NULL`/`IS NOT NULL` tường minh để SQL không bỏ lọt nguồn trống.
+
+- `OPEN`: nguồn, thời điểm, lý do và người đóng đều trống.
+- `CLOSED`: bắt buộc có nguồn, thời điểm và lý do. Với `MANUAL`, bắt buộc người đóng cùng quán. Giữ yêu cầu ghi chú khi `VOIDED`. Điền `MANUAL` cho các phiên đã đóng trước khi áp dụng ràng buộc mới.
+- `SEPAY` chỉ hợp lệ với `CLOSED`, `PAYMENT_CONFIRMED` và người đóng trống. Cùng lần ghi phải có [khoản thu tự động](schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) đúng phiên, cùng thời điểm và nguồn. Kiểm tra liên bảng trong luồng ghi thu.
+
+Tiền khớp khi còn món chưa giao giữ phiên `OPEN`, bàn vẫn bận và tạm khóa gọi thêm (`D-040`). Trạng thái chờ thuộc về giao dịch. Lần giao món cuối kích hoạt kiểm tra lại theo `D-039`. Khi tự đóng, hủy các yêu cầu còn mở và ghi giờ đóng, để trống người đóng yêu cầu. Không dùng người đánh dấu `SERVED` làm người xác nhận tiền.
 
 ## 2. `session_table_moves`
 

@@ -1,69 +1,65 @@
 ---
-title: Data design constraints
+title: Ràng buộc dữ liệu cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Ràng buộc thiết kế dữ liệu
 
-> TL;DR: Các thông số đã chốt cho thiết kế schema: quy mô khoảng 100 quán, giữ toàn bộ dữ liệu trong phạm vi dự án, PII tối thiểu, PostgreSQL + Prisma.
+> Phạm vi vận hành là một quán tại một địa điểm (`D-036`). Cơ sở dữ liệu hiện vẫn phân tách theo quán. Việc giữ nhiều quán mẫu giúp kiểm tra quyền truy cập và tránh lẫn dữ liệu giữa các phiên.
 
-## Context
+## Quy mô và cách dùng các con số
 
-Tài liệu này ghi lại các thông số đầu vào cho thiết kế cơ sở dữ liệu, để schema và index không phải đoán. Đây là ràng buộc thiết kế, không phải quy tắc nghiệp vụ.
+- **Hồ sơ quán tham chiếu:** 15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, mỗi lượt 30–60 phút. Khoảng 100 phiên/ngày là giả định để ước tính dung lượng; chưa có số liệu khảo sát.
+- **Giới hạn cấu hình mặc định:** 30 bàn, 60 món, 8 nhân viên đang hoạt động, không tính chủ quán (`BR-083`–`BR-086`). Phần quản lý tài khoản nhân viên còn dùng dữ liệu mẫu. Các giới hạn này không mô tả một gói thuê bao.
+- **Mục tiêu kiểm thử tải:** 100 khách và 10 nhân viên truy cập đồng thời (`BR-098`). Cần nêu số tài khoản và kết nối riêng khi đo; không suy ra ứng dụng mặc định cho tạo 10 tài khoản nhân viên. Chưa chứng minh tải này bằng phép đo tuần tự ở M5.
+- **Dữ liệu mẫu:** `apps/api/prisma/seed.ts` cấu hình A và C mỗi quán 30 bàn, B có 10 bàn. Khi trình diễn chọn một quán. Kiểm thử cách ly dùng thêm quán khác. Lệnh `db:reset-demo` tác động cả A/B/C, chỉ dùng trên dữ liệu thử được phép đặt lại.
 
-## Quy mô
+## Dữ liệu đang dùng
 
-- Thiết kế cho khoảng 100 quán; kiểm thử với 3 quán.
-- Mỗi quán: 15–30 bàn, khoảng 100 phiên/ngày, đỉnh 100 khách + 10 nhân viên đồng thời.
-- Không cần partition theo quán ở quy mô này; index dẫn đầu bằng `restaurantId` cho truy vấn tenant.
-- Dữ liệu demo: 2–3 quán, 30 bàn mỗi quán, seed đủ món, tuỳ chọn, phiên và đơn.
+Nguồn đối chiếu là `apps/api/prisma/schema.prisma` và `apps/api/prisma/migrations/`. Chi tiết bảng và khóa nằm trong [tổng quan cơ sở dữ liệu](../architecture/database/schema-overview.md).
 
-## Lưu trữ
+- PostgreSQL trên Neon, Prisma ORM 7.10.1. Khóa định danh thường dùng UUID với `gen_random_uuid()`. Các bảng cấu hình, hạn mức và tài khoản nhận tiền dùng `restaurant_id` làm khóa chính, mỗi quán có tối đa một bản ghi từng loại.
+- Tiền tính theo đồng Việt Nam, lưu số nguyên `integer`. Mốc thời gian dùng `timestamptz(3)`. Báo cáo lấy ngày xác nhận theo `Asia/Ho_Chi_Minh`.
+- Nhân viên truy cập theo `Membership` đã xác thực. Không dùng `restaurantId` do trình duyệt cung cấp để cấp quyền. Với khách, xác định bàn từ QR và kiểm tra phiên tương ứng. Giữ phạm vi truy vấn theo quán và kiểm thử truy cập chéo (`D-025`, `D-036`).
+- Chưa có yêu cầu phân vùng bảng theo quán. Khóa ngoại ghép để tăng ràng buộc cách ly vẫn là phương án có thể xem xét sau.
+- Thời hạn xác thực nhân viên theo thiết kế hiện tại: mã truy cập 15 phút, mã làm mới 7 ngày, thay mã khi dùng theo `D-032`.
 
-- Giữ toàn bộ dữ liệu giao dịch và audit trong phạm vi dự án.
-- Không xây job xoá hoặc archival trong phiên bản này; chính sách dài hạn ghi thành hướng phát triển.
-- Mọi bảng nghiệp vụ có `createdAt`; bảng trạng thái có timestamp của từng lần chuyển.
+### Thực đơn, bàn và gọi món
 
-## Dữ liệu cá nhân
+- Không xóa cứng món hoặc bàn. `ACTIVE` và `SOLD_OUT` đều tính vào hạn mức món; `HIDDEN` không tính. Ảnh món lưu URL trong `image_url`, có thể nhập trực tiếp hoặc tải lên UploadThing qua `POST /uploads/images`.
+- Sức chứa bàn `capacity` có thể trống, nếu nhập phải dương. Tên bàn đang hoạt động duy nhất trong quán sau khi bỏ khoảng trắng hai đầu và chuyển chữ thường (`D-030`).
+- Một bàn có tối đa một phiên mở. Ngưỡng cảnh báo `session_warning_minutes` mặc định 90 phút. Nhiều thiết bị dùng chung phiên; không có định danh riêng từng thiết bị để phân món theo người (`D-024`).
+- Mỗi đợt gọi giữ nguyên thông tin món, giá, tùy chọn và ghi chú khi gửi. Tùy chọn phẳng, chọn nhiều, không đổi giá. `order_batches(session_id, idempotency_key)` duy nhất; gửi lại cùng khóa trả về đợt cũ (`OQ-10`, `D-034`).
+- `created_by_membership_id` cho phép ghi người nhập hộ theo `D-028`. Có cột này chưa chứng minh `UC-08` đã triển khai. Yêu cầu dịch vụ lưu các mốc xử lý, không có ghi chú hủy tự do (`D-033`).
 
-- Tên hiển thị khách: tuỳ chọn ở cấp phiên; có thể bỏ trống.
-- Nhân viên: tên, email, mật khẩu hash; không số điện thoại, không CMND.
-- Quán: tên, địa chỉ, số điện thoại, cấu hình nhận tiền.
-- Không lưu dữ liệu thẻ, CVV, CMND, vị trí, hoặc hồ sơ khách hàng.
-- Không có yêu cầu xoá hoặc ẩn danh trong phạm vi dự án; không đưa dữ liệu thật vào repo public.
+### Hóa đơn, QR và khoản thu
 
-## Kỹ thuật
+- `sessions.payment_reference` có dạng `^SL[0-9A-F]{12}$` và sinh một lần khi mở phiên (`OQ-DB-09`). `payment_qrs(session_id, version)` duy nhất; mỗi phiên có tối đa một QR còn hiệu lực (`OQ-11`, `D-035`). Mã tham chiếu phiên hiện chưa phân biệt được hai phiên bản QR của cùng phiên.
+- `payment_qrs.transfer_reported_at` ghi lúc **khách báo đã chuyển**. Đây chưa phải bằng chứng từ ngân hàng. Nếu hóa đơn đổi, giữ thông báo đã nhận để nhân viên đối chiếu.
+- `payments.session_id` duy nhất. `reconciliation_note` bắt buộc có nội dung khi thiếu hoặc thừa, để `null` khi khớp (`D-029`). Phiên `ABANDONED_UNPAID` không có khoản thanh toán.
+- Hiện `payments.confirmed_by_membership_id` bắt buộc. Ràng buộc `sessions_closed_state_check` cũng yêu cầu `closed_by_membership_id` khi đóng. Cần đối chiếu cả Prisma và SQL trước khi thiết kế nguồn xác nhận tự động (`D-031`, `D-037`).
 
-- PostgreSQL (Neon), Prisma ORM 7.10.1; schema tại `apps/api/prisma/schema.prisma`.
-- UUID cho khóa chính, default `gen_random_uuid()`.
-- Tiền VND: `integer` đồng; timestamp dùng `timestamptz(3)`.
-- Múi giờ báo cáo: Asia/Ho_Chi_Minh.
-- Không xoá cứng món và bàn; dùng trạng thái ngưng hoặc ẩn.
-- Tenant lấy từ membership, không tin `restaurantId` do client gửi.
+## Dữ liệu đối soát SePay (đã triển khai)
 
-## Quyết định thiết kế đã chốt
+Một giao dịch ngân hàng, một thông báo về giao dịch và một khoản thanh toán đã xác nhận có ý nghĩa khác nhau. Ví dụ, SePay gửi hai thông báo cho cùng một giao dịch thì quán chỉ nhận tiền một lần. Nếu khách thực sự chuyển hai lần, phải giữ dấu vết cả hai giao dịch dù hóa đơn chỉ ghi thu một lần.
 
-- Tuỳ chọn món: danh sách phẳng theo món, chọn nhiều, không nhóm, không min/max.
-- Khách: phiên dùng chung, không token thiết bị; mọi thiết bị có QR thao tác được trong phiên.
-- Cô lập tenant: service scoping + integration test ở v1; composite FK là hardening.
-- Món có `image_url`; từ PR #24 ảnh có thể upload qua UploadThing (`POST /uploads/images`) hoặc nhập URL, DB vẫn chỉ lưu URL; trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; quota tính `ACTIVE + SOLD_OUT`.
-- Employee được tạo đơn thay khách; batch ghi `created_by_membership_id`.
-- Tiền `integer` VND; `session_warning_minutes` mặc định 90; `payment_reference` format `^SL[0-9A-F]{12}$`.
-- Xác thực: access 15 phút, refresh 7 ngày; rotation trong bảng refresh token theo D-032.
+Để đáp ứng `BR-104`–`BR-112`, thiết kế cần:
 
-## Điểm thiết kế đã chốt (2026-12-16)
+1. Nhận biết giao dịch đã xử lý, phân biệt tài khoản nhận và xác định đúng phiên bản QR, kể cả khi số tiền trên hai phiên bản bằng nhau.
+2. Lưu được giao dịch chưa khớp, giao dịch đến muộn và trường hợp tiền về trước khi giao đủ món, không ép gắn vào một phiên chưa xác định.
+3. Phân biệt thời điểm nhận thông báo, thời điểm giao dịch và thời điểm xác nhận khoản thu. Truy được nguồn xác nhận mà không gán cho nhân viên không thực hiện thao tác.
+4. Kiểm tra lại hóa đơn, món tính tiền và phiên khi ghi thu. Bảo đảm một lần ghi nhận ngay cả khi nhân viên và hệ thống cùng xử lý.
 
-- OQ-10 → D-034: unique `order_batches(session_id, idempotency_key)`; retry trả batch cũ; chưa thêm `request_hash`.
-- OQ-11 → D-035: unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên.
-- OQ-DB-09: format memo ngân hàng `^SL[0-9A-F]{12}$` (quyết định M0 2026-12-16).
-- Thanh toán: một `reconciliation_note` bắt buộc khi thiếu/thừa (D-029); đóng phiên lưu actor/lý do (D-031).
-- Bàn: `capacity` nullable và tên bàn active unique theo quán (D-030).
-- Yêu cầu dịch vụ: không có ghi chú huỷ tự do (D-033).
+Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-041` đã chốt cách hoàn tất, khóa gọi thêm và quyền đối soát. `OQ-18` đã kiểm chứng ở local bằng giao dịch thật; staging/production vẫn cần migrate, cấu hình tài khoản nhận tiền và xác nhận webhook sau deploy.
 
-## Related
+## Dữ liệu cá nhân và lưu trữ
 
-- [Quy tắc nghiệp vụ](./rules-business-rules.md)
-- [Câu hỏi mở](./open-questions-business.md)
-- [Nhật ký quyết định](./decisions-business-log.md)
+- Khách có thể bỏ trống tên hiển thị của phiên. Không lập hồ sơ khách hàng hoặc lưu dữ liệu thẻ, CVV, giấy tờ tùy thân hay vị trí.
+- Nhân viên có tên, email và mật khẩu đã băm; không cần số điện thoại hay giấy tờ cá nhân. Quán có tên, địa chỉ và số điện thoại tùy chọn, cấu hình nhận tiền.
+- Giữ lịch sử giao dịch và nhật ký thay đổi trong phạm vi đồ án. Không tự động xóa hoặc chuyển dữ liệu sang kho lưu trữ. Chính sách lưu dài hạn, sao lưu và ẩn danh còn mở (`OQ-07`).
+- Dùng dữ liệu giả lập cho ví dụ, ảnh và kiểm thử. Không đưa bí mật, dữ liệu ngân hàng thật hoặc nội dung giao dịch có thông tin cá nhân vào kho mã.
+
+Xem [quy tắc nghiệp vụ](rules-business-rules.md), [câu hỏi mở](open-questions-business.md) và [nhật ký quyết định](decisions-business-log.md) khi thay đổi các ràng buộc trên.

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export * from './audit'
 export * from './auth'
+export * from './cashier-shifts'
 export * from './checkout'
 export * from './limits'
 export * from './menu'

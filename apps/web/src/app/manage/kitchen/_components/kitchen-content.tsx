@@ -1,6 +1,9 @@
+import KitchenBusyAlert from '@/app/manage/kitchen/_components/kitchen-busy-alert'
 import KitchenConnectionAlert from '@/app/manage/kitchen/_components/kitchen-connection-alert'
 import KitchenErrorState from '@/app/manage/kitchen/_components/kitchen-error-state'
 import KitchenHistorySection from '@/app/manage/kitchen/_components/kitchen-history-section'
+import KitchenPerformanceCard from '@/app/manage/kitchen/_components/kitchen-performance-card'
+import KitchenPrepGroups from '@/app/manage/kitchen/_components/kitchen-prep-groups'
 import KitchenQueueSection from '@/app/manage/kitchen/_components/kitchen-queue-section'
 import KitchenQueueSkeleton from '@/app/manage/kitchen/_components/kitchen-queue-skeleton'
 import KitchenReadySection from '@/app/manage/kitchen/_components/kitchen-ready-section'
@@ -11,8 +14,14 @@ import { useNow } from '@/app/manage/kitchen/hooks/use-now'
 import { KITCHEN_PRIMARY_ACTIONS } from '@/constants/order-item-status'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { getKitchenDispatchSummary, groupKitchenQueueItems } from '@/lib/utils/kitchen-dispatch'
 import { getDueState } from '@/lib/utils/order'
-import { orderQueryKeys, useKitchenQueueQuery, useUpdateKitchenItemStatusMutation } from '@/queries/use-orders'
+import {
+  orderQueryKeys,
+  useKitchenQueueQuery,
+  useKitchenStatsQuery,
+  useUpdateKitchenItemStatusMutation,
+} from '@/queries/use-orders'
 import type { KitchenQueueItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -21,6 +30,7 @@ import { toast } from 'sonner'
 export default function KitchenContent() {
   const queryClient = useQueryClient()
   const queueQuery = useKitchenQueueQuery()
+  const statsQuery = useKitchenStatsQuery()
   const updateMutation = useUpdateKitchenItemStatusMutation()
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
   const [rejectItem, setRejectItem] = useState<KitchenQueueItemType | null>(null)
@@ -30,8 +40,11 @@ export default function KitchenContent() {
     setIsSyncing(true)
 
     try {
-      await queryClient.cancelQueries({ queryKey: orderQueryKeys.kitchenQueue })
-      await queueQuery.refetch()
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: orderQueryKeys.kitchenQueue }),
+        queryClient.cancelQueries({ queryKey: orderQueryKeys.kitchenStats }),
+      ])
+      await Promise.all([queueQuery.refetch(), statsQuery.refetch()])
     } finally {
       setIsSyncing(false)
     }
@@ -40,6 +53,7 @@ export default function KitchenContent() {
     mode: 'kitchen',
     onEvent: (event) => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenStats })
 
       if (event.type === 'batch.created') {
         toast.info('Có đợt món mới vừa gửi tới bếp')
@@ -51,6 +65,7 @@ export default function KitchenContent() {
     onTerminalTokenError: (error) => {
       toast.error(getApiErrorMessage(error))
       void queueQuery.refetch()
+      void statsQuery.refetch()
     },
   })
   const actionsLocked = realtimeStatus !== 'connected' || isSyncing || queueQuery.isError
@@ -62,6 +77,8 @@ export default function KitchenContent() {
   const pendingCount = activeItems.filter((item) => item.status === 'PENDING').length
   const inProgressCount = activeItems.filter((item) => item.status === 'ACCEPTED' || item.status === 'PREPARING').length
   const attentionCount = activeItems.filter((item) => getDueState(item.dueAt, now) !== 'normal').length
+  const dispatchSummary = getKitchenDispatchSummary(activeItems, now)
+  const prepGroups = groupKitchenQueueItems(activeItems).filter((group) => group.lineCount > 1)
 
   const handleAdvance = async (item: KitchenQueueItemType) => {
     const action = KITCHEN_PRIMARY_ACTIONS[item.status]
@@ -116,11 +133,21 @@ export default function KitchenContent() {
     <div className="mt-5 space-y-5">
       <KitchenToolbar
         realtimeStatus={realtimeStatus}
-        isFetching={queueQuery.isFetching}
-        onRefresh={() => void queueQuery.refetch()}
+        isFetching={queueQuery.isFetching || statsQuery.isFetching}
+        onRefresh={() => {
+          void queueQuery.refetch()
+          void statsQuery.refetch()
+        }}
       />
 
       {realtimeStatus === 'disconnected' ? <KitchenConnectionAlert /> : null}
+
+      {dispatchSummary.isBusy ? (
+        <KitchenBusyAlert
+          activeQuantity={dispatchSummary.activeQuantity}
+          longestWaitMinutes={dispatchSummary.longestWaitMinutes}
+        />
+      ) : null}
 
       <KitchenStats
         pendingCount={pendingCount}
@@ -129,12 +156,20 @@ export default function KitchenContent() {
         attentionCount={attentionCount}
       />
 
+      <KitchenPerformanceCard
+        stats={statsQuery.data}
+        isLoading={statsQuery.isLoading}
+        isError={statsQuery.isError}
+        onRetry={() => void statsQuery.refetch()}
+      />
+
       {queueQuery.isLoading ? (
         <KitchenQueueSkeleton />
       ) : queueQuery.isError ? (
         <KitchenErrorState message={getApiErrorMessage(queueQuery.error)} onRetry={() => void queueQuery.refetch()} />
       ) : (
         <>
+          <KitchenPrepGroups groups={prepGroups} />
           <KitchenQueueSection
             items={activeItems}
             now={now}

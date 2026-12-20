@@ -1,21 +1,24 @@
 ---
-title: Business rules
+title: Quy tắc nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Quy tắc nghiệp vụ Seatly
 
-> TL;DR: Bộ quy tắc kiểm chứng được cho phiên, đơn, bếp, yêu cầu, thanh toán, quyền, hạn mức và realtime. Mỗi quy tắc có mã ổn định để code, test và báo cáo cùng tham chiếu.
+> Một quán, nhiều bàn, tối đa một phiên mở trên mỗi bàn. Cả phiên dùng chung một hóa đơn. Hiện người có quyền xác nhận thu tiền; `BR-104`–`BR-112` đã có trong mã nguồn và mặc định tắt cho tới khi cấu hình SePay hợp lệ.
 
-## Context
+## Phạm vi và cách đọc
 
-Tài liệu này chuyển các quyết định trong [nhật ký quyết định](./decisions-business-log.md) thành quy tắc vận hành. Nó là **Authoritative cho ý định thiết kế** tính đến 2026-12-02. Cập nhật 2026-12-20: phần lớn quy tắc đã được thực thi và kiểm chứng trong code/e2e qua M1–M4 (xem [roadmap](../roadmap-implementation.md) và các task done); code/test là nguồn hành vi hiện tại, tài liệu này giữ ý định thiết kế và các mục còn defer.
+Các quy tắc áp dụng cho một chủ quán tại một địa điểm theo `D-036`–`D-041` trong [nhật ký quyết định](./decisions-business-log.md). Quyền của nhân viên gắn với quán và vai trò. Khách chỉ thao tác trong phiên của bàn đã vào. Giữ kiểm thử cách ly bằng nhiều quán mẫu. Xem [lộ trình](../roadmap-implementation.md) để phân biệt yêu cầu và phần đã kiểm chứng.
 
 Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Khi một quy tắc thay đổi, thêm quyết định mới vào nhật ký và sửa quy tắc tại đây; không tái sử dụng mã cũ cho nghĩa khác.
 
 ## Vòng đời món
+
+Các bước dưới đây áp dụng khi phiên còn mở. `Owner` có thể thực hiện các bước của nhân viên và bếp theo `BR-028`.
 
 | Từ                                | Sang        | Ai được làm            | Điều kiện                        |
 | --------------------------------- | ----------- | ---------------------- | -------------------------------- |
@@ -39,7 +42,7 @@ Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Kh
 | BR-001 | Một bàn có tối đa một phiên mở tại một thời điểm.                                                                                                                              |
 | BR-002 | Phiên mở khi khách đầu tiên quét QR hợp lệ trên bàn không có phiên mở, hoặc khi Owner/Employee mở.                                                                             |
 | BR-003 | Khách quét QR khi bàn đang có phiên mở thì vào phiên đó; không tạo phiên mới.                                                                                                  |
-| BR-004 | Phiên chỉ đóng bởi Owner/Employee, khi xác nhận thanh toán hoặc huỷ có lý do.                                                                                                  |
+| BR-004 | Hiện Owner/Employee đóng phiên khi thu tiền hoặc ghi nhận khách bỏ về. Tự đóng chỉ thuộc luồng dự kiến BR-104–BR-112. `VOIDED` có lý do chưa có luồng riêng.                   |
 | BR-005 | Không tự động đóng phiên theo thời gian.                                                                                                                                       |
 | BR-006 | Đóng phiên đưa bàn về trạng thái trống.                                                                                                                                        |
 | BR-007 | Khách vào phiên đang mở thấy thời lượng phiên và món chưa thanh toán; nhân viên nhận cảnh báo nếu phiên vượt ngưỡng, mặc định 90 phút và cấu hình trong `restaurant_settings`. |
@@ -91,59 +94,73 @@ Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Kh
 
 ## Thanh toán
 
-| ID     | Quy tắc                                                                                                                                                                       |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-065 | Bill gồm mọi món chưa `CANCELLED` hoặc `REJECTED`.                                                                                                                            |
-| BR-066 | Khi đóng phiên còn món chưa `SERVED`, hệ thống liệt kê để nhân viên chọn huỷ hoặc vẫn tính; huỷ món đã `ACCEPTED`/`PREPARING`/`READY` phải có lý do và bị đánh dấu hao hụt.   |
-| BR-103 | Hao hụt gồm `REJECTED` từ `ACCEPTED` và `CANCELLED` từ `ACCEPTED`/`PREPARING`/`READY`; báo cáo suy ra từ lịch sử trạng thái.                                                  |
-| BR-067 | Mỗi phiên có một khoản thanh toán; phương thức `CASH` hoặc `VIETQR`.                                                                                                          |
-| BR-068 | Chỉ Owner/Employee xác nhận thanh toán; Kitchen không có quyền.                                                                                                               |
-| BR-069 | Nhân viên nhập số thực nhận; thiếu gắn cờ `UNDERPAID`, thừa gắn cờ `OVERPAID`; thiếu hoặc thừa đều phải có lý do trong `reconciliation_note`; không có luồng hoàn tiền.       |
-| BR-070 | Xác nhận thanh toán đóng phiên; sau đó không nhận thêm món.                                                                                                                   |
-| BR-071 | Khách bỏ về: đóng phiên với lý do "không thanh toán"; bill vẫn ghi đủ món; báo cáo tách khoản này.                                                                            |
-| BR-072 | VietQR: mỗi quán cấu hình ngân hàng nhận tiền; QR sinh với đúng số tiền và nội dung tham chiếu phiên; khách báo đã chuyển; nhân viên đối chiếu và xác nhận; không có webhook. |
-| BR-073 | Doanh thu ghi nhận tại thời điểm xác nhận thanh toán, theo số thực nhận; ngày tính theo Asia/Ho_Chi_Minh.                                                                     |
+### Hóa đơn và xác nhận thủ công (`UC-04`)
+
+- **BR-065.** Cộng giá tại thời điểm đặt nhân với số lượng của từng dòng trong mọi đợt gọi. Loại cả `CANCELLED` và `REJECTED`. Nếu hóa đơn thay đổi sau khi tải, từ chối xác nhận trên phiên bản cũ.
+- **BR-066.** Khi thu thủ công, liệt kê món tính tiền chưa `SERVED` để nhân viên quyết định hủy hoặc vẫn tính tiền. Hủy món đã nhận làm, đang chế biến hoặc đã xong phải có lý do. Quyền cân nhắc này không áp dụng cho xác nhận tự động.
+- **BR-103.** Xác định hao hụt từ lịch sử: `REJECTED` từ `ACCEPTED` hoặc `CANCELLED` từ `ACCEPTED`, `PREPARING`, `READY`. Đây là quy tắc cho báo cáo hao hụt, chưa có báo cáo riêng.
+- **BR-067.** Mỗi phiên có tối đa một khoản thanh toán đã xác nhận, bằng `CASH` hoặc `VIETQR`. Một phiên chưa thu tiền có thể có nhiều lần tạo QR. Không chia hóa đơn thành nhiều khoản thu.
+- **BR-068.** Chỉ `Owner` và `Employee` được xác nhận thủ công. `Kitchen` và `Guest` không được xác nhận. Tạo QR, yêu cầu tính tiền hay thông báo của khách đều chưa chứng minh quán đã nhận tiền.
+- **BR-069.** Nhập số thực nhận. Bằng số phải thu: `EXACT`, `reconciliation_note` phải là `null`. Thiếu: `UNDERPAID`; thừa: `OVERPAID`. Cả hai trường hợp chênh lệch đều phải ghi lý do có nội dung. Không tự hoàn tiền.
+- **BR-070.** Xác nhận thành công ghi một khoản thu, đóng phiên, vô hiệu QR đang dùng, kết thúc yêu cầu còn mở và trả bàn. Phiên cũ không nhận món hoặc khoản thanh toán mới.
+- **BR-071.** Khách bỏ về không trả tiền: `Owner` hoặc `Employee` đóng với lý do `ABANDONED_UNPAID`. Giữ các dòng hóa đơn, không tạo khoản thanh toán và tách riêng khi báo cáo.
+- **BR-072.** Chủ quán cấu hình tài khoản nhận. Nhân viên tạo VietQR theo số tiền và mã tham chiếu của phiên; khách có thể báo đã chuyển. Nhân viên đối chiếu tiền về trước khi xác nhận. Khi hóa đơn đổi, vô hiệu QR cũ và giữ thông báo chuyển khoản đang chờ kiểm tra.
+- **BR-073.** Doanh thu tính theo số thực nhận tại thời điểm xác nhận, dùng ngày `Asia/Ho_Chi_Minh`. Không cộng khoản đang chờ đối soát hoặc phiên `ABANDONED_UNPAID`.
+
+### Xác nhận tự động qua SePay (`UC-09`, đã triển khai, mặc định tắt)
+
+Các điều kiện dưới đây cụ thể hóa `D-037`–`D-041`. SePay là nguồn thông báo giao dịch chuyển khoản; phương thức thu vẫn là `VIETQR`.
+
+- **BR-104.** Xác thực nguồn gửi trước khi xử lý. Thông báo không hợp lệ không làm đổi hóa đơn, phiên hoặc doanh thu. Chỉ xét tự động với tiền chuyển vào đúng tài khoản của quán.
+- **BR-105.** Phải xác định được duy nhất phiên đang mở, đúng phiên bản QR còn hiệu lực và đúng hóa đơn hiện tại. Số tiền báo về phải bằng số phải thu và số tiền trên QR. Trùng số tiền giữa hai bàn không đủ để ghép giao dịch.
+- **BR-106.** Chỉ tự đóng khi các điều kiện trên cùng đúng và mọi món tính tiền đều `SERVED`. Nếu còn món chưa giao, kể cả `READY`, lưu giao dịch, báo nhân viên, giữ phiên mở và chưa ghi doanh thu. Không tự đổi trạng thái món.
+- **BR-107.** Gửi lại cùng một giao dịch không được tạo khoản thu mới. Hai giao dịch ngân hàng khác nhau phải phân biệt được dù cùng số tiền và nội dung. Nếu đã thu, giữ giao dịch đến sau để đối soát; không mở lại phiên.
+- **BR-108.** Ngay khi ghi thu, kiểm tra lại điều kiện khớp và trạng thái phiên. Nếu nhân viên cũng xác nhận, chỉ một lần được ghi thu và đóng phiên. Nếu hóa đơn thay đổi, không dùng kết quả đối chiếu cũ. Chỉ báo thành công sau khi lưu trọn vẹn kết quả.
+- **BR-109.** Với tiền vào sai số tiền, QR hết hiệu lực, không xác định được hóa đơn hoặc phiên đã đóng, lưu bằng chứng để người có quyền tra cứu. Phân biệt nguồn xác nhận tự động với người xác nhận thủ công. Không gán giao dịch chưa xác định cho bàn khác.
+- **BR-110.** Khi nhân viên giao món tính tiền cuối cùng và có giao dịch khớp đang chờ, hệ thống tự kiểm tra lại `BR-104`–`BR-108`. Nếu vẫn đủ điều kiện, ghi thu và đóng phiên ngay, không chờ nhân viên xác nhận tiền hoặc SePay gửi lại. Nếu hóa đơn thay đổi hoặc mất điều kiện khớp, giữ kết quả giao món, chuyển sang đối soát và không tự ghi thu. Hủy hoặc từ chối món không được coi là giao món cuối.
+- **BR-111.** Khi `BR-106` giữ phiên mở vì còn món, chặn đợt gọi mới trên toàn phiên, kể cả từ thiết bị khác. Giữ quyền xem đơn, gọi nhân viên, chế biến và giao món. Gửi lại khóa của đợt đã nhận không tạo đợt mới (`D-034`). Chỉ báo đã chuyển hoặc yêu cầu tính tiền không khóa gọi thêm. Nếu giao dịch chờ chuyển sang `REVIEW`, tiếp tục giữ khóa cho tới khi tất cả giao dịch còn giữ khóa được xử lý.
+- **BR-112.** Chỉ `Owner` cùng quán được tra cứu danh sách và giải quyết ngoại lệ. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn, không được thu thêm hay đóng bỏ về để bỏ qua khoản đang chờ. `UC-04` vẫn áp dụng cho thu thủ công thông thường. Kết thúc kiểm tra mà không ghi thu không làm tăng doanh thu.
 
 ## Quyền và hạn mức
 
-| ID     | Quy tắc                                                                                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-080 | Owner toàn quyền trong quán; Employee quản lý món, bàn, QR, phiên, đơn, yêu cầu và thanh toán; Kitchen chỉ hàng đợi; Guest chỉ phiên của mình. |
-| BR-081 | Employee không được ngưng món/bàn, không cấu hình nhận tiền, không quản lý tài khoản, không xem hạn mức.                                       |
-| BR-082 | Mọi thay đổi món và bàn ghi nhật ký: ai, lúc nào, giá trị trước và sau.                                                                        |
-| BR-083 | Hạn mức tính mục đang hoạt động: bàn khác `INACTIVE`, món khác `HIDDEN` (gồm `ACTIVE` và `SOLD_OUT`), nhân viên `ACTIVE`; không tính Owner.    |
-| BR-084 | Mặc định 30 bàn, 60 món, 8 nhân viên; cấu hình theo quán; Owner không sửa.                                                                     |
-| BR-085 | Chặn cứng khi tạo hoặc kích hoạt vượt trần; kiểm tra trong transaction; thông báo nêu số cụ thể.                                               |
-| BR-086 | Owner chỉ xem hạn mức; không có PlatformAdmin trong phạm vi.                                                                                   |
+| ID     | Quy tắc                                                                                                                                            |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BR-080 | Chỉ Owner xem báo cáo. Employee quản lý món, bàn, QR, phiên, đơn, yêu cầu và thu tiền. Kitchen xử lý món và báo hết. Guest chỉ dùng phiên của bàn. |
+| BR-081 | Employee không được ngưng món/bàn, không cấu hình nhận tiền, không quản lý tài khoản, không xem hạn mức.                                           |
+| BR-082 | Mọi thay đổi món và bàn ghi nhật ký: ai, lúc nào, giá trị trước và sau.                                                                            |
+| BR-083 | Hạn mức tính mục đang hoạt động: bàn khác `INACTIVE`, món khác `HIDDEN` (gồm `ACTIVE` và `SOLD_OUT`), nhân viên `ACTIVE`; không tính Owner.        |
+| BR-084 | Mặc định 30 bàn, 60 món, 8 nhân viên; cấu hình theo quán; Owner không sửa.                                                                         |
+| BR-085 | Chặn cứng khi tạo hoặc kích hoạt vượt trần; kiểm tra trong transaction; thông báo nêu số cụ thể.                                                   |
+| BR-086 | Owner chỉ xem hạn mức kỹ thuật. Không có gói thuê bao hay PlatformAdmin.                                                                           |
+
+Hạn mức nhân viên là quy tắc thiết kế cho phần quản lý tài khoản còn thiếu. Bản hiện tại kiểm soát tạo và kích hoạt bàn, món. Tách giới hạn số tài khoản khỏi giả định số người truy cập đồng thời ở BR-098.
 
 ## Realtime và yêu cầu phi chức năng
 
-| ID     | Quy tắc                                                                                                              |
-| ------ | -------------------------------------------------------------------------------------------------------------------- |
-| BR-095 | Socket.IO đẩy sự kiện; REST là nguồn sự thật; refetch khi nối lại; không polling dự phòng.                           |
-| BR-096 | Room `restaurant:{id}:staff`, `restaurant:{id}:kitchen`, `session:{id}`; khách chỉ vào phiên của mình.               |
-| BR-097 | Sự kiện: phiên mở/đóng/chuyển bàn, batch mới, món đổi trạng thái, yêu cầu, thanh toán, món đổi trạng thái bán.       |
-| BR-098 | p95 sự kiện dưới 2 giây; API đọc dưới 300ms, ghi dưới 500ms; 100 khách + 10 nhân viên mỗi quán; kiểm thử 2–3 tenant. |
-| BR-099 | Màn hình bếp cảnh báo mất kết nối trong 5 giây; refetch trước khi cho thao tác tiếp.                                 |
-| BR-100 | Đăng nhập giới hạn 5 lần/phút theo email và IP; QR token tối thiểu 128 bit; không rò dữ liệu giữa các quán.          |
+| ID     | Quy tắc                                                                                                                    |
+| ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| BR-095 | Socket.IO đẩy sự kiện; REST là nguồn sự thật; refetch khi nối lại; không polling dự phòng.                                 |
+| BR-096 | Room `restaurant:{id}:staff`, `restaurant:{id}:kitchen`, `session:{id}`; khách chỉ vào phiên của mình.                     |
+| BR-097 | Sự kiện: phiên mở/đóng/chuyển bàn, batch mới, món đổi trạng thái, yêu cầu, thanh toán, món đổi trạng thái bán.             |
+| BR-098 | Mục tiêu cho một quán: 100 khách và 10 nhân viên đồng thời; p95 sự kiện dưới 2 giây, API đọc dưới 300 ms, ghi dưới 500 ms. |
+| BR-099 | Màn hình bếp cảnh báo mất kết nối trong 5 giây; refetch trước khi cho thao tác tiếp.                                       |
+| BR-100 | Đăng nhập giới hạn 5 lần/phút theo email và IP; QR token tối thiểu 128 bit; không rò dữ liệu giữa các quán.                |
 
-## Invariants
+## Các tình huống phải kiểm tra
 
-| Invariant                   | Authority    | Validation owner           | Positive proof              | Negative proof              | Enforcement level |
-| --------------------------- | ------------ | -------------------------- | --------------------------- | --------------------------- | ----------------- |
-| Cô lập tenant               | D-010, D-025 | Backend + integration test | Quán A chỉ đọc dữ liệu A    | Truy cập chéo trả 403/404   | Bắt buộc          |
-| Một phiên mở mỗi bàn        | D-002        | DB + service               | Hai lần quét tạo một phiên  | Mở phiên thứ hai bị từ chối | Bắt buộc          |
-| Không xoá cứng món/bàn      | D-011        | API + DB                   | Ẩn món, lịch sử còn nguyên  | Không có endpoint xoá       | Bắt buộc          |
-| Thanh toán đóng phiên       | D-009, D-003 | Service                    | Đơn sau khi đóng bị từ chối | Xác nhận lại bị từ chối     | Bắt buộc          |
-| Không rò realtime giữa quán | D-018        | Gateway + test             | Khách A chỉ nhận sự kiện A  | Join room quán B bị từ chối | Bắt buộc          |
+- `D-025`, `D-036`: tài khoản quán A chỉ đọc dữ liệu A; API chặn truy cập chéo bằng 403/404. `D-018`: khách chỉ nhận sự kiện trong phiên được phép, kể cả khi nối lại.
+- `D-002`, `D-034`: hai thiết bị quét cùng bàn dùng một phiên. Gửi lại cùng khóa không tạo thêm đợt món.
+- `D-011`: sau khi ẩn món hoặc ngưng bàn, dữ liệu lịch sử vẫn còn. Không có thao tác xóa cứng.
+- `D-009`, `D-021`: xác nhận thủ công xong thì không thể thu lần hai hoặc gọi thêm trong phiên cũ. Kiểm tra số thực nhận trên báo cáo.
+- `D-037`–`D-041`: đã có kiểm thử tự động bằng webhook ký mô phỏng cho tiền đến trước và sau lần giao cuối, khóa gọi thêm, QR cũ, gửi lại cùng `id`, nhiều giao dịch, quyền đối soát, nguồn xác nhận và doanh thu. Đã kiểm chứng thêm ở local bằng 2 giao dịch chuyển khoản thật qua SePay (`OQ-18`); staging/production vẫn chờ deploy, migration và xác nhận webhook.
 
-## Unknowns
+## Giới hạn kiểm chứng
 
 - Phần lớn quy tắc lõi đã có code và bằng chứng e2e; các mục `P`/`S` chưa làm vẫn là ý định: chuyển bàn (BR-009), ETA/capacity/cảnh báo quán đông (BR-042, BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
 - Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 vẫn là default khởi điểm, chưa hiệu chỉnh từ dữ liệu demo.
 - Chống gửi trùng đơn (D-034) và sinh lại/vô hiệu QR khi bill đổi (D-035) đã triển khai và có test; các câu hỏi còn mở khác xem [câu hỏi mở](./open-questions-business.md). Mục tiêu hiệu năng BR-098 mới có benchmark tuần tự nhẹ ở M5, chưa phải load test/đạt cam kết production.
 
-## Related
+## Tài liệu nghiệp vụ
 
 - [Bối cảnh và phạm vi](./context-seatly-business.md)
 - [Nhật ký quyết định](./decisions-business-log.md)

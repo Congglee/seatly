@@ -43,6 +43,9 @@ export default function VietQrCode({ value, size = 200, className, alt = 'Mã QR
           setHasError(true)
           return
         }
+        // qrcode sets inline pixel dimensions on the canvas, which would overflow the wrapper and clip the QR.
+        canvas.style.removeProperty('width')
+        canvas.style.removeProperty('height')
         setIsReady(true)
       },
     )
