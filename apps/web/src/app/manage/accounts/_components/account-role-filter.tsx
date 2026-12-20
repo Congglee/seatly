@@ -12,10 +12,9 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { accountRoleOptions } from '@/constants/options'
-import { MockRole } from '@/constants/type'
 import { cn } from '@/lib/utils'
 import type { Column } from '@tanstack/react-table'
-import { CheckIcon, ShieldCheck, UserCog } from 'lucide-react'
+import { CheckIcon, UserCog } from 'lucide-react'
 
 interface AccountRoleFilterProps<TData, TValue> {
   column?: Column<TData, TValue>
@@ -63,6 +62,7 @@ export default function AccountRoleFilter<TData, TValue>({ column }: AccountRole
             <CommandGroup>
               {accountRoleOptions.map((option) => {
                 const isSelected = selectedValues.has(option.value)
+                const Icon = option.icon
 
                 return (
                   <CommandItem
@@ -87,11 +87,7 @@ export default function AccountRoleFilter<TData, TValue>({ column }: AccountRole
                     >
                       <CheckIcon className="size-4" aria-hidden="true" />
                     </div>
-                    {option.value === MockRole.Owner ? (
-                      <ShieldCheck className="mr-2 size-4 text-muted-foreground" />
-                    ) : (
-                      <UserCog className="mr-2 size-4 text-muted-foreground" />
-                    )}
+                    {Icon ? <Icon className="mr-2 size-4 text-muted-foreground" /> : null}
                     <span>{option.label}</span>
                   </CommandItem>
                 )

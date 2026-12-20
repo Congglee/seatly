@@ -758,4 +758,251 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     const malformedLimit = await http().get('/audit-logs').query({ limit: 101 }).set(auth(tenant, 'owner'))
     expect(malformedLimit.status).toBe(422)
   })
+
+  it('manages staff accounts with role checks, staff quotas, audits, password rotation and self guards', async () => {
+    const tenant = await createTenantFixture('accounts', {
+      maxTables: 5,
+      maxMenuItems: 10,
+      maxStaff: 2,
+    })
+    const otherTenant = await createTenantFixture('accounts-other', {
+      maxTables: 5,
+      maxMenuItems: 10,
+      maxStaff: 5,
+    })
+    const ownerAuth = auth(tenant, 'owner')
+
+    expect((await http().get('/accounts')).status).toBe(401)
+    expect((await http().get('/accounts').set(auth(tenant, 'employee'))).status).toBe(403)
+    expect((await http().get('/accounts').set(auth(tenant, 'kitchen'))).status).toBe(403)
+
+    const listResponse = await http().get('/accounts').set(ownerAuth)
+    expect(listResponse.status).toBe(200)
+    expect(listResponse.body.accounts).toHaveLength(3)
+    expect(listResponse.body.accounts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: tenant.membershipIds.owner,
+          email: tenant.emails.owner,
+          role: 'OWNER',
+          status: 'ACTIVE',
+        }),
+        expect.objectContaining({
+          id: tenant.membershipIds.employee,
+          role: 'EMPLOYEE',
+          status: 'ACTIVE',
+        }),
+        expect.objectContaining({
+          id: tenant.membershipIds.kitchen,
+          role: 'KITCHEN',
+          status: 'ACTIVE',
+        }),
+      ]),
+    )
+
+    const otherListResponse = await http().get('/accounts').set(auth(otherTenant, 'owner'))
+    expect(otherListResponse.status).toBe(200)
+    expect(otherListResponse.body.accounts).toHaveLength(3)
+
+    const blockedCreate = await http()
+      .post('/accounts')
+      .set(ownerAuth)
+      .send({
+        displayName: 'Nhân viên vượt hạn mức',
+        email: `blocked-employee-${randomUUID()}@seatly.local`,
+        password: 'secret123',
+        role: 'EMPLOYEE',
+      })
+    expect(blockedCreate.status).toBe(409)
+    expect(blockedCreate.body).toMatchObject({ code: 'Error.StaffLimitExceeded' })
+    expect(blockedCreate.body.message).toContain('2 nhân viên')
+
+    const blockedOwnerCreate = await http()
+      .post('/accounts')
+      .set(ownerAuth)
+      .send({
+        displayName: 'Chủ quán phụ',
+        email: `co-owner-${randomUUID()}@seatly.local`,
+        password: 'secret123',
+        role: 'OWNER',
+      })
+    expect(blockedOwnerCreate.status).toBe(409)
+    expect(blockedOwnerCreate.body.message).toBe('Error.OwnerAlreadyExists')
+
+    const deactivateEmployee = await http()
+      .patch(`/accounts/${tenant.membershipIds.employee}`)
+      .set(ownerAuth)
+      .send({ status: 'INACTIVE' })
+    expect(deactivateEmployee.status).toBe(200)
+    expect(deactivateEmployee.body.status).toBe('INACTIVE')
+
+    const duplicateEmail = await http().post('/accounts').set(ownerAuth).send({
+      displayName: 'Email trùng',
+      email: tenant.emails.employee,
+      password: 'secret123',
+      role: 'EMPLOYEE',
+    })
+    expect(duplicateEmail.status).toBe(409)
+    expect(duplicateEmail.body.message).toBe('Error.EmailAlreadyExists')
+
+    const inactiveLogin = await http()
+      .post('/auth/login')
+      .send({ email: tenant.emails.employee, password: seedPassword })
+    expect(inactiveLogin.status).toBe(403)
+    expect(inactiveLogin.body.message).toBe('Error.InactiveMembership')
+
+    const employeeEmail = `new-employee-${randomUUID()}@seatly.local`
+    const createEmployee = await http().post('/accounts').set(ownerAuth).send({
+      displayName: 'Nhân viên mới',
+      email: employeeEmail,
+      password: 'secret123',
+      role: 'EMPLOYEE',
+    })
+    expect(createEmployee.status).toBe(201)
+    expect(createEmployee.body).toMatchObject({
+      displayName: 'Nhân viên mới',
+      email: employeeEmail,
+      role: 'EMPLOYEE',
+      status: 'ACTIVE',
+    })
+    const employeeMembershipId = createEmployee.body.id as string
+    fixtureUserIds.push(createEmployee.body.userId as string)
+
+    const blockedReactivation = await http()
+      .patch(`/accounts/${tenant.membershipIds.employee}`)
+      .set(ownerAuth)
+      .send({ status: 'ACTIVE' })
+    expect(blockedReactivation.status).toBe(409)
+    expect(blockedReactivation.body).toMatchObject({ code: 'Error.StaffLimitExceeded' })
+
+    const employeeLogin = await http().post('/auth/login').send({ email: employeeEmail, password: 'secret123' })
+    expect(employeeLogin.status).toBe(200)
+    const employeeRefreshToken = employeeLogin.body.refreshToken as string
+    const employeeAccessAuth = { Authorization: `Bearer ${employeeLogin.body.accessToken as string}` }
+    expect((await http().get('/accounts').set(employeeAccessAuth)).status).toBe(403)
+
+    const blockedOwnerPromotion = await http()
+      .patch(`/accounts/${employeeMembershipId}`)
+      .set(ownerAuth)
+      .send({ role: 'OWNER' })
+    expect(blockedOwnerPromotion.status).toBe(409)
+    expect(blockedOwnerPromotion.body.message).toBe('Error.OwnerAlreadyExists')
+
+    const updatedEmail = `updated-employee-${randomUUID()}@seatly.local`
+    const updateEmployee = await http().patch(`/accounts/${employeeMembershipId}`).set(ownerAuth).send({
+      displayName: 'Nhân viên cập nhật',
+      email: updatedEmail,
+      role: 'KITCHEN',
+      password: 'newsecret123',
+    })
+    expect(updateEmployee.status).toBe(200)
+    expect(updateEmployee.body).toMatchObject({
+      displayName: 'Nhân viên cập nhật',
+      email: updatedEmail,
+      role: 'KITCHEN',
+    })
+
+    const oldPasswordLogin = await http().post('/auth/login').send({ email: employeeEmail, password: 'secret123' })
+    expect(oldPasswordLogin.status).toBe(401)
+
+    const revokedRefresh = await http().post('/auth/refresh-token').send({ refreshToken: employeeRefreshToken })
+    expect(revokedRefresh.status).toBe(401)
+    expect(revokedRefresh.body.message).toBe('Error.InvalidRefreshToken')
+
+    const newPasswordLogin = await http().post('/auth/login').send({ email: updatedEmail, password: 'newsecret123' })
+    expect(newPasswordLogin.status).toBe(200)
+
+    const accountLogsResponse = await http()
+      .get('/audit-logs')
+      .query({ entityId: employeeMembershipId, limit: 50 })
+      .set(ownerAuth)
+    expect(accountLogsResponse.status).toBe(200)
+    expect(accountLogsResponse.body.logs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'CREATE',
+          actorRole: 'OWNER',
+          entityType: 'MEMBERSHIP',
+          oldValues: null,
+          newValues: expect.objectContaining({
+            name: 'Nhân viên mới',
+            email: employeeEmail,
+            role: 'EMPLOYEE',
+            status: 'ACTIVE',
+          }),
+        }),
+        expect.objectContaining({
+          action: 'UPDATE',
+          actorRole: 'OWNER',
+          entityType: 'MEMBERSHIP',
+          oldValues: expect.objectContaining({ name: 'Nhân viên mới', role: 'EMPLOYEE' }),
+          newValues: expect.objectContaining({
+            name: 'Nhân viên cập nhật',
+            email: updatedEmail,
+            role: 'KITCHEN',
+          }),
+        }),
+      ]),
+    )
+
+    const selfDeactivate = await http()
+      .patch(`/accounts/${tenant.membershipIds.owner}`)
+      .set(ownerAuth)
+      .send({ status: 'INACTIVE' })
+    expect(selfDeactivate.status).toBe(409)
+    expect(selfDeactivate.body.message).toBe('Error.CannotModifyOwnAccess')
+
+    const selfRoleChange = await http()
+      .patch(`/accounts/${tenant.membershipIds.owner}`)
+      .set(ownerAuth)
+      .send({ role: 'EMPLOYEE' })
+    expect(selfRoleChange.status).toBe(409)
+    expect(selfRoleChange.body.message).toBe('Error.CannotModifyOwnAccess')
+
+    const selfProfileUpdate = await http()
+      .patch(`/accounts/${tenant.membershipIds.owner}`)
+      .set(ownerAuth)
+      .send({ displayName: 'Chủ quán chính' })
+    expect(selfProfileUpdate.status).toBe(200)
+    expect(selfProfileUpdate.body.displayName).toBe('Chủ quán chính')
+
+    const crossTenantUpdate = await http()
+      .patch(`/accounts/${employeeMembershipId}`)
+      .set(auth(otherTenant, 'owner'))
+      .send({ displayName: 'Hack' })
+    expect(crossTenantUpdate.status).toBe(404)
+    expect(crossTenantUpdate.body.message).toBe('Error.AccountNotFound')
+
+    const deactivateNewEmployee = await http()
+      .patch(`/accounts/${employeeMembershipId}`)
+      .set(ownerAuth)
+      .send({ status: 'INACTIVE' })
+    expect(deactivateNewEmployee.status).toBe(200)
+    const reactivateNewEmployee = await http()
+      .patch(`/accounts/${employeeMembershipId}`)
+      .set(ownerAuth)
+      .send({ status: 'ACTIVE' })
+    expect(reactivateNewEmployee.status).toBe(200)
+    expect(reactivateNewEmployee.body.status).toBe('ACTIVE')
+
+    const statusLogsResponse = await http()
+      .get('/audit-logs')
+      .query({ entityId: employeeMembershipId, limit: 50 })
+      .set(ownerAuth)
+    expect(statusLogsResponse.status).toBe(200)
+    expect(statusLogsResponse.body.logs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'STATUS_CHANGE',
+          oldValues: expect.objectContaining({ status: 'ACTIVE' }),
+          newValues: expect.objectContaining({ status: 'INACTIVE' }),
+        }),
+        expect.objectContaining({
+          action: 'STATUS_CHANGE',
+          oldValues: expect.objectContaining({ status: 'INACTIVE' }),
+          newValues: expect.objectContaining({ status: 'ACTIVE' }),
+        }),
+      ]),
+    )
+  })
 })

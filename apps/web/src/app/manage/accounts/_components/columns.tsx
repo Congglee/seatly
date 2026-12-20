@@ -1,36 +1,57 @@
 import AccountActions from '@/app/manage/accounts/_components/account-actions'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { MockRole } from '@/constants/type'
+import { StaffRole } from '@/constants/auth'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToLocaleString } from '@/lib/utils/date'
 import { getInitials } from '@/lib/utils/text'
-import type { MockAccountType } from '@/schemas/account.schema'
+import type { StaffAccountRoleType, StaffAccountType } from '@seatly/shared'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ArrowUpDown, ShieldCheck, UserCog } from 'lucide-react'
+import { ArrowUpDown, ChefHat, ShieldCheck, UserCog } from 'lucide-react'
 
-const roleConfig = {
-  [MockRole.Owner]: {
+const roleConfig: Record<
+  StaffAccountRoleType,
+  {
+    label: string
+    icon: typeof ShieldCheck
+    className: string
+  }
+> = {
+  [StaffRole.OWNER]: {
     label: 'Chủ quán',
     icon: ShieldCheck,
     className:
       'border-sky-500/25 bg-sky-500/15 text-sky-700 hover:bg-sky-500/20 dark:border-sky-400/20 dark:text-sky-400',
   },
-  [MockRole.Employee]: {
+  [StaffRole.EMPLOYEE]: {
     label: 'Nhân viên',
     icon: UserCog,
     className:
       'border-amber-500/25 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:border-amber-400/20 dark:text-amber-400',
   },
-} as const
-
-export interface AccountColumnHandlers {
-  onEdit: (account: MockAccountType) => void
+  [StaffRole.KITCHEN]: {
+    label: 'Bếp',
+    icon: ChefHat,
+    className:
+      'border-violet-500/25 bg-violet-500/15 text-violet-700 hover:bg-violet-500/20 dark:border-violet-400/20 dark:text-violet-400',
+  },
 }
 
-export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnDef<MockAccountType>[] => [
+export interface AccountColumnHandlers {
+  currentMembershipId: string
+  pendingAccountId: string | null
+  onEdit: (account: StaffAccountType) => void
+  onToggleStatus: (account: StaffAccountType) => void
+}
+
+export const createAccountColumns = ({
+  currentMembershipId,
+  pendingAccountId,
+  onEdit,
+  onToggleStatus,
+}: AccountColumnHandlers): ColumnDef<StaffAccountType>[] => [
   {
     id: 'select',
     header: ({ table }) => (
@@ -51,7 +72,7 @@ export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnD
     enableHiding: false,
   },
   {
-    accessorKey: 'name',
+    accessorKey: 'displayName',
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
         Tài khoản
@@ -61,18 +82,17 @@ export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnD
     cell: ({ row }) => (
       <div className="flex items-center gap-3">
         <Avatar className="size-10 border border-border/60">
-          <AvatarImage src={row.original.avatar ?? undefined} />
-          <AvatarFallback>{getInitials(row.original.name)}</AvatarFallback>
+          <AvatarFallback>{getInitials(row.original.displayName)}</AvatarFallback>
         </Avatar>
         <div className="space-y-0.5">
-          <p className="font-medium leading-none">{row.original.name}</p>
-          <p className="text-xs text-muted-foreground">ID: {row.original.id}</p>
+          <p className="font-medium leading-none">{row.original.displayName}</p>
+          <p className="text-xs text-muted-foreground">ID: {row.original.id.slice(0, 8)}</p>
         </div>
       </div>
     ),
     filterFn: (row, _id, value) => {
       const keyword = String(value ?? '').toLowerCase()
-      const target = `${row.original.name} ${row.original.email} ${row.original.id}`.toLowerCase()
+      const target = `${row.original.displayName} ${row.original.email} ${row.original.id}`.toLowerCase()
       return target.includes(keyword)
     },
   },
@@ -111,6 +131,27 @@ export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnD
     },
   },
   {
+    accessorKey: 'status',
+    header: 'Trạng thái',
+    cell: ({ row }) =>
+      row.original.status === 'ACTIVE' ? (
+        <Badge
+          variant="outline"
+          className="gap-1.5 border-emerald-500/25 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-400"
+        >
+          Đang hoạt động
+        </Badge>
+      ) : (
+        <Badge variant="outline" className="gap-1.5 border-border bg-muted/60 text-muted-foreground">
+          Tạm ngưng
+        </Badge>
+      ),
+    filterFn: (row, id, value) => {
+      const filterValues = Array.isArray(value) ? value.map(String) : []
+      return filterValues.includes(String(row.getValue(id)))
+    },
+  },
+  {
     accessorKey: 'createdAt',
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
@@ -124,6 +165,14 @@ export const createAccountColumns = ({ onEdit }: AccountColumnHandlers): ColumnD
   },
   {
     id: 'actions',
-    cell: ({ row }) => <AccountActions account={row.original} onEdit={onEdit} />,
+    cell: ({ row }) => (
+      <AccountActions
+        account={row.original}
+        isSelf={row.original.id === currentMembershipId}
+        isPending={pendingAccountId === row.original.id}
+        onEdit={onEdit}
+        onToggleStatus={onToggleStatus}
+      />
+    ),
   },
 ]

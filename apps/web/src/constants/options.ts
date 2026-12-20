@@ -1,7 +1,9 @@
-import { MockOrderStatus, MockRole } from '@/constants/type'
+import { StaffRole } from '@/constants/auth'
+import { MockOrderStatus } from '@/constants/type'
 import {
   BadgeCheck,
   Ban,
+  ChefHat,
   CircleCheck,
   CircleDot,
   CircleX,
@@ -10,8 +12,9 @@ import {
   Monitor,
   MoonStar,
   SendHorizontal,
+  ShieldCheck,
   Sun,
-  Users,
+  UserCog,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -33,8 +36,18 @@ export const dishStatusOptions: Option[] = [
 ]
 
 export const accountRoleOptions: Option[] = [
-  { label: 'Chủ quán', value: MockRole.Owner, icon: BadgeCheck },
-  { label: 'Nhân viên', value: MockRole.Employee, icon: Users },
+  { label: 'Chủ quán', value: StaffRole.OWNER, icon: ShieldCheck },
+  { label: 'Nhân viên', value: StaffRole.EMPLOYEE, icon: UserCog },
+  { label: 'Bếp', value: StaffRole.KITCHEN, icon: ChefHat },
+]
+
+export const accountAssignableRoleOptions: Option[] = accountRoleOptions.filter(
+  (option) => option.value !== StaffRole.OWNER,
+)
+
+export const accountStatusOptions: Option[] = [
+  { label: 'Đang hoạt động', value: 'ACTIVE', icon: CircleCheck },
+  { label: 'Tạm ngưng', value: 'INACTIVE', icon: CircleX },
 ]
 
 export const orderStatusOptions: Option[] = [

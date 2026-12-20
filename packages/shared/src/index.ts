@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+export * from './accounts'
 export * from './audit'
 export * from './auth'
 export * from './cashier-shifts'

@@ -1,94 +1,99 @@
-import AccountAvatarUpload from '@/components/account-avatar-upload'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { accountRoleOptions } from '@/constants/options'
-import { MockRole } from '@/constants/type'
-import type { MockAccountType, MockUpdateEmployeeAccountBodyType } from '@/schemas/account.schema'
+import { accountAssignableRoleOptions, accountRoleOptions } from '@/constants/options'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { useAuth } from '@/providers/auth-provider'
+import { useUpdateStaffAccountMutation } from '@/queries/use-accounts'
+import type { StaffAccountRoleType, StaffAccountType } from '@seatly/shared'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 
 interface EditAccountProps {
-  account: MockAccountType | null
+  account: StaffAccountType | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onUpdated?: (account: MockAccountType) => void
 }
 
-export default function EditAccount({ account, open, onOpenChange, onUpdated }: EditAccountProps) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="scroll w-full space-y-4 overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Chỉnh sửa tài khoản</SheetTitle>
-          <SheetDescription>Cập nhật thông tin nhân viên và điều chỉnh vai trò truy cập.</SheetDescription>
-        </SheetHeader>
-        {account && (
-          <EditAccountForm
-            key={account.id}
-            account={account}
-            onUpdated={(nextAccount) => {
-              onUpdated?.(nextAccount)
-              onOpenChange(false)
-            }}
-          />
-        )}
-      </SheetContent>
-    </Sheet>
-  )
+interface EditAccountFormValues {
+  displayName: string
+  email: string
+  role: StaffAccountRoleType
+  changePassword: boolean
+  password?: string
+  confirmPassword?: string
 }
 
 interface EditAccountFormProps {
-  account: MockAccountType
-  onUpdated: (account: MockAccountType) => void
+  account: StaffAccountType
+  onSaved: () => void
 }
 
-function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
-  const form = useForm<MockUpdateEmployeeAccountBodyType>({
+function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
+  const router = useRouter()
+  const { profile } = useAuth()
+  const updateMutation = useUpdateStaffAccountMutation()
+  const [formError, setFormError] = useState<string | null>(null)
+  const isSelf = account.id === profile.membershipId
+  const form = useForm<EditAccountFormValues>({
     defaultValues: {
-      name: account.name,
+      displayName: account.displayName,
       email: account.email,
-      avatar: account.avatar ?? undefined,
-      changePassword: false,
-      password: undefined,
-      confirmPassword: undefined,
       role: account.role,
+      changePassword: false,
+      password: '',
+      confirmPassword: '',
     },
   })
 
   const changePassword = form.watch('changePassword')
 
-  const onSubmit = form.handleSubmit((values) => {
-    const now = new Date().toISOString()
-    const nextAvatar = values.avatar?.trim() ? values.avatar : null
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (updateMutation.isPending) return
 
-    onUpdated({
-      ...account,
-      name: values.name.trim(),
-      email: values.email.trim(),
-      avatar: nextAvatar,
-      role: values.role ?? MockRole.Employee,
-      updatedAt: now,
-    })
+    setFormError(null)
 
-    toast.success('Cập nhật tài khoản thành công')
+    try {
+      await updateMutation.mutateAsync({
+        id: account.id,
+        body: {
+          displayName: values.displayName.trim(),
+          email: values.email.trim().toLowerCase(),
+          ...(isSelf ? {} : { role: values.role }),
+          ...(changePassword && values.password ? { password: values.password } : {}),
+        },
+      })
+      toast.success('Cập nhật tài khoản thành công')
+      if (isSelf) router.refresh()
+      onSaved()
+    } catch (error) {
+      const message = getApiErrorMessage(error)
+      setFormError(message)
+      toast.error(message)
+    }
   })
 
   return (
     <Form {...form}>
-      <form onSubmit={onSubmit} className="space-y-4 pt-4" noValidate>
+      <form onSubmit={(event) => void onSubmit(event)} className="space-y-4 pt-4" noValidate>
         <FormField
-          name="name"
+          name="displayName"
           control={form.control}
-          rules={{ required: 'Họ và tên là bắt buộc' }}
+          rules={{
+            required: 'Họ và tên là bắt buộc',
+            minLength: { value: 2, message: 'Họ và tên phải có ít nhất 2 ký tự' },
+            maxLength: { value: 100, message: 'Họ và tên tối đa 100 ký tự' },
+          }}
           render={({ field }) => (
             <FormItem>
               <FormLabel htmlFor="edit-account-name">Họ và tên</FormLabel>
               <FormControl>
-                <Input {...field} id="edit-account-name" placeholder="Nhập họ tên nhân viên" />
+                <Input {...field} id="edit-account-name" placeholder="Nhập họ tên nhân viên" maxLength={100} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -112,25 +117,6 @@ function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
           )}
         />
         <FormField
-          name="avatar"
-          control={form.control}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Ảnh đại diện</FormLabel>
-              <FormControl>
-                <AccountAvatarUpload
-                  value={field.value}
-                  onChange={field.onChange}
-                  originalValue={account.avatar ?? undefined}
-                  fallbackText={form.watch('name')}
-                />
-              </FormControl>
-              <FormDescription>Tải lên hoặc thay ảnh đại diện hiển thị trong danh sách nhân viên.</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
           name="role"
           control={form.control}
           render={({ field }) => (
@@ -139,12 +125,16 @@ function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
               <FormControl>
                 <Combobox
                   value={field.value}
-                  options={accountRoleOptions}
-                  onChange={(value) => form.setValue('role', value as MockAccountType['role'])}
+                  options={isSelf ? accountRoleOptions : accountAssignableRoleOptions}
+                  onChange={(value) => form.setValue('role', value as StaffAccountRoleType, { shouldValidate: true })}
                   placeholder="Chọn vai trò"
                   emptyText="Không tìm thấy vai trò"
+                  disabled={isSelf || updateMutation.isPending}
                 />
               </FormControl>
+              {isSelf ? (
+                <FormDescription>Không thể tự thay đổi vai trò của tài khoản đang đăng nhập.</FormDescription>
+              ) : null}
               <FormMessage />
             </FormItem>
           )}
@@ -164,31 +154,31 @@ function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
                   onCheckedChange={(value) => {
                     field.onChange(value)
                     if (!value) {
-                      form.setValue('password', undefined)
-                      form.setValue('confirmPassword', undefined)
+                      form.setValue('password', '')
+                      form.setValue('confirmPassword', '')
                     }
                   }}
+                  disabled={updateMutation.isPending}
                 />
               </FormControl>
             </FormItem>
           )}
         />
-        {changePassword && (
+        {changePassword ? (
           <>
             <FormField
               name="password"
               control={form.control}
+              rules={{
+                required: 'Mật khẩu mới là bắt buộc',
+                minLength: { value: 6, message: 'Mật khẩu tối thiểu 6 ký tự' },
+                maxLength: { value: 100, message: 'Mật khẩu tối đa 100 ký tự' },
+              }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel htmlFor="edit-account-password">Mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value || undefined)}
-                      id="edit-account-password"
-                      type="password"
-                      placeholder="Nhập mật khẩu mới"
-                    />
+                    <Input {...field} id="edit-account-password" type="password" placeholder="Nhập mật khẩu mới" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -197,13 +187,16 @@ function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
             <FormField
               name="confirmPassword"
               control={form.control}
+              rules={{
+                required: 'Xác nhận mật khẩu mới là bắt buộc',
+                validate: (value) => value === form.getValues('password') || 'Mật khẩu xác nhận không khớp',
+              }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel htmlFor="edit-account-confirm-password">Xác nhận mật khẩu mới</FormLabel>
                   <FormControl>
                     <Input
-                      value={field.value ?? ''}
-                      onChange={(event) => field.onChange(event.target.value || undefined)}
+                      {...field}
                       id="edit-account-confirm-password"
                       type="password"
                       placeholder="Nhập lại mật khẩu mới"
@@ -214,9 +207,30 @@ function EditAccountForm({ account, onUpdated }: EditAccountFormProps) {
               )}
             />
           </>
-        )}
-        <SubmitButton className="!mt-6 w-full">Lưu thay đổi</SubmitButton>
+        ) : null}
+        {formError ? (
+          <p className="text-sm font-medium text-destructive" role="alert">
+            {formError}
+          </p>
+        ) : null}
+        <SubmitButton className="!mt-6 w-full" isLoading={updateMutation.isPending}>
+          Lưu thay đổi
+        </SubmitButton>
       </form>
     </Form>
+  )
+}
+
+export default function EditAccount({ account, open, onOpenChange }: EditAccountProps) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="scroll w-full space-y-4 overflow-y-auto sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle>Chỉnh sửa tài khoản</SheetTitle>
+          <SheetDescription>Cập nhật thông tin nhân viên và điều chỉnh vai trò truy cập.</SheetDescription>
+        </SheetHeader>
+        {account && <EditAccountForm key={account.id} account={account} onSaved={() => onOpenChange(false)} />}
+      </SheetContent>
+    </Sheet>
   )
 }
