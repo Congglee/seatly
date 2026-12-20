@@ -8,6 +8,8 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.SessionNotFound': 'Phiên phục vụ không tồn tại.',
   'Error.SessionClosed': 'Phiên phục vụ đã đóng.',
   'Error.SessionAlreadyOpen': 'Bàn này đã có phiên đang mở.',
+  'Error.SessionAlreadyAtTable': 'Phiên đang ở bàn này rồi.',
+  'Error.TableOccupied': 'Bàn đích đang có phiên mở. Vui lòng chọn bàn khác.',
   'Error.MissingGuestSessionToken': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
   'Error.InvalidGuestSessionToken': 'Phiên bàn không hợp lệ hoặc đã hết hạn. Vui lòng quét lại mã QR trên bàn.',
   'Error.TableNotFound': 'Không tìm thấy bàn.',

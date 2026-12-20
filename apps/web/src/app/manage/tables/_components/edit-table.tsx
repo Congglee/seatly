@@ -2,6 +2,7 @@
 
 import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-item-dialog'
 import CheckoutSessionDialog from '@/app/manage/orders/_components/checkout-session-dialog'
+import MoveTableDialog from '@/app/manage/tables/_components/move-table-dialog'
 import Combobox from '@/components/combobox'
 import QRCodeTable from '@/components/qrcode-table'
 import SubmitButton from '@/components/submit-button'
@@ -30,7 +31,17 @@ import {
 } from '@/queries/use-tables'
 import type { BillItemType, DiningTableStatus, StaffTableType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Banknote, Check, Copy, ExternalLink, Printer, QrCode, UserPlus } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Banknote,
+  Check,
+  Copy,
+  ExternalLink,
+  Printer,
+  QrCode,
+  UserPlus,
+} from 'lucide-react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -70,6 +81,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
   const [copied, setCopied] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<{
     item: Pick<BillItemType, 'id' | 'nameSnapshot' | 'quantity'>
     contextLabel: string
@@ -84,7 +96,11 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
       void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
 
-      if (event.type === 'payment.confirmed' || event.type === 'session.closed') {
+      if (
+        event.type === 'payment.confirmed' ||
+        event.type === 'session.closed' ||
+        event.type === 'session.table_moved'
+      ) {
         void queryClient.invalidateQueries({ queryKey: ['tables'] })
       }
 
@@ -317,6 +333,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
             setCopied(false)
             setFormError(null)
             setCheckoutOpen(false)
+            setMoveOpen(false)
             setCancelTarget(null)
           }
           onOpenChange(value)
@@ -479,6 +496,16 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       variant="outline"
                       size="sm"
                       className="w-full gap-1.5"
+                      onClick={() => setMoveOpen(true)}
+                    >
+                      <ArrowLeftRight className="size-3.5" />
+                      Chuyển bàn
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-1.5"
                       onClick={() => setCheckoutOpen(true)}
                     >
                       <Banknote className="size-3.5" />
@@ -533,6 +560,15 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
         item={cancelTarget?.item ?? null}
         contextLabel={cancelTarget?.contextLabel ?? ''}
         onSubmit={handleCancelSubmit}
+      />
+      <MoveTableDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        table={currentTable}
+        onMoved={() => {
+          setMoveOpen(false)
+          onOpenChange(false)
+        }}
       />
     </>
   )
