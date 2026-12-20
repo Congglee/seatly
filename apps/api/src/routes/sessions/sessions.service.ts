@@ -1,10 +1,12 @@
 import { ForbiddenException, Injectable } from '@nestjs/common'
 import { MenuService } from '../menu/menu.service'
+import { RealtimeGateway } from '../realtime/realtime.gateway'
 import { StaffRole } from '../../shared/constants/role.constant'
 import { TokenService } from '../../shared/services/token.service'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   GuestQrInvalidException,
+  SessionAlreadyAtTableException,
   SessionAlreadyOpenException,
   SessionClosedException,
   SessionDomainError,
@@ -12,9 +14,11 @@ import {
   SessionRestaurantSuspendedException,
   SessionTableNotFoundException,
   TableInactiveException,
+  TableOccupiedException,
 } from './sessions.error'
 import type {
   GuestOpenSessionBodyType,
+  MoveSessionTableBodyType,
   SessionOpenedByType,
   StaffOpenSessionBodyType,
   UpdateSessionDisplayNameBodyType,
@@ -40,6 +44,7 @@ export class SessionsService {
     private readonly sessionsRepository: SessionsRepository,
     private readonly menuService: MenuService,
     private readonly tokenService: TokenService,
+    private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
   async getGuestTablePreview(qrToken: string) {
@@ -228,6 +233,47 @@ export class SessionsService {
     return this.toSessionDetail(refreshed, unpaidItemCount)
   }
 
+  async moveStaffSessionTable(user: AccessTokenPayload, sessionId: string, body: MoveSessionTableBodyType) {
+    if (user.role !== StaffRole.OWNER && user.role !== StaffRole.EMPLOYEE) {
+      throw new ForbiddenException('Error.Forbidden')
+    }
+
+    let result: {
+      sessionId: string
+      fromTableId: string
+      fromTableName: string
+      toTableId: string
+      toTableName: string
+      movedAt: Date
+    }
+
+    try {
+      result = await this.sessionsRepository.moveStaffSessionTable({
+        restaurantId: user.restaurantId,
+        sessionId,
+        toTableId: body.tableId,
+        movedByMembershipId: user.membershipId,
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+
+    const session = await this.getStaffSessionDetail(user.restaurantId, result.sessionId)
+    this.realtimeGateway.emitSessionTableMoved({
+      restaurantId: user.restaurantId,
+      payload: {
+        sessionId: result.sessionId,
+        fromTableId: result.fromTableId,
+        fromTableName: result.fromTableName,
+        toTableId: result.toTableId,
+        toTableName: result.toTableName,
+        movedAt: result.movedAt.toISOString(),
+      },
+    })
+
+    return session
+  }
+
   private async findOpenGuestSession(sessionId: string) {
     const session = await this.sessionsRepository.findSessionById(null, sessionId)
 
@@ -257,8 +303,16 @@ export class SessionsService {
           throw SessionRestaurantSuspendedException
         case 'TABLE_NOT_FOUND':
           throw SessionTableNotFoundException
+        case 'TABLE_OCCUPIED':
+          throw TableOccupiedException
         case 'SESSION_ALREADY_OPEN':
           throw SessionAlreadyOpenException
+        case 'SESSION_NOT_FOUND':
+          throw SessionNotFoundException
+        case 'SESSION_CLOSED':
+          throw SessionClosedException
+        case 'SAME_TABLE':
+          throw SessionAlreadyAtTableException
       }
     }
 

@@ -147,6 +147,7 @@ async function main(): Promise<void> {
         ]
 
         await tx.auditLog.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.cashierShift.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.payment.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.sepayTransaction.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.paymentQr.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })

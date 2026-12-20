@@ -1,4 +1,5 @@
 import {
+  Banknote,
   ChefHat,
   CircleDollarSign,
   LayoutGrid,
@@ -61,6 +62,13 @@ export const menuItems: MenuGroup[] = [
         href: '/manage/tables',
         label: 'Bàn',
         icon: Square,
+        roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
+        submenus: [],
+      },
+      {
+        href: '/manage/cashier-shifts',
+        label: 'Ca thu ngân',
+        icon: Banknote,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },

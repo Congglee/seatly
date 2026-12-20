@@ -4,6 +4,7 @@ import {
   guestOpenSessionResSchema,
   guestPaymentResultSchema,
   guestTablePreviewSchema,
+  moveSessionTableBodySchema,
   sessionDetailSchema,
   staffOpenSessionBodySchema,
   updateSessionDisplayNameBodySchema,
@@ -20,5 +21,7 @@ export class GuestPaymentResultResDTO extends createZodDto(guestPaymentResultSch
 export class StaffOpenSessionBodyDTO extends createZodDto(staffOpenSessionBodySchema) {}
 
 export class UpdateSessionDisplayNameBodyDTO extends createZodDto(updateSessionDisplayNameBodySchema) {}
+
+export class MoveSessionTableBodyDTO extends createZodDto(moveSessionTableBodySchema) {}
 
 export class SessionDetailResDTO extends createZodDto(sessionDetailSchema) {}

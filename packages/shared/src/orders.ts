@@ -161,6 +161,16 @@ export const kitchenQueueResSchema = z.object({
 
 export type KitchenQueueResType = z.infer<typeof kitchenQueueResSchema>
 
+export const kitchenStatsSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  completedCount: z.number().int().nonnegative(),
+  onTimeCount: z.number().int().nonnegative(),
+  averagePrepMinutes: z.number().nonnegative().nullable(),
+  onTimeRatePct: z.number().min(0).max(100).nullable(),
+})
+
+export type KitchenStatsType = z.infer<typeof kitchenStatsSchema>
+
 export const staffUpdateOrderItemStatusBodySchema = z
   .object({
     status: z.enum(['SERVED', 'CANCELLED']),

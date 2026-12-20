@@ -167,6 +167,17 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
 
       if (fixtureRestaurantIds.length > 0) {
         await prisma.auditLog.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.orderItemStatusHistory.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.orderItemOption.deleteMany({
+          where: {
+            orderItem: {
+              restaurantId: { in: fixtureRestaurantIds },
+            },
+          },
+        })
+        await prisma.orderItem.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.orderBatch.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.sessionTableMove.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.session.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.menuOption.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.menuItem.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
@@ -511,6 +522,168 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     const kitchenOpenResponse = await http().post('/sessions').set(auth(tenantA, 'kitchen')).send({ tableId: table.id })
 
     expect(kitchenOpenResponse.status).toBe(403)
+  })
+
+  it('moves an open session to an active empty table, preserves orders and logs the move, and rejects invalid targets', async () => {
+    const sourceTable = await createTable(tenantA.restaurantId, `Bàn chuyển nguồn ${randomUUID().slice(0, 6)}`)
+    const targetTable = await createTable(tenantA.restaurantId, `Bàn chuyển đích ${randomUUID().slice(0, 6)}`)
+    const occupiedTable = await createTable(tenantA.restaurantId, `Bàn đang kín ${randomUUID().slice(0, 6)}`)
+    const inactiveTable = await createTable(tenantA.restaurantId, `Bàn tạm ngưng ${randomUUID().slice(0, 6)}`, {
+      status: 'INACTIVE',
+    })
+    const crossTenantTable = await createTable(tenantB.restaurantId, `Bàn chuyển B ${randomUUID().slice(0, 6)}`)
+    const { item } = await createCategoryAndItem(tenantA.restaurantId, `move-${randomUUID()}`)
+
+    const openResponse = await http().post('/guest/sessions').send({ qrToken: sourceTable.qrToken })
+    expect(openResponse.status).toBe(200)
+    const sessionId = openResponse.body.id as string
+    const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
+
+    const orderResponse = await http()
+      .post(`/guest/sessions/${sessionId}/orders`)
+      .set(guestAuth)
+      .send({ idempotencyKey: randomUUID(), items: [{ menuItemId: item.id, quantity: 1 }] })
+    expect(orderResponse.status).toBe(201)
+    const batchId = orderResponse.body.id as string
+
+    const occupiedOpen = await http().post('/guest/sessions').send({ qrToken: occupiedTable.qrToken })
+    expect(occupiedOpen.status).toBe(200)
+
+    const kitchenMove = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'kitchen'))
+      .send({ tableId: targetTable.id })
+    expect(kitchenMove.status).toBe(403)
+
+    const sameTableMove = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'employee'))
+      .send({ tableId: sourceTable.id })
+    expect(sameTableMove.status).toBe(409)
+    expect(sameTableMove.body.message).toBe('Error.SessionAlreadyAtTable')
+
+    const occupiedMove = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'employee'))
+      .send({ tableId: occupiedTable.id })
+    expect(occupiedMove.status).toBe(409)
+    expect(occupiedMove.body.message).toBe('Error.TableOccupied')
+
+    const inactiveMove = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'employee'))
+      .send({ tableId: inactiveTable.id })
+    expect(inactiveMove.status).toBe(409)
+    expect(inactiveMove.body.message).toBe('Error.TableInactive')
+
+    const crossTenantMove = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'employee'))
+      .send({ tableId: crossTenantTable.id })
+    expect(crossTenantMove.status).toBe(404)
+    expect(crossTenantMove.body.message).toBe('Error.TableNotFound')
+
+    const missingSessionMove = await http()
+      .patch(`/sessions/${randomUUID()}/table`)
+      .set(auth(tenantA, 'owner'))
+      .send({ tableId: targetTable.id })
+    expect(missingSessionMove.status).toBe(404)
+    expect(missingSessionMove.body.message).toBe('Error.SessionNotFound')
+
+    const moveResponse = await http()
+      .patch(`/sessions/${sessionId}/table`)
+      .set(auth(tenantA, 'employee'))
+      .send({ tableId: targetTable.id })
+    expect(moveResponse.status).toBe(200)
+    expect(moveResponse.body).toMatchObject({
+      id: sessionId,
+      table: expect.objectContaining({ id: targetTable.id, name: targetTable.name }),
+      guestDisplayName: targetTable.name,
+      status: 'OPEN',
+    })
+
+    const storedSession = await prisma.session.findUnique({ where: { id: sessionId } })
+    expect(storedSession).toMatchObject({ tableId: targetTable.id, guestDisplayName: targetTable.name })
+
+    const moveLog = await prisma.sessionTableMove.findFirst({ where: { sessionId } })
+    expect(moveLog).toMatchObject({
+      fromTableId: sourceTable.id,
+      toTableId: targetTable.id,
+      movedByMembershipId: tenantA.membershipIds.employee,
+    })
+
+    const oldTableResponse = await http().get(`/tables/${sourceTable.id}`).set(auth(tenantA, 'employee'))
+    expect(oldTableResponse.body.currentSession).toBeNull()
+    const targetTableResponse = await http().get(`/tables/${targetTable.id}`).set(auth(tenantA, 'employee'))
+    expect(targetTableResponse.body.currentSession).toMatchObject({
+      id: sessionId,
+      guestDisplayName: targetTable.name,
+    })
+
+    const guestOrdersAfterMove = await http().get(`/guest/sessions/${sessionId}/orders`).set(guestAuth)
+    expect(guestOrdersAfterMove.status).toBe(200)
+    expect(guestOrdersAfterMove.body.batches).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: batchId })]),
+    )
+
+    const newQrJoin = await http().post('/guest/sessions').send({ qrToken: targetTable.qrToken })
+    expect(newQrJoin.status).toBe(200)
+    expect(newQrJoin.body.id).toBe(sessionId)
+
+    const oldQrOpen = await http().post('/guest/sessions').send({ qrToken: sourceTable.qrToken })
+    expect(oldQrOpen.status).toBe(200)
+    expect(oldQrOpen.body.id).not.toBe(sessionId)
+
+    const customSource = await createTable(tenantA.restaurantId, `Bàn tên riêng ${randomUUID().slice(0, 6)}`)
+    const customTarget = await createTable(tenantA.restaurantId, `Bàn đích tên riêng ${randomUUID().slice(0, 6)}`)
+    const customOpen = await http()
+      .post('/guest/sessions')
+      .send({ qrToken: customSource.qrToken, guestDisplayName: 'Khách riêng' })
+    expect(customOpen.status).toBe(200)
+    const customMove = await http()
+      .patch(`/sessions/${customOpen.body.id as string}/table`)
+      .set(auth(tenantA, 'owner'))
+      .send({ tableId: customTarget.id })
+    expect(customMove.status).toBe(200)
+    expect(customMove.body).toMatchObject({
+      table: expect.objectContaining({ id: customTarget.id }),
+      guestDisplayName: 'Khách riêng',
+    })
+
+    const closedSessionId = customOpen.body.id as string
+    await prisma.session.update({
+      where: { id: closedSessionId },
+      data: {
+        status: 'CLOSED',
+        closedAt: new Date(),
+        closeReason: 'PAYMENT_CONFIRMED',
+      },
+    })
+    const closedTarget = await createTable(tenantA.restaurantId, `Bàn đích đóng ${randomUUID().slice(0, 6)}`)
+    const closedMove = await http()
+      .patch(`/sessions/${closedSessionId}/table`)
+      .set(auth(tenantA, 'owner'))
+      .send({ tableId: closedTarget.id })
+    expect(closedMove.status).toBe(409)
+    expect(closedMove.body.message).toBe('Error.SessionClosed')
+
+    const raceTarget = await createTable(tenantA.restaurantId, `Bàn đua chuyển ${randomUUID().slice(0, 6)}`)
+    const raceResponses = await Promise.all([
+      http()
+        .patch(`/sessions/${oldQrOpen.body.id as string}/table`)
+        .set(auth(tenantA, 'employee'))
+        .send({ tableId: raceTarget.id }),
+      http()
+        .patch(`/sessions/${occupiedOpen.body.id as string}/table`)
+        .set(auth(tenantA, 'employee'))
+        .send({ tableId: raceTarget.id }),
+    ])
+    expect(raceResponses.map((response) => response.status).sort()).toEqual([200, 409])
+    expect(
+      await prisma.session.count({
+        where: { tableId: raceTarget.id, status: 'OPEN' },
+      }),
+    ).toBe(1)
   })
 
   it('serves guest menu with categories, active options, SOLD_OUT items and hides HIDDEN items', async () => {

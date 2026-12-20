@@ -13,6 +13,7 @@ import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 export const orderQueryKeys = {
   guestOrders: ['guest', 'orders'] as const,
   kitchenQueue: ['kitchen', 'queue'] as const,
+  kitchenStats: ['kitchen', 'stats'] as const,
   staffOrders: (query: StaffOrdersQueryType) => ['orders', 'list', query] as const,
   staffOrdersRoot: ['orders'] as const,
 }
@@ -58,6 +59,13 @@ export const useKitchenQueueQuery = () => {
   })
 }
 
+export const useKitchenStatsQuery = () => {
+  return useQuery({
+    queryKey: orderQueryKeys.kitchenStats,
+    queryFn: ordersApi.kitchen.getStats,
+  })
+}
+
 export const useUpdateKitchenItemStatusMutation = () => {
   const queryClient = useQueryClient()
 
@@ -66,6 +74,7 @@ export const useUpdateKitchenItemStatusMutation = () => {
       ordersApi.kitchen.updateItemStatus(itemId, body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenStats })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
     },

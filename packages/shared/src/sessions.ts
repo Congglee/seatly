@@ -103,3 +103,11 @@ export const updateSessionDisplayNameBodySchema = z
   .strict()
 
 export type UpdateSessionDisplayNameBodyType = z.infer<typeof updateSessionDisplayNameBodySchema>
+
+export const moveSessionTableBodySchema = z
+  .object({
+    tableId: z.string().uuid('Bàn không hợp lệ'),
+  })
+  .strict()
+
+export type MoveSessionTableBodyType = z.infer<typeof moveSessionTableBodySchema>

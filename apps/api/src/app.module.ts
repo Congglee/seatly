@@ -8,6 +8,7 @@ import pino from 'pino'
 import { AppController } from './app.controller'
 import { AuditModule } from './routes/audit/audit.module'
 import { AuthModule } from './routes/auth/auth.module'
+import { CashierShiftsModule } from './routes/cashier-shifts/cashier-shifts.module'
 import { CheckoutModule } from './routes/checkout/checkout.module'
 import { LimitsModule } from './routes/limits/limits.module'
 import { MenuModule } from './routes/menu/menu.module'
@@ -68,6 +69,7 @@ import { SharedModule } from './shared/shared.module'
     SharedModule,
     AuditModule,
     AuthModule,
+    CashierShiftsModule,
     CheckoutModule,
     LimitsModule,
     MenuModule,

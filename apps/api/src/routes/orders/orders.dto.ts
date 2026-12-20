@@ -3,6 +3,7 @@ import {
   createOrderBatchBodySchema,
   guestOrdersResSchema,
   kitchenQueueResSchema,
+  kitchenStatsSchema,
   kitchenUpdateOrderItemStatusBodySchema,
   orderBatchSchema,
   orderItemSchema,
@@ -26,5 +27,7 @@ export class StaffOrdersResDTO extends createZodDto(staffOrdersResSchema) {}
 export class StaffUpdateOrderItemStatusBodyDTO extends createZodDto(staffUpdateOrderItemStatusBodySchema) {}
 
 export class KitchenQueueResDTO extends createZodDto(kitchenQueueResSchema) {}
+
+export class KitchenStatsResDTO extends createZodDto(kitchenStatsSchema) {}
 
 export class KitchenUpdateOrderItemStatusBodyDTO extends createZodDto(kitchenUpdateOrderItemStatusBodySchema) {}

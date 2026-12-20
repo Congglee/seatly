@@ -15,6 +15,7 @@ export const serviceRequestRealtimeEvents = {
 
 export const sessionRealtimeEvents = {
   closed: 'session.closed',
+  tableMoved: 'session.table_moved',
 } as const
 
 export const paymentRealtimeEvents = {
@@ -79,6 +80,17 @@ export const sessionClosedEventSchema = z.object({
 })
 
 export type SessionClosedEventType = z.infer<typeof sessionClosedEventSchema>
+
+export const sessionTableMovedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  fromTableId: z.string().uuid(),
+  fromTableName: z.string(),
+  toTableId: z.string().uuid(),
+  toTableName: z.string(),
+  movedAt: z.iso.datetime(),
+})
+
+export type SessionTableMovedEventType = z.infer<typeof sessionTableMovedEventSchema>
 
 export const paymentConfirmedEventSchema = z.object({
   sessionId: z.string().uuid(),

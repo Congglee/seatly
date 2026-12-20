@@ -17,6 +17,7 @@ import {
   type ServiceRequestCreatedEventType,
   type ServiceRequestUpdatedEventType,
   type SessionClosedEventType,
+  type SessionTableMovedEventType,
 } from '@seatly/shared'
 import type { Server, Socket } from 'socket.io'
 import { TokenService } from '../../shared/services/token.service'
@@ -160,6 +161,18 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(sessionRoom(payload.sessionId))
         .to(kitchenRoom(restaurantId))
         .emit(sessionRealtimeEvents.closed, payload)
+    })
+  }
+
+  emitSessionTableMoved(params: { restaurantId: string; payload: SessionTableMovedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(kitchenRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(sessionRealtimeEvents.tableMoved, payload)
     })
   }
 
