@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common'
+import { randomBytes } from 'node:crypto'
 import type { Prisma } from '../../generated/prisma/client'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { buildBillFingerprint, buildTransferCode } from '../../shared/payment/bill-fingerprint'
+import { getSessionSettlement, hasUnresolvedSessionPayment } from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { buildBillVersion } from './bill-version.util'
 import { CheckoutDomainError } from './checkout.error'
@@ -101,8 +104,10 @@ export type CheckoutCloseRecord = {
   session: CheckoutSessionRecord
   payment: PaymentRecord | null
   closedAt: Date
-  closedByName: string
+  closedByName: string | null
 }
+
+const getQrReference = (qr: PaymentQrRecord, sessionReference: string) => qr.transferCode ?? sessionReference
 
 const calculateAmountDueVnd = (session: CheckoutSessionRecord) =>
   session.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
@@ -146,6 +151,10 @@ export class CheckoutRepository {
       },
       select: qrSessionSelect,
     })
+  }
+
+  getSettlementState(sessionId: string) {
+    return getSessionSettlement(this.prismaService, sessionId)
   }
 
   findLatestReportedQr(sessionId: string) {
@@ -229,6 +238,23 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_TRANSFER_PENDING')
       }
 
+      const unresolvedSepayTransactions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT t.id
+        FROM sepay_transactions t
+        INNER JOIN payment_qrs q
+          ON q.restaurant_id = t.restaurant_id AND q.id = t.payment_qr_id
+        INNER JOIN sessions s
+          ON s.id = q.session_id AND s.restaurant_id = q.restaurant_id
+        WHERE t.restaurant_id = ${restaurantId}::uuid
+          AND s.status = 'OPEN'
+          AND t.status IN ('WAITING_SERVICE', 'REVIEW')
+        LIMIT 1
+      `
+
+      if (unresolvedSepayTransactions.length > 0) {
+        throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
+      }
+
       const activeQrs = await tx.paymentQr.findMany({
         where: {
           restaurantId,
@@ -291,6 +317,10 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
+      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+        throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
+      }
+
       const amountDueVnd = calculateAmountDueVnd(session)
 
       if (amountDueVnd <= 0) {
@@ -311,13 +341,7 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_ACCOUNT_UNAVAILABLE')
       }
 
-      const payload = buildVietQrPayload({
-        bankBin: account.bankBin,
-        accountNumber: account.accountNumber,
-        accountHolderName: account.accountHolderName,
-        amountVnd: amountDueVnd,
-        paymentReference: session.paymentReference,
-      })
+      const billFingerprint = buildBillFingerprint(session.orderItems)
       const activeQr = await tx.paymentQr.findFirst({
         where: {
           sessionId: session.id,
@@ -327,11 +351,27 @@ export class CheckoutRepository {
           version: 'desc',
         },
       })
+      const reusablePayload =
+        activeQr?.transferCode !== null && activeQr?.transferCode !== undefined
+          ? buildVietQrPayload({
+              bankBin: account.bankBin,
+              accountNumber: account.accountNumber,
+              accountHolderName: account.accountHolderName,
+              amountVnd: amountDueVnd,
+              paymentReference: activeQr.transferCode,
+            })
+          : null
 
-      if (activeQr && activeQr.amountVnd === amountDueVnd && activeQr.payload === payload) {
+      if (
+        activeQr &&
+        activeQr.transferCode &&
+        activeQr.billFingerprint === billFingerprint &&
+        activeQr.amountVnd === amountDueVnd &&
+        reusablePayload === activeQr.payload
+      ) {
         return {
           qr: activeQr,
-          paymentReference: session.paymentReference,
+          paymentReference: activeQr.transferCode,
           created: false,
         }
       }
@@ -352,13 +392,15 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_TRANSFER_PENDING')
       }
 
+      const invalidatedAt = new Date()
+
       if (activeQr) {
         await tx.paymentQr.update({
           where: {
             id: activeQr.id,
           },
           data: {
-            invalidatedAt: new Date(),
+            invalidatedAt,
           },
         })
       }
@@ -375,7 +417,36 @@ export class CheckoutRepository {
         },
       })
       const version = (latestQr?.version ?? 0) + 1
+      let transferCode: string | null = null
 
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const candidate = buildTransferCode(randomBytes(6).toString('hex'))
+        const existingCode = await tx.paymentQr.findUnique({
+          where: {
+            transferCode: candidate,
+          },
+          select: {
+            id: true,
+          },
+        })
+
+        if (!existingCode) {
+          transferCode = candidate
+          break
+        }
+      }
+
+      if (!transferCode) {
+        throw new Error('Unable to generate a unique transfer code')
+      }
+
+      const payload = buildVietQrPayload({
+        bankBin: account.bankBin,
+        accountNumber: account.accountNumber,
+        accountHolderName: account.accountHolderName,
+        amountVnd: amountDueVnd,
+        paymentReference: transferCode,
+      })
       const qr = await tx.paymentQr.create({
         data: {
           restaurantId: session.restaurantId,
@@ -383,12 +454,14 @@ export class CheckoutRepository {
           version,
           amountVnd: amountDueVnd,
           payload,
+          transferCode,
+          billFingerprint,
         },
       })
 
       return {
         qr,
-        paymentReference: session.paymentReference,
+        paymentReference: transferCode,
         created: true,
       }
     })
@@ -433,6 +506,10 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
+      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+        throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
+      }
+
       await tx.$queryRaw`
         SELECT id FROM restaurants
         WHERE id = ${session.restaurantId}::uuid
@@ -461,11 +538,13 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_NOT_FOUND')
       }
 
+      const paymentReference = getQrReference(qr, session.paymentReference)
+
       if (qr.transferReportedAt) {
         return {
           qr,
           restaurantId: session.restaurantId,
-          paymentReference: session.paymentReference,
+          paymentReference,
           changed: false,
         }
       }
@@ -482,7 +561,7 @@ export class CheckoutRepository {
       return {
         qr: updated,
         restaurantId: session.restaurantId,
-        paymentReference: session.paymentReference,
+        paymentReference,
         changed: true,
       }
     })
@@ -528,6 +607,10 @@ export class CheckoutRepository {
 
         if (session.status !== 'OPEN') {
           throw new CheckoutDomainError('SESSION_CLOSED')
+        }
+
+        if (await hasUnresolvedSessionPayment(tx, session.id)) {
+          throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
         }
 
         if (params.billVersion !== buildBillVersion(session.orderItems)) {
@@ -611,6 +694,7 @@ export class CheckoutRepository {
             reconciliationNote: reconciliation === 'EXACT' ? null : params.reconciliationNote,
             confirmedAt: closedAt,
             confirmedByMembershipId: params.membershipId,
+            confirmationSource: 'MANUAL',
           },
           include: paymentInclude,
         })
@@ -633,6 +717,7 @@ export class CheckoutRepository {
             status: 'CLOSED',
             closedAt,
             closeReason: 'PAYMENT_CONFIRMED',
+            closeSource: 'MANUAL',
             closedByMembershipId: params.membershipId,
             closeNote: null,
           },
@@ -704,6 +789,10 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
+      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+        throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
+      }
+
       const closedAt = new Date()
       const closedByName = await getClosedByName(tx, params.membershipId)
 
@@ -725,6 +814,7 @@ export class CheckoutRepository {
           status: 'CLOSED',
           closedAt,
           closeReason: 'ABANDONED_UNPAID',
+          closeSource: 'MANUAL',
           closedByMembershipId: params.membershipId,
           closeNote: null,
         },

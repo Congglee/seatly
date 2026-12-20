@@ -8,6 +8,8 @@ export type RealtimeEventType =
   | 'payment.confirmed'
   | 'session.closed'
   | 'payment.qr.changed'
+  | 'payment.settlement.changed'
+  | 'payment.review.changed'
 
 export interface RealtimeSocketLike {
   on(event: string, listener: (...args: unknown[]) => void): unknown
@@ -30,6 +32,8 @@ export interface OrderRealtimeConnectionOptions {
   paymentConfirmedEvent?: string
   sessionClosedEvent?: string
   paymentQrChangedEvent?: string
+  paymentSettlementChangedEvent?: string
+  paymentReviewChangedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
   subscribeRetry?: (listener: () => void) => () => void
   initialRetryDelayMs?: number
@@ -167,6 +171,18 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       nextSocket.on(options.paymentQrChangedEvent, (payload: unknown) => {
         if (disposed || socket !== nextSocket) return
         options.onEvent?.('payment.qr.changed', payload)
+      })
+    }
+    if (options.paymentSettlementChangedEvent) {
+      nextSocket.on(options.paymentSettlementChangedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.settlement.changed', payload)
+      })
+    }
+    if (options.paymentReviewChangedEvent) {
+      nextSocket.on(options.paymentReviewChangedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('payment.review.changed', payload)
       })
     }
     nextSocket.connect()

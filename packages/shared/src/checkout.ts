@@ -11,6 +11,26 @@ export const reconciliationStatusValues = ['EXACT', 'UNDERPAID', 'OVERPAID'] as 
 export const reconciliationStatusSchema = z.enum(reconciliationStatusValues)
 export type ReconciliationStatus = z.infer<typeof reconciliationStatusSchema>
 
+export const paymentConfirmationSourceValues = ['MANUAL', 'SEPAY'] as const
+
+export const paymentConfirmationSourceSchema = z.enum(paymentConfirmationSourceValues)
+export type PaymentConfirmationSource = z.infer<typeof paymentConfirmationSourceSchema>
+
+export const sessionCloseSourceValues = ['MANUAL', 'SEPAY'] as const
+
+export const sessionCloseSourceSchema = z.enum(sessionCloseSourceValues)
+export type SessionCloseSource = z.infer<typeof sessionCloseSourceSchema>
+
+export const settlementStatusValues = ['UNCONFIRMED', 'WAITING_SERVICE', 'REVIEW', 'PAID'] as const
+
+export const settlementStatusSchema = z.enum(settlementStatusValues)
+export type SettlementStatus = z.infer<typeof settlementStatusSchema>
+
+export const sepayTransactionStatusValues = ['WAITING_SERVICE', 'REVIEW', 'APPLIED', 'DISMISSED'] as const
+
+export const sepayTransactionStatusSchema = z.enum(sepayTransactionStatusValues)
+export type SepayTransactionStatus = z.infer<typeof sepayTransactionStatusSchema>
+
 export const sessionCloseReasonValues = ['PAYMENT_CONFIRMED', 'ABANDONED_UNPAID', 'VOIDED'] as const
 
 export const sessionCloseReasonSchema = z.enum(sessionCloseReasonValues)
@@ -56,6 +76,8 @@ export const sessionBillSchema = z.object({
   itemCount: z.number().int(),
   unservedItemCount: z.number().int(),
   pendingTransfer: paymentTransferReportSchema.nullable(),
+  settlementStatus: settlementStatusSchema,
+  orderingPaused: z.boolean(),
 })
 
 export type SessionBillType = z.infer<typeof sessionBillSchema>
@@ -91,9 +113,11 @@ export type PaymentQrType = z.infer<typeof paymentQrSchema>
 
 export const paymentQrResSchema = z.object({
   sessionId: z.string().uuid(),
-  paymentReference: z.string(),
+  paymentReference: z.string().nullable(),
   qr: paymentQrSchema.nullable(),
   pendingTransfer: paymentTransferReportSchema.nullable(),
+  settlementStatus: settlementStatusSchema,
+  orderingPaused: z.boolean(),
 })
 
 export type PaymentQrResType = z.infer<typeof paymentQrResSchema>
@@ -144,7 +168,8 @@ export const paymentSchema = z.object({
   reconciliation: reconciliationStatusSchema,
   reconciliationNote: z.string().nullable(),
   confirmedAt: z.iso.datetime(),
-  confirmedByName: z.string(),
+  confirmedByName: z.string().nullable(),
+  confirmationSource: paymentConfirmationSourceSchema,
 })
 
 export type PaymentType = z.infer<typeof paymentSchema>
@@ -154,10 +179,79 @@ export const sessionCloseResultSchema = z.object({
   status: z.literal('CLOSED'),
   closeReason: z.enum(['PAYMENT_CONFIRMED', 'ABANDONED_UNPAID']),
   closedAt: z.iso.datetime(),
-  closedByName: z.string(),
+  closedByName: z.string().nullable(),
+  closeSource: sessionCloseSourceSchema,
   amountDueVnd: z.number().int(),
   amountReceivedVnd: z.number().int().nullable(),
   payment: paymentSchema.nullable(),
 })
 
 export type SessionCloseResultType = z.infer<typeof sessionCloseResultSchema>
+
+export const paymentReviewListQuerySchema = z
+  .object({
+    status: z.literal('REVIEW').default('REVIEW'),
+    cursor: z.string().uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict()
+
+export type PaymentReviewListQueryType = z.infer<typeof paymentReviewListQuerySchema>
+
+export const paymentReviewItemSchema = z.object({
+  id: z.string().uuid(),
+  sessionId: z.string().uuid().nullable(),
+  tableName: z.string().nullable(),
+  sessionStatus: z.enum(['OPEN', 'CLOSED']).nullable(),
+  billAmountDueVnd: z.number().int().nullable(),
+  billUnservedItemCount: z.number().int().nullable(),
+  billVersion: z.string().nullable(),
+  amountVnd: z.string().regex(/^\d+$/),
+  gateway: z.string(),
+  accountLast4: z.string(),
+  accountMatched: z.boolean(),
+  transferCode: z.string().nullable(),
+  status: sepayTransactionStatusSchema,
+  reasonCode: z.string().nullable(),
+  occurredAt: z.iso.datetime(),
+  receivedAt: z.iso.datetime(),
+  waitingStartedAt: z.iso.datetime().nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  resolvedByName: z.string().nullable(),
+  resolutionNote: z.string().nullable(),
+})
+
+export type PaymentReviewItemType = z.infer<typeof paymentReviewItemSchema>
+
+export const paymentReviewListResSchema = z.object({
+  items: z.array(paymentReviewItemSchema),
+  nextCursor: z.string().uuid().nullable(),
+})
+
+export type PaymentReviewListResType = z.infer<typeof paymentReviewListResSchema>
+
+export const resolvePaymentReviewBodySchema = z
+  .object({
+    action: z.enum(['APPLY', 'DISMISS']),
+    reason: z.string().trim().min(1, 'Vui lòng nhập lý do xử lý').max(200, 'Lý do tối đa 200 ký tự'),
+    billVersion: z.string().min(1, 'Thiếu phiên bản bill').optional(),
+  })
+  .strict()
+  .refine((body) => body.action === 'DISMISS' || Boolean(body.billVersion), {
+    message: 'Thiếu phiên bản bill',
+    path: ['billVersion'],
+  })
+
+export type ResolvePaymentReviewBodyType = z.infer<typeof resolvePaymentReviewBodySchema>
+
+export const resolvePaymentReviewResSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(['APPLIED', 'DISMISSED']),
+  sessionId: z.string().uuid().nullable(),
+  sessionStatus: z.enum(['OPEN', 'CLOSED']).nullable(),
+  orderingPaused: z.boolean().nullable(),
+  settlementStatus: settlementStatusSchema.nullable(),
+  paymentId: z.string().uuid().nullable(),
+})
+
+export type ResolvePaymentReviewResType = z.infer<typeof resolvePaymentReviewResSchema>

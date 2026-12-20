@@ -1,6 +1,7 @@
 export {
   guestOpenSessionBodySchema,
   guestOpenSessionResSchema,
+  guestPaymentResultSchema,
   guestTablePreviewSchema,
   sessionDetailSchema,
   sessionOpenedByTypeSchema,
@@ -11,6 +12,7 @@ export {
 export type {
   GuestOpenSessionBodyType,
   GuestOpenSessionResType,
+  GuestPaymentResultType,
   GuestTablePreviewType,
   SessionDetailType,
   SessionOpenedByType,

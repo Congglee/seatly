@@ -2,14 +2,15 @@
 title: Schema nhóm dịch vụ, thanh toán và audit
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
+last_verified: 2026-12-21
 ---
 
 # Schema nhóm dịch vụ, thanh toán và audit
 
 > TL;DR: Bốn bảng cho yêu cầu từ khách, khoản thanh toán của phiên, QR VietQR có version và nhật ký thay đổi. Mỗi phiên có tối đa một khoản thanh toán; mỗi loại yêu cầu có tối đa một bản ghi mở; QR cũ bị vô hiệu khi bill đổi.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại (mục 1–5). Mục 5 đã được triển khai bằng migration `20261221000000_sepay_reconciliation`.
 
 ## 1. `service_requests`
 
@@ -78,8 +79,8 @@ Khoản thanh toán duy nhất của một phiên.
 
 **Quy tắc và khoảng trống**
 
-- Mỗi phiên có một khoản thanh toán (BR-067); unique `session_id` là ràng buộc cuối cùng.
-- Chỉ Owner/Employee xác nhận thanh toán; Kitchen không có quyền (BR-068).
+- Mỗi phiên có tối đa một khoản thanh toán (BR-067); unique `session_id` là ràng buộc cuối cùng.
+- Chỉ Owner/Employee xác nhận thủ công; Kitchen không có quyền (BR-068).
 - Nhân viên nhập số thực nhận; thiếu phải có lý do và gắn `UNDERPAID`; thừa gắn `OVERPAID`; không có luồng hoàn tiền (BR-069).
 - Xác nhận thanh toán đóng phiên; sau đó không nhận thêm món (BR-070, D-021).
 - Khách bỏ về: đóng phiên với lý do không thanh toán; bill vẫn ghi đủ món; báo cáo tách khoản này (BR-071).
@@ -113,8 +114,8 @@ QR VietQR sinh cho một phiên, có version và thời điểm vô hiệu.
 
 **Quy tắc và khoảng trống**
 
-- VietQR: mỗi quán cấu hình ngân hàng nhận tiền; QR sinh đúng số tiền và nội dung tham chiếu phiên; khách báo đã chuyển; nhân viên đối chiếu và xác nhận; không có webhook (BR-072).
-- QR chỉ hiện ở màn hình đóng phiên; nếu bill đổi, sinh lại và vô hiệu QR cũ (`OQ-11`).
+- Hiện VietQR dùng tài khoản của quán, số phải thu và mã phiên; khách báo đã chuyển, nhân viên kiểm tra tiền về rồi xác nhận (`BR-072`).
+- Nhân viên cấp QR, khách xem tại màn hình đơn. Khi hóa đơn đổi, QR cũ mất hiệu lực. Nếu khách đã báo chuyển, giữ thông báo để đối chiếu trước khi cấp lại (`OQ-11`).
 - `payload` là snapshot; không cần join `restaurant_payment_accounts` khi hiển thị lại QR cũ.
 - DBML hiện tại đã khai báo composite unique `(session_id, version)`; partial unique QR còn hiệu lực nằm trong migration SQL.
 - Chưa có `expires_at`; QR chỉ dựa vào `invalidated_at` và versioning (chưa làm TTL QR).
@@ -153,6 +154,54 @@ Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn, nhân viên và t�
 - `actor_membership_id` not null nghĩa là không ghi được thao tác của Guest hoặc system; nếu cần, thêm `actor_type` hoặc cho phép null.
 - `action` chưa có `DELETE` vì không xoá cứng; nếu có ngoại lệ, bổ sung.
 - Audit là append-only; không update/delete.
+
+## 5. Dữ liệu đối soát SePay (đã triển khai)
+
+Mô hình sau phục vụ `BR-104`–`BR-112`, đã áp dụng bằng migration `20261221000000_sepay_reconciliation`. Một QR có thể nhận hai lần chuyển thật, còn một giao dịch chỉ được dùng cho tối đa một khoản thu. Khi chưa xác định được QR, vẫn cần lưu tiền vào của đúng quán.
+
+```mermaid
+erDiagram
+    SESSIONS ||--o{ PAYMENT_QRS : issues
+    PAYMENT_QRS o|--o{ SEPAY_TRANSACTIONS : identifies
+    SEPAY_TRANSACTIONS o|--o| PAYMENTS : funds
+    SESSIONS ||--o| PAYMENTS : settles
+    MEMBERSHIPS o|--o{ PAYMENTS : confirms
+```
+
+### Mã chuyển khoản gắn với từng lần cấp QR
+
+Giữ `sessions.payment_reference` cho dữ liệu cũ. Đã thêm hai cột cùng trống cho QR cũ hoặc cùng có giá trị cho QR mới: `transfer_code varchar(14) UNIQUE` theo `^SQ[0-9A-F]{12}$` và `bill_fingerprint varchar(64)` gồm 64 chữ số thập lục phân. Ràng buộc `CHECK` kiểm tra cả cặp và định dạng. Sinh mã ngẫu nhiên, thử lại nếu đụng khóa duy nhất. Tiền tố `SQ` tách khỏi `SL` của phiên. Không tự ghép QR cũ dù bằng tiền.
+
+Khi cấp QR, tính SHA-256 trên JSON của các bộ `[id, quantity, unitPriceVnd]` xếp tăng theo UUID của dòng, loại `CANCELLED` và `REJECTED`. Tính lại từ dữ liệu máy chủ khi đối soát. `READY → SERVED` giữ nguyên giá trị này; thay một món bằng món cùng giá sẽ đổi giá trị. Vẫn dùng `billVersion` có trạng thái cho xác nhận thủ công (`checkout/bill-version.util.ts`, `orders/orders.repo.ts`).
+
+Nếu QR đang hiệu lực khớp nội dung tính tiền, số tiền và tài khoản nhận, trả lại đúng mã và phiên bản đó. So sánh bằng mã hiện có trước khi sinh mã mới. Khi cấp bản mới, vô hiệu bản cũ trong cùng giao dịch cơ sở dữ liệu, giữ khóa duy nhất theo phiên và phiên bản. Tôn trọng cả báo chuyển của khách lẫn tiền ngân hàng đang chờ xử lý.
+
+### Bảng `sepay_transactions`
+
+Mỗi dòng là một giao dịch tiền vào đã xác thực. Các cột bắt buộc trừ khi ghi rõ cho phép `NULL`. Dùng `ON DELETE RESTRICT` cho các khóa ngoại.
+
+- `id uuid` là khóa chính nội bộ. `restaurant_id uuid` tham chiếu quán do máy chủ xác định. `provider_transaction_id bigint UNIQUE` lưu `id` của SePay trong một môi trường riêng. Không dùng số tiền, `referenceCode` hay mã QR làm khóa chống trùng.
+- `amount_vnd bigint CHECK (amount_vnd > 0)` giữ được cả khoản vượt giới hạn `integer` của `payments`. `occurred_at`, `received_at` dùng `timestamptz(3)` cho lúc giao dịch và lúc nhận lần đầu. Giữ mã ngân hàng `gateway text`, bốn số cuối `account_last4 varchar(4)` và kết quả so khớp `account_matched boolean`. Không lưu toàn bộ thông báo.
+- `transfer_code varchar(14)` có thể trống nếu thiếu hoặc mơ hồ. `payment_qr_id uuid` có thể trống nếu chưa ghép được. Dùng FK `(restaurant_id, payment_qr_id)` đến khóa duy nhất `(restaurant_id, id)` trên `payment_qrs`. Suy ra phiên từ QR, không tự ghép bằng số tiền.
+- `status` nhận `WAITING_SERVICE`, `REVIEW`, `APPLIED` hoặc `DISMISSED`; `reason_code text` ghi nguyên nhân chờ hoặc ngoại lệ. `WAITING_SERVICE` bắt buộc có QR khớp. `REVIEW` giữ được cả giao dịch chưa biết bàn. `DISMISSED` chỉ kết thúc kiểm tra, không ghi thu.
+- `waiting_started_at timestamptz(3)` trống nếu chưa từng vào `WAITING_SERVICE`. Giữ mốc này khi chuyển sang `REVIEW` và khi có thêm giao dịch thứ hai trong lúc bàn đang chờ giao. Phiên tạm khóa gọi thêm khi có giao dịch đã vào trạng thái chờ giao và vẫn còn `WAITING_SERVICE` hoặc `REVIEW`. Máy chủ suy ra `orderingPaused` từ dữ liệu này.
+- `resolved_at timestamptz(3)`, `resolved_by_membership_id uuid`, `resolution_note varchar(200)` trống khi đang chờ. Khi tự ghi thu, chỉ điền thời điểm. Khi giải quyết ngoại lệ, bắt buộc đủ cả ba trường, lý do có nội dung và người xử lý là `Owner` cùng quán (`D-041`). Giữ nguyên bằng chứng ban đầu.
+- Tra cứu theo QR bằng `(restaurant_id, payment_qr_id)` và lấy danh sách chờ theo `(restaurant_id, received_at DESC, id DESC)` với điều kiện `status IN ('WAITING_SERVICE','REVIEW')`. Đối chiếu kế hoạch truy vấn trên dữ liệu thử trước khi giữ các chỉ mục.
+
+### Bảo vệ khoản thu và lịch sử
+
+Đã thêm `payments.confirmation_source` bắt buộc (`MANUAL` hoặc `SEPAY`) và `sepay_transaction_id uuid UNIQUE` cho phép trống. Dùng FK ghép cùng quán như trên. Giữ unique `payments.session_id` và các kiểm tra chênh lệch hiện tại. `CHECK` theo hai nhánh:
+
+- `MANUAL`: bắt buộc `confirmed_by_membership_id`. Tiền mặt không được liên kết giao dịch. Khi `Owner` chọn `APPLY`, khoản thu VietQR phải liên kết đúng giao dịch đã đối chiếu và người xác nhận phải là chủ quán xử lý ngoại lệ.
+- `SEPAY`: bắt buộc liên kết giao dịch, `VIETQR`, `EXACT`, số phải thu dương và `confirmed_by_membership_id IS NULL`. Điều kiện đóng phiên nằm ở [schema phiên](schema-sessions.md#đóng-phiên-tự-động-đã-triển-khai).
+
+Trong cùng giao dịch cơ sở dữ liệu, kiểm tra đúng quán, phiên, QR, số tiền, nguồn và trạng thái trước khi chuyển sang `APPLIED` và tạo `Payment`. `CHECK` từng dòng không kiểm tra được quan hệ này. Lưu người giải quyết trên giao dịch khi có thao tác thủ công; không tạo nhân viên giả cho `audit_logs`. Báo cáo chỉ cộng `payments.amount_received_vnd` tại `confirmed_at`.
+
+### Chuyển đổi và vận hành
+
+1. Thêm bảng và cột tương thích với luồng cũ, mặc định nguồn thủ công cho lần ghi cũ. Điền và kiểm tra nguồn trên dữ liệu lịch sử. Không gán mã mới cho QR đã phát hành.
+2. Cập nhật các nơi đọc tên người xác nhận và hợp đồng API trước khi cho phép thiếu người xác nhận. Kiểm tra khóa, `CHECK` và dữ liệu cũ rồi mới bật nhận thông báo trong môi trường thử riêng.
+3. Khi cần dừng, tắt `SEPAY_ENABLED` để ngừng nhận tự động, giữ dữ liệu để đối soát và duy trì thu thủ công có kiểm tra khoản chờ. Không khôi phục bản đọc luôn yêu cầu nhân viên sau khi đã có bản ghi tự động. Xem [hợp đồng và xử lý đồng thời](../../domain/use-cases-core-flows.md#hợp-đồng-uc-09).
 
 ## Tổng hợp khoảng trống của nhóm
 

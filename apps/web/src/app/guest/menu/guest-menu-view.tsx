@@ -5,28 +5,40 @@ import MenuDishCard from '@/app/guest/menu/_components/menu-dish-card'
 import MenuEmptyState from '@/app/guest/menu/_components/menu-empty-state'
 import MenuOrderSummary from '@/app/guest/menu/_components/menu-order-summary'
 import MenuSkeleton from '@/app/guest/menu/_components/menu-skeleton'
+import GuestPaymentSuccess from '@/components/guest-payment-success'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { useGuestCart } from '@/app/guest/menu/hooks/use-guest-cart'
 import { useConfirm } from '@/hooks/use-confirm'
+import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
+import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { isMissingGuestSession } from '@/lib/guest/errors'
 import { HttpError } from '@/lib/http'
 import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { useCreateGuestOrderBatchMutation } from '@/queries/use-orders'
-import { useGuestMenuQuery, useGuestSessionQuery } from '@/queries/use-guest'
+import { guestQueryKeys, useGuestMenuQuery, useGuestSessionQuery } from '@/queries/use-guest'
+import { orderQueryKeys, useCreateGuestOrderBatchMutation } from '@/queries/use-orders'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { GuestMenuItemType } from '@seatly/shared'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ClipboardList, QrCode, RefreshCw, Search } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 export default function GuestMenuView() {
+  const queryClient = useQueryClient()
   const sessionQuery = useGuestSessionQuery()
   const menuQuery = useGuestMenuQuery()
   const createBatchMutation = useCreateGuestOrderBatchMutation()
+  const session = sessionQuery.data
+  const { paidResult, isResolving, handleRealtimeEvent } = useGuestSessionOutcome({
+    session,
+    sessionError: sessionQuery.error,
+  })
+  const orderingPaused = Boolean(session?.orderingPaused)
   const {
     lines,
     totalItems,
@@ -49,8 +61,29 @@ export default function GuestMenuView() {
   const [cartOpen, setCartOpen] = useState(false)
   const idempotencyKeyRef = useRef<string | null>(null)
 
+  useOrderRealtime({
+    mode: 'guest',
+    enabled: Boolean(session) && !paidResult,
+    onEvent: (event) => {
+      if (handleRealtimeEvent(event)) return
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.menu })
+      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
+      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
+    },
+    onConnect: () => {
+      void sessionQuery.refetch()
+      void menuQuery.refetch()
+    },
+  })
+
+  useEffect(() => {
+    if (orderingPaused) {
+      setCartOpen(false)
+    }
+  }, [orderingPaused])
+
   const categories = useMemo(() => menuQuery.data?.categories ?? [], [menuQuery.data?.categories])
-  const session = sessionQuery.data
 
   const visibleCategories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -106,6 +139,11 @@ export default function GuestMenuView() {
 
   const handleSubmitCart = async () => {
     if (lines.length === 0 || createBatchMutation.isPending) return
+    if (orderingPaused) {
+      toast.info('Đã nhận đủ tiền thanh toán, tạm khóa gọi thêm cho tới khi giao xong.')
+      setCartOpen(false)
+      return
+    }
 
     if (!idempotencyKeyRef.current) {
       idempotencyKeyRef.current = crypto.randomUUID()
@@ -139,7 +177,17 @@ export default function GuestMenuView() {
     }
   }
 
-  if (sessionQuery.isLoading || menuQuery.isLoading) {
+  if (paidResult) {
+    return (
+      <GuestPaymentSuccess
+        tableName={paidResult.tableName}
+        guestDisplayName={paidResult.guestDisplayName}
+        payment={paidResult.payment}
+      />
+    )
+  }
+
+  if (sessionQuery.isLoading || menuQuery.isLoading || isResolving) {
     return (
       <div className="mx-auto w-full max-w-lg space-y-4 px-4 pt-5 pb-8">
         <div className="space-y-1">
@@ -218,7 +266,25 @@ export default function GuestMenuView() {
             </Link>
           </Button>
         </div>
-        {session.unpaidItemCount > 0 || session.isLongSession ? (
+        {session.settlementStatus === 'WAITING_SERVICE' ? (
+          <Alert className="border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300">
+            <AlertTriangle />
+            <AlertTitle>Đã nhận thanh toán · Đang chờ giao đủ món</AlertTitle>
+            <AlertDescription className="text-xs leading-relaxed text-emerald-800/90 dark:text-emerald-300/90">
+              Tạm khóa gọi thêm món cho tới khi nhân viên giao xong. Bạn vẫn xem được đơn và gọi nhân viên nếu cần.
+            </AlertDescription>
+          </Alert>
+        ) : session.settlementStatus === 'REVIEW' ? (
+          <Alert className="border-amber-500/30 bg-amber-500/[0.08] text-amber-800 dark:text-amber-300">
+            <AlertTriangle />
+            <AlertTitle>Quán đang kiểm tra giao dịch thanh toán</AlertTitle>
+            <AlertDescription className="text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+              {session.orderingPaused
+                ? 'Tạm khóa gọi thêm món cho tới khi chủ quán xử lý xong. Vui lòng không chuyển thêm tiền.'
+                : 'Vui lòng không chuyển thêm tiền. Liên hệ nhân viên nếu cần hỗ trợ.'}
+            </AlertDescription>
+          </Alert>
+        ) : session.unpaidItemCount > 0 || session.isLongSession ? (
           <Alert className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400">
             <AlertTriangle />
             <AlertTitle>Lưu ý phiên phục vụ</AlertTitle>
@@ -272,6 +338,7 @@ export default function GuestMenuView() {
                       onIncrement={(target) => handleDishQuantityChange(target, 1)}
                       onDecrement={(target) => handleDishQuantityChange(target, -1)}
                       onOptionIdsChange={handleDishOptionIdsChange}
+                      disabled={orderingPaused}
                     />
                   ))}
                 </div>
@@ -283,6 +350,7 @@ export default function GuestMenuView() {
       <MenuOrderSummary
         totalItems={totalItems}
         totalPrice={totalPrice}
+        orderingPaused={orderingPaused}
         onOpenCart={() => setCartOpen(true)}
         onReset={() => void handleResetSelection()}
       />
@@ -293,6 +361,7 @@ export default function GuestMenuView() {
         totalItems={totalItems}
         totalPrice={totalPrice}
         isSubmitting={createBatchMutation.isPending}
+        orderingPaused={orderingPaused}
         onUpdateQuantity={handleUpdateQuantity}
         onNoteChange={handleNoteChange}
         onRemove={handleRemoveLine}

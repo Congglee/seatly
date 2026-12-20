@@ -5,6 +5,8 @@ import type {
   OrderItemStatusChangedEventType,
   PaymentConfirmedEventType,
   PaymentQrChangedEventType,
+  PaymentReviewChangedEventType,
+  PaymentSettlementChangedEventType,
   ServiceRequestCreatedEventType,
   ServiceRequestUpdatedEventType,
   SessionClosedEventType,
@@ -13,6 +15,8 @@ import {
   orderRealtimeEvents,
   paymentQrRealtimeEvents,
   paymentRealtimeEvents,
+  paymentReviewRealtimeEvents,
+  paymentSettlementRealtimeEvents,
   serviceRequestRealtimeEvents,
   sessionRealtimeEvents,
 } from '@seatly/shared'
@@ -57,6 +61,14 @@ export type OrderRealtimeEvent =
   | {
       type: 'payment.qr.changed'
       payload: PaymentQrChangedEventType
+    }
+  | {
+      type: 'payment.settlement.changed'
+      payload: PaymentSettlementChangedEventType
+    }
+  | {
+      type: 'payment.review.changed'
+      payload: PaymentReviewChangedEventType
     }
 
 interface UseOrderRealtimeOptions {
@@ -176,6 +188,22 @@ export const useOrderRealtime = ({
           return
         }
 
+        if (type === 'payment.settlement.changed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.settlement.changed',
+            payload: payload as PaymentSettlementChangedEventType,
+          })
+          return
+        }
+
+        if (type === 'payment.review.changed') {
+          callbacksRef.current.onEvent?.({
+            type: 'payment.review.changed',
+            payload: payload as PaymentReviewChangedEventType,
+          })
+          return
+        }
+
         callbacksRef.current.onEvent?.({
           type: 'item.status_changed',
           payload: payload as OrderItemStatusChangedEventType,
@@ -188,6 +216,8 @@ export const useOrderRealtime = ({
       paymentConfirmedEvent: paymentRealtimeEvents.confirmed,
       sessionClosedEvent: sessionRealtimeEvents.closed,
       paymentQrChangedEvent: paymentQrRealtimeEvents.changed,
+      paymentSettlementChangedEvent: paymentSettlementRealtimeEvents.changed,
+      paymentReviewChangedEvent: paymentReviewRealtimeEvents.changed,
     })
   }, [enabled, mode])
 

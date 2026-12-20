@@ -4,12 +4,16 @@ import {
   orderRealtimeEvents,
   paymentQrRealtimeEvents,
   paymentRealtimeEvents,
+  paymentReviewRealtimeEvents,
+  paymentSettlementRealtimeEvents,
   serviceRequestRealtimeEvents,
   sessionRealtimeEvents,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
   type PaymentConfirmedEventType,
   type PaymentQrChangedEventType,
+  type PaymentReviewChangedEventType,
+  type PaymentSettlementChangedEventType,
   type ServiceRequestCreatedEventType,
   type ServiceRequestUpdatedEventType,
   type SessionClosedEventType,
@@ -20,6 +24,7 @@ import type { RealtimeTokenPayload } from '../../shared/types/jwt.type'
 
 const staffRoom = (restaurantId: string) => `restaurant:${restaurantId}:staff`
 const kitchenRoom = (restaurantId: string) => `restaurant:${restaurantId}:kitchen`
+const ownerRoom = (restaurantId: string) => `restaurant:${restaurantId}:owner`
 const sessionRoom = (sessionId: string) => `session:${sessionId}`
 
 @WebSocketGateway({
@@ -89,6 +94,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
     if (payload.role === 'OWNER' || payload.role === 'EMPLOYEE') {
       void client.join(staffRoom(payload.restaurantId))
+    }
+
+    if (payload.role === 'OWNER') {
+      void client.join(ownerRoom(payload.restaurantId))
     }
 
     if (payload.role === 'OWNER' || payload.role === 'KITCHEN') {
@@ -173,6 +182,25 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .to(staffRoom(restaurantId))
         .to(sessionRoom(payload.sessionId))
         .emit(paymentQrRealtimeEvents.changed, payload)
+    })
+  }
+
+  emitPaymentSettlementChanged(params: { restaurantId: string; payload: PaymentSettlementChangedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(sessionRoom(payload.sessionId))
+        .emit(paymentSettlementRealtimeEvents.changed, payload)
+    })
+  }
+
+  emitPaymentReviewChanged(params: { restaurantId: string; payload: PaymentReviewChangedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server.to(ownerRoom(restaurantId)).emit(paymentReviewRealtimeEvents.changed, payload)
     })
   }
 

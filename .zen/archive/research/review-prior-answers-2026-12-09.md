@@ -2,12 +2,14 @@
 title: Đánh giá các câu trả lời trước về monorepo, pnpm và Turborepo
 type: research
 date: 2026-12-09
-status: done
+status: archived
 confidence: high
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Đánh giá các câu trả lời trước về monorepo, pnpm và Turborepo
+
+> Archived 2026-12-21. This review informed the initial workspace setup. See the [workspace architecture](../../knowledge/architecture/architecture-monorepo-packages.md) for the current package structure and the [setup record](../../tasks/done/monorepo-scaffold/monorepo-scaffold.md) for the implementation decisions.
 
 > Câu hỏi: Những câu trả lời trước đúng ở đâu, sai hoặc thiếu ở đâu, và cần sửa gì trước khi dùng làm nền?
 
@@ -112,5 +114,5 @@ Khuyến nghị pnpm vẫn hợp lý như một default cho monorepo nhiều pac
 
 ## Tiếp theo
 
-- Dùng ba tài liệu analysis làm nền: [monorepo và microservices](analysis-monorepo-microservices-2026-12-09.md), [package manager](analysis-package-managers-2026-12-09.md), [Turborepo](analysis-turborepo-2026-12-09.md).
+- Dùng ba tài liệu analysis làm nền: [monorepo và microservices](../../research/analysis-monorepo-microservices-2026-12-09.md), [package manager](../../research/analysis-package-managers-2026-12-09.md), [Turborepo](../../research/analysis-turborepo-2026-12-09.md).
 - Khi implementation bắt đầu, tạo decision record cho package manager và chạy benchmark nhỏ nếu tốc độ là tiêu chí.

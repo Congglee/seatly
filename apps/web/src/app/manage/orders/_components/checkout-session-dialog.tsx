@@ -15,16 +15,30 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { StaffRole } from '@/constants/auth'
 import { useConfirm } from '@/hooks/use-confirm'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString, formatDateTimeToTimeString } from '@/lib/utils/date'
 import { getGuestDisplayLabel } from '@/lib/utils/order'
+import { useAuth } from '@/providers/auth-provider'
 import { useAbandonSessionMutation, useConfirmPaymentMutation, useSessionBillQuery } from '@/queries/use-checkout'
 import { useEnsureSessionPaymentQrMutation, useSessionPaymentQrQuery } from '@/queries/use-vietqr'
 import type { BillItemType, PaymentMethod } from '@seatly/shared'
-import { AlertCircle, Banknote, CheckCircle2, Loader2, QrCode, RefreshCw, TriangleAlert, XCircle } from 'lucide-react'
+import {
+  AlertCircle,
+  Banknote,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  QrCode,
+  RefreshCw,
+  ShieldAlert,
+  TriangleAlert,
+  XCircle,
+} from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
@@ -41,6 +55,7 @@ export default function CheckoutSessionDialog({
   onOpenChange,
   onRequestCancelItem,
 }: CheckoutSessionDialogProps) {
+  const { profile } = useAuth()
   const billQuery = useSessionBillQuery(open ? sessionId : null)
   const confirmPaymentMutation = useConfirmPaymentMutation()
   const abandonMutation = useAbandonSessionMutation()
@@ -55,14 +70,23 @@ export default function CheckoutSessionDialog({
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const initializedBillSessionRef = useRef<string | null>(null)
-  const paymentQrQuery = useSessionPaymentQrQuery(sessionId, open && paymentMethod === 'VIETQR')
+  const paymentQrQuery = useSessionPaymentQrQuery(
+    sessionId,
+    open && paymentMethod === 'VIETQR' && (billQuery.data?.settlementStatus ?? 'UNCONFIRMED') === 'UNCONFIRMED',
+  )
   const { refetch: refetchBill } = billQuery
   const { refetch: refetchPaymentQr } = paymentQrQuery
 
   const bill = billQuery.data
   const billSessionId = bill?.sessionId
   const billAmountDueVnd = bill?.amountDueVnd
-  const activeQr = paymentQrQuery.isFetching || paymentQrQuery.isError ? null : (paymentQrQuery.data?.qr ?? null)
+  const settlementStatus = bill?.settlementStatus ?? 'UNCONFIRMED'
+  const isPaymentUnderReview = settlementStatus === 'WAITING_SERVICE' || settlementStatus === 'REVIEW'
+  const isOwner = profile.role === StaffRole.OWNER
+  const activeQr =
+    paymentQrQuery.isFetching || paymentQrQuery.isError || settlementStatus !== 'UNCONFIRMED'
+      ? null
+      : (paymentQrQuery.data?.qr ?? null)
 
   useEffect(() => {
     if (!open) return
@@ -77,10 +101,10 @@ export default function CheckoutSessionDialog({
   }, [open, sessionId, refetchBill])
 
   useEffect(() => {
-    if (!open || !sessionId || paymentMethod !== 'VIETQR') return
+    if (!open || !sessionId || paymentMethod !== 'VIETQR' || settlementStatus !== 'UNCONFIRMED') return
 
     void refetchPaymentQr()
-  }, [open, sessionId, paymentMethod, refetchPaymentQr])
+  }, [open, sessionId, paymentMethod, settlementStatus, refetchPaymentQr])
 
   useEffect(() => {
     if (!open) {
@@ -121,6 +145,7 @@ export default function CheckoutSessionDialog({
   const canConfirm =
     Boolean(bill) &&
     !isClosed &&
+    settlementStatus === 'UNCONFIRMED' &&
     !billQuery.isFetching &&
     isReceivedValid &&
     parsedReceived !== null &&
@@ -175,7 +200,7 @@ export default function CheckoutSessionDialog({
   }
 
   const handleAbandon = async () => {
-    if (!bill || isProcessing) return
+    if (!bill || isProcessing || isPaymentUnderReview) return
     if (!(await confirmAbandon())) return
 
     setFormError(null)
@@ -243,7 +268,35 @@ export default function CheckoutSessionDialog({
               </Alert>
             ) : (
               <div className="mt-4 space-y-4">
-                {bill.unservedItemCount > 0 ? (
+                {settlementStatus === 'WAITING_SERVICE' ? (
+                  <Alert className="border-emerald-500/30 bg-emerald-500/[0.06] *:[svg]:text-emerald-700 dark:*:[svg]:text-emerald-300">
+                    <Clock3 />
+                    <AlertTitle className="text-emerald-900 dark:text-emerald-200">
+                      Đã nhận đủ tiền · Đang chờ giao đủ món
+                    </AlertTitle>
+                    <AlertDescription className="text-emerald-800 dark:text-emerald-300/90">
+                      Hệ thống đã ghi nhận giao dịch chuyển khoản. Bàn đang tạm khóa gọi thêm. Khi nhân viên giao món
+                      cuối cùng, phiên sẽ tự động hoàn tất nếu giao dịch vẫn khớp. Không thu thêm tiền tại bàn này.
+                    </AlertDescription>
+                  </Alert>
+                ) : settlementStatus === 'REVIEW' ? (
+                  <Alert className="border-amber-500/30 bg-amber-500/[0.08] *:[svg]:text-amber-700 dark:*:[svg]:text-amber-300">
+                    <ShieldAlert />
+                    <AlertTitle className="text-amber-900 dark:text-amber-200">
+                      Giao dịch cần chủ quán đối soát
+                    </AlertTitle>
+                    <AlertDescription className="space-y-2 text-amber-800 dark:text-amber-300/90">
+                      <p>Không thu thêm tiền hoặc đóng phiên cho tới khi chủ quán xử lý xong giao dịch chuyển khoản.</p>
+                      {isOwner ? (
+                        <Button asChild type="button" variant="outline" size="sm" className="h-8 gap-1.5">
+                          <Link href="/manage/payment-reviews">Mở trang đối soát</Link>
+                        </Button>
+                      ) : (
+                        <p>Vui lòng báo chủ quán xử lý tại mục Đối soát thanh toán.</p>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                ) : bill.unservedItemCount > 0 ? (
                   <Alert className="border-amber-500/30 bg-amber-500/[0.08] *:[svg]:text-amber-700 dark:*:[svg]:text-amber-300">
                     <TriangleAlert />
                     <AlertTitle className="text-amber-900 dark:text-amber-200">
@@ -311,7 +364,7 @@ export default function CheckoutSessionDialog({
                                 variant="outline"
                                 size="xs"
                                 className="gap-1 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                disabled={isProcessing}
+                                disabled={isProcessing || isPaymentUnderReview}
                                 onClick={() => onRequestCancelItem(item, contextLabel)}
                               >
                                 <XCircle className="size-3.5" />
@@ -346,7 +399,7 @@ export default function CheckoutSessionDialog({
                             'border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15',
                         )}
                         aria-pressed={paymentMethod === 'CASH'}
-                        disabled={isProcessing}
+                        disabled={isProcessing || isPaymentUnderReview}
                         onClick={() => setPaymentMethod('CASH')}
                       >
                         <Banknote className="size-4" />
@@ -362,7 +415,7 @@ export default function CheckoutSessionDialog({
                             'border-primary/60 bg-primary/10 text-foreground hover:bg-primary/15',
                         )}
                         aria-pressed={paymentMethod === 'VIETQR'}
-                        disabled={isProcessing}
+                        disabled={isProcessing || isPaymentUnderReview}
                         onClick={() => setPaymentMethod('VIETQR')}
                       >
                         <QrCode className="size-4" />
@@ -402,7 +455,7 @@ export default function CheckoutSessionDialog({
                         </div>
                       ) : activeQr && activeQrMatchesBill ? (
                         <div className="flex flex-col items-center gap-2.5 text-center">
-                          <VietQrCode value={activeQr.payload} size={180} />
+                          <VietQrCode value={activeQr.payload} size={220} />
                           <div className="space-y-0.5">
                             <p className="text-xs text-muted-foreground">Số tiền trên mã QR</p>
                             <p className="text-lg font-semibold text-foreground tabular-nums">
@@ -470,7 +523,7 @@ export default function CheckoutSessionDialog({
                         variant="ghost"
                         size="xs"
                         className="h-7 px-2 text-xs text-muted-foreground"
-                        disabled={isProcessing}
+                        disabled={isProcessing || isPaymentUnderReview}
                         onClick={() => setReceivedInput(String(bill.amountDueVnd))}
                       >
                         Dùng đúng bill
@@ -483,7 +536,7 @@ export default function CheckoutSessionDialog({
                       autoComplete="off"
                       value={receivedInput}
                       onChange={(event) => setReceivedInput(event.target.value.replace(/\D/g, ''))}
-                      disabled={isProcessing}
+                      disabled={isProcessing || isPaymentUnderReview}
                       className="h-10 font-semibold tabular-nums"
                       aria-describedby="checkout-reconciliation-summary"
                     />
@@ -545,7 +598,7 @@ export default function CheckoutSessionDialog({
                         }
                         maxLength={200}
                         rows={2}
-                        disabled={isProcessing}
+                        disabled={isProcessing || isPaymentUnderReview}
                         className="resize-none"
                       />
                       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -568,7 +621,7 @@ export default function CheckoutSessionDialog({
                     variant="outline"
                     size="sm"
                     className="h-9 shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    disabled={isProcessing}
+                    disabled={isProcessing || isPaymentUnderReview}
                     onClick={() => void handleAbandon()}
                   >
                     {abandonMutation.isPending ? (

@@ -107,6 +107,49 @@ export class SessionsService {
     return this.toSessionDetail(session, unpaidItemCount)
   }
 
+  async getGuestPaymentResult(sessionId: string) {
+    const session = await this.sessionsRepository.findSessionPaymentResult(sessionId)
+
+    if (!session) {
+      throw SessionNotFoundException
+    }
+
+    if (session.restaurant.status !== 'ACTIVE') {
+      throw SessionRestaurantSuspendedException
+    }
+
+    if (session.status === 'OPEN') {
+      return {
+        sessionId: session.id,
+        status: 'OPEN' as const,
+        tableName: session.table.name,
+        guestDisplayName: session.guestDisplayName,
+        closedAt: null,
+        payment: null,
+      }
+    }
+
+    const hasPaymentEvidence = session.closeReason === 'PAYMENT_CONFIRMED' && session.payment !== null
+
+    return {
+      sessionId: session.id,
+      status: hasPaymentEvidence ? ('PAID' as const) : ('CLOSED' as const),
+      tableName: session.table.name,
+      guestDisplayName: session.guestDisplayName,
+      closedAt: session.closedAt?.toISOString() ?? null,
+      payment:
+        hasPaymentEvidence && session.payment
+          ? {
+              method: session.payment.method,
+              amountDueVnd: session.payment.amountDueVnd,
+              amountReceivedVnd: session.payment.amountReceivedVnd,
+              reconciliation: session.payment.reconciliation,
+              confirmedAt: session.payment.confirmedAt.toISOString(),
+            }
+          : null,
+    }
+  }
+
   async getGuestMenu(sessionId: string) {
     const session = await this.findOpenGuestSession(sessionId)
     return this.menuService.getGuestMenu(session.restaurantId)
@@ -222,11 +265,12 @@ export class SessionsService {
     throw error
   }
 
-  private toSessionDetail(record: SessionRecord, unpaidItemCount: number) {
+  private async toSessionDetail(record: SessionRecord, unpaidItemCount: number) {
     const warningMinutes = record.restaurant.settings?.sessionWarningMinutes ?? DEFAULT_SESSION_WARNING_MINUTES
     const elapsedMinutes = Math.max(0, Math.floor((Date.now() - record.openedAt.getTime()) / 60_000))
     const openedByType: SessionOpenedByType =
       record.openedByType === 'OWNER' || record.openedByType === 'EMPLOYEE' ? record.openedByType : 'GUEST'
+    const settlement = await this.sessionsRepository.getSettlementState(record.id)
 
     return {
       id: record.id,
@@ -248,6 +292,8 @@ export class SessionsService {
       isLongSession: elapsedMinutes >= warningMinutes,
       sessionWarningMinutes: warningMinutes,
       unpaidItemCount,
+      settlementStatus: settlement.settlementStatus,
+      orderingPaused: settlement.orderingPaused,
     }
   }
 }

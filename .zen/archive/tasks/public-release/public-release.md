@@ -1,15 +1,17 @@
 ---
 id: public-release
 title: Chuẩn bị public repo
-status: deprecated
+status: archived
 created: 2026-12-02
-updated: 2026-12-09
-next_action: Không có; task đã deprecated.
+updated: 2026-12-21
+next_action: Không có; hồ sơ đã lưu trữ.
 blockers: []
 risk: high
 ---
 
 # Chuẩn bị public repo
+
+> Archived 2026-12-21. The `dev` integration workflow replaced this branch plan. The [CI configuration](../../../../.github/workflows/ci.yml) shows the current branch triggers. Keep this record for historical context only.
 
 > **Deprecated 2026-12-09:** Kế hoạch tách nhánh `public` đã bị thay thế. Nhánh `public` đã được merge vào `dev` và xoá ở local/remote; `dev` là nhánh làm việc chính. Không thực hiện các bước `public:main` bên dưới.
 
@@ -71,9 +73,10 @@ Không có. Kế hoạch push `public:main` đã bị thay thế bởi việc ch
 
 ## Status history
 
-| Date       | From    | To         | Reason                                                            |
-| ---------- | ------- | ---------- | ----------------------------------------------------------------- |
-| 2026-12-09 | pending | deprecated | Chuyển sang làm việc trên `dev`; branch `public` đã merge và xoá. |
+| Date       | From       | To         | Reason                                                                      |
+| ---------- | ---------- | ---------- | --------------------------------------------------------------------------- |
+| 2026-12-09 | pending    | deprecated | Chuyển sang làm việc trên `dev`; branch `public` đã merge và xoá.           |
+| 2026-12-21 | deprecated | archived   | Kế hoạch nhánh cũ không còn được sử dụng; giữ bằng chứng chuyển sang `dev`. |
 
 ## Liên kết
 

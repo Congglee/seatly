@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod'
 import {
   guestOpenSessionBodySchema,
   guestOpenSessionResSchema,
+  guestPaymentResultSchema,
   guestTablePreviewSchema,
   sessionDetailSchema,
   staffOpenSessionBodySchema,
@@ -13,6 +14,8 @@ export class GuestTablePreviewDTO extends createZodDto(guestTablePreviewSchema) 
 export class GuestOpenSessionBodyDTO extends createZodDto(guestOpenSessionBodySchema) {}
 
 export class GuestOpenSessionResDTO extends createZodDto(guestOpenSessionResSchema) {}
+
+export class GuestPaymentResultResDTO extends createZodDto(guestPaymentResultSchema) {}
 
 export class StaffOpenSessionBodyDTO extends createZodDto(staffOpenSessionBodySchema) {}
 

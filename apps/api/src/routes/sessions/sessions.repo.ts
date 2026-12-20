@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { getSessionSettlement } from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { SessionDomainError } from './sessions.error'
 
@@ -51,6 +52,10 @@ const generatePaymentReference = () => `SL${randomBytes(6).toString('hex').toUpp
 export class SessionsRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
+  getSettlementState(sessionId: string) {
+    return getSessionSettlement(this.prismaService, sessionId)
+  }
+
   findSessionById(restaurantId: string | null, id: string) {
     return this.prismaService.session.findFirst({
       where: {
@@ -58,6 +63,24 @@ export class SessionsRepository {
         ...(restaurantId ? { restaurantId } : {}),
       },
       include: sessionDetailInclude,
+    })
+  }
+
+  findSessionPaymentResult(sessionId: string) {
+    return this.prismaService.session.findUnique({
+      where: { id: sessionId },
+      include: {
+        ...sessionDetailInclude,
+        payment: {
+          select: {
+            method: true,
+            amountDueVnd: true,
+            amountReceivedVnd: true,
+            reconciliation: true,
+            confirmedAt: true,
+          },
+        },
+      },
     })
   }
 

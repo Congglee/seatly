@@ -6,6 +6,7 @@ import {
   SessionNotFoundException,
   SessionRestaurantSuspendedException,
 } from '../sessions/sessions.error'
+import type { SessionSettlementState } from '../../shared/payment/settlement'
 import { buildBillVersion } from './bill-version.util'
 import {
   BillChangedException,
@@ -18,6 +19,7 @@ import {
   PaymentQrNotFoundException,
   PaymentQrRequiredException,
   PaymentQrTransferPendingException,
+  PaymentUnderReviewException,
   ReconciliationNoteNotAllowedException,
   ReconciliationNoteRequiredException,
 } from './checkout.error'
@@ -71,7 +73,7 @@ const toPaymentTransferReport = (qr: PaymentQrRecord): PaymentTransferReportType
   invalidatedAt: qr.invalidatedAt?.toISOString() ?? null,
 })
 
-const toSessionBill = (session: CheckoutSessionRecord): SessionBillType => {
+const toSessionBill = (session: CheckoutSessionRecord, settlement: SessionSettlementState): SessionBillType => {
   const items = session.orderItems.map(toBillItem)
   const amountDueVnd = items.reduce((total, item) => total + item.lineTotalVnd, 0)
   const itemCount = items.reduce((total, item) => total + item.quantity, 0)
@@ -91,6 +93,8 @@ const toSessionBill = (session: CheckoutSessionRecord): SessionBillType => {
     itemCount,
     unservedItemCount,
     pendingTransfer: pendingTransferQr ? toPaymentTransferReport(pendingTransferQr) : null,
+    settlementStatus: settlement.settlementStatus,
+    orderingPaused: settlement.orderingPaused,
   }
 }
 
@@ -103,7 +107,8 @@ const toPayment = (payment: PaymentRecord): PaymentType => ({
   reconciliation: payment.reconciliation,
   reconciliationNote: payment.reconciliationNote,
   confirmedAt: payment.confirmedAt.toISOString(),
-  confirmedByName: payment.confirmedByMembership.user.displayName,
+  confirmedByName: payment.confirmedByMembership?.user.displayName ?? null,
+  confirmationSource: payment.confirmationSource,
 })
 
 const toPaymentQr = (qr: PaymentQrRecord, paymentReference: string): PaymentQrType => ({
@@ -136,6 +141,7 @@ const toCloseResult = (
   closeReason,
   closedAt: result.closedAt.toISOString(),
   closedByName: result.closedByName,
+  closeSource: 'MANUAL',
   amountDueVnd,
   amountReceivedVnd: result.payment?.amountReceivedVnd ?? null,
   payment: result.payment ? toPayment(result.payment) : null,
@@ -155,7 +161,8 @@ export class CheckoutService {
       throw SessionNotFoundException
     }
 
-    return toSessionBill(session)
+    const settlement = await this.checkoutRepository.getSettlementState(session.id)
+    return toSessionBill(session, settlement)
   }
 
   async getPaymentAccount(restaurantId: string): Promise<PaymentAccountResType> {
@@ -191,14 +198,18 @@ export class CheckoutService {
       throw SessionNotFoundException
     }
 
-    const activeQr = session.paymentQrs[0]
+    const settlement = await this.checkoutRepository.getSettlementState(session.id)
+    const activeQr = settlement.settlementStatus === 'UNCONFIRMED' ? session.paymentQrs[0] : undefined
     const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
+    const paymentReference = activeQr ? (activeQr.transferCode ?? session.paymentReference) : null
 
     return {
       sessionId: session.id,
-      paymentReference: session.paymentReference,
-      qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+      paymentReference,
+      qr: activeQr ? toPaymentQr(activeQr, paymentReference as string) : null,
       pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
+      settlementStatus: settlement.settlementStatus,
+      orderingPaused: settlement.orderingPaused,
     }
   }
 
@@ -218,11 +229,15 @@ export class CheckoutService {
         })
       }
 
+      const settlement = await this.checkoutRepository.getSettlementState(sessionId)
+
       return {
         sessionId,
         paymentReference: result.paymentReference,
         qr,
         pendingTransfer: result.qr.transferReportedAt ? toPaymentTransferReport(result.qr) : null,
+        settlementStatus: settlement.settlementStatus,
+        orderingPaused: settlement.orderingPaused,
       }
     } catch (error) {
       this.rethrowDomainError(error)
@@ -244,14 +259,18 @@ export class CheckoutService {
       throw SessionClosedException
     }
 
-    const activeQr = session.paymentQrs[0]
+    const settlement = await this.checkoutRepository.getSettlementState(session.id)
+    const activeQr = settlement.settlementStatus === 'UNCONFIRMED' ? session.paymentQrs[0] : undefined
     const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
+    const paymentReference = activeQr ? (activeQr.transferCode ?? session.paymentReference) : null
 
     return {
       sessionId: session.id,
-      paymentReference: session.paymentReference,
-      qr: activeQr ? toPaymentQr(activeQr, session.paymentReference) : null,
+      paymentReference,
+      qr: activeQr ? toPaymentQr(activeQr, paymentReference as string) : null,
       pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
+      settlementStatus: settlement.settlementStatus,
+      orderingPaused: settlement.orderingPaused,
     }
   }
 
@@ -378,6 +397,8 @@ export class CheckoutService {
           throw PaymentAccountUnavailableException
         case 'PAYMENT_QR_TRANSFER_PENDING':
           throw PaymentQrTransferPendingException
+        case 'PAYMENT_UNDER_REVIEW':
+          throw PaymentUnderReviewException
         case 'BILL_CHANGED':
           throw BillChangedException
         case 'PAYMENT_AMOUNT_LIMIT_EXCEEDED':

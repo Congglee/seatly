@@ -367,8 +367,9 @@ const main = async () => {
     )
   } finally {
     await prisma.auditLog.deleteMany({ where: { restaurantId } })
-    await prisma.paymentQr.deleteMany({ where: { restaurantId } })
     await prisma.payment.deleteMany({ where: { restaurantId } })
+    await prisma.sepayTransaction.deleteMany({ where: { restaurantId } })
+    await prisma.paymentQr.deleteMany({ where: { restaurantId } })
     await prisma.serviceRequest.deleteMany({ where: { restaurantId } })
     await prisma.orderItemStatusHistory.deleteMany({ where: { restaurantId } })
     await prisma.orderItemOption.deleteMany({

@@ -9,30 +9,38 @@ Read `.zen/AGENTS.md` first. All `.zen` knowledge, placement, and safety rules l
 
 ## Overview
 
-Seatly is a multi-tenant web platform for QR table ordering and real-time table service management. It is designed for family restaurants and drink shops with roughly 15–30 tables, 3–6 staff, 1–2 kitchen workers, and 30–60 minute dining turns where dishes are shared and the table pays one bill.
+Seatly is a web app for QR ordering and real-time table service at one family restaurant with one owner and one location. The reference scenario assumes 15–30 tables, 3–6 servers, 1–2 kitchen workers, and 30–60 minute visits. Diners share dishes and pay one bill per table session.
 
-Each restaurant is an isolated tenant. Guests scan the QR code on their table to open or join that table's active service session, browse the menu, order in multiple rounds, follow item status, call staff, and request the bill. Staff run the service day to day: the kitchen prepares and updates items, waitstaff serve guests and settle payments, and the owner manages the restaurant and reviews reports.
+Keep `Restaurant`, `Membership`, `restaurantId`, and restaurant-scoped access checks. Additional seeded restaurants support isolation tests. Derive staff access from authenticated membership and guest access from the table session. The single-location scope does not relax data isolation or role checks.
 
 ## Users and roles
 
 - **Guest** — diner at a table. Guests have no account; they view the menu, place orders in multiple rounds, follow item status, call staff, and request payment.
 - **Kitchen** — prepares dishes. The kitchen receives orders, can reject items when unavailable, moves items through preparation, and marks them ready; it sees the active kitchen queue and recently completed items.
 - **Employee** — serves guests. Employees manage sessions, orders, item delivery, service requests, and payment; they may update menu items and tables within their permitted scope.
-- **Owner** — runs the restaurant. The owner has full control within the restaurant over the menu, tables, staff accounts, payment settings, usage limits, and reports.
+- **Owner** — can perform kitchen and service tasks, manage the menu and tables, configure the receiving account, and review reports, audit history, and read-only limits. Staff account management still uses sample data.
 
 ## Core experience
 
 - **QR ordering and table sessions:** each table has at most one open service session; multiple guests can join the same session and order over several rounds, with one bill for the whole table.
 - **Menu and tables:** categories, dishes, flat options, prices, preparation times, and availability states; tables carry static QR codes. Dishes and tables are never hard-deleted.
-- **Orders and kitchen flow:** each submitted round becomes a batch; each item keeps a snapshot of its name, price, options, and notes. Items move through controlled statuses with history, due times, queue ordering, and rush flags.
-- **Guest service and payment:** guests can call staff or request the bill. Payment is cash or VietQR with manual confirmation; settling the bill closes the session, frees the table, and records the amount actually received, including underpaid and overpaid cases.
-- **Restaurant management and reporting:** staff accounts and permissions, restaurant settings, usage limits, basic audit history, and revenue and operating reports.
+- **Orders and kitchen flow:** each round creates an `OrderBatch`. Each item retains its submitted name, price, options, and notes. Track its status history and due time. The kitchen marks a dish `READY`; a server marks it `SERVED` after delivery.
+- **Current checkout:** exclude `CANCELLED` and `REJECTED` items. Only `Owner` and `Employee` can manually confirm cash or VietQR after checking the amount received. A guest's transfer report alone never settles the bill.
+- **Reporting:** a session has at most one confirmed payment. Confirmation closes the session, frees the table, and records the amount received on the confirmation date in `Asia/Ho_Chi_Minh`. Require a reason for shortfalls and overpayments. Report `ABANDONED_UNPAID` separately without revenue.
 
 ## Scope
 
-The MVP goal is for one restaurant to run a complete service cycle on demo data: from QR entry through ordering, kitchen preparation, service, and payment to session close and daily revenue reporting, with 2–3 isolated test restaurants.
+Demonstrate one restaurant's full service cycle on sample data, from the first QR scan through multiple rounds, kitchen preparation, delivery, checkout, and daily revenue reconciliation. Use preconfigured staff accounts.
 
-Out of scope: multi-branch ownership, subscription billing or platform administration, payment webhooks/refunds/disputes, inventory/recipes/cost accounting, reservations, delivery, loyalty or marketing, ERP/accounting/HR, POS or kitchen printer integrations, custom domains, advanced analytics/AI, table merging, split bills, and options that change prices.
+**SePay reconciliation (implemented, disabled by default):** SePay webhooks for automatic VietQR reconciliation (`D-037` through `D-041`, `UC-09`) are implemented behind `SEPAY_ENABLED`. Require a verified incoming transaction matching the receiving account, active QR version, current bill, amount, and open session. Only auto-close when every billable item is `SERVED`. If funds match before delivery is complete, retain the transaction, keep the session open, pause new orders across all devices, and notify staff. Guests can still track dishes and call staff. A guest report alone must never pause ordering.
+
+Webhook authentication supports HMAC-SHA256 (`X-SePay-Signature` and `X-SePay-Timestamp`) and, for SePay API Key configurations including legacy setups, `Authorization: Apikey ...` via `SEPAY_API_KEY` or `PAYMENT_API_KEY`. Accept `POST /webhooks/sepay`, `POST /sepay/webhook`, and the legacy deployment path `POST /payments/sepay/webhook`. When SePay leaves `code` empty because its configured code pattern differs from `SQ`, accept a single valid `SQ` code found in `content`. Configure one restaurant per deployment with `SEPAY_RESTAURANT_ID`, `SEPAY_GATEWAY` (or `SEPAY_EXPECTED_GATEWAY`), `SEPAY_BANK_BIN`, and a webhook secret/API key. The receiving bank account remains in the restaurant payment-account settings and must match the configured BIN and gateway.
+
+On the final delivery, automatically recheck the match and settle once if still valid. Only the restaurant's `Owner` may list and resolve payment exceptions, with a reason. `Employee` sees a table warning and retains ordinary manual checkout rights. Prevent double collection. Do not claim live SePay/Test mode delivery until it is verified against a real webhook source.
+
+Cashier shift reconciliation, table transfers, ordering on behalf of diners, and advanced kitchen features are follow-ups. Check the feature catalog before treating them as delivered.
+
+Out of scope: public restaurant registration, platform administration, subscriptions, internal wallets, multiple branches, refunds, disputes, inventory, recipes, cost accounting, reservations, delivery, loyalty or marketing, ERP/accounting/HR, POS or kitchen printer integrations, custom domains, advanced analytics/AI, table merging, split bills, and options that change prices.
 
 Accepted product rules and decisions live in `.zen/knowledge/domain/`; business terms are defined in `.zen/knowledge/glossary-seatly.md`.
 

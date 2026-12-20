@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { readSepayConfig } from '../../shared/payment/sepay-config'
+import {
+  attemptSettlementOnFinalDelivery,
+  downgradeWaitingTransactions,
+  getSessionOrderingPaused,
+  getSessionSettlement,
+  invalidateActiveSessionQrs,
+} from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import type { Prisma } from '../../generated/prisma/client'
 import {
@@ -194,6 +202,10 @@ export class OrdersRepository {
           return { batch: existingBatch, created: false }
         }
 
+        if (await getSessionOrderingPaused(tx, session.id)) {
+          throw new OrderDomainError('ORDERING_PAUSED')
+        }
+
         const menuItemIds = [...new Set(body.items.map((item) => item.menuItemId))]
         const menuItems = await tx.menuItem.findMany({
           where: {
@@ -303,15 +315,8 @@ export class OrdersRepository {
           include: batchInclude,
         })
 
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: session.id,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: submittedAt,
-          },
-        })
+        await invalidateActiveSessionQrs(tx, session.id, submittedAt)
+        await downgradeWaitingTransactions(tx, session.id, 'BILL_CHANGED')
 
         return { batch, created: true }
       })
@@ -413,6 +418,12 @@ export class OrdersRepository {
         throw new OrderDomainError('ITEM_STATUS_CONFLICT')
       }
 
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${item.restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
+
       const occurredAt = new Date()
 
       await tx.orderItem.update({
@@ -438,18 +449,26 @@ export class OrdersRepository {
       })
 
       const billChanged = params.toStatus === 'CANCELLED' || params.toStatus === 'REJECTED'
+      let reviewIds: string[] = []
 
       if (billChanged) {
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: item.sessionId,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: occurredAt,
-          },
-        })
+        await invalidateActiveSessionQrs(tx, item.sessionId, occurredAt)
+        reviewIds = await downgradeWaitingTransactions(tx, item.sessionId, 'BILL_CHANGED')
       }
+
+      const sepayConfigResult = readSepayConfig()
+      const deliveryOutcome =
+        params.toStatus === 'SERVED'
+          ? await attemptSettlementOnFinalDelivery({
+              tx,
+              restaurantId: params.restaurantId,
+              sessionId: item.sessionId,
+              config: sepayConfigResult.ok ? sepayConfigResult.config : null,
+              now: occurredAt,
+            })
+          : null
+      const settlementState =
+        deliveryOutcome?.state ?? (billChanged ? await getSessionSettlement(tx, item.sessionId) : null)
 
       const updatedItem = await tx.orderItem.findUniqueOrThrow({
         where: {
@@ -464,6 +483,9 @@ export class OrdersRepository {
         sessionId: item.sessionId,
         fromStatus: item.status,
         billChanged,
+        reviewIds,
+        deliveryOutcome,
+        settlementState,
       }
     })
   }

@@ -232,6 +232,7 @@ describe('Owner reports HTTP (e2e)', () => {
         openedByType: 'GUEST',
         closedAt: input.closedAt,
         closeReason: input.payment ? 'PAYMENT_CONFIRMED' : 'ABANDONED_UNPAID',
+        closeSource: 'MANUAL',
         closedByMembershipId: input.tenant.membershipIds.employee,
       },
     })
@@ -532,6 +533,7 @@ describe('Owner reports HTTP (e2e)', () => {
         }
 
         await prisma.payment.deleteMany({ where })
+        await prisma.sepayTransaction.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {

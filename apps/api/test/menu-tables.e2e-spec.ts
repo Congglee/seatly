@@ -616,6 +616,7 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
         status: 'CLOSED',
         closedAt: new Date(),
         closeReason: 'PAYMENT_CONFIRMED',
+        closeSource: 'MANUAL',
         closedByMembershipId: tenantA.membershipIds.owner,
       },
     })

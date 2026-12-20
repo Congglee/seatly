@@ -6,9 +6,10 @@ import Link from 'next/link'
 interface OrdersSummaryFooterProps {
   totalAmount: number
   itemCount: number
+  orderingPaused: boolean
 }
 
-export default function OrdersSummaryFooter({ totalAmount, itemCount }: OrdersSummaryFooterProps) {
+export default function OrdersSummaryFooter({ totalAmount, itemCount, orderingPaused }: OrdersSummaryFooterProps) {
   if (itemCount === 0) return null
 
   return (
@@ -23,12 +24,18 @@ export default function OrdersSummaryFooter({ totalAmount, itemCount }: OrdersSu
           </div>
           <span className="font-semibold text-foreground tabular-nums">{formatCurrency(totalAmount)}</span>
         </div>
-        <Button asChild size="lg" className="h-11 w-full justify-between rounded-xl text-sm font-semibold">
-          <Link href="/guest/menu">
-            Thêm món
-            <ArrowRight className="size-4" />
-          </Link>
-        </Button>
+        {orderingPaused ? (
+          <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-center text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+            Đã đủ tiền thanh toán cho các món hiện tại. Tạm khóa gọi thêm cho tới khi giao xong.
+          </p>
+        ) : (
+          <Button asChild size="lg" className="h-11 w-full justify-between rounded-xl text-sm font-semibold">
+            <Link href="/guest/menu">
+              Thêm món
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   )
