@@ -2,7 +2,7 @@
 title: Schema nhóm dịch vụ, thanh toán và audit
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # Schema nhóm dịch vụ, thanh toán và audit

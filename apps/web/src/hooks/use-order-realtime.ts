@@ -73,6 +73,25 @@ const getRealtimeToken = (mode: UseOrderRealtimeOptions['mode']) => {
   return ordersApi.staff.getRealtimeToken()
 }
 
+const subscribeRetry = (listener: () => void) => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {}
+
+  const handleOnline = () => listener()
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible' && (typeof navigator === 'undefined' || navigator.onLine)) {
+      listener()
+    }
+  }
+
+  window.addEventListener('online', handleOnline)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  return () => {
+    window.removeEventListener('online', handleOnline)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+}
+
 export const useOrderRealtime = ({
   mode,
   enabled = true,
@@ -104,6 +123,7 @@ export const useOrderRealtime = ({
           auth: { token },
         }) as unknown as RealtimeSocketLike,
       getTokenErrorStatus: (error) => (error instanceof HttpError ? error.status : undefined),
+      subscribeRetry,
       onStatusChange: setStatus,
       onConnect: () => callbacksRef.current.onConnect?.(),
       onTerminalTokenError: (error) => callbacksRef.current.onTerminalTokenError?.(error),

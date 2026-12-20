@@ -48,6 +48,10 @@ export default function KitchenContent() {
     onConnect: () => {
       void syncAfterConnect()
     },
+    onTerminalTokenError: (error) => {
+      toast.error(getApiErrorMessage(error))
+      void queueQuery.refetch()
+    },
   })
   const actionsLocked = realtimeStatus !== 'connected' || isSyncing || queueQuery.isError
 

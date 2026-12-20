@@ -50,6 +50,14 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.Forbidden': 'Bạn không có quyền thực hiện thao tác này.',
   'Error.InvalidAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Error.MissingAccessToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.Unauthorized': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.InvalidCredentials': 'Email hoặc mật khẩu không đúng.',
+  'Error.InvalidRefreshToken': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Error.RefreshTokenConflict': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
+  'Error.TooManyLoginAttempts': 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ít phút.',
+  'Error.NotFound': 'Không tìm thấy dữ liệu.',
+  'Error.VersionConflict': 'Dữ liệu vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
+  'Error.InvalidPassword': 'Mật khẩu hiện tại không đúng.',
   'Session expired.': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Session refresh conflict.': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
   'Guest session not found.': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
@@ -128,6 +136,10 @@ export const getApiErrorMessage = (error: unknown) => {
 
     if (error.status === 422) {
       return 'Dữ liệu nhập vào không hợp lệ.'
+    }
+
+    if (error.status === 429) {
+      return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.'
     }
 
     return 'Đã xảy ra lỗi. Vui lòng thử lại.'

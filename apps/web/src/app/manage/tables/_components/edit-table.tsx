@@ -97,6 +97,9 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
       void queryClient.invalidateQueries({ queryKey: ['tables'] })
     },
+    onTerminalTokenError: (error) => {
+      toast.error(getApiErrorMessage(error))
+    },
   })
 
   useEffect(() => {

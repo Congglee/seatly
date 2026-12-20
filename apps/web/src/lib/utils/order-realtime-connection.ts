@@ -31,6 +31,7 @@ export interface OrderRealtimeConnectionOptions {
   sessionClosedEvent?: string
   paymentQrChangedEvent?: string
   getTokenErrorStatus?: (error: unknown) => number | undefined
+  subscribeRetry?: (listener: () => void) => () => void
   initialRetryDelayMs?: number
   maxRetryDelayMs?: number
 }
@@ -52,6 +53,7 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
   const initialRetryDelayMs = options.initialRetryDelayMs ?? DEFAULT_INITIAL_RETRY_DELAY_MS
   const maxRetryDelayMs = options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS
   let disposed = false
+  let isConnecting = false
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let socket: RealtimeSocketLike | null = null
   let attempt = 0
@@ -78,15 +80,21 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
   }
 
   const connect = async () => {
-    if (disposed) return
+    if (disposed || isConnecting || socket) return
+    isConnecting = true
 
     let token: string
 
     try {
       const response = await options.getToken()
-      if (disposed) return
+      if (disposed) {
+        isConnecting = false
+        return
+      }
       token = response.token
     } catch (error) {
+      isConnecting = false
+
       if (disposed) return
       options.onStatusChange('disconnected')
 
@@ -99,8 +107,12 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       return
     }
 
-    if (disposed) return
+    if (disposed) {
+      isConnecting = false
+      return
+    }
 
+    isConnecting = false
     const nextSocket = options.createSocket(token)
     socket = nextSocket
 
@@ -160,11 +172,28 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
     nextSocket.connect()
   }
 
+  const retryNow = () => {
+    if (disposed) return
+
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
+
+    attempt = 0
+
+    if (!socket && !isConnecting) {
+      void connect()
+    }
+  }
+  const unsubscribeRetry = options.subscribeRetry?.(retryNow) ?? (() => {})
+
   options.onStatusChange('connecting')
   void connect()
 
   return () => {
     disposed = true
+    unsubscribeRetry()
 
     if (retryTimer) {
       clearTimeout(retryTimer)

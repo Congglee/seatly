@@ -106,6 +106,9 @@ export default function OrdersView() {
     onConnect: () => {
       void syncAfterConnect()
     },
+    onTerminalTokenError: (error) => {
+      toast.error(getApiErrorMessage(error))
+    },
   })
 
   const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])
