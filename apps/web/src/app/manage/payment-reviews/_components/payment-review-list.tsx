@@ -12,7 +12,6 @@ import {
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import {
   paymentReviewQueryKeys,
@@ -40,30 +39,6 @@ export default function PaymentReviewList() {
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const items = useMemo(() => reviewsQuery.data?.pages.flatMap((page) => page.items) ?? [], [reviewsQuery.data?.pages])
-
-  useOrderRealtime({
-    mode: 'staff',
-    onEvent: (event) => {
-      if (
-        event.type === 'payment.review.changed' ||
-        event.type === 'payment.settlement.changed' ||
-        event.type === 'payment.confirmed' ||
-        event.type === 'session.closed'
-      ) {
-        void queryClient.invalidateQueries({ queryKey: paymentReviewQueryKeys.root })
-      }
-
-      if (event.type === 'payment.review.changed') {
-        toast.info('Có giao dịch thanh toán cần chủ quán kiểm tra')
-      }
-    },
-    onConnect: () => {
-      void queryClient.invalidateQueries({ queryKey: paymentReviewQueryKeys.root })
-    },
-    onTerminalTokenError: (error) => {
-      toast.error(getApiErrorMessage(error))
-    },
-  })
 
   const openResolveDialog = (item: PaymentReviewItemType, action: ReviewAction) => {
     setTarget({ item, action })

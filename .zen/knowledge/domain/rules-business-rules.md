@@ -120,6 +120,7 @@ Các điều kiện dưới đây cụ thể hóa `D-037`–`D-041`. SePay là n
 - **BR-110.** Khi nhân viên giao món tính tiền cuối cùng và có giao dịch khớp đang chờ, hệ thống tự kiểm tra lại `BR-104`–`BR-108`. Nếu vẫn đủ điều kiện, ghi thu và đóng phiên ngay, không chờ nhân viên xác nhận tiền hoặc SePay gửi lại. Nếu hóa đơn thay đổi hoặc mất điều kiện khớp, giữ kết quả giao món, chuyển sang đối soát và không tự ghi thu. Hủy hoặc từ chối món không được coi là giao món cuối.
 - **BR-111.** Khi `BR-106` giữ phiên mở vì còn món, chặn đợt gọi mới trên toàn phiên, kể cả từ thiết bị khác. Giữ quyền xem đơn, gọi nhân viên, chế biến và giao món. Gửi lại khóa của đợt đã nhận không tạo đợt mới (`D-034`). Chỉ báo đã chuyển hoặc yêu cầu tính tiền không khóa gọi thêm. Nếu giao dịch chờ chuyển sang `REVIEW`, tiếp tục giữ khóa cho tới khi tất cả giao dịch còn giữ khóa được xử lý.
 - **BR-112.** Chỉ `Owner` cùng quán được tra cứu danh sách và giải quyết ngoại lệ. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn, không được thu thêm hay đóng bỏ về để bỏ qua khoản đang chờ. `UC-04` vẫn áp dụng cho thu thủ công thông thường. Kết thúc kiểm tra mà không ghi thu không làm tăng doanh thu.
+- **BR-113.** Chỉ `Owner` cùng quán được xem tổng hợp và sổ đối soát giao dịch. Sổ giữ lịch sử khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu và QR thanh toán; một giao dịch ngân hàng đã tạo khoản thu chỉ hiển thị một lần ở dạng khoản thu kèm chứng từ ngân hàng. Tìm kiếm và lọc không làm thay đổi trạng thái giao dịch hay doanh thu. QR chưa có hạn tự động theo thời gian; “Hết hiệu lực” dựa trên `invalidated_at`.
 
 ## Quyền và hạn mức
 
@@ -152,7 +153,7 @@ Hạn mức nhân viên là quy tắc thiết kế cho phần quản lý tài kh
 - `D-002`, `D-034`: hai thiết bị quét cùng bàn dùng một phiên. Gửi lại cùng khóa không tạo thêm đợt món.
 - `D-011`: sau khi ẩn món hoặc ngưng bàn, dữ liệu lịch sử vẫn còn. Không có thao tác xóa cứng.
 - `D-009`, `D-021`: xác nhận thủ công xong thì không thể thu lần hai hoặc gọi thêm trong phiên cũ. Kiểm tra số thực nhận trên báo cáo.
-- `D-037`–`D-041`: đã có kiểm thử tự động bằng webhook ký mô phỏng cho tiền đến trước và sau lần giao cuối, khóa gọi thêm, QR cũ, gửi lại cùng `id`, nhiều giao dịch, quyền đối soát, nguồn xác nhận và doanh thu. Đã kiểm chứng thêm ở local bằng 2 giao dịch chuyển khoản thật qua SePay (`OQ-18`); staging/production vẫn chờ deploy, migration và xác nhận webhook.
+- `D-037`–`D-041`: đã có kiểm thử tự động bằng webhook ký mô phỏng cho tiền đến trước và sau lần giao cuối, khóa gọi thêm, QR cũ, gửi lại cùng `id`, nhiều giao dịch, quyền đối soát, nguồn xác nhận và doanh thu. Đã kiểm chứng thêm bằng giao dịch chuyển khoản thật ở local (2 giao dịch) và staging (1 giao dịch, tự ghi thu và đóng phiên); production đã xác nhận webhook và xử lý ngoại lệ (`OQ-18`).
 
 ## Giới hạn kiểm chứng
 

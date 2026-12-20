@@ -14,6 +14,7 @@ import { LimitsModule } from './routes/limits/limits.module'
 import { MenuModule } from './routes/menu/menu.module'
 import { OrdersModule } from './routes/orders/orders.module'
 import { RealtimeModule } from './routes/realtime/realtime.module'
+import { ReconciliationModule } from './routes/reconciliation/reconciliation.module'
 import { ReportsModule } from './routes/reports/reports.module'
 import { SepayModule } from './routes/sepay/sepay.module'
 import { ServiceRequestsModule } from './routes/service-requests/service-requests.module'
@@ -77,6 +78,7 @@ import { SharedModule } from './shared/shared.module'
     SessionsModule,
     RealtimeModule,
     OrdersModule,
+    ReconciliationModule,
     ReportsModule,
     SepayModule,
     ServiceRequestsModule,

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import { paymentReviewReasonLabels } from '@/lib/utils/reconciliation'
 import type { PaymentReviewItemType } from '@seatly/shared'
 import { CheckCircle2, CircleAlert, Clock3, Landmark, Receipt, XCircle } from 'lucide-react'
 
@@ -10,26 +11,6 @@ interface PaymentReviewCardProps {
   item: PaymentReviewItemType
   disabled: boolean
   onResolve: (item: PaymentReviewItemType, action: 'APPLY' | 'DISMISS') => void
-}
-
-const REASON_LABELS: Record<string, string> = {
-  ACCOUNT_MISMATCH: 'Sai tài khoản nhận tiền',
-  ACCOUNT_CONFIG_MISMATCH: 'Cấu hình ngân hàng không khớp',
-  QR_NOT_FOUND: 'Không tìm thấy mã QR',
-  UNMATCHED_CODE: 'Nội dung chuyển khoản không có mã hợp lệ',
-  CROSS_TENANT_CODE: 'Mã QR không thuộc quán này',
-  CODE_MISMATCH: 'Mã thanh toán không khớp nội dung chuyển khoản',
-  QR_INVALIDATED: 'Mã QR đã hết hiệu lực',
-  BILL_CHANGED: 'Hóa đơn đã thay đổi',
-  AMOUNT_MISMATCH: 'Số tiền chuyển không khớp QR hoặc hóa đơn',
-  MULTIPLE_TRANSFERS: 'Có nhiều giao dịch cho cùng bàn',
-  PAYMENT_ALREADY_EXISTS: 'Phiên đã có khoản thanh toán',
-  SESSION_NOT_OPEN: 'Phiên đã đóng',
-  SESSION_NOT_FOUND: 'Không tìm thấy phiên',
-  PAYMENT_ACCOUNT_UNAVAILABLE: 'Tài khoản nhận tiền chưa sẵn sàng',
-  PAYMENT_AMOUNT_LIMIT_EXCEEDED: 'Số tiền vượt giới hạn hệ thống',
-  RESTAURANT_SUSPENDED: 'Quán đang tạm ngưng hoạt động',
-  SEPAY_CONFIG_UNAVAILABLE: 'Cấu hình SePay chưa sẵn sàng',
 }
 
 const formatReviewAmount = (value: string) => {
@@ -66,7 +47,9 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
     item.billAmountDueVnd !== null,
   )
   const differenceLabel = getDifferenceLabel(item)
-  const reasonLabel = item.reasonCode ? (REASON_LABELS[item.reasonCode] ?? item.reasonCode) : 'Cần kiểm tra thủ công'
+  const reasonLabel = item.reasonCode
+    ? (paymentReviewReasonLabels[item.reasonCode] ?? item.reasonCode)
+    : 'Cần kiểm tra thủ công'
 
   return (
     <Card className="overflow-hidden">
