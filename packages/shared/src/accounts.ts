@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { avatarUrlInputSchema, avatarUrlSchema, profileDisplayNameSchema } from './auth'
 
 export const staffAccountRoleValues = ['OWNER', 'EMPLOYEE', 'KITCHEN'] as const
 
@@ -11,12 +12,6 @@ export const membershipStatusValues = ['ACTIVE', 'INACTIVE'] as const
 export const membershipStatusSchema = z.enum(membershipStatusValues)
 
 export type MembershipStatusType = z.infer<typeof membershipStatusSchema>
-
-const staffAccountDisplayNameSchema = z
-  .string()
-  .trim()
-  .min(2, 'Tên hiển thị phải có ít nhất 2 ký tự')
-  .max(100, 'Tên hiển thị tối đa 100 ký tự')
 
 const staffAccountEmailSchema = z
   .string()
@@ -33,10 +28,11 @@ const staffAccountPasswordSchema = z
 
 export const createStaffAccountBodySchema = z
   .object({
-    displayName: staffAccountDisplayNameSchema,
+    displayName: profileDisplayNameSchema,
     email: staffAccountEmailSchema,
     password: staffAccountPasswordSchema,
     role: staffAccountRoleSchema,
+    avatarUrl: avatarUrlInputSchema.optional(),
   })
   .strict()
 
@@ -44,11 +40,12 @@ export type CreateStaffAccountBodyType = z.infer<typeof createStaffAccountBodySc
 
 export const updateStaffAccountBodySchema = z
   .object({
-    displayName: staffAccountDisplayNameSchema.optional(),
+    displayName: profileDisplayNameSchema.optional(),
     email: staffAccountEmailSchema.optional(),
     password: staffAccountPasswordSchema.optional(),
     role: staffAccountRoleSchema.optional(),
     status: membershipStatusSchema.optional(),
+    avatarUrl: avatarUrlInputSchema.optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
@@ -62,6 +59,7 @@ export const staffAccountSchema = z.object({
   userId: z.string().uuid(),
   displayName: z.string(),
   email: z.string().email(),
+  avatarUrl: avatarUrlSchema.nullable(),
   role: staffAccountRoleSchema,
   status: membershipStatusSchema,
   createdAt: z.iso.datetime(),

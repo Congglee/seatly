@@ -351,6 +351,47 @@ describe('Auth, role and tenant HTTP (e2e)', () => {
     expect(typeof ownerResponse.body.restaurantId).toBe('string')
   })
 
+  it('updates own profile and avatar with role and URL validation', async () => {
+    const ownerLogin = await login(activeFixture.email)
+    expect(ownerLogin.status).toBe(200)
+
+    const ownerAuth = { Authorization: `Bearer ${ownerLogin.body.accessToken as string}` }
+    const avatarUrl = 'https://demo.ufs.sh/f/avatar-test.png'
+    const updatedProfile = await http().patch('/auth/me').set(ownerAuth).send({
+      displayName: 'Auth E2E Updated',
+      avatarUrl,
+    })
+    expect(updatedProfile.status).toBe(200)
+    expect(updatedProfile.body).toMatchObject({
+      id: activeFixture.userId,
+      displayName: 'Auth E2E Updated',
+      avatarUrl,
+    })
+
+    const meAfterUpdate = await http().get('/auth/me').set(ownerAuth)
+    expect(meAfterUpdate.status).toBe(200)
+    expect(meAfterUpdate.body.displayName).toBe('Auth E2E Updated')
+    expect(meAfterUpdate.body.avatarUrl).toBe(avatarUrl)
+
+    const clearedProfile = await http().patch('/auth/me').set(ownerAuth).send({ avatarUrl: '' })
+    expect(clearedProfile.status).toBe(200)
+    expect(clearedProfile.body.avatarUrl).toBeNull()
+
+    const invalidAvatar = await http()
+      .patch('/auth/me')
+      .set(ownerAuth)
+      .send({ avatarUrl: 'https://example.com/avatar.png' })
+    expect(invalidAvatar.status).toBe(422)
+
+    const kitchenLogin = await login(KITCHEN_EMAIL)
+    expect(kitchenLogin.status).toBe(200)
+    const kitchenProfileUpdate = await http()
+      .patch('/auth/me')
+      .set({ Authorization: `Bearer ${kitchenLogin.body.accessToken as string}` })
+      .send({ displayName: 'Kitchen Updated' })
+    expect(kitchenProfileUpdate.status).toBe(403)
+  })
+
   it('limits login attempts to five per minute per email and IP', async () => {
     const email = `rate-limit-${randomUUID()}@seatly.local`
 

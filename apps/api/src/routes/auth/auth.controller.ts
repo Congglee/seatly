@@ -1,10 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, UseGuards } from '@nestjs/common'
 import { ZodSerializerDto } from 'nestjs-zod'
+import { StaffRole } from '../../shared/constants/role.constant'
 import { ActiveUser } from '../../shared/decorators/active-user.decorator'
 import { IsPublic } from '../../shared/decorators/auth.decorator'
+import { Roles } from '../../shared/decorators/roles.decorator'
 import { MessageResDTO } from '../../shared/dtos/response.dto'
 import { LoginRateLimitGuard } from '../../shared/guards/login-rate-limit.guard'
-import { LoginBodyDTO, LoginResDTO, LogoutBodyDTO, MeResDTO, RefreshTokenBodyDTO, RefreshTokenResDTO } from './auth.dto'
+import {
+  LoginBodyDTO,
+  LoginResDTO,
+  LogoutBodyDTO,
+  MeResDTO,
+  RefreshTokenBodyDTO,
+  RefreshTokenResDTO,
+  UpdateMeBodyDTO,
+} from './auth.dto'
 import { AuthService } from './auth.service'
 
 @Controller('auth')
@@ -39,5 +49,12 @@ export class AuthController {
   @ZodSerializerDto(MeResDTO)
   me(@ActiveUser('userId') userId: string) {
     return this.authService.me(userId)
+  }
+
+  @Patch('me')
+  @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
+  @ZodSerializerDto(MeResDTO)
+  updateMe(@ActiveUser('userId') userId: string, @Body() body: UpdateMeBodyDTO) {
+    return this.authService.updateMe(userId, body)
   }
 }

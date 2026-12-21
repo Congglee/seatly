@@ -18,8 +18,23 @@ import {
   MeResType,
   RefreshTokenBodyType,
   RefreshTokenResType,
+  UpdateMeBodyType,
 } from './auth.model'
 import { AuthRepository } from './auth.repo'
+
+type AuthProfileRecord = NonNullable<Awaited<ReturnType<AuthRepository['findUserByIdWithMembership']>>>
+type AuthProfileMembership = NonNullable<AuthProfileRecord['membership']>
+
+const toAuthProfile = (user: AuthProfileRecord, membership: AuthProfileMembership): MeResType => ({
+  id: user.id,
+  email: user.email,
+  displayName: user.displayName,
+  avatarUrl: user.avatarUrl,
+  membershipId: membership.id,
+  restaurantId: membership.restaurant.id,
+  restaurantName: membership.restaurant.name,
+  role: membership.role,
+})
 
 @Injectable()
 export class AuthService {
@@ -169,15 +184,44 @@ export class AuthService {
       throw RestaurantSuspendedException
     }
 
-    return {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      membershipId: membership.id,
-      restaurantId: membership.restaurant.id,
-      restaurantName: membership.restaurant.name,
-      role: membership.role,
+    return toAuthProfile(user, membership)
+  }
+
+  async updateMe(userId: string, body: UpdateMeBodyType): Promise<MeResType> {
+    const user = await this.authRepository.findUserByIdWithMembership(userId)
+
+    if (!user) {
+      throw UnauthorizedAccessException
     }
+
+    const membership = user.membership
+
+    if (!membership || membership.status !== 'ACTIVE') {
+      throw InactiveMembershipException
+    }
+
+    if (membership.restaurant.status !== 'ACTIVE') {
+      throw RestaurantSuspendedException
+    }
+
+    const data: { displayName?: string; avatarUrl?: string | null } = {}
+
+    if (body.displayName !== undefined) {
+      data.displayName = body.displayName.trim()
+    }
+
+    if (body.avatarUrl !== undefined) {
+      const normalizedAvatarUrl = body.avatarUrl?.trim()
+      data.avatarUrl = normalizedAvatarUrl ? normalizedAvatarUrl : null
+    }
+
+    if (Object.keys(data).length === 0) {
+      return toAuthProfile(user, membership)
+    }
+
+    const updated = await this.authRepository.updateUserProfile(userId, data)
+
+    return toAuthProfile(updated, membership)
   }
 
   private getAccessTokenExpiresAt(): string {

@@ -1,10 +1,12 @@
 'use client'
 
+import uploadsApi from '@/apis/uploads.api'
 import { IMAGE_INPUT_ACCEPT, MAX_AVATAR_IMAGE_FILES } from '@/constants/media'
+import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { getInitials } from '@/lib/utils/text'
-import { formatFileSize, validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
-import { ImagePlus, Upload, UserRound, X } from 'lucide-react'
+import { validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
+import { ImagePlus, Loader2, Upload, UserRound, X } from 'lucide-react'
 import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -12,29 +14,29 @@ import { toast } from 'sonner'
 interface AccountAvatarUploadProps {
   value: string | undefined
   onChange: (value: string | undefined) => void
-  onFileChange?: (file: File | null) => void
   originalValue?: string
   fallbackText?: string
+  disabled?: boolean
+  onUploadingChange?: (isUploading: boolean) => void
 }
 
 export default function AccountAvatarUpload({
   value,
   onChange,
-  onFileChange,
   originalValue,
   fallbackText,
+  disabled = false,
+  onUploadingChange,
 }: AccountAvatarUploadProps) {
-  const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [previewUrl, setPreviewUrl] = useState<string | undefined>(value || undefined)
+  const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
-
-  const hasOriginalImage = Boolean(originalValue)
-  const isShowingTemporaryImage = Boolean(file)
-  const shouldShowRemoveAction = Boolean(previewUrl)
-  const removeActionLabel = isShowingTemporaryImage && hasOriginalImage ? 'Khôi phục ảnh cũ' : 'Xóa'
+  const previewUrl = value?.trim() || undefined
+  const isRestorable = Boolean(previewUrl && originalValue && previewUrl !== originalValue)
+  const removeActionLabel = isRestorable ? 'Khôi phục ảnh cũ' : 'Xóa'
   const initials = getInitials(fallbackText, 'AV')
+  const isInteractionDisabled = disabled || isUploading
 
   const showUploadError = (message: string) => {
     setUploadError(message)
@@ -45,18 +47,26 @@ export default function AccountAvatarUpload({
     if (imageInputRef.current) imageInputRef.current.value = ''
   }
 
-  const handleFileSelect = (selectedFile: File) => {
+  const uploadSelectedFile = async (selectedFile: File) => {
+    setIsUploading(true)
+    onUploadingChange?.(true)
     setUploadError(null)
-    setFile(selectedFile)
-    const objectUrl = URL.createObjectURL(selectedFile)
-    setPreviewUrl(objectUrl)
-    onChange(objectUrl)
-    onFileChange?.(selectedFile)
-    resetImageInput()
+
+    try {
+      const uploaded = await uploadsApi.uploadImage(selectedFile)
+      onChange(uploaded.url)
+      toast.success('Tải ảnh đại diện lên thành công')
+    } catch (error) {
+      showUploadError(withUnchangedImageHint(getApiErrorMessage(error), Boolean(previewUrl)))
+    } finally {
+      setIsUploading(false)
+      onUploadingChange?.(false)
+      resetImageInput()
+    }
   }
 
   const handleFilesChange = (selectedFiles: File[]) => {
-    if (selectedFiles.length === 0) return
+    if (isInteractionDisabled || selectedFiles.length === 0) return
 
     if (selectedFiles.length > MAX_AVATAR_IMAGE_FILES) {
       showUploadError(withUnchangedImageHint('Mỗi tài khoản chỉ hỗ trợ 1 ảnh đại diện.', Boolean(previewUrl)))
@@ -73,15 +83,14 @@ export default function AccountAvatarUpload({
       return
     }
 
-    handleFileSelect(selectedFile)
+    void uploadSelectedFile(selectedFile)
   }
 
   const handleRemoveImage = () => {
-    setFile(null)
+    if (isInteractionDisabled) return
+
     setUploadError(null)
-    setPreviewUrl(isShowingTemporaryImage && hasOriginalImage ? originalValue : undefined)
-    onChange(isShowingTemporaryImage && hasOriginalImage ? originalValue : undefined)
-    onFileChange?.(null)
+    onChange(isRestorable ? originalValue : undefined)
     resetImageInput()
   }
 
@@ -97,11 +106,12 @@ export default function AccountAvatarUpload({
               : previewUrl
                 ? 'border-border/60 bg-muted/20'
                 : 'border-border bg-muted/20 hover:border-muted-foreground/40',
+          disabled && 'opacity-60',
         )}
         onDragOver={(event) => {
           event.preventDefault()
           event.stopPropagation()
-          setIsDragging(true)
+          if (!isInteractionDisabled) setIsDragging(true)
         }}
         onDragLeave={(event) => {
           event.preventDefault()
@@ -121,37 +131,53 @@ export default function AccountAvatarUpload({
           ref={imageInputRef}
           onChange={(event) => handleFilesChange(Array.from(event.target.files ?? []))}
           className="hidden"
+          aria-label="Chọn ảnh đại diện"
+          disabled={isInteractionDisabled}
         />
 
         {previewUrl ? (
           <div className="relative mx-auto aspect-square w-full max-w-64 overflow-hidden rounded-[18px] bg-muted">
             <Image src={previewUrl} alt="Xem trước ảnh đại diện" fill className="object-cover" unoptimized />
-            <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/40 opacity-100 transition-all duration-200 sm:bg-black/0 sm:opacity-0 sm:group-hover:bg-black/45 sm:group-hover:opacity-100">
-              <button
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-                className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-foreground shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97]"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                Đổi ảnh
-              </button>
-              {shouldShowRemoveAction && (
+            {isUploading ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70">
+                <Loader2 className="size-5 animate-spin text-primary" />
+                <span className="text-xs font-medium text-foreground">Đang tải ảnh lên...</span>
+              </div>
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/40 opacity-100 transition-all duration-200 sm:bg-black/0 sm:opacity-0 sm:group-hover:bg-black/45 sm:group-hover:opacity-100">
                 <button
                   type="button"
+                  disabled={isInteractionDisabled}
+                  onClick={() => imageInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-foreground shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Đổi ảnh
+                </button>
+                <button
+                  type="button"
+                  disabled={isInteractionDisabled}
                   onClick={handleRemoveImage}
-                  className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-destructive shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97]"
+                  className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-destructive shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
                 >
                   <X className="h-3.5 w-3.5" />
                   {removeActionLabel}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
+          </div>
+        ) : isUploading ? (
+          <div className="mx-auto flex w-full max-w-64 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+            <Loader2 className="size-5 animate-spin text-primary" />
+            <p className="text-sm font-medium text-foreground">Đang tải ảnh lên...</p>
+            <p className="text-xs text-muted-foreground">Vui lòng chờ trong giây lát.</p>
           </div>
         ) : (
           <button
             type="button"
+            disabled={isInteractionDisabled}
             onClick={() => imageInputRef.current?.click()}
-            className="mx-auto flex w-full max-w-64 cursor-pointer flex-col items-center justify-center gap-3 rounded-[18px] px-6 py-8 text-center"
+            className="mx-auto flex w-full max-w-64 cursor-pointer flex-col items-center justify-center gap-3 rounded-[18px] px-6 py-8 text-center disabled:cursor-not-allowed"
           >
             <div className="flex size-24 items-center justify-center rounded-2xl bg-background shadow-sm">
               <div className="flex size-20 items-center justify-center rounded-xl bg-muted text-muted-foreground">
@@ -176,16 +202,11 @@ export default function AccountAvatarUpload({
         )}
       </div>
 
-      {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
-      {file && (
-        <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2">
-          <ImagePlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate text-xs text-muted-foreground">{file.name}</span>
-          <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-            {formatFileSize(file.size)}
-          </span>
-        </div>
-      )}
+      {uploadError ? (
+        <p className="text-xs text-destructive" role="alert">
+          {uploadError}
+        </p>
+      ) : null}
     </div>
   )
 }

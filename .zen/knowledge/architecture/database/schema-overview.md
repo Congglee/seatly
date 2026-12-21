@@ -2,7 +2,7 @@
 title: Tổng quan schema cơ sở dữ liệu Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Tổng quan schema cơ sở dữ liệu Seatly
@@ -157,7 +157,7 @@ Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-
 Đã làm ngày 2026-12-16:
 
 - Chốt vị trí schema: `apps/api/prisma/schema.prisma`.
-- Materialize đủ 21 bảng, 14 enum, quan hệ và các bổ sung: `users.password_hash`; timestamps `timestamptz(3)`; `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `dining_tables.capacity`; `order_items.created_at`; `order_item_status_history.note`/`actor_membership_id`; `payments.reconciliation_note`/`confirmed_by_membership_id`; `audit_logs.old_values`/`new_values`; `menu_options.sort_order`; `order_item_options.sort_order`; unique idempotency/version QR; `replaced_by_token_id` cho refresh token. Ngày 2026-12-20 bổ sung `payment_qrs.transfer_reported_at` qua migration riêng.
+- Materialize đủ 21 bảng, 14 enum, quan hệ và các bổ sung: `users.password_hash`; timestamps `timestamptz(3)`; `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `dining_tables.capacity`; `order_items.created_at`; `order_item_status_history.note`/`actor_membership_id`; `payments.reconciliation_note`/`confirmed_by_membership_id`; `audit_logs.old_values`/`new_values`; `menu_options.sort_order`; `order_item_options.sort_order`; unique idempotency/version QR; `replaced_by_token_id` cho refresh token. Ngày 2026-12-20 bổ sung `payment_qrs.transfer_reported_at` qua migration riêng; ngày 2026-12-21 bổ sung `users.avatar_url` qua migration `20261221020000_add_user_avatar`.
 - `prisma validate` pass; Prisma Client generate pass vào `apps/api/src/generated/prisma`.
 - Các partial unique, CHECK constraint, expression index và partial index đã được apply trên Neon `seatly_db`; đã xác nhận 23 CHECK constraint, 45 FK và 6 partial index tồn tại.
 

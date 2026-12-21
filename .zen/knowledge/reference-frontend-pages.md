@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Màn hình và luồng trình diễn Seatly cho một quán ăn
 
-> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món, thu tiền và chốt ca. Chủ quán xem doanh thu, đối soát giao dịch bất thường và quản lý tài khoản nhân viên. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
+> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món, thu tiền và chốt ca. Chủ quán xem doanh thu, đối soát giao dịch bất thường và quản lý tài khoản nhân viên. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Hồ sơ (tên hiển thị, ảnh đại diện) của Owner/Employee đã lưu qua API; đổi mật khẩu tự phục vụ vẫn chưa có trên giao diện.
 
 ## 1. Cách kiểm tra
 
@@ -73,15 +73,15 @@ Trang **Đối soát giao dịch** (giữ đường dẫn cũ) đã nối API `/
 
 ### `/manage/accounts` — `Owner`
 
-Đã nối API thật `/accounts` qua BFF. Chủ quán xem danh sách và lọc theo tên/email/ID, vai trò, trạng thái; thêm tài khoản `Employee`/`Kitchen`; sửa tên, email, vai trò, đặt lại mật khẩu; ngưng hoặc kích hoạt lại tài khoản. Giao diện khóa thao tác tự đổi vai trò/trạng thái của tài khoản đang đăng nhập, kiểm tra hạn mức `maxStaff` và hiển thị lỗi ràng buộc một chủ quán hoạt động. Hồ sơ và mật khẩu tự phục vụ trên `/manage/settings` vẫn chưa ghi lên máy chủ.
+Đã nối API thật `/accounts` qua BFF. Chủ quán xem danh sách (kèm ảnh đại diện) và lọc theo tên/email/ID, vai trò, trạng thái; thêm tài khoản `Employee`/`Kitchen`; sửa tên, email, vai trò, đặt lại mật khẩu, đặt hoặc xóa ảnh đại diện cho mọi tài khoản; ngưng hoặc kích hoạt lại tài khoản. Giao diện khóa thao tác tự đổi vai trò/trạng thái của tài khoản đang đăng nhập, kiểm tra hạn mức `maxStaff` và hiển thị lỗi ràng buộc một chủ quán hoạt động. `Owner`/`Employee` tự cập nhật tên hiển thị và ảnh đại diện tại `/manage/settings`.
 
 ### `/manage/settings` — `Owner`, `Employee`
 
-Phân biệt các phần đã lưu dữ liệu với các biểu mẫu mới xử lý ở trình duyệt:
+Các phần sau đã nối API hoặc chỉ hiển thị hướng dẫn:
 
 - **Nhận tiền, Hạn mức, Lịch sử:** chỉ `Owner`. Đã nối API tương ứng với `/settings/payment-account`, `/settings/limits` và `/audit-logs`. Tài khoản VietQR xác định nơi nhận tiền; khi bật SePay, BIN và số tài khoản này phải khớp cấu hình môi trường. Trang cài đặt không chứa webhook secret/API key.
-- **Hồ sơ:** đọc thông tin người dùng hiện tại. `profile-section.tsx` kiểm tra tên và hiển thị thông báo thành công, chưa gửi thay đổi lên máy chủ.
-- **Bảo mật:** `security-section.tsx` kiểm tra biểu mẫu, thông báo thành công rồi xóa nội dung nhập. Chưa có thao tác đổi mật khẩu trên máy chủ.
+- **Hồ sơ:** `Owner`/`Employee` cập nhật tên hiển thị và ảnh đại diện qua `PATCH /auth/me`; email, vai trò và quán chỉ xem. `profile-section.tsx` tải ảnh lên UploadThing qua `/api/uploads/images`, lưu thay đổi và hiển thị trạng thái lỗi/đang xử lý.
+- **Bảo mật:** `security-section.tsx` chỉ hiển thị hướng dẫn đổi mật khẩu; chưa có thao tác đổi mật khẩu trên máy chủ.
 - **Giao diện:** tùy chỉnh cách hiển thị. Chưa có phần cấu hình đầy đủ các ngưỡng cảnh báo và sức xử lý bếp.
 
 ## 6. Thanh toán tự động và các phần còn lại
@@ -108,4 +108,4 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 - Dùng các phiên trình duyệt riêng cho chủ quán, phục vụ, bếp và khách. Kiểm tra cả quyền vào bằng đường dẫn trực tiếp.
 - Gọi hai đợt, từ chối một món và giao các món còn lại. So sánh trạng thái trên điện thoại, bếp và trang đơn hàng.
 - Chạy riêng một phiên tiền mặt và một phiên VietQR thủ công. Kiểm tra thông báo đã chuyển của khách chưa làm bàn trống. Sau xác nhận, tải lại trang bàn và báo cáo để đối chiếu.
-- Bỏ qua thao tác ghi hồ sơ và mật khẩu tự phục vụ trên trang cài đặt khi trình diễn dữ liệu thật; dùng `/manage/accounts` cho thao tác tài khoản nhân viên. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).
+- Có thể đổi tên hiển thị và ảnh đại diện tại `/manage/settings` (Owner/Employee) hoặc `/manage/accounts` (Owner); thao tác đổi mật khẩu tự phục vụ chưa có nên bỏ qua khi trình diễn. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).
