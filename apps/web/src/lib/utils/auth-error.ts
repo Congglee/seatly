@@ -17,6 +17,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   'Session expired.': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Session refresh conflict.': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
   'Unable to refresh session.': 'Không thể làm mới phiên đăng nhập. Vui lòng đăng nhập lại.',
+  'Session restore timeout.': 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
 }
 
 const getPayloadMessage = (error: HttpError): string | null => {

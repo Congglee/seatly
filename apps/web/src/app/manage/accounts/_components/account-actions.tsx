@@ -18,7 +18,12 @@ export default function AccountActions({ account, isSelf, isPending, onEdit, onT
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="size-8 p-0" disabled={isPending}>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          aria-label={`Thao tác với tài khoản ${account.displayName}`}
+          disabled={isPending}
+        >
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>

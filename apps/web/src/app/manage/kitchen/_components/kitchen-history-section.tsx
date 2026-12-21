@@ -37,7 +37,7 @@ export default function KitchenHistorySection({ items }: KitchenHistorySectionPr
                   </span>
                   <OrderStatusBadge status={item.status} />
                 </div>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {formatDateTimeToTimeString(item.updatedAt)}
                 </span>
               </div>

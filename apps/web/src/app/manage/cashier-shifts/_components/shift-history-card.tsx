@@ -35,7 +35,14 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
               mình mở.
             </CardDescription>
           </div>
-          <Button type="button" variant="outline" size="sm" disabled={isRefreshing} onClick={onRefresh}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 shrink-0"
+            disabled={isRefreshing}
+            onClick={onRefresh}
+          >
             {isRefreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             Làm mới
           </Button>
@@ -93,7 +100,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
             <AlertTitle>Không thể tải lịch sử ca</AlertTitle>
             <AlertDescription>{getApiErrorMessage(error)}</AlertDescription>
             <AlertAction>
-              <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
+              <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={onRefresh}>
                 <RefreshCw data-icon="inline-start" />
                 Thử lại
               </Button>

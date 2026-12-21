@@ -8,7 +8,7 @@ import OrderItemDetailSheet from '@/app/manage/orders/_components/order-item-det
 import ServiceRequestQueue from '@/app/manage/orders/_components/service-request-queue'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -126,14 +126,17 @@ export default function OrdersView() {
   })
 
   const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])
-  const statusCounts = useMemo(() => countStaffOrderItemsByStatus(batches), [batches])
+  const matchingBatches = useMemo(
+    () => filterStaffOrderBatches(batches, { query: searchQuery, status: 'ALL' }),
+    [batches, searchQuery],
+  )
+  const statusCounts = useMemo(() => countStaffOrderItemsByStatus(matchingBatches), [matchingBatches])
   const filteredBatches = useMemo(
     () =>
-      filterStaffOrderBatches(batches, {
-        query: searchQuery,
-        status: statusFilter,
-      }),
-    [batches, searchQuery, statusFilter],
+      statusFilter === 'ALL'
+        ? matchingBatches
+        : filterStaffOrderBatches(matchingBatches, { query: '', status: statusFilter }),
+    [matchingBatches, statusFilter],
   )
   const firstBatchIdBySession = useMemo(() => {
     const result = new Map<string, string>()
@@ -146,13 +149,14 @@ export default function OrdersView() {
 
     return result
   }, [filteredBatches])
-  const inProgressCount = statusCounts.ACCEPTED + statusCounts.PREPARING
-  const stats = [
-    { label: 'Chờ bếp', value: statusCounts.PENDING, tone: 'text-amber-700 dark:text-amber-300' },
-    { label: 'Đang làm', value: inProgressCount, tone: 'text-sky-700 dark:text-sky-300' },
-    { label: 'Sẵn sàng giao', value: statusCounts.READY, tone: 'text-emerald-700 dark:text-emerald-300' },
-    { label: 'Đã giao', value: statusCounts.SERVED, tone: 'text-muted-foreground' },
-  ]
+  const filterCounts = {
+    ALL: Object.values(statusCounts).reduce((total, count) => total + count, 0),
+    READY: statusCounts.READY,
+    PENDING: statusCounts.PENDING,
+    IN_PROGRESS: statusCounts.ACCEPTED + statusCounts.PREPARING,
+    SERVED: statusCounts.SERVED,
+    CLOSED: statusCounts.CANCELLED + statusCounts.REJECTED,
+  }
 
   const handleResetDateFilter = () => {
     const nextRange = getDefaultDateRange()
@@ -217,15 +221,15 @@ export default function OrdersView() {
         : 'Mất kết nối · đang thử lại'
 
   return (
-    <div className="mt-5 space-y-5">
+    <div className="mt-4 space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <Tabs value={view} onValueChange={(value) => setView(value as OrdersViewMode)}>
-            <TabsList className="h-9">
-              <TabsTrigger value="active" className="text-xs">
+            <TabsList className="h-auto" aria-label="Phạm vi đơn hàng">
+              <TabsTrigger value="active" className="min-h-10 text-sm">
                 Đang phục vụ
               </TabsTrigger>
-              <TabsTrigger value="history" className="text-xs">
+              <TabsTrigger value="history" className="min-h-10 text-sm">
                 Lịch sử
               </TabsTrigger>
             </TabsList>
@@ -234,27 +238,28 @@ export default function OrdersView() {
             className={cn(
               'text-xs font-medium',
               realtimeStatus === 'connected'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-amber-600 dark:text-amber-400',
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-amber-800 dark:text-amber-400',
             )}
           >
             {realtimeLabel}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1 sm:w-64">
+          <div className="relative min-w-0 flex-1 sm:w-72">
             <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Lọc theo bàn, tên khách hoặc món"
-              className="h-9 pl-8 text-xs"
+              aria-label="Tìm theo bàn, tên khách hoặc món"
+              placeholder="Tìm bàn, khách hoặc món"
+              className="h-11 pl-8"
             />
           </div>
           <Button
             type="button"
             variant="outline"
-            size="icon-sm"
+            size="icon-lg"
             onClick={() => void ordersQuery.refetch()}
             disabled={ordersQuery.isFetching}
             aria-label="Tải lại danh sách đơn"
@@ -273,39 +278,36 @@ export default function OrdersView() {
         />
       ) : null}
 
-      {view === 'active' ? (
-        <>
-          <ServiceRequestQueue />
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {stats.map((stat) => (
-              <Card key={stat.label}>
-                <CardHeader className="gap-1 space-y-0 p-4">
-                  <CardDescription className="text-xs font-medium">{stat.label}</CardDescription>
-                  {ordersQuery.isLoading ? (
-                    <Skeleton className="h-8 w-12" />
-                  ) : (
-                    <CardTitle className={cn('text-2xl tabular-nums', stat.tone)}>{stat.value}</CardTitle>
-                  )}
-                </CardHeader>
-              </Card>
-            ))}
-          </div>
-        </>
-      ) : null}
+      {view === 'active' && <ServiceRequestQueue />}
 
       <ToggleGroup
         type="single"
         value={statusFilter}
         variant="outline"
         size="sm"
-        className="flex flex-wrap"
+        aria-label="Lọc món theo trạng thái"
+        className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap"
         onValueChange={(value) => {
           if (value) setStatusFilter(value as StaffOrderStatusFilter)
         }}
       >
         {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
-          <ToggleGroupItem key={option.value} value={option.value}>
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            className="h-auto min-h-11 justify-between gap-2 px-3 text-xs whitespace-normal sm:text-sm"
+          >
             {option.label}
+            {ordersQuery.isSuccess && (
+              <span
+                className={cn(
+                  'font-semibold tabular-nums',
+                  option.value === 'READY' && filterCounts.READY > 0 && 'rounded-md bg-emerald-800 px-1.5 text-white',
+                )}
+              >
+                {filterCounts[option.value]}
+              </span>
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -358,7 +360,7 @@ export default function OrdersView() {
               {batches.length > 0
                 ? 'Thử đổi từ khoá tìm kiếm hoặc chọn trạng thái khác.'
                 : view === 'active'
-                  ? 'Khi khách gửi món hoặc bạn mở đơn mới, đơn sẽ xuất hiện tại đây.'
+                  ? 'Đơn sẽ xuất hiện tại đây khi khách gửi món.'
                   : 'Chọn khoảng ngày khác để xem các đơn đã đóng.'}
             </EmptyDescription>
           </EmptyHeader>

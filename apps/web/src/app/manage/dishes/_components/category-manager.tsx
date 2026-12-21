@@ -106,8 +106,9 @@ export default function CategoryManager({ open, onOpenChange }: CategoryManagerP
             placeholder="Ví dụ: Tráng miệng"
             maxLength={80}
             aria-label="Tên danh mục mới"
+            className="h-11"
           />
-          <SubmitButton isLoading={createMutation.isPending} className="shrink-0">
+          <SubmitButton isLoading={createMutation.isPending} className="h-11 shrink-0">
             <Plus className="size-4" />
             Thêm
           </SubmitButton>
@@ -134,6 +135,7 @@ export default function CategoryManager({ open, onOpenChange }: CategoryManagerP
                 }}
                 maxLength={80}
                 aria-label={`Tên danh mục ${category.name}`}
+                className="h-11"
               />
               <span className="w-16 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {category.itemCount} món
@@ -141,14 +143,18 @@ export default function CategoryManager({ open, onOpenChange }: CategoryManagerP
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="size-9 shrink-0 text-muted-foreground hover:text-destructive disabled:opacity-40"
+                size="icon-lg"
+                className="shrink-0 text-muted-foreground hover:text-destructive disabled:opacity-40"
                 disabled={category.itemCount > 0 || deleteMutation.isPending}
                 title={category.itemCount > 0 ? 'Không thể xoá danh mục đang có món' : 'Xoá danh mục'}
                 onClick={() => {
                   void handleDelete(category.id)
                 }}
-                aria-label={`Xoá danh mục ${category.name}`}
+                aria-label={
+                  category.itemCount > 0
+                    ? `Không thể xoá danh mục ${category.name} vì đang có món`
+                    : `Xoá danh mục ${category.name}`
+                }
               >
                 <Trash2 className="size-4" />
               </Button>

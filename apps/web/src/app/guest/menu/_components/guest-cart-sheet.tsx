@@ -1,11 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { GuestCartLine } from '@/app/guest/menu/hooks/use-guest-cart'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Loader2, MessageSquarePlus, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { Loader2, MessageSquarePlus, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 
 interface GuestCartSheetProps {
+  tableName: string
   open: boolean
   onOpenChange: (open: boolean) => void
   lines: GuestCartLine[]
@@ -20,6 +21,7 @@ interface GuestCartSheetProps {
 }
 
 export default function GuestCartSheet({
+  tableName,
   open,
   onOpenChange,
   lines,
@@ -41,8 +43,19 @@ export default function GuestCartSheet({
       >
         <SheetHeader className="border-b border-border/60 px-5 pt-5 pb-4 text-left">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="size-4 text-primary" strokeWidth={1.75} />
-            <SheetTitle className="text-base">Món đã chọn</SheetTitle>
+            <ShoppingBag className="size-4 text-primary-ink" strokeWidth={1.75} />
+            <SheetTitle className="text-base wrap-anywhere">{tableName} · Món đã chọn</SheetTitle>
+            <SheetClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="-my-2 -mr-2 ml-auto"
+                aria-label="Đóng giỏ món"
+              >
+                <X />
+              </Button>
+            </SheetClose>
           </div>
           <SheetDescription className="text-xs leading-relaxed">
             Thêm ghi chú cho từng món nếu cần, kiểm tra lại rồi gửi tới bếp. Mỗi lần gửi là một đợt món mới.
@@ -66,7 +79,7 @@ export default function GuestCartSheet({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-lg"
                           onClick={() => onRemove(line.key)}
                           disabled={isSubmitting}
                           aria-label={`Xoá ${line.name}`}
@@ -96,7 +109,7 @@ export default function GuestCartSheet({
                       maxLength={200}
                       disabled={isSubmitting}
                       aria-label={`Ghi chú cho ${line.name}`}
-                      className="h-8 rounded-lg border-border/50 bg-muted/30 py-1 pr-2.5 pl-8 text-xs placeholder:text-muted-foreground/60 focus-visible:border-primary/50 focus-visible:ring-primary/30 disabled:opacity-60 md:text-xs"
+                      className="h-11 rounded-lg border-border/50 bg-muted/30 py-1 pr-2.5 pl-8 disabled:opacity-60"
                     />
                   </div>
 
@@ -108,7 +121,7 @@ export default function GuestCartSheet({
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon-xs"
+                        size="icon-lg"
                         onClick={() => onUpdateQuantity(line.key, line.quantity - 1)}
                         disabled={isSubmitting}
                         aria-label={`Giảm ${line.name}`}
@@ -119,7 +132,7 @@ export default function GuestCartSheet({
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon-xs"
+                        size="icon-lg"
                         onClick={() => onUpdateQuantity(line.key, line.quantity + 1)}
                         disabled={isSubmitting || line.quantity >= 99}
                         aria-label={`Tăng ${line.name}`}

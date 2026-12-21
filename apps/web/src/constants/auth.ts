@@ -1,5 +1,6 @@
 export const AUTH_COOKIE_ACCESS = 'accessToken'
 export const AUTH_COOKIE_REFRESH = 'refreshToken'
+export const AUTH_REFRESH_REQUIRED_HEADER = 'x-seatly-auth-refresh'
 
 export const StaffRole = {
   OWNER: 'OWNER',

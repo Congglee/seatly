@@ -26,7 +26,7 @@ export default function AccountStatusFilter<TData, TValue>({ column }: AccountSt
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="h-11 px-3">
           <ListCheckIcon />
           Trạng thái
           {selectedValues.size > 0 && (

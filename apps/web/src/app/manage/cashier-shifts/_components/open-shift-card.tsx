@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -6,7 +7,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useOpenCashierShiftMutation } from '@/queries/use-cashier-shifts'
 import { MAX_VND_AMOUNT } from '@seatly/shared'
-import { Banknote, Loader2 } from 'lucide-react'
+import { AlertCircle, Banknote, Loader2 } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -75,7 +76,7 @@ export default function OpenShiftCard() {
               onChange={(event) => setOpeningInput(event.target.value.replace(/\D/g, '').slice(0, 10))}
               placeholder="Ví dụ: 500000"
               disabled={openShiftMutation.isPending}
-              className="h-10 font-semibold tabular-nums"
+              className="h-11 font-semibold tabular-nums"
             />
             <p className="text-xs text-muted-foreground">
               Nhập số tiền mặt đang có trong két khi bắt đầu ca. Nhập 0 nếu két không có tiền mặt.
@@ -95,13 +96,14 @@ export default function OpenShiftCard() {
           </div>
 
           {formError ? (
-            <p className="text-xs font-medium text-destructive" role="alert">
-              {formError}
-            </p>
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           ) : null}
         </CardContent>
         <CardFooter className="justify-end">
-          <Button type="submit" disabled={!isOpeningValid || openShiftMutation.isPending}>
+          <Button type="submit" className="h-11" disabled={!isOpeningValid || openShiftMutation.isPending}>
             {openShiftMutation.isPending ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (

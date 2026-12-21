@@ -41,7 +41,7 @@ export default function CashierShiftsView() {
   })
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-5 space-y-5">
       {currentQuery.isLoading ? (
         <CurrentShiftSkeleton />
       ) : currentQuery.isError ? (
@@ -50,7 +50,13 @@ export default function CashierShiftsView() {
           <AlertTitle>Không thể tải ca thu ngân hiện tại</AlertTitle>
           <AlertDescription>{getApiErrorMessage(currentQuery.error)}</AlertDescription>
           <AlertAction>
-            <Button type="button" variant="outline" size="sm" onClick={() => void currentQuery.refetch()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 px-3"
+              onClick={() => void currentQuery.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               Thử lại
             </Button>

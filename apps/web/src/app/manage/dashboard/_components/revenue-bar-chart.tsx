@@ -17,7 +17,7 @@ export default function RevenueBarChart({
   data,
   xAxisKey,
   configs,
-  height = 350,
+  height = 300,
   xAxisFormatter,
   valueFormatter,
 }: RevenueBarChartProps) {
@@ -39,23 +39,23 @@ export default function RevenueBarChart({
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
+        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey={xAxisKey}
-          stroke="#888888"
-          fontSize={12}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickLine={false}
           axisLine={false}
+          interval="preserveStartEnd"
+          minTickGap={24}
           tickFormatter={xAxisFormatter}
-          tickMargin={16}
+          tickMargin={12}
         />
         <YAxis
-          stroke="#888888"
-          fontSize={12}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickLine={false}
           axisLine={false}
           tickFormatter={(value) => formatCompactCurrency(value)}
-          width={64}
+          width={56}
         />
         <Tooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.3 }}

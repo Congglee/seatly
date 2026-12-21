@@ -40,11 +40,17 @@ export default function QRCodeTable({ token, tableName, width = 250 }: QRCodeTab
   return (
     <div className="inline-flex flex-col items-center gap-1.5">
       <div className="overflow-hidden rounded-md border border-border/50 bg-white p-0.5">
-        <canvas ref={canvasRef} style={{ width, height: width }} className="block rounded-sm" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={`Mã QR gọi món tại ${tableName}`}
+          style={{ width, height: width }}
+          className="block rounded-sm"
+        />
       </div>
       <div className="flex flex-col items-center gap-0.5 text-center">
         <span className="text-xs font-medium leading-tight">{tableName}</span>
-        <span className="text-[10px] leading-tight text-muted-foreground">Quét mã QR để gọi món</span>
+        <span className="text-xs leading-tight text-muted-foreground">Quét mã QR để gọi món</span>
       </div>
     </div>
   )

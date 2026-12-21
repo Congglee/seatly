@@ -26,7 +26,7 @@ export default function AccountRoleFilter<TData, TValue>({ column }: AccountRole
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="h-11 px-3">
           <UserCog className="size-4" />
           Vai trò
           {selectedValues.size > 0 && (

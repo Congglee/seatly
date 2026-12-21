@@ -2,6 +2,7 @@ import CloseShiftDialog from '@/app/manage/cashier-shifts/_components/close-shif
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import type { CashierShiftPendingSepayType, CashierShiftType } from '@seatly/shared'
@@ -64,12 +65,25 @@ export default function CurrentShiftCard({ shift, pendingSepay, isRefreshing, on
                 Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)} bởi {shift.openedByName}
               </CardDescription>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={isRefreshing} onClick={onRefresh}>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11"
+                disabled={isRefreshing}
+                onClick={onRefresh}
+              >
                 {isRefreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                 Làm mới
               </Button>
-              <Button type="button" size="sm" disabled={!shift.canClose} onClick={() => setCloseDialogOpen(true)}>
+              <Button
+                type="button"
+                size="sm"
+                className="h-11"
+                disabled={!shift.canClose}
+                onClick={() => setCloseDialogOpen(true)}
+              >
                 <CheckCircle2 className="size-4" />
                 Chốt ca
               </Button>
@@ -80,11 +94,17 @@ export default function CurrentShiftCard({ shift, pendingSepay, isRefreshing, on
           ) : null}
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-px overflow-hidden rounded-lg border border-border/70 bg-border sm:grid-cols-2 lg:grid-cols-5">
-            {metrics.map((metric) => (
-              <div key={metric.label} className="bg-card p-4">
-                <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
-                <dd className="mt-2 text-lg font-semibold tracking-tight tabular-nums">{metric.value}</dd>
+          <dl className="grid gap-px overflow-hidden rounded-lg border border-border/70 bg-border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {metrics.map((metric, index) => (
+              <div
+                key={metric.label}
+                className={cn(
+                  'bg-card p-4',
+                  index === metrics.length - 1 && 'sm:col-span-2 lg:col-span-2 xl:col-span-1',
+                )}
+              >
+                <dt className="text-sm font-medium text-muted-foreground">{metric.label}</dt>
+                <dd className="mt-2 text-xl font-semibold tracking-tight tabular-nums">{metric.value}</dd>
                 <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">{metric.hint}</dd>
               </div>
             ))}

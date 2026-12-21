@@ -9,13 +9,17 @@ const breadcrumbs = [
 ]
 
 export default async function Settings() {
-  await requireStaffProfile([StaffRole.OWNER, StaffRole.EMPLOYEE])
+  const profile = await requireStaffProfile([StaffRole.OWNER, StaffRole.EMPLOYEE])
 
   return (
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
       heading="Cài đặt"
-      description="Quản lý hồ sơ, bảo mật, thanh toán, hạn mức và lịch sử thay đổi"
+      description={
+        profile.role === StaffRole.OWNER
+          ? 'Quản lý hồ sơ, thông tin nhận tiền và kiểm tra lịch sử thay đổi.'
+          : 'Quản lý hồ sơ, xem hướng dẫn bảo mật và tùy chỉnh giao diện.'
+      }
       hasManageFilters={false}
     >
       <SettingsView />

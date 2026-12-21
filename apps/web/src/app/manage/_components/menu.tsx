@@ -49,8 +49,8 @@ export default function Menu({ sidebarOpen }: MenuProps) {
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <ScrollArea className="w-full flex-1 [&>div>div[style]]:block!">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <ScrollArea className="min-h-0 w-full flex-1 [&>div>div[style]]:block!">
         <nav className="mt-6 w-full pb-2 md:mt-6">
           <ul className="flex flex-col items-start space-y-1 px-2">
             {visibleMenuGroups.map(({ label, menus }, index) => (
@@ -83,10 +83,10 @@ export default function Menu({ sidebarOpen }: MenuProps) {
                           <TooltipTrigger asChild>
                             <Button
                               variant={active ? 'secondary' : 'ghost'}
-                              className="mb-1 h-10 w-full justify-start gap-0 focus-visible:ring-0 focus-visible:ring-offset-0 [&_svg]:size-[18px]"
+                              className="mb-1 h-11 w-full justify-start gap-0 focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
                               asChild
                             >
-                              <Link href={href}>
+                              <Link href={href} aria-current={active ? 'page' : undefined}>
                                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
                                   <Icon />
                                 </span>
@@ -123,7 +123,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
         </nav>
       </ScrollArea>
 
-      <div className="sticky bottom-0 z-20 mt-auto w-full bg-background px-2 py-4">
+      <div className="z-20 w-full shrink-0 bg-background px-2 py-4">
         <TooltipProvider disableHoverableContent>
           <Tooltip delayDuration={100}>
             <TooltipTrigger asChild>

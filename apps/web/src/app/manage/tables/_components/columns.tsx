@@ -3,7 +3,6 @@ import QRCodeTable from '@/components/qrcode-table'
 import TableStatusBadge from '@/components/table-status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import type { StaffTableType } from '@seatly/shared'
 import type { ColumnDef } from '@tanstack/react-table'
 import { AlertTriangle, ArrowUpDown, CircleCheck } from 'lucide-react'
@@ -14,25 +13,6 @@ interface CreateTableColumnsOptions {
 
 export const createTableColumns = ({ onEdit }: CreateTableColumnsOptions): ColumnDef<StaffTableType>[] => {
   return [
-    {
-      id: 'select',
-      header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Chọn tất cả"
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Chọn dòng"
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
     {
       accessorKey: 'name',
       header: ({ column }) => {

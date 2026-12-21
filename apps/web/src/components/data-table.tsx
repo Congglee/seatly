@@ -47,7 +47,6 @@ export default function DataTable<TData, TValue>({
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const [rowSelection, setRowSelection] = useState({})
   const [pagination, setPagination] = useState({ pageIndex, pageSize })
 
   const handleResetPageIndex = () => {
@@ -78,10 +77,9 @@ export default function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
     onPaginationChange: handlePaginationChange,
     autoResetPageIndex: false,
-    state: { sorting, columnFilters, columnVisibility, rowSelection, pagination },
+    state: { sorting, columnFilters, columnVisibility, pagination },
   })
 
   useEffect(() => {
@@ -89,7 +87,7 @@ export default function DataTable<TData, TValue>({
   }, [pageIndex, pageSize, table])
 
   return (
-    <div className="w-full overflow-auto">
+    <div className="w-full min-w-0">
       {onRenderToolbar?.(table)}
       {loading ? (
         (loadingFallback ?? (
@@ -114,7 +112,7 @@ export default function DataTable<TData, TValue>({
             <TableBody>
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'} {...onGetRowProps?.(row)}>
+                  <TableRow key={row.id} {...onGetRowProps?.(row)}>
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
                     ))}

@@ -6,13 +6,15 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import type { Option } from '@/constants/options'
 import { cn } from '@/lib/utils'
 import { Check, ChevronsUpDown } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 
-interface ComboboxProps {
+interface ComboboxProps extends Omit<
+  ComponentProps<typeof Button>,
+  'children' | 'onChange' | 'placeholder' | 'role' | 'value'
+> {
   onChange?: (value: string) => void
   options?: Option[]
   value?: string | null | undefined
-  disabled?: boolean
   placeholder?: string
   emptyText?: string
   hasSearchCombobox?: boolean
@@ -28,6 +30,7 @@ export default function Combobox({
   emptyText,
   hasSearchCombobox,
   searchPlaceholder,
+  ...triggerProps
 }: ComboboxProps) {
   const [open, setOpen] = useState(false)
 
@@ -35,9 +38,13 @@ export default function Combobox({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          {...triggerProps}
+          type="button"
           variant="outline"
           role="combobox"
-          className={cn('w-full justify-between overflow-hidden', !value && 'text-muted-foreground')}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          className={cn('h-10 w-full justify-between overflow-hidden', !value && 'text-muted-foreground')}
           disabled={disabled}
         >
           {value && options.find((option) => option.value === value)

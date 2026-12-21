@@ -9,8 +9,8 @@ export default function ManageHeading({
 }: ManageHeadingProps) {
   return (
     <div className="space-y-1 border-b py-4">
-      <h2 className="text-2xl font-medium tracking-tight lg:text-3xl">{heading}</h2>
-      <p className="text-xs leading-relaxed text-muted-foreground lg:text-sm">{description}</p>
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{heading}</h1>
+      <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
     </div>
   )
 }

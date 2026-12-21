@@ -3,7 +3,7 @@
 import Loader from '@/components/loader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { withAuthRefreshLock } from '@/lib/auth/refresh-lock'
+import { refreshStaffSession } from '@/lib/auth/refresh-session'
 import { http, HttpError } from '@/lib/http'
 import { getAuthErrorMessage } from '@/lib/utils/auth-error'
 import { getSafeRedirectPath } from '@/lib/utils/redirect'
@@ -20,14 +20,19 @@ export default function RefreshTokenHandler({ redirectTo }: RefreshTokenHandlerP
   const queryClient = useQueryClient()
   const startedRef = useRef(false)
   const aliveRef = useRef(true)
+  const inFlightRef = useRef(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [isRefreshing, setIsRefreshing] = useState(true)
   const [isClearingSession, setIsClearingSession] = useState(false)
 
   const refreshSession = useCallback(async () => {
-    setErrorMessage(null)
+    if (inFlightRef.current) return
+
+    inFlightRef.current = true
+    setIsRefreshing(true)
 
     try {
-      await withAuthRefreshLock(() => http.post('/api/auth/refresh-token', {}))
+      await refreshStaffSession()
 
       if (!aliveRef.current) return
 
@@ -45,6 +50,11 @@ export default function RefreshTokenHandler({ redirectTo }: RefreshTokenHandlerP
       }
 
       setErrorMessage(getAuthErrorMessage(error))
+    } finally {
+      inFlightRef.current = false
+      if (aliveRef.current) {
+        setIsRefreshing(false)
+      }
     }
   }, [queryClient, redirectTo, router])
 
@@ -63,7 +73,7 @@ export default function RefreshTokenHandler({ redirectTo }: RefreshTokenHandlerP
   }, [refreshSession])
 
   const handleLoginAgain = async () => {
-    if (isClearingSession) return
+    if (isClearingSession || isRefreshing) return
     setIsClearingSession(true)
 
     try {
@@ -92,13 +102,13 @@ export default function RefreshTokenHandler({ redirectTo }: RefreshTokenHandlerP
             {errorMessage}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button type="button" onClick={() => void refreshSession()}>
-              Thử lại
+            <Button type="button" disabled={isRefreshing || isClearingSession} onClick={() => void refreshSession()}>
+              {isRefreshing ? 'Đang thử lại...' : 'Thử lại'}
             </Button>
             <Button
               type="button"
               variant="outline"
-              disabled={isClearingSession}
+              disabled={isClearingSession || isRefreshing}
               onClick={() => void handleLoginAgain()}
             >
               {isClearingSession ? 'Đang chuyển...' : 'Đăng nhập lại'}

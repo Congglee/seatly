@@ -116,9 +116,9 @@ export const KITCHEN_PRIMARY_ACTIONS: Partial<
 
 export const STAFF_ORDER_FILTER_OPTIONS: Array<{ value: StaffOrderStatusFilter; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
+  { value: 'READY', label: 'Sẵn sàng giao' },
   { value: 'PENDING', label: 'Chờ bếp' },
   { value: 'IN_PROGRESS', label: 'Đang làm' },
-  { value: 'READY', label: 'Sẵn sàng giao' },
   { value: 'SERVED', label: 'Đã giao' },
   { value: 'CLOSED', label: 'Đã huỷ / từ chối' },
 ]

@@ -66,7 +66,7 @@ export default function DashboardView() {
   }
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-5 space-y-5">
       <DashboardFilters
         fromDate={fromDate}
         toDate={toDate}
@@ -85,7 +85,7 @@ export default function DashboardView() {
               <AlertTitle>{report ? 'Không thể làm mới báo cáo' : 'Không thể tải báo cáo'}</AlertTitle>
               <AlertDescription>{getApiErrorMessage(reportQuery.error)}</AlertDescription>
               <AlertAction>
-                <Button type="button" variant="outline" size="sm" onClick={handleRefresh}>
+                <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={handleRefresh}>
                   <RefreshCw data-icon="inline-start" />
                   Thử lại
                 </Button>

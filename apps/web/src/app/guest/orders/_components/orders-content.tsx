@@ -124,7 +124,12 @@ export default function OrdersContent() {
 
   return (
     <>
-      <OrdersHeader session={session} hasOrders={batches.length > 0} realtimeStatus={realtimeStatus} />
+      <OrdersHeader
+        session={session}
+        hasOrders={batches.length > 0}
+        hasSummary={summary.itemCount > 0}
+        realtimeStatus={realtimeStatus}
+      />
       <GuestPaymentQrPanel />
       <GuestServiceRequestPanel />
       <Separator className="bg-border/40" />
@@ -138,6 +143,7 @@ export default function OrdersContent() {
         totalAmount={summary.totalAmount}
         itemCount={summary.itemCount}
         orderingPaused={session.orderingPaused}
+        waitingForService={session.settlementStatus === 'WAITING_SERVICE'}
       />
       <ConfirmationDialog />
     </>

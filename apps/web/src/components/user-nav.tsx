@@ -38,7 +38,10 @@ export default function UserNav() {
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className="relative outline-none">
+      <DropdownMenuTrigger
+        aria-label="Mở menu tài khoản"
+        className="relative grid size-11 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
         <Avatar className="size-9 transition hover:opacity-75">
           {profile.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt={profile.displayName} /> : null}
           <AvatarFallback className="flex items-center justify-center font-medium">

@@ -32,7 +32,7 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="size-8 p-0">
+        <Button variant="ghost" size="icon-lg" aria-label={`Thao tác với món ${dish.name}`}>
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>

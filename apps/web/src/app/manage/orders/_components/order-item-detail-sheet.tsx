@@ -30,7 +30,7 @@ export default function OrderItemDetailSheet({ open, onOpenChange, item }: Order
           <section className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <OrderStatusBadge status={item.status} />
-              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              <Badge variant="outline" className="text-xs text-muted-foreground">
                 Chuẩn bị ~{item.prepMinutes} phút
               </Badge>
             </div>
@@ -62,7 +62,7 @@ export default function OrderItemDetailSheet({ open, onOpenChange, item }: Order
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <OrderStatusBadge status={entry.toStatus} />
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTimeToLocaleString(entry.occurredAt)}
                         </span>
                       </div>

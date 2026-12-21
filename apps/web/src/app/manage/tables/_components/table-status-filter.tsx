@@ -27,7 +27,7 @@ export default function TableStatusFilter<TData, TValue>({ column }: TableStatus
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="h-11 px-3">
           <ListCheckIcon />
           Trạng thái bàn
           {selectedValues.size > 0 && (
