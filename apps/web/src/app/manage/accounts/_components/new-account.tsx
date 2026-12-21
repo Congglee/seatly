@@ -1,5 +1,6 @@
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -8,6 +9,7 @@ import { accountAssignableRoleOptions } from '@/constants/options'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateStaffAccountMutation } from '@/queries/use-accounts'
 import type { CreateStaffAccountBodyType, StaffAccountRoleType } from '@seatly/shared'
+import { AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -91,7 +93,13 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 <FormItem>
                   <FormLabel htmlFor="account-name">Họ và tên</FormLabel>
                   <FormControl>
-                    <Input {...field} id="account-name" placeholder="Nhập họ tên nhân viên" maxLength={100} />
+                    <Input
+                      {...field}
+                      id="account-name"
+                      autoComplete="off"
+                      placeholder="Nhập họ tên nhân viên"
+                      maxLength={100}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -108,7 +116,13 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 <FormItem>
                   <FormLabel htmlFor="account-email">Địa chỉ email</FormLabel>
                   <FormControl>
-                    <Input {...field} id="account-email" type="email" placeholder="Nhập email nhân viên" />
+                    <Input
+                      {...field}
+                      id="account-email"
+                      type="email"
+                      autoComplete="off"
+                      placeholder="Nhập email nhân viên"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -148,7 +162,13 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 <FormItem>
                   <FormLabel htmlFor="account-password">Mật khẩu</FormLabel>
                   <FormControl>
-                    <Input {...field} id="account-password" type="password" placeholder="Nhập mật khẩu" />
+                    <Input
+                      {...field}
+                      id="account-password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Nhập mật khẩu"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -165,16 +185,23 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
                 <FormItem>
                   <FormLabel htmlFor="account-confirm-password">Xác nhận mật khẩu</FormLabel>
                   <FormControl>
-                    <Input {...field} id="account-confirm-password" type="password" placeholder="Nhập lại mật khẩu" />
+                    <Input
+                      {...field}
+                      id="account-confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Nhập lại mật khẩu"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             {formError ? (
-              <p className="text-sm font-medium text-destructive" role="alert">
-                {formError}
-              </p>
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
             ) : null}
             <SubmitButton className="!mt-6 w-full" isLoading={createMutation.isPending}>
               Tạo tài khoản

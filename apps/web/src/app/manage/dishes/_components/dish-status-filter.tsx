@@ -27,7 +27,7 @@ export default function DishStatusFilter<TData, TValue>({ column }: DishStatusFi
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="h-11 px-3">
           <ListCheckIcon />
           Trạng thái món
           {selectedValues.size > 0 && (

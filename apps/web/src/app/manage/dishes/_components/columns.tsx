@@ -1,7 +1,6 @@
 import DishActions from '@/app/manage/dishes/_components/dish-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { MenuItemStatus, MenuItemType } from '@seatly/shared'
@@ -42,25 +41,6 @@ interface CreateDishColumnsOptions {
 export const createDishColumns = ({ onEdit }: CreateDishColumnsOptions): ColumnDef<MenuItemType>[] => {
   return [
     {
-      id: 'select',
-      header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Chọn tất cả"
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Chọn dòng"
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
-    {
       accessorKey: 'imageUrl',
       header: 'Ảnh',
       cell: ({ row }) => {
@@ -97,7 +77,7 @@ export const createDishColumns = ({ onEdit }: CreateDishColumnsOptions): ColumnD
       cell: ({ row }) => (
         <div className="space-y-0.5">
           <p className="font-medium leading-snug">{row.getValue('name')}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs whitespace-nowrap text-muted-foreground">
             {row.original.prepMinutes} phút chuẩn bị · {row.original.options.length} tuỳ chọn
           </p>
         </div>
@@ -105,8 +85,10 @@ export const createDishColumns = ({ onEdit }: CreateDishColumnsOptions): ColumnD
     },
     {
       accessorKey: 'categoryName',
-      header: 'Danh mục',
-      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.getValue('categoryName')}</span>,
+      header: () => <span className="whitespace-nowrap">Danh mục</span>,
+      cell: ({ row }) => (
+        <span className="text-sm whitespace-nowrap text-muted-foreground">{row.getValue('categoryName')}</span>
+      ),
     },
     {
       accessorKey: 'priceVnd',

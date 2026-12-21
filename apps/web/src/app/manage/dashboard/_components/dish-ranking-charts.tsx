@@ -2,7 +2,7 @@ import DishRankingBarChart from '@/app/manage/dashboard/_components/dish-ranking
 import DishRankingPieChart from '@/app/manage/dashboard/_components/dish-ranking-pie-chart'
 import type { DishRankingDataPoint } from '@/app/manage/dashboard/_components/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ChartColumn, ChartPie, FileSearch } from 'lucide-react'
 import { useState } from 'react'
 
@@ -21,46 +21,63 @@ export default function DishRankingCharts({ data }: DishRankingChartsProps) {
     }
   }
 
+  const chartSummary = data.map((dish) => `${dish.name}: ${dish.quantity}`).join('; ')
+
   return (
     <Card className="flex h-full flex-col shadow-sm">
-      <CardHeader className="flex justify-between space-y-2 lg:flex-row lg:items-center lg:space-y-0">
-        <div className="space-y-1">
-          <CardTitle className="line-clamp-1 text-lg">Top món</CardTitle>
-          <CardDescription>Theo tổng số lượng trong các phiên đã đóng</CardDescription>
+      <CardHeader className="flex flex-col gap-3 space-y-0 px-4 pt-5 pb-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:px-6 sm:pt-6">
+        <div className="min-w-0 space-y-1">
+          <CardTitle className="text-lg">Món được gọi nhiều</CardTitle>
+          <CardDescription className="leading-relaxed">Theo tổng số lượng trong các phiên đã đóng</CardDescription>
         </div>
-        <Select value={chartType} onValueChange={handleTypeChange}>
-          <SelectTrigger className="h-9 rounded-md border px-3 lg:w-[180px] dark:border-neutral-600">
-            <SelectValue placeholder="Chọn loại biểu đồ" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="bar">
-              <div className="flex items-center">
-                <ChartColumn className="mr-2 size-4 shrink-0" />
-                <p className="line-clamp-1">Biểu đồ cột</p>
-              </div>
-            </SelectItem>
-            <SelectItem value="pie">
-              <div className="flex items-center">
-                <ChartPie className="mr-2 size-4 shrink-0" />
-                <p className="line-clamp-1">Biểu đồ tròn</p>
-              </div>
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <ToggleGroup
+          type="single"
+          value={chartType}
+          variant="outline"
+          size="sm"
+          aria-label="Kiểu biểu đồ món được gọi nhiều"
+          className="flex w-full gap-2 sm:w-auto"
+          onValueChange={handleTypeChange}
+        >
+          <ToggleGroupItem
+            value="bar"
+            className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
+          >
+            <ChartColumn aria-hidden="true" />
+            Cột
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="pie"
+            className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
+          >
+            <ChartPie aria-hidden="true" />
+            Tròn
+          </ToggleGroupItem>
+        </ToggleGroup>
       </CardHeader>
 
-      <CardContent className="flex-1">
+      <CardContent className="min-w-0 px-4 pb-5 pt-0 sm:px-6 sm:pb-6">
         {data.length === 0 ? (
-          <div className="flex h-[350px] w-full flex-col items-center justify-center gap-y-4">
+          <div className="flex h-[300px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 text-center">
             <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
-            <p className="px-4 text-center text-sm text-muted-foreground">
-              Chưa có món trong các phiên đã đóng của khoảng này
+            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Chưa có món trong các phiên đã đóng của kỳ này.
             </p>
           </div>
         ) : chartType === 'bar' ? (
-          <DishRankingBarChart data={data} />
+          <figure aria-label="Biểu đồ món được gọi nhiều">
+            <div aria-hidden="true" className="h-[300px] w-full min-w-0">
+              <DishRankingBarChart data={data} height={300} />
+            </div>
+            <figcaption className="sr-only">{chartSummary}</figcaption>
+          </figure>
         ) : (
-          <DishRankingPieChart data={data} />
+          <figure aria-label="Biểu đồ tròn món được gọi nhiều">
+            <div aria-hidden="true" className="w-full min-w-0">
+              <DishRankingPieChart data={data} height={260} />
+            </div>
+            <figcaption className="sr-only">{chartSummary}</figcaption>
+          </figure>
         )}
       </CardContent>
     </Card>

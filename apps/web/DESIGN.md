@@ -6,20 +6,22 @@ colors:
   foreground: "hsl(0 0% 10.1961%)"
   card: "hsl(0 0% 100%)"
   primary: "hsl(40.2632 38% 60.7843%)"
-  primary-foreground: "hsl(0 0% 100%)"
+  primary-foreground: "hsl(0 0% 10.1961%)"
+  primary-ink: "hsl(39 60% 29%)"
   secondary: "hsl(45 23.5294% 86.6667%)"
   secondary-foreground: "hsl(0 0% 10.1961%)"
   muted: "hsl(45 36.3636% 91.3725%)"
   muted-foreground: "hsl(40.8 13.2275% 37.0588%)"
   border: "hsl(49.5652 28.3951% 84.1176%)"
   input: "hsl(49.5652 28.3951% 84.1176%)"
-  ring: "hsl(40.2632 38% 60.7843%)"
+  ring: "hsl(39 60% 29%)"
   destructive: "hsl(0 65.0794% 50.5882%)"
   dark-background: "hsl(60 5.2632% 7.451%)"
   dark-foreground: "hsl(50 30% 96.0784%)"
   dark-card: "hsl(60 3.4483% 11.3725%)"
   dark-primary: "hsl(40.274 45.9119% 68.8235%)"
   dark-primary-foreground: "hsl(60 5.2632% 7.451%)"
+  dark-primary-ink: "hsl(40.274 45.9119% 68.8235%)"
   dark-secondary: "hsl(36 5.8824% 16.6667%)"
   dark-secondary-foreground: "hsl(50 30% 96.0784%)"
   dark-muted: "hsl(60 2.8571% 13.7255%)"
@@ -109,19 +111,19 @@ Cream paper and honey gold give Seatly its warmth. Ink-black type, space between
 
 The values above come from the [application theme](src/styles/globals.css). The `dark-` prefix identifies values from `.dark` in this document. In code, use the same semantic CSS variable in both themes.
 
-- **Honey gold** (`primary`) highlights primary buttons and dish prices. `accent` and `ring` share the hue but serve different purposes: interaction feedback and keyboard focus. In dark mode, the gold becomes lighter and button text turns dark.
+- **Honey gold** (`primary`) fills primary buttons. Use `primary-foreground` for text on gold, `primary-ink` for prices and links on cards, and `ring` for keyboard focus. In dark mode, `primary-ink` matches the lighter gold.
 - **Cream paper** (`background`) forms the page canvas. `card` and `popover` stand apart from it in white in light mode and warm gray in dark mode.
 - **Ink black** (`foreground`) carries the main text in light mode. Use `muted-foreground` for descriptions and placeholders. `secondary` marks the current navigation item, while `muted` backs image frames.
 - **Red** (`destructive`) signals a destructive action. An unavailable dish gets a status label rather than a red button.
 
-**The Contrast Rule.** The palette records the current implementation. White text on the light theme’s solid `primary` has a contrast ratio of only 2.30:1. Check text against its actual background before reusing these pairings, especially for prices and button labels.
+**The Contrast Rule.** Check normal text against its actual background for at least 4.5:1 contrast. In the light theme, `primary-foreground` on `primary` reaches 7.56:1 and `primary-ink` on `card` reaches 6.66:1.
 
 ## Typography
 
 The app loads [Geist](src/app/layout.tsx) for headings and body text. Use weight and spacing to establish hierarchy. The theme reserves `JetBrains Mono` for monospace text.
 
 - On the [guest menu](src/app/guest/menu/guest-menu-view.tsx), `headline` describes the page heading and `title` describes dish names and prices. Keep prices on one line with equal-width digits (`tabular-nums`) for comparison.
-- Dish descriptions use regular text (0.75rem) and stop at two lines. A default `Badge` uses the same size at a heavier weight. Button labels use medium weight to distinguish them from dish names.
+- Use `text-xs` (0.75rem) as the minimum for on-screen captions, status labels and dish descriptions. Dish descriptions stop at two lines. Use `text-base` for menu categories and a single `h1` for each workspace page (`text-xl`, rising to `text-2xl` at `sm`).
 
 ## Layout
 
@@ -129,9 +131,13 @@ The app loads [Geist](src/app/layout.tsx) for headings and body text. Use weight
 
 **Staff workspace.** The top bar is 3.5rem tall. At `md` (48rem) and above, the [sidebar](src/app/manage/_components/sidebar.tsx) stays fixed on the left, expanding to 18rem or collapsing to 90px. Below that breakpoint, the menu button opens a `Sheet` from the left. The active link uses `secondary` and other links use `ghost`.
 
+**Login.** Center a two-panel card up to 67.5rem wide on the cream canvas. At `lg` (64rem) and above, the left `secondary` panel pairs the headline with a white sample order slip; below `lg`, only the form panel remains, capped at 35rem. The form column stays at 23.75rem inside the panel.
+
+**Owner dashboard.** Use a single-row period toolbar instead of a card. Stack revenue and live service counts on small screens and split them into a 3:2 card row from `lg`, expanding to 8:4 at `xl`. Stack daily revenue and top dishes charts from one column to 2:1 at `xl`. Chart axes use `muted-foreground` and grid lines use `border` so they follow the theme.
+
 ## Elevation & Depth
 
-Backgrounds and borders group content. Dish cards sit flat, while a standard `Card` casts a light shadow (`shadow-sm`). The sidebar uses `shadow-md`. A `Dialog` sits above an overlay with a stronger shadow (`shadow-lg`) and opens or closes in 200ms. The guest header uses a nearly opaque background and blurs content scrolling behind it.
+Backgrounds and borders group content. Dish cards sit flat, while a standard `Card` casts a light shadow (`shadow-sm`). A fine border separates the sidebar from the workspace. A `Dialog` sits above an overlay with a stronger shadow (`shadow-lg`) and opens or closes in 200ms. The guest header uses a nearly opaque background and blurs content scrolling behind it.
 
 ## Shapes
 
@@ -150,7 +156,19 @@ The base radius is `lg`. Buttons and inputs use slightly tighter `md` corners. D
 
 [Card](src/components/ui/card.tsx) gives the header 1.5rem of padding. The content and footer omit top padding to avoid doubling the gap between sections.
 
-[MenuDishCard](src/app/guest/menu/_components/menu-dish-card.tsx) places a square photo on the left, 0.75rem from the text. The photo fills a 6rem frame that grows to 7rem at `sm` (40rem). Long names truncate before they displace the price. Flat options render as inline toggle chips. Quantity controls sit below the price, with the minus button and count appearing after the dish is selected. Diners add notes directly on each line in the cart sheet, keeping the menu cards uncluttered. An unavailable dish uses a grayscale photo, a dimmed card, and the label “Tạm hết” (temporarily unavailable) over the image.
+[MenuDishCard](src/app/guest/menu/_components/menu-dish-card.tsx) places a square photo on the left, 0.75rem from the text. The photo fills a 6rem frame that grows to 7rem at `sm` (40rem). Long names wrap and the price stays intact. Option chips and quantity controls have a minimum 44px touch target. The minus button and count appear after selection. Diners add notes on each cart line. Unavailable dishes keep their text contrast and use a grayscale photo with “Tạm hết” (sold out) or “Tạm khóa” (ordering paused).
+
+### Login and report charts
+
+[LoginCard](src/app/(public)/(auth)/login/_components/login-card.tsx) presents the table order slip as a clearly labelled sample ticket inside the brand panel. The form uses 3rem inputs, a 44px password visibility button, and an inline `role="alert"` error box. Never imply that the sample ticket contains live data.
+
+[DashboardView](src/app/manage/dashboard/dashboard-view.tsx) labels the revenue total as confirmed payments only and reports abandoned tables separately. Reconciliation cards name the exception (underpaid, overpaid, unpaid) and never count abandoned checks as revenue. [RevenueCharts](src/app/manage/dashboard/_components/revenue-charts.tsx) and [DishRankingCharts](src/app/manage/dashboard/_components/dish-ranking-charts.tsx) use 44px segmented `ToggleGroup` controls with plain Vietnamese labels ("Vùng", "Đường", "Cột", "Tròn") rather than technical chart names. Each chart provides a screen-reader summary, and compact layouts fit the chart width without an inner horizontal scroll.
+
+### Management tables and cashier shifts
+
+CRUD tables in Món ăn, Bàn and Tài khoản use a wrapping toolbar: a search input with a visible icon and `aria-label`, status/role filters, and 44px action buttons. Do not add row checkboxes unless a bulk action consumes the selection. Wide tables scroll horizontally inside the table container on phones; the page itself must not scroll sideways. Hide pagination when there is only one page and keep footer controls at 44px.
+
+Forms and sheets use 44px close buttons and `Alert` for server errors. `Combobox` forwards `id`, `aria-invalid` and `aria-describedby` from `FormControl`, so every label must resolve to the combobox button. Cashier shift metrics and the close-shift dialog use the same focus, error and 44px control rules.
 
 ## Do's and Don'ts
 

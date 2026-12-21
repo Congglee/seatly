@@ -15,7 +15,7 @@ interface DishRankingPieChartProps {
   height?: number
 }
 
-export default function DishRankingPieChart({ data, height = 350 }: DishRankingPieChartProps) {
+export default function DishRankingPieChart({ data, height = 260 }: DishRankingPieChartProps) {
   return (
     <div className="flex h-full flex-col">
       <ResponsiveContainer width="100%" height={height}>
@@ -58,13 +58,13 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
             nameKey="name"
             cx="50%"
             cy="50%"
-            innerRadius={70}
-            outerRadius={120}
+            innerRadius="46%"
+            outerRadius="72%"
             strokeWidth={2}
             stroke="var(--background)"
             animationDuration={600}
             animationEasing="ease-out"
-            paddingAngle={3}
+            paddingAngle={2}
           >
             {data.map((dish, index) => (
               <Cell
@@ -77,21 +77,23 @@ export default function DishRankingPieChart({ data, height = 350 }: DishRankingP
         </PieChart>
       </ResponsiveContainer>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2">
+      <ul className="mt-3 space-y-2" aria-label="Số lượng từng món">
         {data.map((dish, index) => (
-          <div key={dish.id} className="flex min-w-0 items-center gap-x-2">
-            <div
-              className="size-2.5 shrink-0 rounded-full"
-              style={{
-                backgroundColor: DISH_RANKING_CHART_COLORS[index % DISH_RANKING_CHART_COLORS.length],
-              }}
-            />
-            <span className="max-w-[150px] truncate text-xs text-muted-foreground" title={dish.name}>
-              {dish.name}
+          <li key={dish.id} className="flex items-start justify-between gap-3 text-xs">
+            <span className="flex min-w-0 items-start gap-2">
+              <span
+                aria-hidden="true"
+                className="mt-1 size-2.5 shrink-0 rounded-full"
+                style={{
+                  backgroundColor: DISH_RANKING_CHART_COLORS[index % DISH_RANKING_CHART_COLORS.length],
+                }}
+              />
+              <span className="leading-relaxed break-words text-muted-foreground">{dish.name}</span>
             </span>
-          </div>
+            <span className="shrink-0 font-semibold text-foreground tabular-nums">{dish.quantity}</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }

@@ -1,31 +1,62 @@
 'use client'
 
 import CurrentShiftCard from '@/app/manage/cashier-shifts/_components/current-shift-card'
+import CurrentShiftSkeleton from '@/app/manage/cashier-shifts/_components/current-shift-skeleton'
 import OpenShiftCard from '@/app/manage/cashier-shifts/_components/open-shift-card'
 import ShiftHistoryCard from '@/app/manage/cashier-shifts/_components/shift-history-card'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { useCashierShiftHistoryQuery, useCurrentCashierShiftQuery } from '@/queries/use-cashier-shifts'
+import {
+  cashierShiftQueryKeys,
+  useCashierShiftHistoryQuery,
+  useCurrentCashierShiftQuery,
+} from '@/queries/use-cashier-shifts'
+import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, RefreshCw } from 'lucide-react'
 
 export default function CashierShiftsView() {
+  const queryClient = useQueryClient()
   const currentQuery = useCurrentCashierShiftQuery()
   const historyQuery = useCashierShiftHistoryQuery()
   const currentShift = currentQuery.data?.shift ?? null
+  const pendingSepay = currentQuery.data?.pendingSepay ?? { count: 0, amountVnd: 0 }
+
+  useOrderRealtime({
+    mode: 'staff',
+    onEvent: (event) => {
+      if (
+        event.type === 'payment.confirmed' ||
+        event.type === 'payment.settlement.changed' ||
+        event.type === 'payment.review.changed' ||
+        event.type === 'session.closed'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: cashierShiftQueryKeys.root })
+      }
+    },
+    onConnect: () => {
+      void queryClient.invalidateQueries({ queryKey: cashierShiftQueryKeys.root })
+    },
+  })
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-5 space-y-5">
       {currentQuery.isLoading ? (
-        <Skeleton className="h-72 w-full rounded-lg" />
+        <CurrentShiftSkeleton />
       ) : currentQuery.isError ? (
         <Alert variant="destructive">
           <AlertCircle />
           <AlertTitle>Không thể tải ca thu ngân hiện tại</AlertTitle>
           <AlertDescription>{getApiErrorMessage(currentQuery.error)}</AlertDescription>
           <AlertAction>
-            <Button type="button" variant="outline" size="sm" onClick={() => void currentQuery.refetch()}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 px-3"
+              onClick={() => void currentQuery.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               Thử lại
             </Button>
@@ -34,6 +65,7 @@ export default function CashierShiftsView() {
       ) : currentShift ? (
         <CurrentShiftCard
           shift={currentShift}
+          pendingSepay={pendingSepay}
           isRefreshing={currentQuery.isFetching}
           onRefresh={() => void currentQuery.refetch()}
         />

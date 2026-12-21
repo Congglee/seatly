@@ -37,6 +37,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -83,18 +84,19 @@
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(0 0% 10.1961%);
   --primary: hsl(40.2632 38% 60.7843%);
-  --primary-foreground: hsl(0 0% 100%);
+  --primary-foreground: var(--foreground);
+  --primary-ink: hsl(39 60% 29%);
   --secondary: hsl(45 23.5294% 86.6667%);
   --secondary-foreground: hsl(0 0% 10.1961%);
   --muted: hsl(45 36.3636% 91.3725%);
   --muted-foreground: hsl(40.8 13.2275% 37.0588%);
   --accent: hsl(40.2632 38% 60.7843%);
-  --accent-foreground: hsl(0 0% 100%);
+  --accent-foreground: var(--foreground);
   --destructive: hsl(0 65.0794% 50.5882%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(49.5652 28.3951% 84.1176%);
   --input: hsl(49.5652 28.3951% 84.1176%);
-  --ring: hsl(40.2632 38% 60.7843%);
+  --ring: var(--primary-ink);
   --chart-1: hsl(40.2632 38% 60.7843%);
   --chart-2: hsl(216 7.5758% 25.8824%);
   --chart-3: hsl(45 23.5294% 86.6667%);
@@ -107,7 +109,7 @@
   --sidebar-accent: hsl(49.5652 28.3951% 84.1176%);
   --sidebar-accent-foreground: hsl(0 0% 10.1961%);
   --sidebar-border: hsl(49.5652 28.3951% 84.1176%);
-  --sidebar-ring: hsl(40.2632 38% 60.7843%);
+  --sidebar-ring: var(--ring);
   --radius: 0.5rem;
 }
 
@@ -119,6 +121,7 @@
   --popover: hsl(60 3.4483% 11.3725%);
   --popover-foreground: hsl(50 30% 96.0784%);
   --primary: hsl(40.274 45.9119% 68.8235%);
+  --primary-ink: var(--primary);
   --primary-foreground: hsl(60 5.2632% 7.451%);
   --secondary: hsl(36 5.8824% 16.6667%);
   --secondary-foreground: hsl(50 30% 96.0784%);

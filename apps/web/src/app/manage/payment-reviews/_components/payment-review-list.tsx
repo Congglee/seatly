@@ -20,6 +20,7 @@ import {
 } from '@/queries/use-payment-reviews'
 import type { PaymentReviewItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
+import { reconciliationQueryKeys } from '@/queries/use-reconciliation'
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -128,20 +129,23 @@ export default function PaymentReviewList() {
     <>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
-          <div className="flex items-start gap-2.5">
+          <div className="flex min-w-48 flex-1 items-start gap-2.5">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-300" />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Chỉ chủ quán xử lý các giao dịch bất thường tại đây. Mọi thao tác đều được ghi nhận người xử lý, thời điểm
-              và lý do; hệ thống không tự hoàn tiền hoặc mở lại phiên đã đóng.
+              Tất cả giao dịch đang chờ chủ quán kiểm tra, không giới hạn ngày. Hệ thống lưu người xử lý, thời điểm và
+              lý do. Thao tác này không tự hoàn tiền hay mở lại phiên đã đóng.
             </p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+            className="h-11 shrink-0 gap-1.5 rounded-lg px-3"
             disabled={reviewsQuery.isFetching}
-            onClick={() => void reviewsQuery.refetch()}
+            onClick={() => {
+              void reviewsQuery.refetch()
+              void queryClient.invalidateQueries({ queryKey: reconciliationQueryKeys.root })
+            }}
           >
             <RefreshCw className={`size-3.5 ${reviewsQuery.isFetching ? 'animate-spin' : ''}`} />
             Làm mới

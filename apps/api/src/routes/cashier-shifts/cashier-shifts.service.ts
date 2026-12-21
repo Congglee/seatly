@@ -48,10 +48,20 @@ export class CashierShiftsService {
     const shift = await this.cashierShiftsRepository.findOpenShift(user.restaurantId)
 
     if (!shift) {
-      return { shift: null }
+      return {
+        shift: null,
+        pendingSepay: {
+          count: 0,
+          amountVnd: 0,
+        },
+      }
     }
 
-    const summary = await this.cashierShiftsRepository.getPaymentsSummary(user.restaurantId, shift.openedAt, new Date())
+    const now = new Date()
+    const [summary, pendingSepay] = await Promise.all([
+      this.cashierShiftsRepository.getPaymentsSummary(user.restaurantId, shift.openedAt, now),
+      this.cashierShiftsRepository.getPendingSepaySummary(user.restaurantId, shift.openedAt, now),
+    ])
 
     return {
       shift: {
@@ -62,6 +72,7 @@ export class CashierShiftsService {
         expectedCashVnd: shift.openingCashVnd + summary.cashRevenueVnd,
         paymentCount: summary.paymentCount,
       },
+      pendingSepay,
     }
   }
 

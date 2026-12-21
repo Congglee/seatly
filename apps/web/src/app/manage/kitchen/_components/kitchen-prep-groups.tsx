@@ -36,7 +36,7 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
                         <Badge
                           key={`${option}-${index}`}
                           variant="outline"
-                          className="border-border/60 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                          className="border-border/60 bg-background/70 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                         >
                           {option}
                         </Badge>
@@ -53,7 +53,7 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
                   <p className="text-2xl leading-none font-semibold text-foreground tabular-nums">
                     {group.totalQuantity}
                   </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">phần</p>
+                  <p className="mt-1 text-xs text-muted-foreground">phần</p>
                 </div>
               </div>
 
@@ -62,14 +62,14 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
                   <Badge
                     key={table.tableName}
                     variant="outline"
-                    className="border-border/70 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-foreground tabular-nums"
+                    className="border-border/70 bg-background/70 px-2 py-0.5 text-xs font-medium text-foreground tabular-nums"
                   >
                     {table.tableName} ×{table.quantity}
                   </Badge>
                 ))}
               </div>
 
-              <p className="text-[11px] text-muted-foreground tabular-nums">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 {group.pendingQuantity > 0 ? `${group.pendingQuantity} phần chờ nhận` : null}
                 {group.pendingQuantity > 0 && group.preparingQuantity > 0 ? ' · ' : null}
                 {group.preparingQuantity > 0 ? `${group.preparingQuantity} phần đang làm` : null}

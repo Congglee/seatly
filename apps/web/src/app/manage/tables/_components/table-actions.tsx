@@ -12,7 +12,7 @@ export default function TableActions({ table, onEdit }: TableActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="size-8 p-0">
+        <Button variant="ghost" size="icon-lg" aria-label={`Thao tác với ${table.name}`}>
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>

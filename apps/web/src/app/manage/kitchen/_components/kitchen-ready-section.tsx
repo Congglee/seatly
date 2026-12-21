@@ -29,7 +29,7 @@ export default function KitchenReadySection({ items }: KitchenReadySectionProps)
                     <Badge variant="secondary">{item.session.tableName}</Badge>
                     {guestLabel ? <span className="text-xs text-muted-foreground">{guestLabel}</span> : null}
                   </div>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     Xong lúc {formatDateTimeToTimeString(item.updatedAt)}
                   </span>
                 </div>
@@ -45,9 +45,7 @@ export default function KitchenReadySection({ items }: KitchenReadySectionProps)
                 {item.note ? (
                   <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">Ghi chú: {item.note}</p>
                 ) : null}
-                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                  Chờ nhân viên giao ra bàn
-                </p>
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Chờ nhân viên giao ra bàn</p>
               </CardContent>
             </Card>
           )

@@ -29,12 +29,7 @@ export default function MenuDishCard({
   const isUnavailable = isSoldOut || disabled
 
   return (
-    <div
-      className={cn(
-        'flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150',
-        isUnavailable && 'opacity-70',
-      )}
-    >
+    <div className="flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150">
       <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:size-28">
         {dish.imageUrl ? (
           <div
@@ -48,7 +43,7 @@ export default function MenuDishCard({
         )}
         {isUnavailable && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-            <Badge variant="secondary" className="px-1.5 py-0.5 text-[10px] font-semibold">
+            <Badge variant="secondary" className="px-1.5 py-0.5 text-xs font-semibold">
               {isSoldOut ? 'Tạm hết' : 'Tạm khóa'}
             </Badge>
           </div>
@@ -56,9 +51,9 @@ export default function MenuDishCard({
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
         <div className="space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-1 text-sm leading-snug font-semibold text-foreground">{dish.name}</h3>
-            <span className="shrink-0 text-sm font-semibold text-primary tabular-nums">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+            <h3 className="text-sm leading-snug font-semibold wrap-anywhere text-foreground">{dish.name}</h3>
+            <span className="shrink-0 text-sm font-semibold text-primary-ink tabular-nums">
               {formatCurrency(dish.priceVnd)}
             </span>
           </div>
@@ -72,7 +67,7 @@ export default function MenuDishCard({
                   <Badge
                     key={option.id}
                     variant="outline"
-                    className="border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                    className="border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                   >
                     {option.name}
                   </Badge>
@@ -96,7 +91,7 @@ export default function MenuDishCard({
                     <ToggleGroupItem
                       key={option.id}
                       value={option.id}
-                      className="h-7 gap-1 rounded-full border-border/60 bg-muted/30 px-2.5 text-[11px] font-medium text-muted-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                      className="h-auto min-h-11 min-w-11 gap-1 rounded-full border-border/60 bg-muted/30 px-2.5 text-xs font-medium wrap-anywhere whitespace-normal text-muted-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary-ink"
                     >
                       {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
                       {option.name}
@@ -106,19 +101,19 @@ export default function MenuDishCard({
               </ToggleGroup>
             )
           ) : null}
-          <p className="pt-0.5 text-[10px] text-muted-foreground/70">Chuẩn bị ~{dish.prepMinutes} phút</p>
+          <p className="pt-0.5 text-xs text-muted-foreground">Chuẩn bị ~{dish.prepMinutes} phút</p>
         </div>
         {!isSoldOut ? (
           <div className="flex items-center justify-end gap-1 pt-0.5">
             <Button
               type="button"
               variant="outline"
-              size="icon-xs"
+              size="icon-lg"
               disabled={disabled}
               onClick={() => onDecrement(dish)}
               aria-label={`Giảm số lượng ${dish.name}`}
               className={cn(
-                'size-7 rounded-lg border-border/60 transition-transform duration-100 active:scale-95',
+                'rounded-lg border-border/60 transition-transform duration-100 active:scale-95',
                 quantity === 0 && 'invisible',
               )}
             >
@@ -135,11 +130,11 @@ export default function MenuDishCard({
             <Button
               type="button"
               variant="outline"
-              size="icon-xs"
+              size="icon-lg"
               onClick={() => onIncrement(dish)}
               disabled={disabled || quantity >= 99}
               aria-label={`Tăng số lượng ${dish.name}`}
-              className="size-7 rounded-lg border-border/60 transition-transform duration-100 active:scale-95"
+              className="rounded-lg border-border/60 transition-transform duration-100 active:scale-95"
             >
               <Plus className="size-3.5" strokeWidth={2} />
             </Button>

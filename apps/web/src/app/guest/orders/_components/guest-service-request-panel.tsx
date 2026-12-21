@@ -78,7 +78,7 @@ export default function GuestServiceRequestPanel() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
+              className="h-11 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
               disabled={Boolean(callStaffRequest) || pendingType !== null}
               onClick={() => void handleCreate('CALL_STAFF')}
             >
@@ -93,7 +93,7 @@ export default function GuestServiceRequestPanel() {
               type="button"
               variant="secondary"
               size="sm"
-              className="h-10 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
+              className="h-11 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
               disabled={Boolean(requestBillRequest) || pendingType !== null}
               onClick={() => void handleCreate('REQUEST_BILL')}
             >
@@ -128,7 +128,7 @@ export default function GuestServiceRequestPanel() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+                className="h-11 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
                 onClick={() => void requestsQuery.refetch()}
               >
                 Thử lại
@@ -168,7 +168,7 @@ export default function GuestServiceRequestPanel() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-8 shrink-0 gap-1 rounded-lg px-2 text-xs text-muted-foreground"
+                        className="h-11 shrink-0 gap-1 rounded-lg px-2 text-xs text-muted-foreground"
                         disabled={cancellingId === request.id}
                         onClick={() => void handleCancel(request)}
                       >

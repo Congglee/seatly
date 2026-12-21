@@ -32,7 +32,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 - `M` · **Đã có (M1).** `Owner`, `Employee`, `Kitchen` đăng nhập bằng email và mật khẩu, làm mới phiên và đăng xuất. Backend lấy quán và quyền từ tư cách thành viên (`Membership`). Giữ kiểm tra chéo quán và giới hạn truy cập theo vai trò cả khi chỉ vận hành một quán.
 - `M` · **Đã có.** `Guest` không cần tài khoản. QR bàn cho phép tham gia phiên của bàn đó; khách không có quyền thu tiền, sửa thực đơn hay xem báo cáo.
 - `M` · **Đã có (M1).** `LoginRateLimitGuard` áp dụng `BR-100` theo cặp email đã chuẩn hóa và IP. `apps/api/test/auth.e2e-spec.ts` kiểm tra lần thứ sáu trong một phút trả HTTP 429.
-- `P` · **Một phần.** Chủ quán quản lý tài khoản nhân viên, gán vai trò và ngưng tài khoản. Hiện màn hình dùng dữ liệu mẫu. Dùng tài khoản khởi tạo sẵn để trình diễn phân quyền; chưa tính việc tạo tài khoản, đổi mật khẩu hay sửa hồ sơ là hoàn tất.
+- `M` · **Đã có.** Chủ quán quản lý tài khoản nhân viên tại `/manage/accounts`: tạo tài khoản `Employee`/`Kitchen`, sửa tên/email/vai trò, đặt lại mật khẩu, ngưng hoặc kích hoạt lại; áp dụng hạn mức `maxStaff`, bảo vệ tài khoản đang đăng nhập, ràng buộc một `Owner` hoạt động mỗi quán, ghi audit và thu hồi refresh token khi cần. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
 - `F` · Đăng ký quán công khai, quản trị viên nền tảng, quản lý nhiều chi nhánh, thuê bao và ví nội bộ. Chưa đưa đăng nhập ngoài, xác thực hai bước hoặc khôi phục mật khẩu vào luồng chính. Hạ tầng gửi thư Resend và mẫu `OtpEmail` đã có riêng.
 
 ### Thực đơn và bàn
@@ -49,7 +49,8 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 
 - `M` · **Đã có (M2).** Quét QR mở phiên khi bàn trống hoặc tham gia phiên đang mở. Mỗi bàn có tối đa một phiên mở. Người mở có thể đặt tên hiển thị; nhân viên có thể mở phiên hộ và sửa tên. Cảnh báo phiên dài với ngưỡng mặc định 90 phút (`BR-001`–`BR-008`).
 - `M` · **Đã có (M3).** Mỗi lần gửi tạo một `OrderBatch` gồm các `OrderItem`. Lưu tên, giá, tùy chọn và ghi chú khi đặt. Gửi lại cùng khóa trong một phiên trả về đợt đã tạo (`D-034`). Bếp nhận món ngay khi khách gửi.
-- `P` · **Chưa hoàn thiện.** Nhân viên tạo đơn hộ và lưu người tạo (`UC-08`); chuyển sang bàn trống, giữ món và lịch sử (`UC-06`). Mở phiên hộ chưa bao gồm gọi món hộ.
+- `M` · **Đã có chuyển bàn.** `Owner`/`Employee` chuyển phiên đang mở sang bàn `ACTIVE` đang trống qua `PATCH /sessions/:id/table`; giữ món, lịch sử, QR thanh toán và ghi `session_table_moves`; chặn Kitchen, bàn đích có khách, bàn tạm ngưng và yêu cầu đồng thời (`UC-06`).
+- `P` · **Chưa hoàn thiện.** Nhân viên tạo đơn hộ và lưu người tạo (`UC-08`). Mở phiên hộ chưa bao gồm gọi món hộ.
 
 ### Bếp, giao món và yêu cầu hỗ trợ
 
@@ -57,8 +58,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 - `M` · **Đã có.** Xếp hàng đợi theo `dueAt`, sau đó theo thời điểm tạo. Hạn dự kiến bằng lúc gửi cộng thời gian chế biến và thời gian đệm, mặc định 5 phút. Bếp thấy món đang làm và vừa hoàn thành. Nhân viên xác nhận đã giao riêng; `READY` vẫn chưa phải `SERVED`.
 - `M` · **Đã có (M4).** Khách gọi nhân viên (`CALL_STAFF`) hoặc yêu cầu tính tiền (`REQUEST_BILL`). Mỗi loại có tối đa một yêu cầu đang mở trong phiên. Nhân viên nhận và hoàn thành; khách có thể hủy khi còn `PENDING`. Yêu cầu tính tiền không chứng minh khách đã trả.
 - `M` · **Đã có (M3–M5).** Socket.IO phát sự kiện theo quán, vai trò và phiên. Khi nối lại, tải dữ liệu mới qua API. `Kitchen` không nhận thông tin thanh toán hoặc doanh thu.
-- `P` · **Đề xuất.** Gom hiển thị khi món, tùy chọn và ghi chú trùng nhau; giữ số lượng theo từng bàn. Kiểm chứng cảnh báo quán đông (ít nhất 20 món chưa xong hoặc món lâu nhất chờ quá 15 phút), ước lượng thời gian và sức xử lý bếp trước khi cam kết với khách (`BR-042`–`BR-046`).
-- `S` · **Đề xuất.** Cờ gấp, thống kê thời gian chế biến và tỷ lệ đúng hạn. Ca bếp phục vụ điều phối nhân sự khác với chốt tiền cuối ca ở mục 5.
+- `M` · **Đã có điều phối bếp nâng cao.** Gom hiển thị món giống nhau theo món, tùy chọn và ghi chú kèm số phần theo bàn; banner cảnh báo quán đông khi từ 20 phần chưa xong hoặc món chờ quá 15 phút; thẻ hiệu suất bếp hôm nay gọi `GET /kitchen/stats` (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). Vẫn giữ danh sách hàng đợi từng món và thứ tự `dueAt`. Cờ gấp và cấu hình ngưỡng nâng cao chưa triển khai.
 
 ## 4. Thanh toán và đóng phiên
 
@@ -102,10 +102,10 @@ flowchart TD
 ## 5. Doanh thu và kiểm soát vận hành
 
 - `M` · **Đã có (M4).** Chỉ `Owner` xem doanh thu theo số thực nhận tại thời điểm xác nhận, ngày theo `Asia/Ho_Chi_Minh`. Có số phiên, món chờ bếp, món bán chạy và các nhóm khớp, thiếu, thừa, bỏ về (`BR-073`, `BR-080`). Giao dịch đang chờ đối soát chưa phải khoản thu đã xác nhận.
-- `M` · **Đã có.** Chủ quán cấu hình tài khoản nhận tiền, xem lịch sử thay đổi món, tùy chọn và bàn, và xử lý ngoại lệ thanh toán tại `/manage/payment-reviews`. Giữ hạn mức kỹ thuật hiện có: 30 bàn, 60 món, 8 nhân viên. Đã kiểm soát bàn và món; phần quản lý tài khoản nhân viên còn thiếu. Các ngưỡng này không đại diện cho gói thuê bao.
+- `M` · **Đã có.** Chủ quán cấu hình tài khoản nhận tiền, xem lịch sử thay đổi món, tùy chọn và bàn, xử lý ngoại lệ thanh toán tại `/manage/payment-reviews` và quản lý tài khoản nhân viên tại `/manage/accounts`. Giữ hạn mức kỹ thuật hiện có: 30 bàn, 60 món, 8 nhân viên; đã kiểm soát bàn, món và tài khoản nhân viên. Các ngưỡng này không đại diện cho gói thuê bao.
 - `M` · **Đối soát giao dịch (`Owner`).** Trang `/manage/payment-reviews` hiển thị tổng hợp theo khoảng ngày (phải thu, thực nhận, chênh lệch, khớp/thiếu/thừa, phương thức, nguồn xác nhận, khoản đang chờ) và sổ giao dịch hợp nhất gồm khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu và QR thanh toán. Có lọc theo khoảng ngày/loại/trạng thái, tìm kiếm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng và phân trang cursor. Trạng thái QR dùng `PENDING`/`INVALIDATED` theo `invalidated_at`, chưa có TTL tự động. API `/reconciliation/summary` và `/reconciliation/ledger` chỉ `Owner`; cập nhật realtime.
-- `P` · **Đề xuất chốt ca thu ngân.** Ghi tiền mặt đầu ca, tổng hợp riêng tiền mặt và chuyển khoản, nhập tiền kiểm đếm, lưu chênh lệch và lý do. Ví dụ không có thu chi khác: đầu ca 500.000 ₫, thu tiền mặt 3.200.000 ₫, dự kiến 3.700.000 ₫; đếm được 3.650.000 ₫ thì thiếu 50.000 ₫. Cần chốt quyền mở/đóng ca và cách xử lý ca qua ngày.
-- `S` · **Đề xuất.** Cấu hình ngưỡng vận hành, báo cáo theo giờ, thời gian phản hồi yêu cầu và mở rộng lịch sử thay đổi. Đối soát giao dịch SePay vẫn thuộc mục 4 dù chưa làm chốt ca.
+- `M` · **Đã có chốt ca thu ngân (`D-044`).** Một ca chung cho cả quán tại một thời điểm; `Owner`/`Employee` mở ca, người mở hoặc `Owner` chốt ca. Doanh thu ca lấy từ các `Payment` đã xác nhận trong khoảng `[openedAt, closedAt]` theo `confirmedAt`: tiền mặt, chuyển khoản, tổng doanh thu, tiền mặt dự kiến, tiền kiểm đếm và chênh lệch bắt buộc có lý do. Giao dịch SePay `WAITING_SERVICE`/`REVIEW` nhận trong ca được hiển thị riêng và cảnh báo khi chốt ca; chưa tính vào doanh thu cho tới khi được xác nhận, sau đó thuộc ca đang mở tại thời điểm xác nhận. Trang `/manage/cashier-shifts`, API `/cashier-shifts`, cập nhật realtime theo sự kiện thanh toán.
+- `S` · **Đề xuất.** Cấu hình ngưỡng vận hành, báo cáo theo giờ, thời gian phản hồi yêu cầu và mở rộng lịch sử thay đổi. Chưa có thu/chi tiền mặt giữa ca hoặc báo cáo chênh lệch giữa các ca không có ca mở.
 - `F` · Đặt bàn, giao hàng, khuyến mại, tích điểm, kế toán, quản trị nhân sự, máy in, tích hợp POS và dự báo nâng cao.
 
 ## 6. Nền tảng, chất lượng và bàn giao

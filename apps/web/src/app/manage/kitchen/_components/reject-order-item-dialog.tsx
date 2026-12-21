@@ -104,7 +104,7 @@ export default function RejectOrderItemDialog({
               ) : (
                 <span className="text-xs text-muted-foreground">Bắt buộc nhập lý do để báo lại cho nhân viên.</span>
               )}
-              <span className="text-[11px] text-muted-foreground tabular-nums">{note.length}/200</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{note.length}/200</span>
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-2">

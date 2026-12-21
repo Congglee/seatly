@@ -1,6 +1,7 @@
 import DishImageUpload from '@/app/manage/dishes/_components/dish-image-upload'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -11,6 +12,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateMenuItemMutation } from '@/queries/use-menu'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createMenuItemBodySchema, type CreateMenuItemBodyType, type MenuCategoryType } from '@seatly/shared'
+import { AlertCircle } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -105,7 +107,7 @@ export default function NewDish({ open, onOpenChange, categories, role }: NewDis
                 <FormItem>
                   <FormLabel htmlFor="name">Tên món</FormLabel>
                   <FormControl>
-                    <Input {...field} id="name" placeholder="Nhập tên món" />
+                    <Input {...field} id="name" autoComplete="off" placeholder="Nhập tên món" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -204,6 +206,7 @@ export default function NewDish({ open, onOpenChange, categories, role }: NewDis
                   <FormLabel htmlFor="status">Trạng thái</FormLabel>
                   <FormControl>
                     <Combobox
+                      id="status"
                       value={field.value}
                       options={statusOptions}
                       onChange={field.onChange}
@@ -235,9 +238,10 @@ export default function NewDish({ open, onOpenChange, categories, role }: NewDis
               )}
             />
             {serverErrorMessage ? (
-              <p className="text-sm font-medium text-destructive" role="alert">
-                {serverErrorMessage}
-              </p>
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{serverErrorMessage}</AlertDescription>
+              </Alert>
             ) : null}
             <SubmitButton className="!mt-6 w-full" isLoading={createDishMutation.isPending}>
               Tạo món

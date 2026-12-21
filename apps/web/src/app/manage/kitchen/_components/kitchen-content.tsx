@@ -130,15 +130,26 @@ export default function KitchenContent() {
   }
 
   return (
-    <div className="mt-5 space-y-5">
-      <KitchenToolbar
-        realtimeStatus={realtimeStatus}
-        isFetching={queueQuery.isFetching || statsQuery.isFetching}
-        onRefresh={() => {
-          void queueQuery.refetch()
-          void statsQuery.refetch()
-        }}
-      />
+    <div className="mt-4 space-y-4">
+      <div className="flex flex-col-reverse gap-2 xl:flex-row xl:items-center xl:justify-between">
+        {!queueQuery.isError && (
+          <KitchenStats
+            pendingCount={pendingCount}
+            inProgressCount={inProgressCount}
+            readyCount={readyItems.length}
+            attentionCount={attentionCount}
+            isLoading={queueQuery.isLoading}
+          />
+        )}
+        <KitchenToolbar
+          realtimeStatus={realtimeStatus}
+          isFetching={queueQuery.isFetching || statsQuery.isFetching}
+          onRefresh={() => {
+            void queueQuery.refetch()
+            void statsQuery.refetch()
+          }}
+        />
+      </div>
 
       {realtimeStatus === 'disconnected' ? <KitchenConnectionAlert /> : null}
 
@@ -149,27 +160,12 @@ export default function KitchenContent() {
         />
       ) : null}
 
-      <KitchenStats
-        pendingCount={pendingCount}
-        inProgressCount={inProgressCount}
-        readyCount={readyItems.length}
-        attentionCount={attentionCount}
-      />
-
-      <KitchenPerformanceCard
-        stats={statsQuery.data}
-        isLoading={statsQuery.isLoading}
-        isError={statsQuery.isError}
-        onRetry={() => void statsQuery.refetch()}
-      />
-
       {queueQuery.isLoading ? (
         <KitchenQueueSkeleton />
       ) : queueQuery.isError ? (
         <KitchenErrorState message={getApiErrorMessage(queueQuery.error)} onRetry={() => void queueQuery.refetch()} />
       ) : (
         <>
-          <KitchenPrepGroups groups={prepGroups} />
           <KitchenQueueSection
             items={activeItems}
             now={now}
@@ -179,9 +175,17 @@ export default function KitchenContent() {
             onReject={setRejectItem}
           />
           {readyItems.length > 0 ? <KitchenReadySection items={readyItems} /> : null}
+          <KitchenPrepGroups groups={prepGroups} />
           {recentlyDone.length > 0 ? <KitchenHistorySection items={recentlyDone} /> : null}
         </>
       )}
+
+      <KitchenPerformanceCard
+        stats={statsQuery.data}
+        isLoading={statsQuery.isLoading}
+        isError={statsQuery.isError}
+        onRetry={() => void statsQuery.refetch()}
+      />
 
       <RejectOrderItemDialog
         open={rejectItem !== null}

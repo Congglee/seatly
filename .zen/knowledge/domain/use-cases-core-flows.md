@@ -67,15 +67,15 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 - Nhân viên có thể sửa món và bàn; chỉ chủ quán được ẩn món hoặc ngưng bàn. Không xóa cứng món hoặc bàn. Khi vượt hạn mức, từ chối thao tác và thông báo giới hạn cụ thể.
 - Chỉ chủ quán cấu hình nhận tiền và xem hạn mức. Chủ quán không tự sửa hạn mức trên giao diện.
 
-**Chưa hoàn thiện với tài khoản.** Chủ quán dự kiến tạo, gán vai trò và ngưng tài khoản nhân viên. `/manage/accounts` dùng dữ liệu mẫu; khi kiểm chứng phân quyền, dùng các tài khoản đã khởi tạo. Chưa dùng màn hình này làm bằng chứng đã ghi tài khoản vào cơ sở dữ liệu.
+**Đã có với tài khoản.** Chủ quán tạo, gán vai trò, sửa, đặt lại mật khẩu và ngưng hoặc kích hoạt lại tài khoản nhân viên tại `/manage/accounts`; backend lưu vào `users`, `memberships`, `refresh_tokens`, `audit_logs` và áp dụng hạn mức nhân viên. Chặn tự đổi vai trò/trạng thái của tài khoản đang đăng nhập và ràng buộc một `Owner` hoạt động mỗi quán. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
 
 ## UC-06 — Chuyển bàn
 
-**Chưa triển khai.** Khi nhóm khách muốn đổi chỗ, `Employee` hoặc `Owner` chọn phiên mở và bàn đích đang hoạt động, còn trống.
+**Đã triển khai.** Khi nhóm khách muốn đổi chỗ, `Employee` hoặc `Owner` chọn phiên mở và bàn đích đang hoạt động, còn trống qua `PATCH /sessions/:id/table`.
 
-1. Kiểm tra lại bàn đích. Nếu đã có phiên mở thì từ chối; không gộp hai bàn (`BR-009`, `BR-010`).
-2. Chuyển phiên, giữ toàn bộ món và lịch sử, ghi nhận thay đổi.
-3. Bàn cũ trống, bàn mới có khách. QR bàn mới dẫn đến phiên vừa chuyển.
+1. Kiểm tra lại bàn đích trong transaction có khóa phiên và hai bàn. Nếu đã có phiên mở thì từ chối; không gộp hai bàn (`BR-009`, `BR-010`).
+2. Chuyển phiên, giữ toàn bộ món, lịch sử, khách, QR thanh toán và ghi `session_table_moves`.
+3. Bàn cũ trống, bàn mới có khách. QR bàn mới dẫn đến phiên vừa chuyển; phát sự kiện `session.table_moved` cho nhân viên, bếp và phiên khách.
 
 ## UC-07 — Chủ quán xem báo cáo
 
@@ -85,7 +85,7 @@ Ví dụ: hóa đơn 320.000 ₫, nhân viên xác nhận đã nhận 310.000 �
 
 Khoảng ngày không có dữ liệu hiển thị trạng thái rỗng. `Employee` và `Kitchen` không xem được báo cáo. Thao tác xem không làm thay đổi số liệu.
 
-**Mở rộng:** tỷ lệ từ chối, thời gian chế biến, tỷ lệ đúng hẹn, thời gian phản hồi và phân bố theo giờ. Báo cáo ngày chưa bao gồm chốt ca thu ngân.
+**Mở rộng:** tỷ lệ từ chối, thời gian chế biến, tỷ lệ đúng hẹn, thời gian phản hồi và phân bố theo giờ. Báo cáo ngày tách khỏi chốt ca thu ngân: ca thu ngân là snapshot theo khoảng mở/chốt ca và có cảnh báo giao dịch SePay đang chờ (`D-044`, `BR-114`, `BR-115`).
 
 ## UC-08 — Nhân viên tạo đơn thay khách
 
@@ -170,7 +170,7 @@ Mỗi lần nhận thông báo hoặc giao món cuối dùng một giao dịch P
 2. Với thông báo mới, dùng khóa duy nhất trên `provider_transaction_id` và `INSERT ... ON CONFLICT DO NOTHING`. Gặp lại cùng `id` thì kiểm tra dữ liệu cốt lõi, không chạy lại quyết định thu. Nếu nội dung mâu thuẫn, cảnh báo và giữ bản gốc. Khi giao đủ món, chỉ xét giao dịch `WAITING_SERVICE` duy nhất của phiên. Nếu không có, chỉ lưu việc giao món. Không tự xử lý bản ghi `REVIEW`.
 3. Sau khi khóa, đọc lại quán, tài khoản, QR, phiên, các dòng tính tiền, khoản thu và giao dịch chờ. Chỉ xét quán đang hoạt động, phiên mở chưa thu, QR còn hiệu lực, đúng mã và `bill_fingerprint`, tài khoản khớp và số tiền bằng cả số trên QR lẫn tổng hiện tại trong giới hạn `MAX_VND_AMOUNT`. Khi kiểm tra lại khoản chờ, yêu cầu `account_matched` từ lần nhận và đối chiếu tài khoản đầy đủ trên QR gốc với cấu hình hiện tại. Không so bằng bốn số cuối. Nếu thiếu điều kiện, lưu `REVIEW`. Nếu phiên có khoản khác đang chờ giao hoặc chờ đối soát, đưa cả hai vào `REVIEW`. Không tự cộng dồn.
 4. Khi khớp đủ nhưng còn món chưa `SERVED`, lưu `WAITING_SERVICE` và tạm khóa gọi thêm. Với `PATCH /orders/items/:id/status`, sau khi ghi `READY → SERVED` và lịch sử trong cùng giao dịch, nếu vừa giao đủ thì kiểm tra lại khoản chờ theo bước 3. Nếu không còn khớp, lưu `REVIEW` cùng kết quả giao món. Hủy hoặc từ chối món làm đổi hóa đơn phải vô hiệu QR và chuyển khoản chờ sang `REVIEW` ngay, không chạy nhánh tự thu.
-5. Khi được phép tự thu, tạo duy nhất một `Payment` liên kết giao dịch, đánh dấu `APPLIED`, đóng phiên, vô hiệu QR và hủy yêu cầu còn mở. Cùng dùng một mốc cho `confirmedAt` và `closedAt`. Nếu lỗi giữa chừng, hủy toàn bộ lần ghi. Khi tranh chấp khóa duy nhất, đọc lại kết quả đã lưu trước khi phản hồi.
+5. Khi được phép tự thu, tạo duy nhất một `Payment` liên kết giao dịch, đánh dấu `APPLIED`, đóng phiên, vô hiệu QR và hủy yêu cầu còn mở. Cùng dùng một mốc cho `confirmedAt` và `closedAt`; mốc này được tính sau khi đã lấy khóa `restaurants` (webhook, xử lý ngoại lệ và giao món cuối) để giao dịch chờ chốt ca không rơi vào cửa sổ ca đã chốt mà thiếu trong snapshot (`BR-115`). Nếu lỗi giữa chừng, hủy toàn bộ lần ghi. Khi tranh chấp khóa duy nhất, đọc lại kết quả đã lưu trước khi phản hồi.
 6. Luồng `POST /sessions/:id/payment` và `POST /sessions/:id/abandon` phải kiểm tra dưới cùng khóa phiên. Nếu đã thu hoặc đang có tiền vào gắn với phiên chưa giải quyết, trả `409` kèm lý do và yêu cầu tải lại, tránh thu thêm. Nếu tiền mặt được ghi trước, giữ giao dịch chuyển đến sau để kiểm tra. Không chặn cả quán chỉ vì một giao dịch chưa biết bàn.
 
 `POST /guest/sessions/:sessionId/orders` kiểm tra dưới khóa phiên. Nếu khóa gửi trùng với đợt đã nhận, trả đợt cũ theo `D-034`. Nếu phiên đang khóa gọi thêm, từ chối đợt mới với `409 ORDERING_PAUSED`, không tạo món hoặc vô hiệu QR. Nếu đợt mới đã ghi trước khi tiền đến, đối soát theo hóa đơn mới và đưa giao dịch theo QR cũ vào `REVIEW`.
@@ -201,5 +201,7 @@ Trả `200` với trạng thái và `paymentId` nếu có, `400` khi thiếu lý
 Theo `D-043`, `Owner` xem trang `/manage/payment-reviews` (giữ đường dẫn cũ) gồm tổng hợp theo khoảng ngày và sổ giao dịch. `Employee`, `Kitchen` và `Guest` bị từ chối với `403`.
 
 `GET /reconciliation/summary?from=&to=` trả tổng phải thu, thực nhận, chênh lệch, số khoản khớp/thiếu/thừa, chia theo phương thức và nguồn xác nhận; khoản đang chờ hiện tại gồm `WAITING_SERVICE`, `REVIEW` và QR đang chờ thanh toán. Ngày tính theo `Asia/Ho_Chi_Minh`; bỏ cả `from` lẫn `to` để lấy toàn bộ thời gian cho phần khoản thu đã xác nhận.
+
+`GET /cashier-shifts/current` trả ca đang mở (`shift`, có thể `null`) và `pendingSepay` gồm `count`/`amountVnd` của các giao dịch SePay `WAITING_SERVICE`/`REVIEW` có `receivedAt` trong khoảng từ lúc mở ca đến hiện tại. Khoản đang chờ này chỉ để cảnh báo, không cộng vào doanh thu ca; xem `D-044`, `BR-114`, `BR-115`.
 
 `GET /reconciliation/ledger?from=&to=&kind=&status=&q=&cursor=&limit=` trả các dòng hợp nhất `PAYMENT`, `BANK_TRANSACTION`, `QR`, sắp theo thời gian ghi nhận và ID giảm dần. Khoản thu đã xác nhận từ giao dịch ngân hàng chỉ hiển thị một lần ở dạng `PAYMENT` kèm chứng từ ngân hàng; giao dịch ngân hàng chưa tạo khoản thu nằm ở `BANK_TRANSACTION`; QR chưa có giao dịch hoặc khoản thu nằm ở `QR` với trạng thái `PENDING` hoặc `INVALIDATED` dựa trên `invalidated_at` (chưa có TTL tự động). `q` tìm theo mã QR, mã hóa đơn, tên bàn, tên khách và mã giao dịch ngân hàng; phân trang bằng cursor. Tìm kiếm và lọc chỉ đọc dữ liệu, không thay đổi giao dịch.

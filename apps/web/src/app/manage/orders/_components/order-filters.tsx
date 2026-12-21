@@ -32,7 +32,7 @@ export default function OrderFilters({ fromDate, toDate, onDateRangeChange, onRe
           />
         </div>
         <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onReset}>
-          Đặt lại ngày
+          Về hôm nay
         </Button>
       </CardContent>
     </Card>

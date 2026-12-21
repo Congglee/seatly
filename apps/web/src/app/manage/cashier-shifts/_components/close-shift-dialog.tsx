@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,8 +21,8 @@ import {
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { useCloseCashierShiftMutation } from '@/queries/use-cashier-shifts'
-import { MAX_VND_AMOUNT, type CashierShiftType } from '@seatly/shared'
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import { MAX_VND_AMOUNT, type CashierShiftPendingSepayType, type CashierShiftType } from '@seatly/shared'
+import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -30,9 +31,10 @@ interface CloseShiftDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   shift: CashierShiftType
+  pendingSepay: CashierShiftPendingSepayType
 }
 
-export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShiftDialogProps) {
+export default function CloseShiftDialog({ open, onOpenChange, shift, pendingSepay }: CloseShiftDialogProps) {
   const closeShiftMutation = useCloseCashierShiftMutation()
   const [countedInput, setCountedInput] = useState(() => String(shift.expectedCashVnd))
   const [reason, setReason] = useState('')
@@ -105,16 +107,28 @@ export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShi
               </div>
             </div>
 
+            {pendingSepay.count > 0 ? (
+              <div className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <p>
+                  Có {pendingSepay.count.toLocaleString('vi-VN')} giao dịch SePay đang chờ xử lý (
+                  {formatCurrency(pendingSepay.amountVnd)}). Các khoản này chưa được tính vào bản chốt ca hiện tại. Sau
+                  khi phiên được xác nhận thanh toán, khoản thu được tính vào ca đang mở tại thời điểm xác nhận; hãy mở
+                  ca tiếp theo nếu quán tiếp tục phục vụ.
+                </p>
+              </div>
+            ) : null}
+
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="cashier-shift-counted-cash" className="text-xs font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="cashier-shift-counted-cash" className="text-sm font-medium">
                   Tiền mặt kiểm đếm cuối ca
                 </Label>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="xs"
-                  className="h-7 px-2 text-xs text-muted-foreground"
+                  size="sm"
+                  className="h-11 px-3 text-muted-foreground"
                   disabled={closeShiftMutation.isPending}
                   onClick={() => setCountedInput(String(shift.expectedCashVnd))}
                 >
@@ -129,7 +143,7 @@ export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShi
                 value={countedInput}
                 onChange={(event) => setCountedInput(event.target.value.replace(/\D/g, '').slice(0, 10))}
                 disabled={closeShiftMutation.isPending}
-                className="h-10 font-semibold tabular-nums"
+                className="h-11 font-semibold tabular-nums"
               />
             </div>
 
@@ -152,7 +166,7 @@ export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShi
                 ) : null}
               </div>
             ) : countedInput !== '' ? (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="text-sm font-medium text-destructive" role="alert">
                 Số tiền kiểm đếm không hợp lệ.
               </p>
             ) : null}
@@ -184,9 +198,10 @@ export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShi
             ) : null}
 
             {formError ? (
-              <p className="text-xs font-medium text-destructive" role="alert">
-                {formError}
-              </p>
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
             ) : null}
           </div>
 
@@ -194,12 +209,13 @@ export default function CloseShiftDialog({ open, onOpenChange, shift }: CloseShi
             <Button
               type="button"
               variant="outline"
+              className="h-11"
               onClick={() => onOpenChange(false)}
               disabled={closeShiftMutation.isPending}
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={!canSubmit}>
+            <Button type="submit" className="h-11" disabled={!canSubmit}>
               {closeShiftMutation.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (

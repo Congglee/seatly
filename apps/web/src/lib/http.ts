@@ -1,21 +1,9 @@
-export type ApiErrorPayload = {
-  message?: string | string[]
-  errors?: Array<{ message?: string; path?: string | string[] }>
-  statusCode?: number
-  error?: string
-}
+import { AUTH_REFRESH_REQUIRED_HEADER } from '@/constants/auth'
+import { getAuthGeneration, refreshStaffSession } from '@/lib/auth/refresh-session'
+import { HttpError, type ApiErrorPayload } from '@/lib/http-error'
 
-export class HttpError extends Error {
-  status: number
-  payload: ApiErrorPayload
-
-  constructor(status: number, payload: ApiErrorPayload, message = 'HTTP Error') {
-    super(message)
-    this.name = 'HttpError'
-    this.status = status
-    this.payload = payload
-  }
-}
+export { HttpError }
+export type { ApiErrorPayload }
 
 type RequestOptions = Omit<RequestInit, 'method' | 'body'> & {
   body?: unknown
@@ -29,6 +17,32 @@ const notifyUnauthorized = (path: string) => {
   if (AUTH_ENDPOINTS_WITHOUT_UNAUTHORIZED_EVENT.some((endpoint) => path.startsWith(endpoint))) return
   window.dispatchEvent(new Event('seatly:unauthorized'))
 }
+
+const parseResponsePayload = (text: string) => {
+  if (!text) return null
+
+  try {
+    return JSON.parse(text) as ApiErrorPayload | unknown
+  } catch {
+    return null
+  }
+}
+
+const sendRequest = (
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  options: RequestOptions | undefined,
+  headers: Headers,
+  body: BodyInit | undefined,
+) =>
+  fetch(path, {
+    ...options,
+    method,
+    headers,
+    body,
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
 
 const request = async <T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -50,31 +64,39 @@ const request = async <T>(
     }
   }
 
+  const initialGeneration = getAuthGeneration()
   let response: Response
 
   try {
-    response = await fetch(path, {
-      ...options,
-      method,
-      headers,
-      body,
-      cache: 'no-store',
-      credentials: 'same-origin',
-    })
+    response = await sendRequest(method, path, options, headers, body)
   } catch {
     throw new HttpError(0, { message: 'Không thể kết nối máy chủ. Vui lòng thử lại.' })
   }
 
-  const text = await response.text()
-  let payload: ApiErrorPayload | T | null = null
+  if (response.status === 401 && response.headers.get(AUTH_REFRESH_REQUIRED_HEADER) === '1') {
+    if (response.body) {
+      void response.body.cancel().catch(() => undefined)
+    }
 
-  if (text) {
     try {
-      payload = JSON.parse(text) as ApiErrorPayload | T
+      await refreshStaffSession(initialGeneration)
+    } catch (error) {
+      if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
+        notifyUnauthorized(path)
+      }
+
+      throw error
+    }
+
+    try {
+      response = await sendRequest(method, path, options, headers, body)
     } catch {
-      payload = null
+      throw new HttpError(0, { message: 'Không thể kết nối máy chủ. Vui lòng thử lại.' })
     }
   }
+
+  const text = await response.text()
+  const payload = parseResponsePayload(text)
 
   if (!response.ok) {
     if (response.status === 401) {

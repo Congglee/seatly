@@ -74,30 +74,34 @@ export default function PaymentReviewsView() {
     : 'Cần xử lý'
 
   return (
-    <div className="mt-6 space-y-6">
-      <ReconciliationFilters
-        fromDate={fromDate}
-        toDate={toDate}
-        isRefreshing={summaryQuery.isFetching}
-        onDateRangeChange={handleDateRangeChange}
-        onReset={handleResetDateRange}
-        onRefresh={handleRefresh}
-      />
-      <ReconciliationSummary
-        summary={summaryQuery.data}
-        isLoading={summaryQuery.isLoading}
-        error={summaryQuery.isError ? summaryQuery.error : null}
-        onRetry={() => void summaryQuery.refetch()}
-      />
+    <div className="mt-4">
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ReconciliationTab)}>
-        <TabsList>
-          <TabsTrigger value="reviews">{reviewTabLabel}</TabsTrigger>
-          <TabsTrigger value="ledger">Sổ giao dịch</TabsTrigger>
+        <TabsList className="h-auto max-w-full" aria-label="Đối soát giao dịch">
+          <TabsTrigger className="min-h-11 whitespace-normal" value="reviews">
+            {reviewTabLabel}
+          </TabsTrigger>
+          <TabsTrigger className="min-h-11 whitespace-normal" value="ledger">
+            Sổ giao dịch
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="reviews" className="pt-2">
           <PaymentReviewList />
         </TabsContent>
-        <TabsContent value="ledger" className="pt-2">
+        <TabsContent value="ledger" className="space-y-4 pt-2">
+          <ReconciliationFilters
+            fromDate={fromDate}
+            toDate={toDate}
+            isRefreshing={summaryQuery.isFetching}
+            onDateRangeChange={handleDateRangeChange}
+            onReset={handleResetDateRange}
+            onRefresh={handleRefresh}
+          />
+          <ReconciliationSummary
+            summary={summaryQuery.data}
+            isLoading={summaryQuery.isLoading}
+            error={summaryQuery.isError ? summaryQuery.error : null}
+            onRetry={() => void summaryQuery.refetch()}
+          />
           <ReconciliationLedger from={from} to={to} onOpenReview={() => setActiveTab('reviews')} />
         </TabsContent>
       </Tabs>

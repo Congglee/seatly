@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { AUTH_COOKIE_REFRESH } from '@/constants/auth'
 import { clearAuthCookies, setAuthCookies } from '@/lib/auth/cookies'
-import { fetchBackend } from '@/lib/auth/server'
+import { AUTH_BACKEND_TIMEOUT_MS, fetchBackend } from '@/lib/auth/server'
 import type { BackendAuthTokens } from '@/schemas/auth.schema'
 
 export async function POST(request: NextRequest) {
@@ -16,10 +16,14 @@ export async function POST(request: NextRequest) {
   let backendResponse: Response
 
   try {
-    backendResponse = await fetchBackend('/auth/refresh-token', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken }),
-    })
+    backendResponse = await fetchBackend(
+      '/auth/refresh-token',
+      {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken }),
+      },
+      { timeoutMs: AUTH_BACKEND_TIMEOUT_MS },
+    )
   } catch {
     // Transient backend failures keep cookies so the client can retry when the API is reachable again.
     return NextResponse.json(

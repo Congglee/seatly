@@ -86,6 +86,7 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   'Error.InvalidPassword': 'Mật khẩu hiện tại không đúng.',
   'Session expired.': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   'Session refresh conflict.': 'Phiên đăng nhập đang được làm mới. Vui lòng thử lại.',
+  'Session restore timeout.': 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
   'Guest session not found.': 'Vui lòng quét mã QR tại bàn để bắt đầu.',
   'Invalid request body.': 'Dữ liệu gửi lên không hợp lệ.',
   'Unable to reach the backend service. Please try again.': 'Không thể kết nối máy chủ. Vui lòng thử lại.',

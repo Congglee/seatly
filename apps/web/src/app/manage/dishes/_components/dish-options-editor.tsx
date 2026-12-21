@@ -138,8 +138,8 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="size-9 shrink-0 text-muted-foreground hover:text-destructive"
+                size="icon-lg"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
                 onClick={() => {
                   void handleDeleteOption(option)
                 }}
@@ -166,11 +166,12 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
           placeholder="Ví dụ: Ít cay"
           maxLength={80}
           aria-label="Tên tuỳ chọn mới"
+          className="h-11"
         />
         <Button
           type="button"
           variant="outline"
-          className="shrink-0"
+          className="h-11 shrink-0"
           disabled={createOptionMutation.isPending}
           onClick={() => void handleAddOption()}
         >

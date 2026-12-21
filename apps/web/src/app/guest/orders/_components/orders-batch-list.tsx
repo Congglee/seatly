@@ -28,7 +28,7 @@ export default function OrdersBatchList({ batches, hasSummary, cancellingItemId,
                     Đợt {batches.length - index}
                   </h2>
                 </div>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {formatDateTimeToShortLocaleString(batch.createdAt)}
                 </span>
               </div>

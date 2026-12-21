@@ -45,7 +45,7 @@ export interface IncomingSepayParams {
   lookupTransferCode: string | null
   codeMatches: boolean
   crossTenantCode: boolean
-  now: Date
+  receivedAt: Date
 }
 
 export type IncomingSepayResult =
@@ -141,6 +141,10 @@ export class SepayRepository {
           `
         }
 
+        // Compute event times only after row locks are held so a webhook waiting
+        // on a concurrent cashier shift close is attributed to the later window.
+        const now = new Date()
+
         const existingByProviderId = await tx.sepayTransaction.findUnique({
           where: {
             providerTransactionId: params.payload.providerTransactionId,
@@ -203,7 +207,7 @@ export class SepayRepository {
             providerTransactionId: params.payload.providerTransactionId,
             amountVnd: params.payload.amountVnd,
             occurredAt: params.payload.occurredAt,
-            receivedAt: params.now,
+            receivedAt: params.receivedAt,
             gateway: params.payload.gateway,
             accountLast4: params.payload.accountNumber.slice(-4),
             accountMatched,
@@ -219,7 +223,7 @@ export class SepayRepository {
 
         if (!sameTenantQr || reviewReason) {
           if (sameTenantQr) {
-            const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, params.now)
+            const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, now)
             const state = await getSessionSettlement(tx, sameTenantQr.sessionId)
 
             return {
@@ -278,7 +282,7 @@ export class SepayRepository {
           })
 
           const downgradedIds = await downgradeWaitingTransactions(tx, sameTenantQr.sessionId, 'MULTIPLE_TRANSFERS')
-          const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, params.now)
+          const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, now)
           const state = await getSessionSettlement(tx, sameTenantQr.sessionId)
 
           return {
@@ -299,7 +303,7 @@ export class SepayRepository {
           restaurantId: params.restaurantId,
           transactionId: created.id,
           config: params.config,
-          now: params.now,
+          now,
         })
 
         if (outcome.action === 'REVIEW' && !outcome.reviewIds.includes(created.id)) {
@@ -484,7 +488,6 @@ export class SepayRepository {
     membershipId: string
     reviewId: string
     body: ResolvePaymentReviewBodyType
-    now: Date
   }): Promise<ResolveReviewRecord> {
     const reason = params.body.reason.trim()
 
@@ -550,6 +553,8 @@ export class SepayRepository {
           FOR UPDATE
         `
 
+        const now = new Date()
+
         const transaction = await tx.sepayTransaction.findFirst({
           where: {
             id: params.reviewId,
@@ -614,7 +619,7 @@ export class SepayRepository {
             },
             data: {
               status: 'DISMISSED',
-              resolvedAt: params.now,
+              resolvedAt: now,
               resolvedByMembershipId: params.membershipId,
               resolutionNote: reason,
             },
@@ -673,7 +678,7 @@ export class SepayRepository {
             amountReceivedVnd,
             reconciliation,
             reconciliationNote: reconciliation === 'EXACT' ? null : reason,
-            confirmedAt: params.now,
+            confirmedAt: now,
             confirmedByMembershipId: params.membershipId,
             confirmationSource: 'MANUAL' satisfies PaymentConfirmationSource,
             sepayTransactionId: transaction.id,
@@ -687,7 +692,7 @@ export class SepayRepository {
           },
           data: {
             status: 'APPLIED',
-            resolvedAt: params.now,
+            resolvedAt: now,
             resolvedByMembershipId: params.membershipId,
             resolutionNote: reason,
           },
@@ -699,7 +704,7 @@ export class SepayRepository {
             invalidatedAt: null,
           },
           data: {
-            invalidatedAt: params.now,
+            invalidatedAt: now,
           },
         })
 
@@ -709,7 +714,7 @@ export class SepayRepository {
           },
           data: {
             status: 'CLOSED',
-            closedAt: params.now,
+            closedAt: now,
             closeReason: 'PAYMENT_CONFIRMED',
             closeSource: 'MANUAL',
             closedByMembershipId: params.membershipId,
@@ -726,9 +731,9 @@ export class SepayRepository {
           },
           data: {
             status: 'CANCELLED',
-            closedAt: params.now,
+            closedAt: now,
             closedByMembershipId: params.membershipId,
-            updatedAt: params.now,
+            updatedAt: now,
           },
         })
 
@@ -743,7 +748,7 @@ export class SepayRepository {
           settlementStatus: state.settlementStatus,
           paymentId: payment.id,
           payment,
-          closedAt: params.now,
+          closedAt: now,
         }
       })
     } catch (error) {

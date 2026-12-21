@@ -13,8 +13,8 @@ export default function DashboardEmptyState() {
           <EmptyHeader>
             <EmptyTitle>Chưa có phiên nào đóng trong khoảng ngày đã chọn</EmptyTitle>
             <EmptyDescription>
-              Doanh thu thực nhận, đối soát và top món sẽ xuất hiện sau khi nhân viên xác nhận thanh toán hoặc đóng
-              phiên khách bỏ về.
+              Doanh thu thực nhận, đối soát và món được gọi nhiều sẽ xuất hiện sau khi nhân viên xác nhận thanh toán
+              hoặc đóng phiên khách bỏ về.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

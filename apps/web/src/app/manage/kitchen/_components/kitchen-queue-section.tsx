@@ -22,16 +22,7 @@ export default function KitchenQueueSection({
 }: KitchenQueueSectionProps) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Hàng đợi đang xử lý</h2>
-          <p className="text-xs text-muted-foreground">
-            {items.length > 0
-              ? `${items.length} món đang chờ nhận hoặc chế biến, sắp theo hạn hoàn thành.`
-              : 'Hiện chưa có món nào đang chờ bếp.'}
-          </p>
-        </div>
-      </div>
+      <h2 className="text-base font-semibold tracking-tight">Hàng đợi bếp ({items.length})</h2>
       {items.length > 0 ? (
         <div className="flex flex-col gap-3">
           {items.map((item) => (

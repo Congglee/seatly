@@ -35,7 +35,14 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
               mình mở.
             </CardDescription>
           </div>
-          <Button type="button" variant="outline" size="sm" disabled={isRefreshing} onClick={onRefresh}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 shrink-0"
+            disabled={isRefreshing}
+            onClick={onRefresh}
+          >
             {isRefreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             Làm mới
           </Button>
@@ -43,10 +50,49 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
+          <div role="status" aria-live="polite" aria-busy="true">
+            <span className="sr-only">Đang tải lịch sử ca...</span>
+            <Table aria-hidden="true">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="min-w-56">
+                    <Skeleton className="h-4 w-16" />
+                  </TableHead>
+                  <TableHead>
+                    <Skeleton className="ml-auto h-4 w-24" />
+                  </TableHead>
+                  <TableHead className="min-w-56">
+                    <Skeleton className="h-4 w-32" />
+                  </TableHead>
+                  <TableHead className="min-w-64">
+                    <Skeleton className="h-4 w-36" />
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <TableRow key={index} className="hover:bg-transparent">
+                    <TableCell className="space-y-2">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-3 w-28" />
+                      <Skeleton className="h-3 w-44" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton className="ml-auto h-4 w-24" />
+                    </TableCell>
+                    <TableCell className="space-y-2">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3 w-48" />
+                      <Skeleton className="h-3 w-20" />
+                    </TableCell>
+                    <TableCell className="space-y-2">
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                      <Skeleton className="h-3 w-52" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         ) : error ? (
           <Alert variant="destructive">
@@ -54,7 +100,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
             <AlertTitle>Không thể tải lịch sử ca</AlertTitle>
             <AlertDescription>{getApiErrorMessage(error)}</AlertDescription>
             <AlertAction>
-              <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
+              <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={onRefresh}>
                 <RefreshCw data-icon="inline-start" />
                 Thử lại
               </Button>
