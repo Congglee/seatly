@@ -9,10 +9,11 @@ import Link from 'next/link'
 interface OrdersHeaderProps {
   session: SessionDetailType
   hasOrders: boolean
+  hasSummary: boolean
   realtimeStatus: RealtimeConnectionStatus
 }
 
-export default function OrdersHeader({ session, hasOrders, realtimeStatus }: OrdersHeaderProps) {
+export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeStatus }: OrdersHeaderProps) {
   const connectionLabel =
     realtimeStatus === 'connected'
       ? 'Trực tiếp'
@@ -29,10 +30,10 @@ export default function OrdersHeader({ session, hasOrders, realtimeStatus }: Ord
             {hasOrders ? (
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 text-[10px] font-medium',
+                  'inline-flex items-center gap-1 text-xs font-medium',
                   realtimeStatus === 'connected'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400',
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-amber-800 dark:text-amber-400',
                 )}
               >
                 <span
@@ -49,27 +50,27 @@ export default function OrdersHeader({ session, hasOrders, realtimeStatus }: Ord
               </span>
             ) : null}
           </div>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {session.guestDisplayName || session.table.name} · Đã {session.elapsedMinutes} phút
+          <p className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+            {session.guestDisplayName || session.table.name} · Bàn đã mở {session.elapsedMinutes} phút
           </p>
         </div>
         {session.orderingPaused ? (
-          <Badge variant="outline" className="shrink-0 border-amber-500/30 px-2.5 py-1 text-[11px] font-medium">
+          <Badge variant="outline" className="shrink-0 border-amber-500/30 px-2.5 py-1 text-xs font-medium">
             Tạm khóa gọi thêm
           </Badge>
-        ) : (
+        ) : hasOrders && !hasSummary ? (
           <Button
             asChild
             variant="outline"
             size="sm"
-            className="h-9 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
+            className="h-11 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
           >
             <Link href="/guest/menu">
               <Plus className="size-3.5" strokeWidth={2} />
               Thêm món
             </Link>
           </Button>
-        )}
+        ) : null}
       </div>
     </div>
   )

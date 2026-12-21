@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SERVICE_REQUEST_STATUS_CONFIG, SERVICE_REQUEST_TYPE_LABELS } from '@/constants/service-request'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
@@ -52,7 +52,7 @@ export default function ServiceRequestQueue() {
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 px-4 py-1">
         <div className="min-w-0 space-y-1">
           <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             Yêu cầu từ khách
@@ -63,16 +63,15 @@ export default function ServiceRequestQueue() {
               >
                 {pendingCount > 0 ? `${pendingCount} chờ nhận` : `${requests.length} đang xử lý`}
               </Badge>
+            ) : requestsQuery.isSuccess ? (
+              <span className="text-xs font-normal text-muted-foreground">Không có yêu cầu</span>
             ) : null}
           </CardTitle>
-          <CardDescription className="text-xs">
-            Yêu cầu gọi nhân viên và thanh toán từ khách đang chờ xử lý.
-          </CardDescription>
         </div>
         <Button
           type="button"
-          variant="outline"
-          size="icon-sm"
+          variant="ghost"
+          size="icon-lg"
           aria-label="Tải lại danh sách yêu cầu"
           disabled={requestsQuery.isFetching}
           onClick={() => void requestsQuery.refetch()}
@@ -115,22 +114,15 @@ export default function ServiceRequestQueue() {
               Thử lại
             </Button>
           </div>
-        ) : requests.length === 0 ? (
-          <p className="px-4 py-5 text-center text-xs text-muted-foreground">
-            Khi khách gọi nhân viên hoặc yêu cầu thanh toán, yêu cầu sẽ xuất hiện tại đây.
-          </p>
-        ) : (
-          <div className="divide-y divide-border/50">
+        ) : requests.length === 0 ? null : (
+          <div className="max-h-64 divide-y divide-border/50 overflow-y-auto border-t">
             {requests.map((request) => {
               const statusConfig = SERVICE_REQUEST_STATUS_CONFIG[request.status]
               const guestLabel = getGuestDisplayLabel(request.session.tableName, request.session.guestDisplayName)
               const isActing = pendingAction?.requestId === request.id
 
               return (
-                <div
-                  key={request.id}
-                  className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
-                >
+                <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground">
                       {request.type === 'CALL_STAFF' ? (
@@ -141,17 +133,14 @@ export default function ServiceRequestQueue() {
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-foreground">
-                          {SERVICE_REQUEST_TYPE_LABELS[request.type]}
+                        <h3 className="text-sm font-semibold wrap-anywhere">
+                          {request.session.tableName} · {SERVICE_REQUEST_TYPE_LABELS[request.type]}
                         </h3>
                         <Badge variant="outline" className={cn('px-1.5 font-medium', statusConfig.badgeClassName)}>
                           {statusConfig.label}
                         </Badge>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        <Badge variant="secondary" className="px-2 font-semibold">
-                          {request.session.tableName}
-                        </Badge>
                         {guestLabel ? <span className="truncate">{guestLabel}</span> : null}
                       </div>
                       <p className="text-xs text-muted-foreground">
@@ -162,7 +151,7 @@ export default function ServiceRequestQueue() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 sm:pl-3">
+                  <div className="ml-auto flex flex-wrap items-center gap-2 [&_button]:min-h-11">
                     {request.status === 'PENDING' ? (
                       <Button
                         type="button"

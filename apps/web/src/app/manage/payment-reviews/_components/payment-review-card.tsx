@@ -56,15 +56,13 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="px-2.5 font-semibold">
-              {item.tableName ?? 'Không xác định bàn'}
-            </Badge>
+            <h2 className="text-lg font-semibold wrap-anywhere">{item.tableName ?? 'Không xác định bàn'}</h2>
             <Badge
               variant="outline"
-              className="border-amber-500/30 bg-amber-500/10 font-medium text-amber-700 dark:text-amber-300"
+              className="h-auto max-w-full border-amber-500/30 bg-amber-500/10 py-1 font-medium whitespace-normal text-amber-800 dark:text-amber-300"
             >
               <CircleAlert className="mr-1 size-3" />
-              Cần chủ quán xử lý
+              {reasonLabel}
             </Badge>
             {item.transferCode ? (
               <span className="font-mono text-xs font-semibold text-muted-foreground">{item.transferCode}</span>
@@ -82,18 +80,19 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
       </CardHeader>
       <CardContent className="space-y-4 p-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/15 p-3">
+          <div className="space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Landmark className="size-3.5" />
-              Lý do cần kiểm tra
+              Tài khoản nhận tiền
             </p>
-            <p className="text-sm font-medium text-foreground">{reasonLabel}</p>
-            <p className="text-xs text-muted-foreground">
-              {item.gateway} · Tài khoản ****{item.accountLast4} ·{' '}
+            <p className="text-sm font-medium">
+              {item.gateway} · ****{item.accountLast4}
+            </p>
+            <p className="text-sm text-muted-foreground">
               {item.accountMatched ? 'Khớp tài khoản nhận tiền' : 'Không khớp tài khoản nhận tiền'}
             </p>
           </div>
-          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/15 p-3">
+          <div className="space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Receipt className="size-3.5" />
               Hóa đơn hiện tại
@@ -106,11 +105,13 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
                     {item.sessionStatus === 'OPEN' ? 'Phiên đang mở' : 'Phiên đã đóng'}
                   </span>
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-primary-ink">
                   {differenceLabel ?? 'Kiểm tra lại hóa đơn trước khi ghi nhận'}
-                  {item.billUnservedItemCount && item.billUnservedItemCount > 0
-                    ? ` · Còn ${item.billUnservedItemCount} món chưa giao`
-                    : ' · Đã giao đủ món'}
+                  {item.billUnservedItemCount == null
+                    ? ' · Chưa rõ tình trạng giao món'
+                    : item.billUnservedItemCount > 0
+                      ? ` · Còn ${item.billUnservedItemCount} món chưa giao`
+                      : ' · Đã giao đủ món'}
                 </p>
               </>
             ) : (
@@ -128,7 +129,7 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
           </p>
         ) : null}
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <div className="flex flex-col flex-wrap gap-2 sm:flex-row sm:justify-end [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
           <Button
             type="button"
             variant="outline"
@@ -150,7 +151,7 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
           </Button>
         </div>
         {item.waitingStartedAt ? (
-          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock3 className="size-3.5" />
             Trước đó bàn đang chờ giao đủ món; gọi thêm vẫn bị tạm khóa cho tới khi xử lý xong.
           </p>

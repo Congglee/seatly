@@ -252,21 +252,21 @@ export default function GuestMenuView() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h1 className="text-lg font-semibold tracking-tight text-foreground">Thực đơn</h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {session.guestDisplayName || session.table.name} · Đã {session.elapsedMinutes} phút
+            <p className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+              {session.guestDisplayName || session.table.name} · Bàn đã mở {session.elapsedMinutes} phút
             </p>
           </div>
           <Button
             asChild
             variant="outline"
             size="sm"
-            className="h-9 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
+            className="h-11 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
           >
             <Link href="/guest/orders">
               <ClipboardList className="size-3.5" strokeWidth={1.75} />
               Đơn của bạn
               {session.unpaidItemCount > 0 ? (
-                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary tabular-nums">
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary-ink tabular-nums">
                   {session.unpaidItemCount}
                 </span>
               ) : null}
@@ -291,33 +291,31 @@ export default function GuestMenuView() {
                 : 'Vui lòng không chuyển thêm tiền. Liên hệ nhân viên nếu cần hỗ trợ.'}
             </AlertDescription>
           </Alert>
-        ) : session.unpaidItemCount > 0 || session.isLongSession ? (
+        ) : session.isLongSession ? (
           <Alert className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400">
             <AlertTriangle />
-            <AlertTitle>Lưu ý phiên phục vụ</AlertTitle>
+            <AlertTitle>Kiểm tra lại đơn của bàn</AlertTitle>
             <AlertDescription className="flex flex-col gap-1 text-xs text-amber-700/90 dark:text-amber-400/90 [&_p:not(:last-child)]:mb-0">
               {session.unpaidItemCount > 0 ? (
-                <p className="font-medium">Bạn còn {session.unpaidItemCount} món trong phiên này.</p>
+                <p className="font-medium">Bàn còn {session.unpaidItemCount} món chưa thanh toán.</p>
               ) : null}
-              {session.isLongSession ? (
-                <p>Phiên đã kéo dài {session.elapsedMinutes} phút. Vui lòng liên hệ nhân viên nếu cần hỗ trợ.</p>
-              ) : null}
+              <p>Nếu có món bạn không gọi, hãy báo nhân viên.</p>
             </AlertDescription>
           </Alert>
+        ) : session.unpaidItemCount > 0 ? (
+          <p className="text-sm font-medium">Bàn còn {session.unpaidItemCount} món chưa thanh toán.</p>
         ) : null}
       </div>
       <div className="mx-auto w-full max-w-lg space-y-3.5 px-4 pb-2">
         <div className="relative">
-          <Search
-            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/60"
-            strokeWidth={1.5}
-          />
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
           <Input
             type="text"
             placeholder="Tìm món ăn..."
+            aria-label="Tìm món ăn"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-10 rounded-xl border-border/60 bg-muted/40 pr-4 pl-9 text-sm transition-colors duration-200 placeholder:text-muted-foreground/50 focus-visible:border-primary/50 focus-visible:ring-primary/30"
+            className="h-11 rounded-xl border-border/60 bg-muted/40 pr-4 pl-9 transition-colors duration-200"
           />
         </div>
         <Separator className="bg-border/40" />
@@ -334,7 +332,7 @@ export default function GuestMenuView() {
           <div className="space-y-5">
             {visibleCategories.map((category) => (
               <section key={category.id} className="space-y-3">
-                <h2 className="text-sm font-semibold tracking-tight text-foreground">{category.name}</h2>
+                <h2 className="text-base font-semibold tracking-tight text-foreground">{category.name}</h2>
                 <div className="space-y-3">
                   {category.items.map((dish) => (
                     <MenuDishCard
@@ -362,6 +360,7 @@ export default function GuestMenuView() {
         onReset={() => void handleResetSelection()}
       />
       <GuestCartSheet
+        tableName={session.table.name}
         open={cartOpen}
         onOpenChange={setCartOpen}
         lines={lines}

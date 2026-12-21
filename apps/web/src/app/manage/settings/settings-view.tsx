@@ -85,24 +85,24 @@ export default function SettingsView() {
           })}
         </TabsList>
 
-        <TabsContent value="profile" className="mt-0 focus-visible:ring-0">
+        <TabsContent value="profile" className="mt-0">
           <ProfileSection />
         </TabsContent>
-        <TabsContent value="security" className="mt-0 focus-visible:ring-0">
+        <TabsContent value="security" className="mt-0">
           <SecuritySection />
         </TabsContent>
-        <TabsContent value="appearance" className="mt-0 focus-visible:ring-0">
+        <TabsContent value="appearance" className="mt-0">
           <AppearanceSection />
         </TabsContent>
         {isOwner ? (
           <>
-            <TabsContent value="payment" className="mt-0 focus-visible:ring-0">
+            <TabsContent value="payment" className="mt-0">
               <PaymentAccountSection />
             </TabsContent>
-            <TabsContent value="limits" className="mt-0 focus-visible:ring-0">
+            <TabsContent value="limits" className="mt-0">
               <LimitsSection />
             </TabsContent>
-            <TabsContent value="audit" className="mt-0 focus-visible:ring-0">
+            <TabsContent value="audit" className="mt-0">
               <AuditHistorySection />
             </TabsContent>
           </>

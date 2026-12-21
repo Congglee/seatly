@@ -1,7 +1,6 @@
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { ReportSummaryType } from '@seatly/shared'
-import { Activity, Banknote, ChefHat, ClipboardList } from 'lucide-react'
 
 interface DashboardStatsCardsProps {
   summary: ReportSummaryType
@@ -9,50 +8,82 @@ interface DashboardStatsCardsProps {
 }
 
 export default function DashboardStatsCards({ summary, abandonedSessionCount }: DashboardStatsCardsProps) {
-  const metrics = [
-    {
-      label: 'Doanh thu thực nhận',
-      value: formatCurrency(summary.revenueVnd),
-      hint:
-        summary.paidSessionCount > 0
-          ? `Trung bình ${formatCurrency(summary.averageRevenuePerPaidSessionVnd)} / phiên đã thanh toán`
-          : 'Chưa có phiên thanh toán trong kỳ',
-      icon: Banknote,
-    },
-    {
-      label: 'Phiên đã đóng',
-      value: summary.closedSessionCount.toLocaleString('vi-VN'),
-      hint: `${summary.paidSessionCount.toLocaleString('vi-VN')} đã thanh toán · ${abandonedSessionCount.toLocaleString('vi-VN')} bỏ về`,
-      icon: ClipboardList,
-    },
-    {
-      label: 'Phiên đang mở',
-      value: summary.openSessionCount.toLocaleString('vi-VN'),
-      hint: summary.openSessionCount > 0 ? 'Hiện tại' : 'Hiện tại · Không có bàn đang phục vụ',
-      icon: Activity,
-    },
-    {
-      label: 'Món chờ bếp',
-      value: summary.pendingItemCount.toLocaleString('vi-VN'),
-      hint: 'Chưa hoàn tất trong các phiên đang mở',
-      icon: ChefHat,
-    },
-  ]
+  const revenueHint =
+    summary.paidSessionCount > 0
+      ? `Từ ${summary.paidSessionCount.toLocaleString('vi-VN')} phiên đã thanh toán · trung bình ${formatCurrency(summary.averageRevenuePerPaidSessionVnd)}/phiên`
+      : 'Chưa có phiên thanh toán trong kỳ'
 
   return (
-    <Card className="overflow-hidden shadow-sm">
-      <CardContent className="grid gap-px bg-border p-0 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map(({ label, value, hint, icon: Icon }) => (
-          <div key={label} className="bg-card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-sm font-medium text-muted-foreground">{label}</p>
-              <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>
+    <div className="grid gap-4 lg:grid-cols-5 xl:grid-cols-12">
+      <Card className="shadow-sm lg:col-span-3 xl:col-span-8">
+        <CardContent className="flex h-full flex-col justify-between gap-5 p-5 sm:p-6">
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-muted-foreground">Doanh thu thực nhận</p>
+            <p className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+              {formatCurrency(summary.revenueVnd)}
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{revenueHint}</p>
           </div>
-        ))}
-      </CardContent>
-    </Card>
+          <div className="space-y-2 border-t border-border/70 pt-4">
+            <dl className="grid grid-cols-3 gap-3 sm:gap-6">
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">Phiên đã đóng</dt>
+                <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
+                  {summary.closedSessionCount.toLocaleString('vi-VN')}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">Đã thanh toán</dt>
+                <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
+                  {summary.paidSessionCount.toLocaleString('vi-VN')}
+                </dd>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">Bỏ về chưa thu</dt>
+                <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
+                  {abandonedSessionCount.toLocaleString('vi-VN')}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Doanh thu chỉ tính khoản đã xác nhận thanh toán. Phiên bỏ về chưa thu được báo riêng.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="shadow-sm lg:col-span-2 xl:col-span-4">
+        <CardContent className="flex h-full flex-col gap-4 p-5 sm:p-6">
+          <div className="space-y-1">
+            <CardTitle className="text-base">Đang diễn ra</CardTitle>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Tại thời điểm xem, không phụ thuộc kỳ báo cáo.
+            </p>
+          </div>
+          <dl className="flex flex-1 flex-col justify-center divide-y divide-border/70">
+            <div className="flex items-center justify-between gap-3 py-3.5 first:pt-0">
+              <dt className="min-w-0">
+                <span className="block text-sm font-medium">Bàn đang phục vụ</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">Phiên đang mở</span>
+              </dt>
+              <dd className="shrink-0 text-3xl font-semibold tracking-tight tabular-nums">
+                {summary.openSessionCount.toLocaleString('vi-VN')}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3.5 last:pb-0">
+              <dt className="min-w-0">
+                <span className="block text-sm font-medium">Món bếp đang xử lý</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                  Chờ nhận, đã nhận hoặc đang làm
+                </span>
+              </dt>
+              <dd className="shrink-0 text-3xl font-semibold tracking-tight tabular-nums">
+                {summary.pendingItemCount.toLocaleString('vi-VN')}
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+    </div>
   )
 }

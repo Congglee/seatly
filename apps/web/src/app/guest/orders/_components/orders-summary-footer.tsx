@@ -7,9 +7,15 @@ interface OrdersSummaryFooterProps {
   totalAmount: number
   itemCount: number
   orderingPaused: boolean
+  waitingForService: boolean
 }
 
-export default function OrdersSummaryFooter({ totalAmount, itemCount, orderingPaused }: OrdersSummaryFooterProps) {
+export default function OrdersSummaryFooter({
+  totalAmount,
+  itemCount,
+  orderingPaused,
+  waitingForService,
+}: OrdersSummaryFooterProps) {
   if (itemCount === 0) return null
 
   return (
@@ -26,7 +32,9 @@ export default function OrdersSummaryFooter({ totalAmount, itemCount, orderingPa
         </div>
         {orderingPaused ? (
           <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-center text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-            Đã đủ tiền thanh toán cho các món hiện tại. Tạm khóa gọi thêm cho tới khi giao xong.
+            {waitingForService
+              ? 'Quán đã nhận đủ tiền. Bạn có thể theo dõi các món đang chờ giao.'
+              : 'Quán đang kiểm tra giao dịch. Vui lòng không chuyển thêm tiền.'}
           </p>
         ) : (
           <Button asChild size="lg" className="h-11 w-full justify-between rounded-xl text-sm font-semibold">

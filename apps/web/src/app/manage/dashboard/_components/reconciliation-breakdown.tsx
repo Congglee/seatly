@@ -1,6 +1,9 @@
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { ReportReconciliationRowType, ReportReconciliationStatusType } from '@seatly/shared'
+import { ArrowRight } from 'lucide-react'
+import Link from 'next/link'
 
 interface ReconciliationBreakdownProps {
   rows: ReportReconciliationRowType[]
@@ -13,24 +16,33 @@ const RECONCILIATION_COPY: Record<
   EXACT: {
     label: 'Thu đủ',
     amountLabel: 'Đã thu',
-    describe: (row) => `Khớp bill ${formatCurrency(row.amountDueVnd)}`,
+    describe: (row) => `Khớp hóa đơn ${formatCurrency(row.amountDueVnd)}`,
   },
   UNDERPAID: {
     label: 'Thu thiếu',
     amountLabel: 'Thiếu',
-    describe: (row) => `Đã thu ${formatCurrency(row.amountReceivedVnd)} / ${formatCurrency(row.amountDueVnd)}`,
+    describe: (row) => `Đã thu ${formatCurrency(row.amountReceivedVnd)} / phải thu ${formatCurrency(row.amountDueVnd)}`,
   },
   OVERPAID: {
     label: 'Thu thừa',
     amountLabel: 'Thừa',
-    describe: (row) => `Đã thu ${formatCurrency(row.amountReceivedVnd)} / ${formatCurrency(row.amountDueVnd)}`,
+    describe: (row) => `Đã thu ${formatCurrency(row.amountReceivedVnd)} / phải thu ${formatCurrency(row.amountDueVnd)}`,
   },
   ABANDONED_UNPAID: {
     label: 'Bỏ về chưa thu',
     amountLabel: 'Chưa thu',
     describe: (row) =>
-      row.amountDueVnd > 0 ? `Giá trị bill ${formatCurrency(row.amountDueVnd)}` : 'Không có món tính tiền',
+      row.amountDueVnd > 0
+        ? `Không tính doanh thu · Giá trị hóa đơn ${formatCurrency(row.amountDueVnd)}`
+        : 'Không tính doanh thu · Không có món tính tiền',
   },
+}
+
+const STATUS_TONE: Record<ReportReconciliationStatusType, string> = {
+  EXACT: 'text-foreground',
+  UNDERPAID: 'text-destructive',
+  OVERPAID: 'text-primary-ink',
+  ABANDONED_UNPAID: 'text-destructive',
 }
 
 const getAmountVnd = (row: ReportReconciliationRowType) => {
@@ -43,12 +55,25 @@ const getAmountVnd = (row: ReportReconciliationRowType) => {
 export default function ReconciliationBreakdown({ rows }: ReconciliationBreakdownProps) {
   return (
     <Card className="shadow-sm">
-      <CardHeader>
-        <CardTitle className="text-lg">Đối soát thanh toán</CardTitle>
-        <CardDescription>Tách kết quả thu tiền trong kỳ; ngày tính theo giờ Việt Nam (UTC+7).</CardDescription>
+      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <CardTitle className="text-lg">Đối soát thanh toán</CardTitle>
+          <CardDescription>Các phiên đã đóng trong kỳ · giờ Việt Nam (UTC+7)</CardDescription>
+        </div>
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="h-11 w-fit shrink-0 gap-1.5 px-3 text-primary-ink hover:text-primary-ink"
+        >
+          <Link href="/manage/payment-reviews">
+            Xem đối soát
+            <ArrowRight data-icon="inline-end" />
+          </Link>
+        </Button>
       </CardHeader>
       <CardContent>
-        <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="grid gap-x-6 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
           {rows.map((row) => {
             const copy = RECONCILIATION_COPY[row.status]
             const hasSessions = row.sessionCount > 0
@@ -64,8 +89,8 @@ export default function ReconciliationBreakdown({ rows }: ReconciliationBreakdow
                 <dd
                   className={
                     hasSessions
-                      ? 'text-xl font-semibold tracking-tight tabular-nums'
-                      : 'text-xl font-semibold tracking-tight text-muted-foreground tabular-nums'
+                      ? `text-2xl font-semibold tracking-tight tabular-nums ${STATUS_TONE[row.status]}`
+                      : 'text-2xl font-semibold tracking-tight text-muted-foreground tabular-nums'
                   }
                 >
                   <span className="sr-only">{copy.amountLabel}: </span>

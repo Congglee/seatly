@@ -23,7 +23,7 @@ export default function SettingsSection({
     <section className={cn('rounded-lg border bg-card text-card-foreground shadow-sm', className)}>
       <header className="flex items-start gap-3 border-b px-5 py-4 sm:px-6">
         {Icon ? (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/30 bg-primary/15 text-primary">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/30 bg-primary/15 text-primary-ink">
             <Icon className="size-4" />
           </span>
         ) : null}

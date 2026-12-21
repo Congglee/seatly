@@ -14,12 +14,12 @@ export default function Sidebar({ sidebarOpen, onSidebarToggle }: SidebarProps) 
   return (
     <aside
       className={cn(
-        'fixed top-0 left-0 z-20 h-screen -translate-x-full transition-[width] duration-300 ease-in-out md:translate-x-0',
+        'fixed top-0 left-0 z-20 hidden h-dvh bg-background transition-[width] duration-300 ease-in-out md:block',
         sidebarOpen ? 'w-72' : 'w-[90px]',
       )}
     >
       <SidebarToggle sidebarOpen={sidebarOpen} onSidebarToggle={onSidebarToggle} />
-      <div className="relative flex h-full flex-col overflow-hidden px-3 py-4 shadow-md dark:shadow-zinc-800">
+      <div className="relative flex h-full flex-col overflow-hidden border-r px-3 py-4">
         <Button
           className={cn(
             'mb-1 transition-transform duration-300 ease-in-out [&_svg]:size-8',

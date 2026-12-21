@@ -46,7 +46,7 @@ export default function CollapseMenuButton({
       <CollapsibleTrigger className="mb-1 [&[data-state=open]>div>div>svg]:rotate-180" asChild>
         <Button
           variant={active || isSubmenuActive ? 'secondary' : 'ghost'}
-          className="h-10 w-full justify-start focus-visible:ring-0 focus-visible:ring-offset-0 [&_svg]:size-[18px]"
+          className="h-11 w-full justify-start focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
         >
           <div className="flex w-full items-center justify-between">
             <div className="flex items-center">
@@ -69,10 +69,10 @@ export default function CollapseMenuButton({
             <Button
               key={href}
               variant={submenuActive ? 'secondary' : 'ghost'}
-              className="mb-1 h-10 w-full justify-start gap-0 focus-visible:ring-0 focus-visible:ring-offset-0 [&_svg]:size-[18px]"
+              className="mb-1 h-11 w-full justify-start gap-0 focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
               asChild
             >
-              <Link href={href}>
+              <Link href={href} aria-current={submenuActive ? 'page' : undefined}>
                 <span className="mr-4 ml-2">
                   <Dot />
                 </span>
@@ -91,7 +91,7 @@ export default function CollapseMenuButton({
             <DropdownMenuTrigger asChild>
               <Button
                 variant={active || isSubmenuActive ? 'secondary' : 'ghost'}
-                className="mb-1 h-10 w-full justify-start focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="mb-1 h-11 w-full justify-start focus-visible:ring-inset focus-visible:ring-offset-0"
               >
                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
                   <Icon size={18} />

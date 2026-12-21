@@ -9,14 +9,14 @@ export default function SheetMenu() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" className="h-8 [&_svg]:size-5 md:hidden">
+        <Button variant="outline" size="icon-lg" className="md:hidden [&_svg]:size-5">
           <MenuIcon />
           <span className="sr-only">Mở menu</span>
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="flex h-full flex-col px-3 sm:w-72">
         <SheetHeader>
-          <SheetTitle className="hidden">Menu quản lý</SheetTitle>
+          <SheetTitle className="sr-only">Menu quản lý</SheetTitle>
           <Button className="flex items-center justify-center pt-1 pb-2 [&_svg]:size-8" variant="link" asChild>
             <Link href="/">
               <Logo />

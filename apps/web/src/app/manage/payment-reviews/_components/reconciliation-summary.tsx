@@ -87,19 +87,19 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
           </p>
           <dl className="grid grid-cols-3 gap-2">
             <div>
-              <dt className="text-[11px] text-muted-foreground">Thu đủ</dt>
+              <dt className="text-xs text-muted-foreground">Thu đủ</dt>
               <dd className="text-lg font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
                 {payments.exactCount.toLocaleString('vi-VN')}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-muted-foreground">Thu thiếu</dt>
+              <dt className="text-xs text-muted-foreground">Thu thiếu</dt>
               <dd className="text-lg font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                 {payments.underpaidCount.toLocaleString('vi-VN')}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-muted-foreground">Thu thừa</dt>
+              <dt className="text-xs text-muted-foreground">Thu thừa</dt>
               <dd className="text-lg font-semibold text-rose-700 tabular-nums dark:text-rose-300">
                 {payments.overpaidCount.toLocaleString('vi-VN')}
               </dd>
@@ -142,7 +142,7 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
             <Clock3 className="size-3.5" />
             Đang chờ xử lý
           </p>
-          <p className="text-[11px] text-muted-foreground">Tính đến hiện tại, không phụ thuộc khoảng ngày.</p>
+          <p className="text-xs text-muted-foreground">Tính đến hiện tại, không phụ thuộc khoảng ngày.</p>
           <dl className="space-y-1.5 text-xs">
             <div className="flex items-baseline justify-between gap-2">
               <dt className="text-violet-700 dark:text-violet-300">Chờ giao món</dt>

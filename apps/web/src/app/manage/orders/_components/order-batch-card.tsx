@@ -39,9 +39,7 @@ export default function OrderBatchCard({
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="px-2.5 font-semibold">
-            {batch.session.tableName}
-          </Badge>
+          <h2 className="text-lg font-semibold wrap-anywhere tabular-nums">{batch.session.tableName}</h2>
           {guestLabel ? <span className="truncate text-sm font-medium text-foreground">{guestLabel}</span> : null}
           {batch.session.status === 'CLOSED' ? (
             <Badge variant="outline" className="text-xs text-muted-foreground">
@@ -57,7 +55,8 @@ export default function OrderBatchCard({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+              aria-label={`Thanh toán ${batch.session.tableName}`}
+              className="h-11 gap-1.5 rounded-lg px-3 text-sm font-medium"
               onClick={onCheckout}
             >
               <Receipt className="size-3.5" />
@@ -83,27 +82,27 @@ export default function OrderBatchCard({
           const isPending = pendingItemId === item.id
 
           return (
-            <div key={item.id} className={cn('px-4 py-3.5', isClosed && 'opacity-65')}>
+            <div key={item.id} className={cn('px-4 py-3.5', canServe && 'bg-emerald-500/5')}>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3
                       className={cn(
-                        'text-sm leading-snug font-semibold text-foreground',
+                        'text-base leading-snug font-semibold wrap-anywhere text-foreground',
                         isClosed && 'text-muted-foreground line-through decoration-muted-foreground/50',
                       )}
                     >
                       {item.nameSnapshot}
                     </h3>
-                    <span className="rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-bold text-background tabular-nums">
+                    <span className="rounded-md bg-foreground px-1.5 py-0.5 text-xs font-bold text-background tabular-nums">
                       x{item.quantity}
                     </span>
                     <OrderStatusBadge status={item.status} />
-                    {isLive ? (
+                    {isLive && !canServe ? (
                       <Badge
                         variant="outline"
                         className={cn(
-                          'text-[11px] tabular-nums',
+                          'text-xs tabular-nums',
                           dueState === 'late'
                             ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
                             : dueState === 'soon'
@@ -129,13 +128,10 @@ export default function OrderBatchCard({
                       Ghi chú: {item.note}
                     </p>
                   ) : null}
-                  {item.status === 'READY' ? (
-                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Sẵn sàng giao ra bàn</p>
-                  ) : null}
                   {isClosed && statusNote ? <p className="text-xs text-muted-foreground">Lý do: {statusNote}</p> : null}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+                <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end [&_button]:min-h-11">
                   <Button
                     type="button"
                     variant="ghost"
@@ -150,12 +146,13 @@ export default function OrderBatchCard({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-9 gap-1.5"
+                      aria-label={`Xác nhận đã giao ${item.nameSnapshot} cho ${batch.session.tableName}`}
+                      className="gap-1.5"
                       disabled={isPending || isBusy}
                       onClick={() => onServe(item)}
                     >
                       {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Truck className="size-3.5" />}
-                      Đã giao
+                      Xác nhận đã giao
                     </Button>
                   ) : null}
                   {canCancel ? (

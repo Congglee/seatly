@@ -16,30 +16,30 @@ export default function RevenueLineChart({
   data,
   xAxisKey,
   configs,
-  height = 350,
+  height = 300,
   xAxisFormatter,
   valueFormatter,
 }: RevenueLineChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} vertical={false} />
+        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey={xAxisKey}
-          stroke="#888888"
-          fontSize={12}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickLine={false}
           axisLine={false}
+          interval="preserveStartEnd"
+          minTickGap={24}
           tickFormatter={xAxisFormatter}
-          tickMargin={16}
+          tickMargin={12}
         />
         <YAxis
-          stroke="#888888"
-          fontSize={12}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickLine={false}
           axisLine={false}
           tickFormatter={(value) => formatCompactCurrency(value)}
-          width={64}
+          width={56}
         />
         <Tooltip
           content={

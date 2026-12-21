@@ -56,7 +56,7 @@ export default function KitchenPerformanceCard({ stats, isLoading, isError, onRe
               <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
                 {stats.averagePrepMinutes === null ? '—' : `${formatKitchenMetric(stats.averagePrepMinutes)} phút`}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {stats.completedCount > 0
                   ? `Tính trên ${stats.completedCount} lượt món đã báo xong`
                   : 'Chưa có lượt món nào báo xong hôm nay'}
@@ -67,7 +67,7 @@ export default function KitchenPerformanceCard({ stats, isLoading, isError, onRe
               <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
                 {stats.onTimeRatePct === null ? '—' : `${formatKitchenMetric(stats.onTimeRatePct)}%`}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {stats.completedCount > 0
                   ? `${stats.onTimeCount}/${stats.completedCount} lượt món xong trước hạn`
                   : 'Chưa có lượt món nào báo xong hôm nay'}

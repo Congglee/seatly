@@ -27,7 +27,7 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
   const statusNote = getLatestStatusNote(item)
 
   return (
-    <Card className={cn('transition-colors duration-150', isClosed && 'opacity-65')}>
+    <Card className="shadow-none">
       <CardContent className="p-3.5">
         <div className="flex items-start gap-3">
           <div
@@ -39,10 +39,10 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
             <StatusIcon className="size-4.5" strokeWidth={1.75} />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
               <h3
                 className={cn(
-                  'line-clamp-2 text-sm leading-snug font-semibold text-foreground',
+                  'text-sm leading-snug font-semibold wrap-anywhere text-foreground',
                   isClosed && 'text-muted-foreground line-through decoration-muted-foreground/50',
                 )}
               >
@@ -58,7 +58,8 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
               </span>
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
-              SL {item.quantity} · {formatCurrency(item.unitPriceVnd)}/món
+              {item.quantity} × {formatCurrency(item.unitPriceVnd)}
+              {isClosed && ' · Không tính tiền'}
             </p>
             {item.options.length > 0 ? (
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -73,11 +74,11 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <OrderStatusBadge status={item.status} />
               {item.status === 'READY' ? (
-                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                   Nhân viên sẽ mang ra bàn
                 </span>
               ) : null}
-              {waitingLabel ? <span className="text-[11px] text-muted-foreground">{waitingLabel}</span> : null}
+              {waitingLabel ? <span className="text-xs text-muted-foreground">{waitingLabel}</span> : null}
             </div>
             {isClosed && statusNote ? (
               <p className="text-xs leading-relaxed text-muted-foreground">Lý do: {statusNote}</p>
@@ -92,7 +93,7 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
               size="sm"
               disabled={isCancelling}
               onClick={() => onCancel(item)}
-              className="h-8 gap-1.5 rounded-lg border-border/60 px-2.5 text-xs"
+              className="h-11 gap-1.5 rounded-lg border-border/60 px-2.5 text-xs"
             >
               {isCancelling ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
               Huỷ món

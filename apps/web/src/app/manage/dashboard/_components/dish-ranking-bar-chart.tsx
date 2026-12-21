@@ -7,9 +7,9 @@ interface DishRankingBarChartProps {
   height?: number
 }
 
-const formatDishName = (name: string) => (name.length > 18 ? `${name.slice(0, 17)}…` : name)
+const formatDishName = (name: string) => (name.length > 17 ? `${name.slice(0, 16)}…` : name)
 
-export default function DishRankingBarChart({ data, height = 350 }: DishRankingBarChartProps) {
+export default function DishRankingBarChart({ data, height = 300 }: DishRankingBarChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
@@ -25,11 +25,9 @@ export default function DishRankingBarChart({ data, height = 350 }: DishRankingB
           type="category"
           tickLine={false}
           axisLine={false}
-          width={118}
+          width={110}
           orientation="left"
-          style={{ fontSize: '12px' }}
-          className="fill-muted-foreground"
-          tick={{ fill: 'currentColor' }}
+          tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickFormatter={(value: string) => formatDishName(value)}
         />
         <Tooltip
@@ -61,7 +59,7 @@ export default function DishRankingBarChart({ data, height = 350 }: DishRankingB
         <Bar
           dataKey="quantity"
           fill="url(#dishBarGradient)"
-          barSize={32}
+          barSize={28}
           radius={[0, 6, 6, 0]}
           animationDuration={600}
           animationEasing="ease-out"

@@ -83,10 +83,10 @@ export default function Menu({ sidebarOpen }: MenuProps) {
                           <TooltipTrigger asChild>
                             <Button
                               variant={active ? 'secondary' : 'ghost'}
-                              className="mb-1 h-10 w-full justify-start gap-0 focus-visible:ring-0 focus-visible:ring-offset-0 [&_svg]:size-[18px]"
+                              className="mb-1 h-11 w-full justify-start gap-0 focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
                               asChild
                             >
-                              <Link href={href}>
+                              <Link href={href} aria-current={active ? 'page' : undefined}>
                                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
                                   <Icon />
                                 </span>
