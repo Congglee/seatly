@@ -74,7 +74,7 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
         className="hidden flex-col justify-between gap-8 bg-secondary p-8 lg:flex xl:p-10"
       >
         <div className="space-y-3">
-          <p className="text-3xl leading-[1.15] font-semibold tracking-tight text-balance text-secondary-foreground xl:text-[2.25rem]">
+          <p className="text-3xl leading-[1.15] font-semibold tracking-tight text-balance text-secondary-foreground xl:text-4xl">
             Cả ca phục vụ, trên cùng một phiếu.
           </p>
           <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">

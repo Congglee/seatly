@@ -22,7 +22,7 @@ export default function Sidebar({ sidebarOpen, onSidebarToggle }: SidebarProps) 
       <div className="relative flex h-full flex-col overflow-hidden border-r px-3 py-4">
         <Button
           className={cn(
-            'mb-1 transition-transform duration-300 ease-in-out [&_svg]:size-8',
+            'mb-1 shrink-0 transition-transform duration-300 ease-in-out [&_svg]:size-8',
             sidebarOpen ? 'translate-x-0' : 'translate-x-1',
           )}
           variant="link"

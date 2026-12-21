@@ -131,6 +131,10 @@ The app loads [Geist](src/app/layout.tsx) for headings and body text. Use weight
 
 **Staff workspace.** The top bar is 3.5rem tall. At `md` (48rem) and above, the [sidebar](src/app/manage/_components/sidebar.tsx) stays fixed on the left, expanding to 18rem or collapsing to 90px. Below that breakpoint, the menu button opens a `Sheet` from the left. The active link uses `secondary` and other links use `ghost`.
 
+**Login.** Center a two-panel card up to 67.5rem wide on the cream canvas. At `lg` (64rem) and above, the left `secondary` panel pairs the headline with a white sample order slip; below `lg`, only the form panel remains, capped at 35rem. The form column stays at 23.75rem inside the panel.
+
+**Owner dashboard.** Use a single-row period toolbar instead of a card. Stack revenue and live service counts on small screens and split them into a 3:2 card row from `lg`, expanding to 8:4 at `xl`. Stack daily revenue and top dishes charts from one column to 2:1 at `xl`. Chart axes use `muted-foreground` and grid lines use `border` so they follow the theme.
+
 ## Elevation & Depth
 
 Backgrounds and borders group content. Dish cards sit flat, while a standard `Card` casts a light shadow (`shadow-sm`). A fine border separates the sidebar from the workspace. A `Dialog` sits above an overlay with a stronger shadow (`shadow-lg`) and opens or closes in 200ms. The guest header uses a nearly opaque background and blurs content scrolling behind it.
@@ -153,6 +157,18 @@ The base radius is `lg`. Buttons and inputs use slightly tighter `md` corners. D
 [Card](src/components/ui/card.tsx) gives the header 1.5rem of padding. The content and footer omit top padding to avoid doubling the gap between sections.
 
 [MenuDishCard](src/app/guest/menu/_components/menu-dish-card.tsx) places a square photo on the left, 0.75rem from the text. The photo fills a 6rem frame that grows to 7rem at `sm` (40rem). Long names wrap and the price stays intact. Option chips and quantity controls have a minimum 44px touch target. The minus button and count appear after selection. Diners add notes on each cart line. Unavailable dishes keep their text contrast and use a grayscale photo with “Tạm hết” (sold out) or “Tạm khóa” (ordering paused).
+
+### Login and report charts
+
+[LoginCard](src/app/(public)/(auth)/login/_components/login-card.tsx) presents the table order slip as a clearly labelled sample ticket inside the brand panel. The form uses 3rem inputs, a 44px password visibility button, and an inline `role="alert"` error box. Never imply that the sample ticket contains live data.
+
+[DashboardView](src/app/manage/dashboard/dashboard-view.tsx) labels the revenue total as confirmed payments only and reports abandoned tables separately. Reconciliation cards name the exception (underpaid, overpaid, unpaid) and never count abandoned checks as revenue. [RevenueCharts](src/app/manage/dashboard/_components/revenue-charts.tsx) and [DishRankingCharts](src/app/manage/dashboard/_components/dish-ranking-charts.tsx) use 44px segmented `ToggleGroup` controls with plain Vietnamese labels ("Vùng", "Đường", "Cột", "Tròn") rather than technical chart names. Each chart provides a screen-reader summary, and compact layouts fit the chart width without an inner horizontal scroll.
+
+### Management tables and cashier shifts
+
+CRUD tables in Món ăn, Bàn and Tài khoản use a wrapping toolbar: a search input with a visible icon and `aria-label`, status/role filters, and 44px action buttons. Do not add row checkboxes unless a bulk action consumes the selection. Wide tables scroll horizontally inside the table container on phones; the page itself must not scroll sideways. Hide pagination when there is only one page and keep footer controls at 44px.
+
+Forms and sheets use 44px close buttons and `Alert` for server errors. `Combobox` forwards `id`, `aria-invalid` and `aria-describedby` from `FormControl`, so every label must resolve to the combobox button. Cashier shift metrics and the close-shift dialog use the same focus, error and 44px control rules.
 
 ## Do's and Don'ts
 

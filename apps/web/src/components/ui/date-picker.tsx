@@ -367,7 +367,7 @@ export const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
         <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
           <PopoverTrigger asChild>
             <Button
-              id="date"
+              id={id}
               ref={ref}
               {...props}
               className={cn('w-auto', multiSelectVariants({ variant, className }))}

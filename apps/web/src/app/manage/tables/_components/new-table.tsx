@@ -2,6 +2,7 @@
 
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -10,6 +11,7 @@ import { tableStatusOptions } from '@/constants/options'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateTableMutation } from '@/queries/use-tables'
 import type { CreateTableBodyType, DiningTableStatus } from '@seatly/shared'
+import { AlertCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -98,7 +100,7 @@ export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
                 <FormItem>
                   <FormLabel htmlFor="name">Tên bàn</FormLabel>
                   <FormControl>
-                    <Input {...field} id="name" placeholder="Ví dụ: Bàn 11" maxLength={40} />
+                    <Input {...field} id="name" autoComplete="off" placeholder="Ví dụ: Bàn 11" maxLength={40} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -118,6 +120,7 @@ export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
                       ref={field.ref}
                       onBlur={field.onBlur}
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       max={100}
                       placeholder="Nhập sức chứa"
@@ -138,6 +141,7 @@ export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
                     <FormLabel htmlFor="status">Trạng thái</FormLabel>
                     <FormControl>
                       <Combobox
+                        id="status"
                         value={field.value}
                         options={statusOptions}
                         onChange={(value) => field.onChange(value as DiningTableStatus)}
@@ -151,9 +155,10 @@ export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
               />
             ) : null}
             {serverError ? (
-              <p className="text-sm font-medium text-destructive" role="alert">
-                {serverError}
-              </p>
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{serverError}</AlertDescription>
+              </Alert>
             ) : null}
             <SubmitButton className="!mt-6 w-full" isLoading={createTableMutation.isPending}>
               Tạo bàn

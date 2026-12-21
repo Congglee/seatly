@@ -15,9 +15,9 @@ export default function SheetMenu() {
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="flex h-full flex-col px-3 sm:w-72">
-        <SheetHeader>
+        <SheetHeader className="shrink-0">
           <SheetTitle className="sr-only">Menu quản lý</SheetTitle>
-          <Button className="flex items-center justify-center pt-1 pb-2 [&_svg]:size-8" variant="link" asChild>
+          <Button className="flex shrink-0 items-center justify-center pt-1 pb-2 [&_svg]:size-8" variant="link" asChild>
             <Link href="/">
               <Logo />
             </Link>

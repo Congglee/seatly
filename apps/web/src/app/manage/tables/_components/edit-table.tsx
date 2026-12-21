@@ -6,6 +6,7 @@ import MoveTableDialog from '@/app/manage/tables/_components/move-table-dialog'
 import Combobox from '@/components/combobox'
 import QRCodeTable from '@/components/qrcode-table'
 import SubmitButton from '@/components/submit-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -32,6 +33,7 @@ import {
 import type { BillItemType, DiningTableStatus, StaffTableType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowLeftRight,
   Banknote,
@@ -368,6 +370,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Ví dụ: Bàn 1"
                     maxLength={40}
+                    autoComplete="off"
                   />
                 </div>
                 <div className="grid gap-2">
@@ -385,6 +388,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                   <Label htmlFor="table-status">Trạng thái bàn</Label>
                   {isOwner ? (
                     <Combobox
+                      id="table-status"
                       value={status}
                       options={tableStatusOptions}
                       onChange={(value) => void handleStatusChange(value as DiningTableStatus)}
@@ -399,9 +403,10 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                   )}
                 </div>
                 {formError ? (
-                  <p className="text-sm font-medium text-destructive" role="alert">
-                    {formError}
-                  </p>
+                  <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>{formError}</AlertDescription>
+                  </Alert>
                 ) : null}
                 <SubmitButton className="!mt-2 w-full" isLoading={updateTableMutation.isPending}>
                   Lưu thay đổi
@@ -432,7 +437,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                         <button
                           type="button"
                           onClick={handleCopyUrl}
-                          className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95"
+                          className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95"
                           aria-label="Sao chép URL"
                         >
                           {copied ? (
@@ -445,7 +450,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                           href={qrUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95"
+                          className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground active:scale-95"
                           aria-label="Mở URL trong tab mới"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -456,7 +461,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full gap-1.5"
+                    className="h-11 w-full gap-1.5"
                     onClick={() => void handlePrintQr()}
                   >
                     <Printer className="size-4" />
@@ -488,7 +493,10 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                         Phiên đã vượt ngưỡng cảnh báo, nên kiểm tra và chốt thanh toán cho bàn.
                       </p>
                     ) : null}
-                    <form onSubmit={handleUpdateDisplayName} className="flex items-center gap-2">
+                    <form
+                      onSubmit={handleUpdateDisplayName}
+                      className="flex flex-col gap-2 sm:flex-row sm:items-center"
+                    >
                       <Input
                         value={displayNameDraft}
                         onChange={(event) => setDisplayNameDraft(event.target.value)}
@@ -498,7 +506,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       />
                       <SubmitButton
                         variant="outline"
-                        className="shrink-0"
+                        className="h-11 shrink-0"
                         isLoading={updateDisplayNameMutation.isPending}
                       >
                         Lưu tên
@@ -508,7 +516,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="w-full gap-1.5"
+                      className="h-11 w-full gap-1.5"
                       onClick={() => setMoveOpen(true)}
                     >
                       <ArrowLeftRight className="size-3.5" />
@@ -518,7 +526,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="w-full gap-1.5"
+                      className="h-11 w-full gap-1.5"
                       onClick={() => setCheckoutOpen(true)}
                     >
                       <Banknote className="size-3.5" />
@@ -530,7 +538,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                     <p className="text-xs text-muted-foreground">
                       Bàn đang trống. Bạn có thể mở phiên thay khách hoặc để khách tự quét mã QR.
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <Input
                         value={openSessionName}
                         onChange={(event) => setOpenSessionName(event.target.value)}
@@ -540,7 +548,7 @@ export default function EditTable({ open, onOpenChange, table }: EditTableProps)
                       />
                       <SubmitButton
                         variant="outline"
-                        className="shrink-0"
+                        className="h-11 shrink-0"
                         isLoading={openSessionMutation.isPending}
                         onClick={() => void handleOpenSession()}
                       >

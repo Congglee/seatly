@@ -1,6 +1,6 @@
 import type { DishRankingDataPoint } from '@/app/manage/dashboard/_components/types'
 import { Separator } from '@/components/ui/separator'
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 interface DishRankingBarChartProps {
   data: DishRankingDataPoint[]
@@ -12,7 +12,7 @@ const formatDishName = (name: string) => (name.length > 17 ? `${name.slice(0, 16
 export default function DishRankingBarChart({ data, height = 300 }: DishRankingBarChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
+      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 28, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="dishBarGradient" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.5} />
@@ -63,7 +63,16 @@ export default function DishRankingBarChart({ data, height = 300 }: DishRankingB
           radius={[0, 6, 6, 0]}
           animationDuration={600}
           animationEasing="ease-out"
-        />
+        >
+          <LabelList
+            dataKey="quantity"
+            position="right"
+            offset={8}
+            fill="var(--foreground)"
+            fontSize={12}
+            fontWeight={600}
+          />
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   )

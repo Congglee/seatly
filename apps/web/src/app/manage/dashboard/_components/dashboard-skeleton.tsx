@@ -3,7 +3,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export default function DashboardSkeleton() {
   return (
-    <div className="space-y-5" role="status" aria-live="polite" aria-label="Đang tải báo cáo tổng quan">
+    <div
+      className="space-y-5"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="Đang tải báo cáo tổng quan"
+    >
       <span className="sr-only">Đang tải báo cáo tổng quan...</span>
       <div className="grid gap-4 lg:grid-cols-5 xl:grid-cols-12">
         <Card className="shadow-sm lg:col-span-3 xl:col-span-8">

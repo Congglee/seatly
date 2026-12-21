@@ -2,7 +2,6 @@ import AccountActions from '@/app/manage/accounts/_components/account-actions'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { StaffRole } from '@/constants/auth'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToLocaleString } from '@/lib/utils/date'
@@ -52,25 +51,6 @@ export const createAccountColumns = ({
   onEdit,
   onToggleStatus,
 }: AccountColumnHandlers): ColumnDef<StaffAccountType>[] => [
-  {
-    id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Chọn tất cả"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Chọn dòng"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
   {
     accessorKey: 'displayName',
     header: ({ column }) => (

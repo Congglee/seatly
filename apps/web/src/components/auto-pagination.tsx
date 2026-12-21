@@ -10,6 +10,8 @@ interface AutoPaginationProps {
 }
 
 export default function AutoPagination({ page, pageSize, onClick = () => {} }: AutoPaginationProps) {
+  if (pageSize <= 1) return null
+
   const renderPagination = () => {
     let dotAfter = false
     let dotBefore = false
@@ -60,7 +62,8 @@ export default function AutoPagination({ page, pageSize, onClick = () => {} }: A
             <Button
               onClick={() => onClick(pageNumber)}
               variant={pageNumber === page ? 'outline' : 'ghost'}
-              className="h-10 w-10 p-0"
+              className="size-11 p-0"
+              aria-current={pageNumber === page ? 'page' : undefined}
             >
               {pageNumber}
             </Button>
@@ -71,9 +74,15 @@ export default function AutoPagination({ page, pageSize, onClick = () => {} }: A
 
   return (
     <Pagination>
-      <PaginationContent>
+      <PaginationContent className="flex-wrap justify-center">
         <PaginationItem>
-          <Button disabled={page === 1} className="h-10 gap-1 px-2.5" variant="ghost" onClick={() => onClick(page - 1)}>
+          <Button
+            disabled={page === 1}
+            className="h-11 gap-1 px-3"
+            variant="ghost"
+            aria-label="Trang trước"
+            onClick={() => onClick(page - 1)}
+          >
             <ChevronLeft className="h-4 w-4" /> Trước
           </Button>
         </PaginationItem>
@@ -81,8 +90,9 @@ export default function AutoPagination({ page, pageSize, onClick = () => {} }: A
         <PaginationItem>
           <Button
             disabled={page === pageSize}
-            className="h-10 gap-1 px-2.5"
+            className="h-11 gap-1 px-3"
             variant="ghost"
+            aria-label="Trang sau"
             onClick={() => onClick(page + 1)}
           >
             Sau <ChevronRight className="h-4 w-4" />

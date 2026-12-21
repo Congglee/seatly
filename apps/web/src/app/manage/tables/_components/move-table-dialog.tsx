@@ -1,4 +1,5 @@
 import Combobox from '@/components/combobox'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useMoveSessionTableMutation, useTablesQuery } from '@/queries/use-tables'
 import type { StaffTableType } from '@seatly/shared'
-import { Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -48,6 +49,7 @@ export default function MoveTableDialog({ open, onOpenChange, table, onMoved }: 
   if (!table || !session) return null
 
   const targetTable = tablesQuery.data?.find((item) => item.id === targetTableId) ?? null
+  const tablesErrorMessage = tablesQuery.isError ? getApiErrorMessage(tablesQuery.error) : null
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -91,8 +93,9 @@ export default function MoveTableDialog({ open, onOpenChange, table, onMoved }: 
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label>Bàn đích</Label>
+            <Label htmlFor="move-table-target">Bàn đích</Label>
             <Combobox
+              id="move-table-target"
               value={targetTableId}
               options={options}
               onChange={(value) => {
@@ -102,33 +105,48 @@ export default function MoveTableDialog({ open, onOpenChange, table, onMoved }: 
               placeholder={
                 tablesQuery.isLoading
                   ? 'Đang tải danh sách bàn...'
-                  : options.length > 0
-                    ? 'Chọn bàn đang trống'
-                    : 'Không có bàn trống khả dụng'
+                  : tablesErrorMessage
+                    ? 'Không thể tải danh sách bàn'
+                    : options.length > 0
+                      ? 'Chọn bàn đang trống'
+                      : 'Không có bàn trống khả dụng'
               }
               emptyText="Không có bàn trống khả dụng"
-              disabled={moveMutation.isPending || tablesQuery.isLoading}
+              disabled={moveMutation.isPending || tablesQuery.isLoading || Boolean(tablesErrorMessage)}
               hasSearchCombobox
               searchPlaceholder="Tìm bàn..."
             />
-            {errorMessage ? (
-              <p className="text-xs font-medium text-destructive" role="alert">
-                {errorMessage}
-              </p>
+            {tablesErrorMessage ? (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{tablesErrorMessage}</AlertDescription>
+              </Alert>
+            ) : errorMessage ? (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
             ) : (
-              <p className="text-xs text-muted-foreground">Chỉ hiển thị các bàn đang hoạt động và chưa có phiên mở.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Chỉ hiển thị các bàn đang hoạt động và chưa có phiên mở.
+              </p>
             )}
           </div>
           <DialogFooter className="gap-2 sm:gap-2">
             <Button
               type="button"
               variant="outline"
+              className="h-11"
               onClick={() => onOpenChange(false)}
               disabled={moveMutation.isPending}
             >
               Quay lại
             </Button>
-            <Button type="submit" disabled={moveMutation.isPending || options.length === 0}>
+            <Button
+              type="submit"
+              className="h-11"
+              disabled={moveMutation.isPending || options.length === 0 || Boolean(tablesErrorMessage)}
+            >
               {moveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
               Xác nhận chuyển bàn
             </Button>

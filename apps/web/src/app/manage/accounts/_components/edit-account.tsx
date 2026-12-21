@@ -1,5 +1,6 @@
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -9,6 +10,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
 import { useUpdateStaffAccountMutation } from '@/queries/use-accounts'
 import type { StaffAccountRoleType, StaffAccountType } from '@seatly/shared'
+import { AlertCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -93,7 +95,13 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
             <FormItem>
               <FormLabel htmlFor="edit-account-name">Họ và tên</FormLabel>
               <FormControl>
-                <Input {...field} id="edit-account-name" placeholder="Nhập họ tên nhân viên" maxLength={100} />
+                <Input
+                  {...field}
+                  id="edit-account-name"
+                  autoComplete="off"
+                  placeholder="Nhập họ tên nhân viên"
+                  maxLength={100}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -110,7 +118,13 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
             <FormItem>
               <FormLabel htmlFor="edit-account-email">Địa chỉ email</FormLabel>
               <FormControl>
-                <Input {...field} id="edit-account-email" type="email" placeholder="Nhập email nhân viên" />
+                <Input
+                  {...field}
+                  id="edit-account-email"
+                  type="email"
+                  autoComplete="off"
+                  placeholder="Nhập email nhân viên"
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -124,6 +138,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
               <FormLabel htmlFor="edit-account-role">Vai trò</FormLabel>
               <FormControl>
                 <Combobox
+                  id="edit-account-role"
                   value={field.value}
                   options={isSelf ? accountRoleOptions : accountAssignableRoleOptions}
                   onChange={(value) => form.setValue('role', value as StaffAccountRoleType, { shouldValidate: true })}
@@ -178,7 +193,13 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
                 <FormItem>
                   <FormLabel htmlFor="edit-account-password">Mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input {...field} id="edit-account-password" type="password" placeholder="Nhập mật khẩu mới" />
+                    <Input
+                      {...field}
+                      id="edit-account-password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Nhập mật khẩu mới"
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -199,6 +220,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
                       {...field}
                       id="edit-account-confirm-password"
                       type="password"
+                      autoComplete="new-password"
                       placeholder="Nhập lại mật khẩu mới"
                     />
                   </FormControl>
@@ -209,9 +231,10 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
           </>
         ) : null}
         {formError ? (
-          <p className="text-sm font-medium text-destructive" role="alert">
-            {formError}
-          </p>
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
         ) : null}
         <SubmitButton className="!mt-6 w-full" isLoading={updateMutation.isPending}>
           Lưu thay đổi

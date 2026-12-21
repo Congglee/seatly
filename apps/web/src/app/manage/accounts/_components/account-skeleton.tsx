@@ -11,9 +11,6 @@ export default function AccountSkeleton() {
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead>
-              <Skeleton className="h-4 w-4 rounded-sm" />
-            </TableHead>
-            <TableHead>
               <Skeleton className="h-4 w-20" />
             </TableHead>
             <TableHead>
@@ -29,16 +26,13 @@ export default function AccountSkeleton() {
               <Skeleton className="h-4 w-24" />
             </TableHead>
             <TableHead>
-              <span className="sr-only">Thao tác</span>
+              <Skeleton className="ml-auto h-4 w-16" />
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {Array.from({ length: SKELETON_ROWS }).map((_, index) => (
             <TableRow key={index} className="hover:bg-transparent">
-              <TableCell>
-                <Skeleton className="h-4 w-4 rounded-sm" />
-              </TableCell>
               <TableCell>
                 <div className="flex items-center gap-3">
                   <Skeleton className="size-10 rounded-full" />
@@ -61,7 +55,7 @@ export default function AccountSkeleton() {
                 <Skeleton className="h-4 w-32" />
               </TableCell>
               <TableCell>
-                <Skeleton className="size-8 rounded-md" />
+                <Skeleton className="ml-auto size-11 rounded-md" />
               </TableCell>
             </TableRow>
           ))}

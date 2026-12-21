@@ -49,8 +49,8 @@ export default function Menu({ sidebarOpen }: MenuProps) {
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
-      <ScrollArea className="w-full flex-1 [&>div>div[style]]:block!">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <ScrollArea className="min-h-0 w-full flex-1 [&>div>div[style]]:block!">
         <nav className="mt-6 w-full pb-2 md:mt-6">
           <ul className="flex flex-col items-start space-y-1 px-2">
             {visibleMenuGroups.map(({ label, menus }, index) => (
@@ -123,7 +123,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
         </nav>
       </ScrollArea>
 
-      <div className="sticky bottom-0 z-20 mt-auto w-full bg-background px-2 py-4">
+      <div className="z-20 w-full shrink-0 bg-background px-2 py-4">
         <TooltipProvider disableHoverableContent>
           <Tooltip delayDuration={100}>
             <TooltipTrigger asChild>
