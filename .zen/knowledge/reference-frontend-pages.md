@@ -55,7 +55,7 @@ Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hi�
 
 ### `/manage/cashier-shifts` — `Owner`, `Employee`
 
-Đã nối API `/cashier-shifts/current`, `/cashier-shifts/open`, `/cashier-shifts/:id/close`, `/cashier-shifts` và cập nhật qua Socket.IO khi thanh toán/đối soát thay đổi. Mở ca nhập tiền mặt đầu ca; thẻ ca hiển thị tiền mặt đã thu, chuyển khoản đã thu, tổng doanh thu, tiền mặt dự kiến và cảnh báo riêng khi có giao dịch SePay `WAITING_SERVICE`/`REVIEW` trong ca. Dialog chốt ca nhập tiền kiểm đếm, bắt buộc lý do khi lệch và lưu snapshot; `Owner` xem lịch sử tất cả ca, `Employee` chỉ thấy ca do mình mở. Giao dịch SePay đang chờ chưa tính vào bản chốt ca.
+Đã nối API `/cashier-shifts/current`, `/cashier-shifts/open`, `/cashier-shifts/:id/close`, `/cashier-shifts` và cập nhật qua Socket.IO khi thanh toán/đối soát thay đổi. Mở ca nhập tiền mặt đầu ca; thẻ ca hiển thị tiền mặt đã thu, chuyển khoản đã thu, tổng doanh thu, tiền mặt dự kiến và cảnh báo riêng khi có giao dịch SePay `WAITING_SERVICE`/`REVIEW` trong ca. Ca đã mở qua ngày hoặc từ 16 giờ hiển thị cảnh báo quá hạn trên thẻ ca và dialog chốt ca nhưng không tự động đóng. Dialog chốt ca nhập tiền kiểm đếm, bắt buộc lý do khi lệch và lưu snapshot; `Owner` xem lịch sử tất cả ca, `Employee` chỉ thấy ca do mình mở. Ca lịch sử kéo qua ngày hiển thị thêm breakdown doanh thu theo ngày; giao dịch SePay đang chờ chưa tính vào bản chốt ca.
 
 ### `/manage/dishes` — `Owner`, `Employee`
 

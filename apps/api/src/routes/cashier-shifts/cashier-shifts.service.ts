@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { REPORT_TIME_ZONE } from '@seatly/shared'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   CashierShiftAlreadyClosedException,
@@ -12,6 +13,8 @@ import {
   CashierShiftRestaurantSuspendedException,
 } from './cashier-shifts.error'
 import type {
+  CashierShiftDailyBreakdownType,
+  CashierShiftHistoryItemType,
   CashierShiftType,
   CloseCashierShiftBodyType,
   CurrentCashierShiftResType,
@@ -21,7 +24,31 @@ import type {
 } from './cashier-shifts.model'
 import { CashierShiftsRepository, type CashierShiftRecord } from './cashier-shifts.repo'
 
-const toCashierShift = (record: CashierShiftRecord, user: AccessTokenPayload): CashierShiftType => ({
+const SHIFT_OVERDUE_AFTER_HOURS = 16
+const SHIFT_OVERDUE_AFTER_MS = SHIFT_OVERDUE_AFTER_HOURS * 60 * 60 * 1000
+const hcmDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: REPORT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const formatHcmDate = (date: Date) => {
+  const parts = hcmDateFormatter.formatToParts(date)
+  const getPart = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
+
+  return `${getPart('year')}-${getPart('month')}-${getPart('day')}`
+}
+
+const getElapsedMinutes = (startAt: Date, endAt: Date) => {
+  return Math.max(0, Math.floor((endAt.getTime() - startAt.getTime()) / 60_000))
+}
+
+const isShiftOverdue = (openedAt: Date, now: Date) => {
+  return formatHcmDate(openedAt) !== formatHcmDate(now) || now.getTime() - openedAt.getTime() >= SHIFT_OVERDUE_AFTER_MS
+}
+
+const toCashierShift = (record: CashierShiftRecord, user: AccessTokenPayload, now = new Date()): CashierShiftType => ({
   id: record.id,
   status: record.status,
   openingCashVnd: record.openingCashVnd,
@@ -38,6 +65,8 @@ const toCashierShift = (record: CashierShiftRecord, user: AccessTokenPayload): C
   closedAt: record.closedAt?.toISOString() ?? null,
   closedByName: record.closedByMembership?.user.displayName ?? null,
   canClose: record.status === 'OPEN' && (user.role === 'OWNER' || record.openedByMembershipId === user.membershipId),
+  elapsedMinutes: getElapsedMinutes(record.openedAt, record.closedAt ?? now),
+  isOverdue: record.status === 'OPEN' && isShiftOverdue(record.openedAt, now),
 })
 
 @Injectable()
@@ -65,7 +94,7 @@ export class CashierShiftsService {
 
     return {
       shift: {
-        ...toCashierShift(shift, user),
+        ...toCashierShift(shift, user, now),
         cashRevenueVnd: summary.cashRevenueVnd,
         transferRevenueVnd: summary.transferRevenueVnd,
         totalRevenueVnd: summary.totalRevenueVnd,
@@ -118,9 +147,53 @@ export class CashierShiftsService {
       role: user.role,
       limit: query.limit,
     })
+    const now = new Date()
+    const multiDayShiftWindows = shifts
+      .filter((shift) => shift.closedAt && formatHcmDate(shift.openedAt) !== formatHcmDate(shift.closedAt))
+      .map((shift) => ({
+        openedAt: shift.openedAt,
+        closedAt: shift.closedAt as Date,
+      }))
+    const payments = await this.cashierShiftsRepository.findPaymentsInWindows(user.restaurantId, multiDayShiftWindows)
+
+    const getDailyBreakdown = (shift: CashierShiftRecord): CashierShiftDailyBreakdownType[] => {
+      if (!shift.closedAt || formatHcmDate(shift.openedAt) === formatHcmDate(shift.closedAt)) {
+        return []
+      }
+
+      const days = new Map<string, CashierShiftDailyBreakdownType>()
+
+      for (const payment of payments) {
+        if (payment.confirmedAt < shift.openedAt || payment.confirmedAt > shift.closedAt) continue
+
+        const date = formatHcmDate(payment.confirmedAt)
+        const day = days.get(date) ?? {
+          date,
+          cashRevenueVnd: 0,
+          transferRevenueVnd: 0,
+          totalRevenueVnd: 0,
+          paymentCount: 0,
+        }
+
+        if (payment.method === 'CASH') {
+          day.cashRevenueVnd += payment.amountReceivedVnd
+        } else if (payment.method === 'VIETQR') {
+          day.transferRevenueVnd += payment.amountReceivedVnd
+        }
+
+        day.totalRevenueVnd += payment.amountReceivedVnd
+        day.paymentCount += 1
+        days.set(date, day)
+      }
+
+      return [...days.values()].sort((left, right) => left.date.localeCompare(right.date))
+    }
 
     return {
-      shifts: shifts.map((shift) => toCashierShift(shift, user)),
+      shifts: shifts.map((shift): CashierShiftHistoryItemType => ({
+        ...toCashierShift(shift, user, now),
+        dailyBreakdown: getDailyBreakdown(shift),
+      })),
     }
   }
 

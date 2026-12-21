@@ -5,8 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import { formatSessionDuration } from '@/lib/utils/order'
 import type { CashierShiftPendingSepayType, CashierShiftType } from '@seatly/shared'
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Loader2, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 
 interface CurrentShiftCardProps {
@@ -62,7 +63,8 @@ export default function CurrentShiftCard({ shift, pendingSepay, isRefreshing, on
                 </Badge>
               </div>
               <CardDescription>
-                Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)} bởi {shift.openedByName}
+                Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)} bởi {shift.openedByName} · Đã mở{' '}
+                {formatSessionDuration(shift.elapsedMinutes)}
               </CardDescription>
             </div>
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
@@ -109,6 +111,21 @@ export default function CurrentShiftCard({ shift, pendingSepay, isRefreshing, on
               </div>
             ))}
           </dl>
+          {shift.isOverdue ? (
+            <div
+              role="status"
+              className="mt-3 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+            >
+              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <div className="space-y-0.5">
+                <p className="font-medium">Ca thu ngân đã mở quá hạn</p>
+                <p>
+                  Ca đã mở qua ngày hoặc kéo dài từ 16 giờ. Hãy kiểm đếm tiền mặt thực tế và chốt ca khi kết thúc; hệ
+                  thống không tự động đóng ca.
+                </p>
+              </div>
+            </div>
+          ) : null}
           {pendingSepay.count > 0 ? (
             <div
               role="status"

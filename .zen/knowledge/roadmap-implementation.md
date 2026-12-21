@@ -39,7 +39,7 @@ Mỗi bước dưới đây có một kết quả kiểm tra được. Các mứ
 2. **Giữ bản có thể trình diễn.** Hoàn thành phần bàn giao còn lại của M5. Chạy lại kịch bản với tiền mặt và VietQR có nhân viên xác nhận. Ghi rõ phần còn cục bộ (hồ sơ và mật khẩu tự phục vụ trên trang cài đặt).
 3. **Xác nhận chuyển khoản tự động.** Đã triển khai webhook, QR theo phiên bản, khóa gọi thêm, tự hoàn tất, trang đối soát và màn hình thanh toán thành công cho khách. Đã merge, deploy, áp dụng migration và kiểm chứng bằng giao dịch thật ở local/staging; production đã xác nhận webhook và xử lý ngoại lệ theo mục 7.
 4. **Đối soát giao dịch.** Đã triển khai tổng hợp theo khoảng ngày và sổ giao dịch hợp nhất cho `Owner` tại `/manage/payment-reviews`: khoản thu, giao dịch ngân hàng chưa ghi thu, QR `PENDING`/`INVALIDATED`, lọc/tìm kiếm/phân trang cursor; chưa thêm TTL QR. Xem `D-043`.
-5. **Mở rộng sau khi luồng chính ổn định.** Đã triển khai quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao và chốt ca thu ngân (`D-044`); đối soát giao dịch nằm ở bước 4. Còn đề xuất riêng: cấu hình nâng cao ngưỡng/ETA, cờ gấp và gọi món hộ.
+5. **Mở rộng sau khi luồng chính ổn định.** Đã triển khai quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao và chốt ca thu ngân (`D-044`, `D-045`); đối soát giao dịch nằm ở bước 4. Còn đề xuất riêng: cấu hình nâng cao ngưỡng/ETA, cờ gấp và gọi món hộ.
 
 ## 4. Các mốc đã thực hiện
 

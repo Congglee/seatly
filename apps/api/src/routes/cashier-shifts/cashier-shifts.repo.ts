@@ -294,4 +294,30 @@ export class CashierShiftsRepository {
       take: params.limit,
     })
   }
+
+  findPaymentsInWindows(restaurantId: string, windows: Array<{ openedAt: Date; closedAt: Date }>) {
+    if (windows.length === 0) {
+      return Promise.resolve([])
+    }
+
+    return this.prismaService.payment.findMany({
+      where: {
+        restaurantId,
+        OR: windows.map((window) => ({
+          confirmedAt: {
+            gte: window.openedAt,
+            lte: window.closedAt,
+          },
+        })),
+      },
+      select: {
+        confirmedAt: true,
+        method: true,
+        amountReceivedVnd: true,
+      },
+      orderBy: {
+        confirmedAt: 'asc',
+      },
+    })
+  }
 }

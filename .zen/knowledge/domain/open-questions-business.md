@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Câu hỏi nghiệp vụ và giới hạn đã biết
 
-> `OQ-17`, `OQ-18` và `OQ-19` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
+> `OQ-17`, `OQ-18`, `OQ-19` và `OQ-21` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
 
 ## Cần xác nhận cho bản trình diễn
 
@@ -63,6 +63,7 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 - **OQ-12 → D-021:** xác nhận thanh toán đóng phiên; không từ chối món sau thanh toán.
 - **OQ-13 → D-022:** giao diện tiếng Việt; giữ khả năng tập trung chuỗi để bổ sung ngôn ngữ về sau.
 - **OQ-20 → D-044:** chốt ca thu ngân đã triển khai với một ca chung cho cả quán; `Owner`/`Employee` mở ca, người mở hoặc `Owner` chốt ca; doanh thu ca lấy từ `Payment.confirmedAt`; giao dịch SePay đang chờ được cảnh báo riêng. Báo cáo theo ngày vẫn dùng `Asia/Ho_Chi_Minh`.
+- **OQ-21 → D-045:** ca `OPEN` được cảnh báo quá hạn khi qua ngày theo `Asia/Ho_Chi_Minh` hoặc mở từ 16 giờ; không tự động đóng ca và vẫn chặn mở ca mới khi ca cũ chưa chốt; lịch sử ca kéo qua ngày có breakdown doanh thu theo ngày. Cảnh báo SePay chờ giữ phạm vi `receivedAt` trong ca hiện tại theo `D-044`.
 
 ## Giới hạn bằng chứng
 

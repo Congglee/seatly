@@ -30,9 +30,27 @@ export const cashierShiftSchema = z.object({
   closedAt: z.iso.datetime().nullable(),
   closedByName: z.string().nullable(),
   canClose: z.boolean(),
+  elapsedMinutes: z.number().int().min(0),
+  isOverdue: z.boolean(),
 })
 
 export type CashierShiftType = z.infer<typeof cashierShiftSchema>
+
+export const cashierShiftDailyBreakdownSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải có định dạng YYYY-MM-DD'),
+  cashRevenueVnd: z.number().int().min(0),
+  transferRevenueVnd: z.number().int().min(0),
+  totalRevenueVnd: z.number().int().min(0),
+  paymentCount: z.number().int().min(0),
+})
+
+export type CashierShiftDailyBreakdownType = z.infer<typeof cashierShiftDailyBreakdownSchema>
+
+export const cashierShiftHistoryItemSchema = cashierShiftSchema.extend({
+  dailyBreakdown: z.array(cashierShiftDailyBreakdownSchema),
+})
+
+export type CashierShiftHistoryItemType = z.infer<typeof cashierShiftHistoryItemSchema>
 
 export const cashierShiftPendingSepaySchema = z.object({
   count: z.number().int().min(0),
@@ -74,7 +92,7 @@ export const listCashierShiftsQuerySchema = z
 export type ListCashierShiftsQueryType = z.infer<typeof listCashierShiftsQuerySchema>
 
 export const listCashierShiftsResSchema = z.object({
-  shifts: z.array(cashierShiftSchema),
+  shifts: z.array(cashierShiftHistoryItemSchema),
 })
 
 export type ListCashierShiftsResType = z.infer<typeof listCashierShiftsResSchema>

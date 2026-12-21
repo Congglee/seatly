@@ -118,7 +118,7 @@ Quán dùng hóa đơn để xác định số phải thu, còn báo cáo dùng 
 - **Chờ giao đủ món** (`WAITING_SERVICE`): tiền đã khớp nhưng còn món chưa giao. Phiên vẫn mở, tạm khóa gọi thêm và chưa cộng doanh thu. Khi món cuối được giao, hệ thống tự kiểm tra lại rồi ghi thu nếu vẫn khớp (`BR-110`, `BR-111`).
 - **Chờ chủ quán đối soát** (`REVIEW`): giao dịch bất thường, ví dụ hai lần chuyển thật cho một hóa đơn. Chỉ `Owner` được giải quyết và phải ghi lý do. Nhân viên thấy cảnh báo ở bàn liên quan (`BR-112`). Nếu dùng API Key, `Authorization` dạng `Apikey ...` tương thích SePay; nếu dùng HMAC, kiểm tra `X-SePay-Signature` và `X-SePay-Timestamp`.
 - **Sổ giao dịch đối soát** (`/manage/payment-reviews`, `Owner`): tổng hợp theo khoảng ngày và lịch sử hợp nhất khoản thu, giao dịch ngân hàng chưa ghi thu và QR thanh toán; trạng thái QR `PENDING`/`INVALIDATED` theo `invalidated_at`, chưa có TTL tự động (`D-043`).
-- **Chốt ca thu ngân** (đã triển khai, `D-044`): một ca chung cho cả quán tại một thời điểm; so sánh tiền mặt dự kiến với tiền kiểm đếm khi kết thúc ca và lưu snapshot. Tách tiền chuyển khoản khỏi tiền trong két. Giao dịch SePay đang chờ (`WAITING_SERVICE`/`REVIEW`) chưa nằm trong doanh thu ca; khi được xác nhận thanh toán, khoản thu tính vào ca đang mở tại thời điểm xác nhận. Phân biệt với báo cáo doanh thu theo ngày và ca làm việc của bếp.
+- **Chốt ca thu ngân** (đã triển khai, `D-044`, `D-045`): một ca chung cho cả quán tại một thời điểm; so sánh tiền mặt dự kiến với tiền kiểm đếm khi kết thúc ca và lưu snapshot. Tách tiền chuyển khoản khỏi tiền trong két. Giao dịch SePay đang chờ (`WAITING_SERVICE`/`REVIEW`) nhận trong ca hiện tại chưa nằm trong doanh thu ca; khi được xác nhận thanh toán, khoản thu tính vào ca đang mở tại thời điểm xác nhận. Ca mở qua ngày hoặc từ 16 giờ được cảnh báo quá hạn nhưng không tự đóng; ca lịch sử kéo qua ngày có breakdown doanh thu theo ngày. Phân biệt với báo cáo doanh thu theo ngày và ca làm việc của bếp.
 
 ## 4. Thuật ngữ kỹ thuật
 
@@ -131,7 +131,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **`D-*`**        | Quyết định nghiệp vụ đã được chấp nhận, ví dụ `D-012`. Nhật ký chỉ thêm; không sửa quyết định cũ.                                                                     |
 | **`BR-*`**       | Quy tắc nghiệp vụ kiểm chứng được, ví dụ `BR-040`. Dùng cố định trong code, test và báo cáo.                                                                          |
 | **`UC-*`**       | Use case lõi, ví dụ `UC-01`.                                                                                                                                          |
-| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`, `OQ-18` và `OQ-19` đã giải quyết; `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; production đã xác nhận webhook.        |
+| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`–`OQ-19` và `OQ-21` đã giải quyết; `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; production đã xác nhận webhook.        |
 | **`OQ-DB-*`**    | Câu hỏi mở ở tầng schema, ví dụ `OQ-DB-14`.                                                                                                                           |
 | **Brief rev2**   | Báo cáo thiết kế schema của `data-architect` ngày 2026-12-02. Là input thiết kế, không phải file trong repo.                                                          |
 | **1A / 2A / 3A** | Nhãn phương án đã chốt: 1A tuỳ chọn phẳng, 2A phiên dùng chung, 3A cô lập tenant bằng service và integration test.                                                    |
@@ -147,7 +147,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **Decision required** | Chưa có nguồn có thẩm quyền; cần hỏi câu nhỏ nhất.                                 |
 | **Unknown**           | Repository không xác lập được câu trả lời.                                         |
 
-Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca là đề xuất `P` còn chờ quyết định.
+Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
 
 ## 6. Viết tắt
 

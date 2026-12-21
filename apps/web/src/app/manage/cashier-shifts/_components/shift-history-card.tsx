@@ -8,12 +8,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getCashDifferenceBadgeClassName, getCashDifferenceLabel } from '@/lib/utils/cashier-shift'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
-import type { CashierShiftType } from '@seatly/shared'
+import { formatDateKeyLabel, formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import type { CashierShiftHistoryItemType } from '@seatly/shared'
 import { AlertCircle, History, Loader2, RefreshCw } from 'lucide-react'
 
 interface ShiftHistoryCardProps {
-  shifts: CashierShiftType[]
+  shifts: CashierShiftHistoryItemType[]
   isLoading: boolean
   error: unknown | null
   isRefreshing: boolean
@@ -31,8 +31,8 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
               <CardTitle className="text-lg">Lịch sử ca đã chốt</CardTitle>
             </div>
             <CardDescription>
-              Các ca đã chốt gần nhất; tiền mặt tính theo số thực nhận và kiểm đếm cuối ca. Nhân viên chỉ thấy các ca do
-              mình mở.
+              Các ca đã chốt gần nhất; tiền mặt tính theo số thực nhận và kiểm đếm cuối ca. Ca kéo dài qua ngày có thêm
+              doanh thu theo từng ngày. Nhân viên chỉ thấy các ca do mình mở.
             </CardDescription>
           </div>
           <Button
@@ -155,6 +155,31 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
                     <p className="text-xs text-muted-foreground">
                       {shift.paymentCount.toLocaleString('vi-VN')} giao dịch
                     </p>
+                    {shift.dailyBreakdown.length > 0 ? (
+                      <div className="mt-2 space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-2.5">
+                        <p className="text-xs font-medium text-foreground">Doanh thu theo ngày</p>
+                        <ul
+                          className="space-y-1.5"
+                          aria-label={`Doanh thu theo ngày của ca mở lúc ${formatDateTimeToShortLocaleString(shift.openedAt)}`}
+                        >
+                          {shift.dailyBreakdown.map((day) => (
+                            <li key={day.date} className="space-y-0.5">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+                                <span className="font-medium text-foreground">{formatDateKeyLabel(day.date)}</span>
+                                <span className="font-semibold text-foreground tabular-nums">
+                                  {formatCurrency(day.totalRevenueVnd)}
+                                </span>
+                              </div>
+                              <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                                Tiền mặt {formatCurrency(day.cashRevenueVnd)} · Chuyển khoản{' '}
+                                {formatCurrency(day.transferRevenueVnd)} · {day.paymentCount.toLocaleString('vi-VN')}{' '}
+                                giao dịch
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="align-top space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

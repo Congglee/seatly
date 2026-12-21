@@ -2625,4 +2625,114 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(payment.confirmationSource).toBe('SEPAY')
     expect(payment.confirmedAt.getTime()).toBeGreaterThanOrEqual(releasedAt.getTime())
   })
+
+  it('warns when an open shift is overdue and returns daily breakdown for multi-day shifts', async () => {
+    const tenant = await createTenantFixture('cashier-shift-overdue')
+    const openShift = await http()
+      .post('/cashier-shifts/open')
+      .set(auth(tenant, 'owner'))
+      .send({ openingCashVnd: 500_000 })
+    expect(openShift.status).toBe(200)
+    expect(openShift.body).toMatchObject({
+      isOverdue: false,
+      elapsedMinutes: expect.any(Number),
+    })
+
+    const createPaidFixture = async () => {
+      const fixture = await createCheckoutFixture(tenant)
+      const bill = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'owner'))
+      expect(bill.status).toBe(200)
+      const payment = await http().post(`/sessions/${fixture.sessionId}/payment`).set(auth(tenant, 'owner')).send({
+        method: 'CASH',
+        billVersion: bill.body.billVersion,
+        amountReceivedVnd: 145_000,
+      })
+      expect(payment.status).toBe(200)
+      return fixture
+    }
+
+    const firstFixture = await createPaidFixture()
+    const secondFixture = await createPaidFixture()
+
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date())
+    const getPart = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value
+    const todayHcmStart = new Date(`${getPart('year')}-${getPart('month')}-${getPart('day')}T00:00:00.000+07:00`)
+    const dayMs = 24 * 60 * 60 * 1000
+    const openedAt = new Date(todayHcmStart.getTime() - 2 * dayMs + 8 * 60 * 60 * 1000)
+    const firstConfirmedAt = new Date(todayHcmStart.getTime() - 2 * dayMs + 10 * 60 * 60 * 1000)
+    const secondConfirmedAt = new Date(todayHcmStart.getTime() - dayMs + 11 * 60 * 60 * 1000)
+    const payments = await prisma.payment.findMany({
+      where: { sessionId: { in: [firstFixture.sessionId, secondFixture.sessionId] } },
+    })
+    const paymentBySession = new Map(payments.map((payment) => [payment.sessionId, payment]))
+    expect(paymentBySession.get(firstFixture.sessionId)).toBeDefined()
+    expect(paymentBySession.get(secondFixture.sessionId)).toBeDefined()
+
+    await prisma.cashierShift.update({
+      where: { id: openShift.body.id },
+      data: { openedAt },
+    })
+    await prisma.payment.update({
+      where: { id: paymentBySession.get(firstFixture.sessionId)!.id },
+      data: { confirmedAt: firstConfirmedAt },
+    })
+    await prisma.payment.update({
+      where: { id: paymentBySession.get(secondFixture.sessionId)!.id },
+      data: { confirmedAt: secondConfirmedAt },
+    })
+
+    const current = await http().get('/cashier-shifts/current').set(auth(tenant, 'employee'))
+    expect(current.status).toBe(200)
+    expect(current.body.shift).toMatchObject({
+      id: openShift.body.id,
+      isOverdue: true,
+      cashRevenueVnd: 290_000,
+      totalRevenueVnd: 290_000,
+      paymentCount: 2,
+    })
+    expect(current.body.shift.elapsedMinutes).toBeGreaterThanOrEqual(16 * 60)
+
+    const closeResponse = await http()
+      .post(`/cashier-shifts/${openShift.body.id}/close`)
+      .set(auth(tenant, 'owner'))
+      .send({ countedCashVnd: 790_000 })
+    expect(closeResponse.status).toBe(200)
+    expect(closeResponse.body).toMatchObject({
+      status: 'CLOSED',
+      isOverdue: false,
+      cashRevenueVnd: 290_000,
+      totalRevenueVnd: 290_000,
+      paymentCount: 2,
+      cashDifferenceVnd: 0,
+    })
+
+    const history = await http().get('/cashier-shifts?limit=20').set(auth(tenant, 'owner'))
+    expect(history.status).toBe(200)
+    const historyRow = history.body.shifts.find((shift: { id: string }) => shift.id === openShift.body.id)
+    expect(historyRow).toMatchObject({
+      id: openShift.body.id,
+      isOverdue: false,
+      dailyBreakdown: [
+        {
+          date: toVietnamDate(firstConfirmedAt),
+          cashRevenueVnd: 145_000,
+          transferRevenueVnd: 0,
+          totalRevenueVnd: 145_000,
+          paymentCount: 1,
+        },
+        {
+          date: toVietnamDate(secondConfirmedAt),
+          cashRevenueVnd: 145_000,
+          transferRevenueVnd: 0,
+          totalRevenueVnd: 145_000,
+          paymentCount: 1,
+        },
+      ],
+    })
+  })
 })
