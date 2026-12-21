@@ -1,8 +1,10 @@
+import AccountAvatarUpload from '@/components/account-avatar-upload'
 import Combobox from '@/components/combobox'
 import SubmitButton from '@/components/submit-button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { accountAssignableRoleOptions, accountRoleOptions } from '@/constants/options'
@@ -25,6 +27,7 @@ interface EditAccountProps {
 interface EditAccountFormValues {
   displayName: string
   email: string
+  avatarUrl?: string
   role: StaffAccountRoleType
   changePassword: boolean
   password?: string
@@ -41,11 +44,13 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
   const { profile } = useAuth()
   const updateMutation = useUpdateStaffAccountMutation()
   const [formError, setFormError] = useState<string | null>(null)
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false)
   const isSelf = account.id === profile.membershipId
   const form = useForm<EditAccountFormValues>({
     defaultValues: {
       displayName: account.displayName,
       email: account.email,
+      avatarUrl: account.avatarUrl ?? undefined,
       role: account.role,
       changePassword: false,
       password: '',
@@ -56,7 +61,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
   const changePassword = form.watch('changePassword')
 
   const onSubmit = form.handleSubmit(async (values) => {
-    if (updateMutation.isPending) return
+    if (updateMutation.isPending || isAvatarUploading) return
 
     setFormError(null)
 
@@ -66,6 +71,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
         body: {
           displayName: values.displayName.trim(),
           email: values.email.trim().toLowerCase(),
+          avatarUrl: values.avatarUrl?.trim() || null,
           ...(isSelf ? {} : { role: values.role }),
           ...(changePassword && values.password ? { password: values.password } : {}),
         },
@@ -107,6 +113,17 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
             </FormItem>
           )}
         />
+        <div className="space-y-2">
+          <Label>Ảnh đại diện</Label>
+          <AccountAvatarUpload
+            value={form.watch('avatarUrl')}
+            onChange={(value) => form.setValue('avatarUrl', value, { shouldDirty: true })}
+            originalValue={account.avatarUrl ?? undefined}
+            fallbackText={form.watch('displayName')}
+            disabled={updateMutation.isPending}
+            onUploadingChange={setIsAvatarUploading}
+          />
+        </div>
         <FormField
           name="email"
           control={form.control}
@@ -236,7 +253,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
-        <SubmitButton className="!mt-6 w-full" isLoading={updateMutation.isPending}>
+        <SubmitButton className="!mt-6 w-full" isLoading={updateMutation.isPending} disabled={isAvatarUploading}>
           Lưu thay đổi
         </SubmitButton>
       </form>

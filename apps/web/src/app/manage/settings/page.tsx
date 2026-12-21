@@ -17,8 +17,8 @@ export default async function Settings() {
       heading="Cài đặt"
       description={
         profile.role === StaffRole.OWNER
-          ? 'Xem hồ sơ, quản lý thông tin nhận tiền và kiểm tra lịch sử thay đổi.'
-          : 'Xem hồ sơ, hướng dẫn bảo mật và tùy chỉnh giao diện.'
+          ? 'Quản lý hồ sơ, thông tin nhận tiền và kiểm tra lịch sử thay đổi.'
+          : 'Quản lý hồ sơ, xem hướng dẫn bảo mật và tùy chỉnh giao diện.'
       }
       hasManageFilters={false}
     >

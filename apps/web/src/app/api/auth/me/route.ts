@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { AUTH_COOKIE_ACCESS, AUTH_COOKIE_REFRESH } from '@/constants/auth'
-import { respondForMissingOrExpiredAccessToken } from '@/lib/auth/backend-proxy'
+import { forwardStaffRequest, parseJsonBody, respondForMissingOrExpiredAccessToken } from '@/lib/auth/backend-proxy'
 import { clearAuthCookies } from '@/lib/auth/cookies'
 import { fetchBackend } from '@/lib/auth/server'
 
@@ -46,4 +46,14 @@ export async function GET(request: NextRequest) {
 
   const errorPayload = await backendResponse.json().catch(() => ({ message: 'Unable to load account profile.' }))
   return NextResponse.json(errorPayload, { status: backendResponse.status })
+}
+
+export async function PATCH(request: NextRequest) {
+  const parsedBody = await parseJsonBody(request)
+
+  if (!parsedBody.ok) {
+    return parsedBody.response
+  }
+
+  return forwardStaffRequest(request, '/auth/me', { method: 'PATCH', body: parsedBody.body })
 }

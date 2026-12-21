@@ -2,19 +2,19 @@
 title: Upload file, static asset và S3 presigned URL trong NestJS
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Upload file, static asset và S3 presigned URL trong NestJS
 
 > TL;DR: NestJS dùng Multer qua `FileInterceptor`/`FilesInterceptor`; mặc định Multer giữ file trong bộ nhớ, muốn ghi đĩa phải cấu hình `MulterModule` với `diskStorage` và tự tạo thư mục. `ParseFilePipe` kiểm tra sau Multer nên thứ tự và giới hạn phải khớp; validate lỗi phải xoá file tạm. Static asset không đi qua guard. Với file lớn hoặc nhiều instance, presigned URL cho client PUT trực tiếp lên object storage, server chỉ cấp URL và kiểm tra metadata.
 
-## Hiện trạng Seatly (2026-12-20)
+## Hiện trạng Seatly (2026-12-21)
 
 - Endpoint `POST /uploads/images` (`apps/api/src/routes/uploads/`) dùng `FileInterceptor('file', { limits: { fileSize: 4MB, files: 1 } })`, guard `@Roles(OWNER, EMPLOYEE)`; memory storage nên đọc `file.buffer`.
-- `UploadsService` kiểm tra có file, kích thước ≤ `MAX_MENU_IMAGE_SIZE` (4MB), magic bytes JPG/PNG/WEBP rồi upload bằng `UTApi.uploadFiles(new UTFile(...))` của UploadThing; trả `{ url, key, name, size }`, lưu `url` vào `menu_items.image_url`.
+- `UploadsService.uploadImage` kiểm tra có file, kích thước ≤ `MAX_IMAGE_SIZE` (4MB), magic bytes JPG/PNG/WEBP rồi upload bằng `UTApi.uploadFiles(new UTFile(...))` của UploadThing; trả `{ url, key, name, size }`. URL được lưu vào `menu_items.image_url` cho ảnh món và `users.avatar_url` cho ảnh đại diện.
 - Error key: `Error.UploadFileRequired`, `Error.UploadFileTypeInvalid`, `Error.UploadFileTooLarge` (413), `Error.UploadStorageNotConfigured` (503), `Error.UploadStorageFailed` (502); env `UPLOADTHING_TOKEN` optional, service báo lỗi rõ nếu thiếu.
-- BFF `apps/web/src/app/api/uploads/images/route.ts` forward multipart qua `forwardStaffRequest`; UI `DishImageUpload` kiểm tra client (JPG/PNG/WEBP, ≤4MB) và preview. Chưa có cleanup/xoá file cũ trên UploadThing, chưa có test riêng cho upload.
+- BFF `apps/web/src/app/api/uploads/images/route.ts` forward multipart qua `forwardStaffRequest`; UI `DishImageUpload` và `AccountAvatarUpload` kiểm tra client (JPG/PNG/WEBP, ≤4MB) và preview. Ảnh đại diện được cập nhật qua `PATCH /auth/me` (Owner/Employee tự đổi) hoặc `PATCH /accounts/:id` (Owner đổi cho mọi tài khoản). Chưa có cleanup/xoá file cũ trên UploadThing, chưa có test riêng cho upload.
 - Các pattern Multer/diskStorage/S3 bên dưới vẫn hữu ích cho tham chiếu; Seatly hiện dùng UploadThing + memory buffer.
 
 ## 1. Nhận file với Multer interceptor

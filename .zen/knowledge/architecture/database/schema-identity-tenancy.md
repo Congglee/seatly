@@ -2,7 +2,7 @@
 title: Schema nhóm danh tính và tenant
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Schema nhóm danh tính và tenant
@@ -26,6 +26,7 @@ Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. V
 | `email`         | `varchar(254)`   | Không | —                             | Unique; service chuẩn hoá chữ thường trước khi ghi |
 | `password_hash` | `varchar(255)`   | Không | —                             | Hash mật khẩu bằng `bcryptjs`; không lưu plaintext |
 | `display_name`  | `varchar(100)`   | Không | —                             | Tên hiển thị                                       |
+| `avatar_url`    | `text`           | Có    | `NULL`                        | URL ảnh đại diện trên UploadThing (`*.ufs.sh`)     |
 | `created_at`    | `timestamptz(3)` | Không | `now()`                       | Thời điểm tạo                                      |
 | `updated_at`    | `timestamptz(3)` | Không | `now()`                       | Thời điểm cập nhật                                 |
 

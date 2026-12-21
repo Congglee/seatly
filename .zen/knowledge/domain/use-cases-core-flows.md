@@ -67,7 +67,7 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 - Nhân viên có thể sửa món và bàn; chỉ chủ quán được ẩn món hoặc ngưng bàn. Không xóa cứng món hoặc bàn. Khi vượt hạn mức, từ chối thao tác và thông báo giới hạn cụ thể.
 - Chỉ chủ quán cấu hình nhận tiền và xem hạn mức. Chủ quán không tự sửa hạn mức trên giao diện.
 
-**Đã có với tài khoản.** Chủ quán tạo, gán vai trò, sửa, đặt lại mật khẩu và ngưng hoặc kích hoạt lại tài khoản nhân viên tại `/manage/accounts`; backend lưu vào `users`, `memberships`, `refresh_tokens`, `audit_logs` và áp dụng hạn mức nhân viên. Chặn tự đổi vai trò/trạng thái của tài khoản đang đăng nhập và ràng buộc một `Owner` hoạt động mỗi quán. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
+**Đã có với tài khoản.** Chủ quán tạo, gán vai trò, sửa, đặt lại mật khẩu, đặt/xóa ảnh đại diện và ngưng hoặc kích hoạt lại tài khoản nhân viên tại `/manage/accounts`; backend lưu vào `users`, `memberships`, `refresh_tokens`, `audit_logs` và áp dụng hạn mức nhân viên. Chặn tự đổi vai trò/trạng thái của tài khoản đang đăng nhập và ràng buộc một `Owner` hoạt động mỗi quán. `Owner`/`Employee` tự cập nhật tên hiển thị và ảnh đại diện tại `/manage/settings`; đổi mật khẩu tự phục vụ vẫn chưa có trên máy chủ.
 
 ## UC-06 — Chuyển bàn
 
