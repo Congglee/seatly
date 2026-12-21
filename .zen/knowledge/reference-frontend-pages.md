@@ -20,7 +20,7 @@ last_verified: 2026-12-21
 
 - `/` — Chuyển người chưa đăng nhập đến `/login`. Khi có phiên nhân viên, `Owner` vào `/manage/dashboard`, `Employee` vào `/manage/orders`, `Kitchen` vào `/manage/kitchen`.
 - `/login` — Đăng nhập bằng email và mật khẩu qua `/api/auth/login`. Phiên nhân viên dùng cookie `HttpOnly`. Chuẩn bị sẵn tài khoản theo vai trò. Không có luồng tự đăng ký quán.
-- `/refresh-token` — Khôi phục phiên đăng nhập khi cần làm mới thông tin xác thực. Đây là đường dẫn kỹ thuật; không cần mục riêng trong trình đơn.
+- `/refresh-token` — Khôi phục phiên đăng nhập qua luồng refresh dùng chung ở client (Web Lock + singleflight, timeout cho lock và request) khi cookie access hết hạn. Lần đầu hiển thị loader toàn màn hình; lỗi tạm thời/timeout hiển thị card lỗi có `Thử lại` (giữ card, disable nút và hiện `Đang thử lại...` khi đang thử) và `Đăng nhập lại`; phiên hết hạn thật tự chuyển `/login`. Đây là đường dẫn kỹ thuật; không cần mục riêng trong trình đơn.
 
 ## 3. Khách tại bàn
 
