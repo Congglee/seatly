@@ -1,5 +1,7 @@
 export {
   MAX_VND_AMOUNT,
+  cashierShiftDailyBreakdownSchema,
+  cashierShiftHistoryItemSchema,
   cashierShiftPendingSepaySchema,
   cashierShiftSchema,
   cashierShiftStatusSchema,
@@ -12,6 +14,8 @@ export {
 } from '@seatly/shared'
 
 export type {
+  CashierShiftDailyBreakdownType,
+  CashierShiftHistoryItemType,
   CashierShiftPendingSepayType,
   CashierShiftStatusType,
   CashierShiftType,

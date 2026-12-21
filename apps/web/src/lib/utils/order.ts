@@ -44,6 +44,15 @@ export const getDueLabel = (dueAt: string | Date, now = Date.now()) => {
   return `Hạn ${format(dueDate, 'HH:mm')}`
 }
 
+export const formatSessionDuration = (minutes: number) => {
+  if (minutes < 60) return `${minutes} phút`
+
+  const remainingMinutes = minutes % 60
+  const hours = Math.floor(minutes / 60)
+
+  return remainingMinutes > 0 ? `${hours} giờ ${remainingMinutes} phút` : `${hours} giờ`
+}
+
 export const getGuestDisplayLabel = (tableName: string, guestDisplayName: string | null) => {
   if (!guestDisplayName) return null
 

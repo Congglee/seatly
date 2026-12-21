@@ -48,7 +48,7 @@ Chức năng có trong mã nguồn và hoạt động khi bật `SEPAY_ENABLED`,
 
 ### Các đề xuất cần cân nhắc
 
-Quản lý tài khoản nhân viên bằng dữ liệu thật, gọi món hộ, chuyển bàn, chốt ca thu ngân, ước lượng thời gian chờ và báo cáo hiệu suất bếp đều có thể mở rộng sau luồng chính. [Danh mục tính năng](../reference-feature-catalog.md) phân loại từng mục. Chưa có quyết định bắt buộc triển khai chốt ca.
+Quản lý tài khoản nhân viên bằng dữ liệu thật, gọi món hộ, chuyển bàn, chốt ca thu ngân, ước lượng thời gian chờ và báo cáo hiệu suất bếp đều có thể mở rộng sau luồng chính. [Danh mục tính năng](../reference-feature-catalog.md) phân loại từng mục. Chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
 
 ## Ranh giới sản phẩm
 

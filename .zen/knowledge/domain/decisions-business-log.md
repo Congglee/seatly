@@ -8,7 +8,7 @@ last_verified: 2026-12-21
 
 # Nhật ký quyết định nghiệp vụ
 
-> Từ 21/12/2026, đọc `D-036`–`D-044` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên và chốt ca. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. Các mục mới chỉ thay thế phần được nêu rõ.
+> Từ 21/12/2026, đọc `D-036`–`D-045` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên và chốt ca. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. `D-045` quy định cảnh báo ca mở quá hạn, không tự đóng ca và breakdown doanh thu theo ngày. Các mục mới chỉ thay thế phần được nêu rõ.
 
 ## Cách đọc
 
@@ -122,9 +122,17 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 **Đã chấp nhận trong triển khai.** Mỗi quán có tối đa một ca thu ngân `OPEN`, dùng chung cho cả quán. `Owner` hoặc `Employee` được mở ca; người mở ca hoặc `Owner` được chốt ca. Không hỗ trợ thu/chi tiền mặt giữa ca. Khi chốt ca, hệ thống lưu snapshot gồm tiền đầu ca, tiền mặt đã thu, chuyển khoản đã thu, tổng doanh thu, tiền mặt dự kiến, tiền kiểm đếm và chênh lệch kèm lý do bắt buộc nếu lệch.
 
-**Quy tắc ghi nhận:** doanh thu ca lấy từ các `Payment` đã xác nhận có `confirmedAt` trong khoảng `[openedAt, closedAt]` theo `amountReceivedVnd`, tách `CASH` và `VIETQR`. Giao dịch SePay ở `WAITING_SERVICE` hoặc `REVIEW` nhận trong ca chưa tạo `Payment`, nên chưa được tính vào doanh thu hay bản chốt ca; giao diện ca hiển thị riêng số lượng và số tiền đang chờ, đồng thời cảnh báo trong dialog chốt ca. Khi phiên được xác nhận thanh toán (tự động hoặc do chủ quán xử lý), khoản thu thuộc ca đang mở tại thời điểm xác nhận; nếu không có ca mở, khoản thu vẫn vào báo cáo ngày theo `confirmedAt` nhưng không thuộc ca nào. Mốc xác nhận/xử lý SePay được tính sau khi lấy khóa `restaurants` để tránh giao dịch rơi vào cửa sổ ca đã chốt mà không có trong snapshot.
+**Quy tắc ghi nhận:** doanh thu ca lấy từ các `Payment` đã xác nhận có `confirmedAt` trong khoảng `[openedAt, closedAt]` theo `amountReceivedVnd`, tách `CASH` và `VIETQR`. Giao dịch SePay ở `WAITING_SERVICE` hoặc `REVIEW` nhận trong ca chưa tạo `Payment`, nên chưa được tính vào doanh thu hay bản chốt ca; giao diện ca hiển thị riêng số lượng và số tiền đang chờ, đồng thời cảnh báo trong dialog chốt ca. Cảnh báo đang chờ chỉ tính các giao dịch có `receivedAt` trong khoảng từ lúc mở ca đến hiện tại; giao dịch chờ tồn từ ca trước không tự hiện ở cảnh báo ca mới, nhưng khi được xác nhận vẫn thuộc ca đang mở tại thời điểm xác nhận. Khi phiên được xác nhận thanh toán (tự động hoặc do chủ quán xử lý), khoản thu thuộc ca đang mở tại thời điểm xác nhận; nếu không có ca mở, khoản thu vẫn vào báo cáo ngày theo `confirmedAt` nhưng không thuộc ca nào. Mốc xác nhận/xử lý SePay được tính sau khi lấy khóa `restaurants` để tránh giao dịch rơi vào cửa sổ ca đã chốt mà không có trong snapshot.
 
 **Phạm vi:** trang `/manage/cashier-shifts` và API `/cashier-shifts`; `Owner` xem toàn bộ lịch sử, `Employee` chỉ xem ca mình mở. Giữ báo cáo doanh thu theo ngày và ca làm việc của bếp tách khỏi chốt ca thu ngân.
+
+### D-045 — Cảnh báo ca thu ngân mở quá hạn, không tự đóng, breakdown ca qua ngày
+
+**Đã chấp nhận trong triển khai.** Ca thu ngân `OPEN` được cảnh báo quá hạn khi đã sang ngày khác theo `Asia/Ho_Chi_Minh` hoặc đã mở liên tục từ 16 giờ (`isOverdue`); thẻ ca và dialog chốt ca hiển thị cảnh báo kèm thời gian đã mở. Cảnh báo không khóa bán hàng, thanh toán hay chốt ca. Hệ thống không tự động đóng ca và giữ quy tắc tối đa một ca `OPEN` mỗi quán: người mở ca hoặc `Owner` phải chốt ca hiện tại trước khi mở ca mới. Qua ngày không làm mất quyền chốt ca; quy tắc chênh lệch tiền mặt và lý do bắt buộc giữ nguyên.
+
+**Breakdown lịch sử:** ca đã chốt kéo dài qua từ hai ngày theo `Asia/Ho_Chi_Minh` trả thêm `dailyBreakdown` gồm ngày, tiền mặt, chuyển khoản, tổng doanh thu và số giao dịch, tổng hợp từ các `Payment.confirmedAt` trong khoảng ca. Ca trong một ngày không trả breakdown. Báo cáo doanh thu theo ngày vẫn tách riêng theo `Asia/Ho_Chi_Minh`.
+
+**Giữ nguyên `D-044`:** cảnh báo SePay đang chờ chỉ tính giao dịch có `receivedAt` trong ca hiện tại; giao dịch chờ tồn từ ca trước không tự hiện ở cảnh báo ca mới nhưng khi được xác nhận vẫn thuộc ca đang mở tại thời điểm xác nhận.
 
 ## Hệ quả của các quyết định ban đầu
 

@@ -20,9 +20,10 @@ import {
 } from '@/lib/utils/cashier-shift'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import { formatSessionDuration } from '@/lib/utils/order'
 import { useCloseCashierShiftMutation } from '@/queries/use-cashier-shifts'
 import { MAX_VND_AMOUNT, type CashierShiftPendingSepayType, type CashierShiftType } from '@seatly/shared'
-import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Loader2 } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -83,7 +84,8 @@ export default function CloseShiftDialog({ open, onOpenChange, shift, pendingSep
           <DialogHeader className="pr-6 text-left">
             <DialogTitle>Chốt ca thu ngân</DialogTitle>
             <DialogDescription>
-              {shift.openedByName} · Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)}
+              {shift.openedByName} · Mở lúc {formatDateTimeToShortLocaleString(shift.openedAt)} · Đã mở{' '}
+              {formatSessionDuration(shift.elapsedMinutes)}
             </DialogDescription>
           </DialogHeader>
 
@@ -106,6 +108,22 @@ export default function CloseShiftDialog({ open, onOpenChange, shift, pendingSep
                 <p className="font-semibold tabular-nums">{formatCurrency(shift.expectedCashVnd)}</p>
               </div>
             </div>
+
+            {shift.isOverdue ? (
+              <div
+                role="status"
+                className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              >
+                <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <div className="space-y-0.5">
+                  <p className="font-medium">Ca đã mở quá hạn</p>
+                  <p>
+                    Ca đã mở qua ngày hoặc kéo dài từ 16 giờ. Hãy kiểm đếm tiền mặt thực tế trước khi chốt ca; hệ thống
+                    không tự động đóng ca.
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             {pendingSepay.count > 0 ? (
               <div className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
