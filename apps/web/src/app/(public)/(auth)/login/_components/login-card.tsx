@@ -9,10 +9,10 @@ import { Input } from '@/components/ui/input'
 import SubmitButton from '@/components/submit-button'
 import { getRoleHomePath } from '@/constants/auth'
 import { getAuthErrorMessage } from '@/lib/utils/auth-error'
-import { formatCurrency } from '@/lib/utils/currency'
 import { getSafeRedirectPath } from '@/lib/utils/redirect'
 import { useLoginMutation } from '@/queries/use-auth'
 import { CircleAlert, Eye, EyeOff } from 'lucide-react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -26,12 +26,6 @@ const defaultValues: LoginBodyType = {
   email: '',
   password: '',
 }
-
-const exampleOrderLines = [
-  { name: 'Bánh xèo', quantity: 2, totalVnd: 130000 },
-  { name: 'Chả giò', quantity: 1, totalVnd: 55000 },
-  { name: 'Gỏi cuốn', quantity: 1, totalVnd: 45000 },
-]
 
 export default function LoginCard({ redirectTo }: LoginCardProps) {
   const router = useRouter()
@@ -68,55 +62,15 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
   )
 
   return (
-    <Card className="mx-auto grid w-full max-w-[560px] overflow-hidden rounded-2xl p-0 shadow-sm lg:max-w-[1080px] lg:grid-cols-[1.05fr_0.95fr]">
-      <aside
-        aria-label="Cách Seatly vận hành một ca phục vụ"
-        className="hidden flex-col justify-between gap-8 bg-secondary p-8 lg:flex xl:p-10"
-      >
-        <div className="space-y-3">
-          <p className="text-3xl leading-[1.15] font-semibold tracking-tight text-balance text-secondary-foreground xl:text-4xl">
-            Cả ca phục vụ, trên cùng một phiếu.
-          </p>
-          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Khách gọi món tại bàn, bếp nhận đơn và nhân viên mang món ra đúng bàn.
-          </p>
-        </div>
-
-        <figure
-          aria-label="Ví dụ phiếu gọi món của Bàn 2"
-          className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm"
-        >
-          <div className="flex items-start justify-between gap-4 border-b border-dashed border-border pb-3">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Ví dụ phiếu gọi món</p>
-              <p className="mt-1 text-xl font-semibold tracking-tight">Bàn 2</p>
-            </div>
-            <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-              Lượt 1
-            </span>
-          </div>
-          <ul className="divide-y divide-dashed divide-border">
-            {exampleOrderLines.map((line) => (
-              <li key={line.name} className="flex items-center justify-between gap-4 py-2.5 text-sm">
-                <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="font-medium wrap-anywhere">{line.name}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">× {line.quantity}</span>
-                </span>
-                <span className="shrink-0 font-medium tabular-nums">{formatCurrency(line.totalVnd)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-baseline justify-between gap-4 border-t border-dashed border-border pt-3">
-            <span className="text-sm text-muted-foreground">Tạm tính · 4 món</span>
-            <span className="text-lg font-semibold text-primary-ink tabular-nums">
-              {formatCurrency(exampleOrderLines.reduce((total, line) => total + line.totalVnd, 0))}
-            </span>
-          </div>
-        </figure>
-
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Gọi nhiều lượt · Bếp theo hạn hoàn thành · Một hóa đơn cho mỗi bàn
-        </p>
+    <Card className="mx-auto grid w-full max-w-[560px] overflow-hidden rounded-2xl p-0 shadow-sm lg:max-w-[1080px] lg:grid-cols-2">
+      <aside className="relative hidden min-h-[560px] lg:block">
+        <Image
+          src="/images/login-service-illustration.jpg"
+          alt="Minh họa một ca phục vụ tại Seatly: nhân viên bưng món, bếp nhận phiếu gọi món và mâm cơm chung trên bàn."
+          fill
+          sizes="(min-width: 1024px) 540px, 1px"
+          className="object-cover"
+        />
       </aside>
 
       <div className="flex flex-col justify-center bg-card p-6 sm:p-10 lg:p-10 xl:p-12">
