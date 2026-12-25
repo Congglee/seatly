@@ -45,35 +45,38 @@ export default function KitchenPerformanceCard({ stats, isLoading, isError, onRe
         ) : isError || !stats ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>Không tải được thống kê bếp.</span>
-            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={onRetry}>
               Thử lại
             </Button>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Thời gian chế biến trung bình</p>
-              <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
-                {stats.averagePrepMinutes === null ? '—' : `${formatKitchenMetric(stats.averagePrepMinutes)} phút`}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {stats.completedCount > 0
-                  ? `Tính trên ${stats.completedCount} lượt món đã báo xong`
-                  : 'Chưa có lượt món nào báo xong hôm nay'}
-              </p>
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Thời gian chế biến trung bình</p>
+                <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
+                  {stats.averagePrepMinutes === null ? '—' : `${formatKitchenMetric(stats.averagePrepMinutes)} phút`}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stats.completedCount > 0 ? `Tính trên ${stats.completedCount} lượt món đã báo xong` : null}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Tỷ lệ hoàn thành đúng hạn</p>
+                <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
+                  {stats.onTimeRatePct === null ? '—' : `${formatKitchenMetric(stats.onTimeRatePct)}%`}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {stats.completedCount > 0
+                    ? `${stats.onTimeCount}/${stats.completedCount} lượt món xong trước hạn`
+                    : null}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Tỷ lệ hoàn thành đúng hạn</p>
-              <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
-                {stats.onTimeRatePct === null ? '—' : `${formatKitchenMetric(stats.onTimeRatePct)}%`}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {stats.completedCount > 0
-                  ? `${stats.onTimeCount}/${stats.completedCount} lượt món xong trước hạn`
-                  : 'Chưa có lượt món nào báo xong hôm nay'}
-              </p>
-            </div>
-          </div>
+            {stats.completedCount === 0 ? (
+              <p className="mt-3 text-xs text-muted-foreground">Chưa có lượt món nào báo xong hôm nay.</p>
+            ) : null}
+          </>
         )}
       </CardContent>
     </Card>

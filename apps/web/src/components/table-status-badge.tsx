@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { CircleCheck, CircleX } from 'lucide-react'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 interface TableStatusBadgeProps {
   status: string
@@ -8,18 +9,19 @@ interface TableStatusBadgeProps {
   showIcon?: boolean
 }
 
-const STATUS_CONFIG: Record<string, { label: string; icon: typeof CircleCheck; className: string }> = {
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; icon: typeof CheckCircleIcon; variant: 'success' | 'neutral'; className?: string }
+> = {
   ACTIVE: {
     label: 'Đang hoạt động',
-    icon: CircleCheck,
-    className:
-      'bg-emerald-500/15 text-emerald-700 border-emerald-500/25 hover:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-400/20',
+    icon: CheckCircleIcon,
+    variant: 'success',
   },
   INACTIVE: {
     label: 'Tạm ngưng',
-    icon: CircleX,
-    className:
-      'bg-zinc-500/10 text-zinc-600 border-zinc-500/20 hover:bg-zinc-500/15 dark:text-zinc-400 dark:border-zinc-400/15',
+    icon: XCircleIcon,
+    variant: 'neutral',
   },
 }
 
@@ -34,10 +36,10 @@ export default function TableStatusBadge({ status, className, showIcon = true }:
 
   return (
     <Badge
-      variant="outline"
-      className={cn('gap-1.5 whitespace-nowrap px-2 py-0.5 font-medium transition-colors', config.className, className)}
+      variant={config.variant}
+      className={cn('gap-1.5 whitespace-nowrap px-2 py-0.5 font-medium transition-colors', className)}
     >
-      {showIcon && <StatusIcon className="size-3.5" />}
+      {showIcon && <StatusIcon className="size-3.5" aria-hidden="true" />}
       {config.label}
     </Badge>
   )

@@ -11,8 +11,12 @@ import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { cn } from '@/lib/utils'
 import { useAuditLogsQuery } from '@/queries/use-guardrails'
 import type { AuditEntityType } from '@seatly/shared'
-import { AlertCircle, History, RefreshCw } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useMemo } from 'react'
 
 type AuditFilter = 'ALL' | AuditEntityType
 
@@ -24,7 +28,13 @@ const AUDIT_FILTER_OPTIONS: Array<{ value: AuditFilter; label: string }> = [
 ]
 
 export default function AuditHistorySection() {
-  const [entityFilter, setEntityFilter] = useState<AuditFilter>('ALL')
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const entityParam = searchParams.get('entity')
+  const entityFilter: AuditFilter = AUDIT_FILTER_OPTIONS.some((option) => option.value === entityParam)
+    ? (entityParam as AuditFilter)
+    : 'ALL'
   const query = useMemo(
     () => ({
       limit: 50,
@@ -35,16 +45,29 @@ export default function AuditHistorySection() {
   const logsQuery = useAuditLogsQuery(query)
   const logs = logsQuery.data ?? []
 
+  const updateEntityFilter = (value: AuditFilter) => {
+    const next = new URLSearchParams(searchParams.toString())
+
+    if (value === 'ALL') {
+      next.delete('entity')
+    } else {
+      next.set('entity', value)
+    }
+
+    const queryString = next.toString()
+    router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
+  }
+
   return (
     <SettingsSection
       title="Lịch sử thay đổi"
       description="Nhật ký thay đổi món, tuỳ chọn và bàn gần đây, ghi rõ người thực hiện và giá trị trước/sau."
-      icon={History}
+      icon={ClockCounterClockwiseIcon}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Select value={entityFilter} onValueChange={(value) => setEntityFilter(value as AuditFilter)}>
+        <Select value={entityFilter} onValueChange={(value) => updateEntityFilter(value as AuditFilter)}>
           <SelectTrigger
-            className="h-9 w-full rounded-md border px-3 sm:w-[190px] dark:border-neutral-600"
+            className="h-11 w-full rounded-md border border-input px-3 sm:w-[190px]"
             aria-label="Lọc lịch sử thay đổi theo loại"
           >
             <SelectValue placeholder="Lọc theo loại" />
@@ -61,11 +84,11 @@ export default function AuditHistorySection() {
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 w-full gap-2 hover:bg-muted hover:text-foreground sm:w-auto"
+          className="h-11 w-full gap-2 hover:bg-muted hover:text-foreground sm:w-auto"
           disabled={logsQuery.isFetching}
           onClick={() => void logsQuery.refetch()}
         >
-          <RefreshCw
+          <ArrowsClockwiseIcon
             className={cn('size-3.5', logsQuery.isFetching && 'motion-safe:animate-spin')}
             aria-hidden="true"
           />
@@ -89,7 +112,7 @@ export default function AuditHistorySection() {
           </div>
         ) : logsQuery.isError ? (
           <Alert variant="destructive">
-            <AlertCircle />
+            <WarningCircleIcon />
             <AlertTitle>Không thể tải lịch sử thay đổi</AlertTitle>
             <AlertDescription>{getApiErrorMessage(logsQuery.error)}</AlertDescription>
             <div className="col-start-2 mt-2">
@@ -97,10 +120,10 @@ export default function AuditHistorySection() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 rounded-lg px-2.5 text-xs hover:bg-muted hover:text-foreground"
+                className="h-11 w-full gap-1.5 rounded-lg px-3 text-xs hover:bg-muted hover:text-foreground"
                 onClick={() => void logsQuery.refetch()}
               >
-                <RefreshCw className="size-3.5" />
+                <ArrowsClockwiseIcon className="size-3.5" />
                 Thử lại
               </Button>
             </div>
@@ -109,11 +132,23 @@ export default function AuditHistorySection() {
           <Empty className="border border-dashed border-border bg-card/60 p-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <History />
+                <ClockCounterClockwiseIcon />
               </EmptyMedia>
-              <EmptyTitle>Chưa có thay đổi nào được ghi nhận</EmptyTitle>
-              <EmptyDescription>Các thay đổi món, tuỳ chọn và bàn của quán sẽ xuất hiện tại đây.</EmptyDescription>
+              <EmptyTitle>
+                {entityFilter === 'ALL' ? 'Chưa có thay đổi nào được ghi nhận' : 'Không có thay đổi phù hợp bộ lọc'}
+              </EmptyTitle>
+              <EmptyDescription>
+                {entityFilter === 'ALL'
+                  ? 'Các thay đổi món, tuỳ chọn và bàn của quán sẽ xuất hiện tại đây.'
+                  : 'Thử chọn loại thay đổi khác hoặc xóa bộ lọc.'}
+              </EmptyDescription>
             </EmptyHeader>
+            {entityFilter !== 'ALL' ? (
+              <Button type="button" variant="outline" className="h-11" onClick={() => updateEntityFilter('ALL')}>
+                <XIcon data-icon="inline-start" />
+                Xóa bộ lọc
+              </Button>
+            ) : null}
           </Empty>
         ) : (
           <ol className="divide-y divide-border">

@@ -14,8 +14,7 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
       <div>
         <h2 className="text-base font-semibold tracking-tight text-foreground">Chuẩn bị theo nhóm</h2>
         <p className="text-xs text-muted-foreground">
-          Gom các dòng món cùng món, tuỳ chọn và ghi chú để bếp chuẩn bị đồng thời; vẫn thao tác từng món ở hàng đợi bên
-          dưới.
+          Gom các dòng món cùng món, tuỳ chọn và ghi chú để bếp chuẩn bị đồng thời. Thao tác từng món ở hàng đợi bếp.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -24,12 +23,7 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
             <CardContent className="flex flex-col gap-3 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="text-base leading-snug font-semibold text-foreground">{group.nameSnapshot}</h3>
-                    <Badge variant="secondary" className="px-2.5 font-semibold">
-                      Tổng {group.totalQuantity} phần
-                    </Badge>
-                  </div>
+                  <h3 className="text-base leading-snug font-semibold text-foreground">{group.nameSnapshot}</h3>
                   {group.options.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {group.options.map((option, index) => (
@@ -44,7 +38,7 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
                     </div>
                   ) : null}
                   {group.note ? (
-                    <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed font-medium text-amber-800 dark:text-amber-300">
+                    <p className="rounded-lg border border-status-warning-border bg-status-warning-surface px-2.5 py-2 text-xs leading-relaxed font-medium text-status-warning">
                       Ghi chú: {group.note}
                     </p>
                   ) : null}

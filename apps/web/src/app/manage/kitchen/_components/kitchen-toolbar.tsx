@@ -1,7 +1,9 @@
 import { Button } from '@/components/ui/button'
 import type { RealtimeConnectionStatus } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
-import { RefreshCw, Wifi, WifiOff } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { WifiHighIcon } from '@phosphor-icons/react/dist/csr/WifiHigh'
+import { WifiSlashIcon } from '@phosphor-icons/react/dist/csr/WifiSlash'
 
 interface KitchenToolbarProps {
   realtimeStatus: RealtimeConnectionStatus
@@ -17,13 +19,13 @@ export default function KitchenToolbar({ realtimeStatus, isFetching, onRefresh }
         className={cn(
           'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
           realtimeStatus === 'connected'
-            ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            ? 'border-status-success-border bg-status-success-surface text-status-success'
             : realtimeStatus === 'connecting'
               ? 'border-border bg-muted/50 text-muted-foreground'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+              : 'border-status-warning-border bg-status-warning-surface text-status-warning',
         )}
       >
-        {realtimeStatus === 'connected' ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />}
+        {realtimeStatus === 'connected' ? <WifiHighIcon className="size-3.5" /> : <WifiSlashIcon className="size-3.5" />}
         {realtimeStatus === 'connected'
           ? 'Đang cập nhật trực tiếp'
           : realtimeStatus === 'connecting'
@@ -38,7 +40,7 @@ export default function KitchenToolbar({ realtimeStatus, isFetching, onRefresh }
         onClick={onRefresh}
         disabled={isFetching}
       >
-        <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} />
+        <ArrowsClockwiseIcon className={cn('size-3.5', isFetching && 'animate-spin')} />
       </Button>
     </div>
   )

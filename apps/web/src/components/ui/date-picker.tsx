@@ -13,7 +13,7 @@ import {
   subDays,
 } from 'date-fns'
 import { formatInTimeZone, toDate } from 'date-fns-tz'
-import { CalendarIcon } from 'lucide-react'
+import { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank'
 import * as React from 'react'
 import { type DateRange } from 'react-day-picker'
 
@@ -374,7 +374,7 @@ export const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
               onClick={handleTogglePopover}
               suppressHydrationWarning
             >
-              <CalendarIcon className="mr-2 h-4 w-4" />
+              <CalendarBlankIcon className="mr-2 h-4 w-4" />
               <span>
                 {date?.from ? (
                   date.to ? (

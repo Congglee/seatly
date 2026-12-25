@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { cn } from '@/lib/utils'
-import { RefreshCw } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { type DateRange } from 'react-day-picker'
 
 interface DashboardFiltersProps {
@@ -61,7 +61,7 @@ export default function DashboardFilters({
           aria-busy={isRefreshing}
           onClick={onRefresh}
         >
-          <RefreshCw className={cn('size-4', isRefreshing && 'motion-safe:animate-spin')} aria-hidden="true" />
+          <ArrowsClockwiseIcon className={cn('size-4', isRefreshing && 'motion-safe:animate-spin')} aria-hidden="true" />
           {isRefreshing ? 'Đang tải…' : 'Làm mới'}
         </Button>
       </div>

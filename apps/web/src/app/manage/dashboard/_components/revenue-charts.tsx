@@ -6,7 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateKeyLabel } from '@/lib/utils/date'
-import { ChartArea, ChartColumn, ChartLine, FileSearch } from 'lucide-react'
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
+import { ChartLineIcon } from '@phosphor-icons/react/dist/csr/ChartLine'
+import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp'
+import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/FileMagnifyingGlass'
 import { useState } from 'react'
 
 type ChartType = 'area' | 'line' | 'bar'
@@ -25,7 +28,6 @@ interface RevenueChartsProps {
 
 export default function RevenueCharts({ data }: RevenueChartsProps) {
   const [chartType, setChartType] = useState<ChartType>('area')
-  const hasRevenue = data.some((item) => item.revenue > 0)
 
   const handleTypeChange = (value: string) => {
     if (value === 'area' || value === 'line' || value === 'bar') {
@@ -64,31 +66,31 @@ export default function RevenueCharts({ data }: RevenueChartsProps) {
             value="area"
             className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
           >
-            <ChartArea aria-hidden="true" />
+            <ChartLineUpIcon aria-hidden="true" />
             Vùng
           </ToggleGroupItem>
           <ToggleGroupItem
             value="line"
             className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
           >
-            <ChartLine aria-hidden="true" />
+            <ChartLineIcon aria-hidden="true" />
             Đường
           </ToggleGroupItem>
           <ToggleGroupItem
             value="bar"
             className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
           >
-            <ChartColumn aria-hidden="true" />
+            <ChartBarIcon aria-hidden="true" />
             Cột
           </ToggleGroupItem>
         </ToggleGroup>
       </CardHeader>
       <CardContent className="min-w-0 px-4 pb-5 pt-0 sm:px-6 sm:pb-6">
-        {!hasRevenue ? (
+        {data.length === 0 ? (
           <div className="flex h-[300px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 text-center">
-            <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
+            <FileMagnifyingGlassIcon className="size-6 text-muted-foreground" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-sm font-medium">Chưa có thanh toán trong kỳ này</p>
+              <p className="text-sm font-medium">Không có dữ liệu doanh thu trong kỳ này</p>
               <p className="text-xs leading-relaxed text-muted-foreground">Thử đổi kỳ báo cáo để xem dữ liệu khác.</p>
             </div>
           </div>

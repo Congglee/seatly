@@ -14,7 +14,8 @@ import { Separator } from '@/components/ui/separator'
 import { dishStatusOptions } from '@/constants/options'
 import { cn } from '@/lib/utils'
 import type { Column } from '@tanstack/react-table'
-import { CheckIcon, ListCheckIcon } from 'lucide-react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks'
 
 interface DishStatusFilterProps<TData, TValue> {
   column?: Column<TData, TValue>
@@ -28,7 +29,7 @@ export default function DishStatusFilter<TData, TValue>({ column }: DishStatusFi
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="h-11 px-3">
-          <ListCheckIcon />
+          <ListChecksIcon />
           Trạng thái món
           {selectedValues.size > 0 && (
             <>

@@ -2,7 +2,8 @@ import OrdersSkeleton from '@/app/guest/orders/_components/orders-skeleton'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { QrCode, RefreshCw } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
 
 interface OrdersViewStateProps {
   state: 'loading' | 'missing-session' | 'error'
@@ -31,11 +32,12 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
 
   if (state === 'missing-session') {
     return (
-      <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center px-4 py-16">
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16">
+        <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon" className="size-12 rounded-xl">
-              <QrCode />
+              <QrCodeIcon weight="duotone" />
             </EmptyMedia>
             <EmptyTitle>Phiên bàn đã kết thúc</EmptyTitle>
             <EmptyDescription>
@@ -48,7 +50,8 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center px-4 py-16">
+    <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16">
+      <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
       <Empty>
         <EmptyHeader>
           <EmptyTitle>Không thể tải đơn hàng</EmptyTitle>
@@ -56,8 +59,8 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
         </EmptyHeader>
         {onRetry ? (
           <EmptyContent>
-            <Button type="button" variant="outline" onClick={onRetry}>
-              <RefreshCw data-icon="inline-start" />
+            <Button type="button" variant="outline" className="h-11" onClick={onRetry}>
+              <ArrowsClockwiseIcon data-icon="inline-start" />
               Thử lại
             </Button>
           </EmptyContent>

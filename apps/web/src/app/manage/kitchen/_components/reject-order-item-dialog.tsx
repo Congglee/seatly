@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import type { KitchenQueueItemType } from '@seatly/shared'
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { useEffect, useState } from 'react'
 
 interface RejectOrderItemDialogProps {
@@ -112,7 +112,7 @@ export default function RejectOrderItemDialog({
               Quay lại
             </Button>
             <Button type="submit" variant="destructive" disabled={isSubmitting || disabled}>
-              {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isSubmitting ? <CircleNotchIcon className="size-4 animate-spin" /> : null}
               Từ chối món
             </Button>
           </DialogFooter>

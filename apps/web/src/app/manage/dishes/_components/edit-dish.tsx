@@ -18,7 +18,7 @@ import {
   type MenuCategoryType,
   type MenuItemType,
 } from '@seatly/shared'
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -261,7 +261,7 @@ export default function EditDish({ open, onOpenChange, dish, categories, role }:
             {dish ? <DishOptionsEditor itemId={dish.id} options={dish.options} /> : null}
             {serverErrorMessage ? (
               <Alert variant="destructive">
-                <AlertCircle />
+                <WarningCircleIcon />
                 <AlertDescription>{serverErrorMessage}</AlertDescription>
               </Alert>
             ) : null}

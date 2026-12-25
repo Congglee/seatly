@@ -17,7 +17,7 @@ export default function ManagePanelLayout({ children }: ManagePanelLayoutProps) 
       <Sidebar sidebarOpen={sidebarOpen} onSidebarToggle={() => setSidebarOpen((current) => !current)} />
       <main
         className={cn(
-          'min-h-dvh bg-background transition-[margin-left] duration-300 ease-in-out',
+          'min-h-dvh min-w-0 overflow-x-clip bg-background transition-[margin-left] duration-300 ease-in-out',
           sidebarOpen ? 'md:ml-72' : 'md:ml-[90px]',
         )}
       >

@@ -13,6 +13,9 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
+import { formatCurrency } from '@/lib/utils/currency'
+import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
+import { formatLedgerAmount } from '@/lib/utils/reconciliation'
 import {
   paymentReviewQueryKeys,
   usePaymentReviewsQuery,
@@ -21,8 +24,12 @@ import {
 import type { PaymentReviewItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { reconciliationQueryKeys } from '@/queries/use-reconciliation'
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ShieldWarningIcon } from '@phosphor-icons/react/dist/csr/ShieldWarning'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 type ReviewAction = 'APPLY' | 'DISMISS'
@@ -32,7 +39,11 @@ interface ResolveTarget {
   action: ReviewAction
 }
 
-export default function PaymentReviewList() {
+interface PaymentReviewListProps {
+  focusReviewId?: string | null
+}
+
+export default function PaymentReviewList({ focusReviewId = null }: PaymentReviewListProps) {
   const queryClient = useQueryClient()
   const reviewsQuery = usePaymentReviewsQuery()
   const resolveMutation = useResolvePaymentReviewMutation()
@@ -40,6 +51,38 @@ export default function PaymentReviewList() {
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const items = useMemo(() => reviewsQuery.data?.pages.flatMap((page) => page.items) ?? [], [reviewsQuery.data?.pages])
+  const focusedItemFound = focusReviewId ? items.some((item) => item.id === focusReviewId) : false
+
+  useEffect(() => {
+    if (!focusReviewId || reviewsQuery.isLoading || !focusedItemFound) return
+
+    document.getElementById(`payment-review-${focusReviewId}`)?.scrollIntoView({ block: 'center' })
+  }, [focusReviewId, focusedItemFound, reviewsQuery.isLoading])
+
+  const targetItem = target?.item ?? null
+  const targetReceivedVnd = targetItem ? formatLedgerAmount(targetItem.amountVnd) : null
+  const targetReceivedLabel = targetItem
+    ? targetReceivedVnd !== null
+      ? formatCurrency(targetReceivedVnd)
+      : `${targetItem.amountVnd} ₫`
+    : '—'
+  const targetBillDueVnd = targetItem?.billAmountDueVnd ?? null
+  const targetBillDueLabel = targetItem
+    ? targetBillDueVnd !== null
+      ? formatCurrency(targetBillDueVnd)
+      : 'Chưa rõ'
+    : '—'
+  const targetDifferenceVnd =
+    targetReceivedVnd !== null && targetBillDueVnd !== null ? targetReceivedVnd - targetBillDueVnd : null
+  const targetDifferenceLabel = targetItem
+    ? targetDifferenceVnd === null
+      ? 'Chưa rõ'
+      : targetDifferenceVnd === 0
+        ? 'Khớp hóa đơn'
+        : targetDifferenceVnd > 0
+          ? `Thừa ${formatCurrency(targetDifferenceVnd)}`
+          : `Thiếu ${formatCurrency(Math.abs(targetDifferenceVnd))}`
+    : '—'
 
   const openResolveDialog = (item: PaymentReviewItemType, action: ReviewAction) => {
     setTarget({ item, action })
@@ -106,7 +149,7 @@ export default function PaymentReviewList() {
   if (reviewsQuery.isError) {
     return (
       <Alert variant="destructive">
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>Không thể tải danh sách giao dịch cần đối soát</AlertTitle>
         <AlertDescription>{getApiErrorMessage(reviewsQuery.error)}</AlertDescription>
         <div className="col-start-2 mt-2">
@@ -114,10 +157,10 @@ export default function PaymentReviewList() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs"
+            className="h-11 gap-1.5 rounded-lg px-3 text-xs"
             onClick={() => void reviewsQuery.refetch()}
           >
-            <RefreshCw className="size-3.5" />
+            <ArrowsClockwiseIcon className="size-3.5" />
             Thử lại
           </Button>
         </div>
@@ -130,7 +173,7 @@ export default function PaymentReviewList() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
           <div className="flex min-w-48 flex-1 items-start gap-2.5">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <ShieldWarningIcon className="mt-0.5 size-4 shrink-0 text-status-danger" />
             <p className="text-xs leading-relaxed text-muted-foreground">
               Tất cả giao dịch đang chờ chủ quán kiểm tra, không giới hạn ngày. Hệ thống lưu người xử lý, thời điểm và
               lý do. Thao tác này không tự hoàn tiền hay mở lại phiên đã đóng.
@@ -147,14 +190,20 @@ export default function PaymentReviewList() {
               void queryClient.invalidateQueries({ queryKey: reconciliationQueryKeys.root })
             }}
           >
-            <RefreshCw className={`size-3.5 ${reviewsQuery.isFetching ? 'animate-spin' : ''}`} />
+            <ArrowsClockwiseIcon className={`size-3.5 ${reviewsQuery.isFetching ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
         </div>
 
+        {focusReviewId && !focusedItemFound ? (
+          <p className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+            Không tìm thấy giao dịch cần xử lý đã chọn trong danh sách đã tải. Giao dịch có thể đã được xử lý.
+          </p>
+        ) : null}
+
         {items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/10 px-6 py-12 text-center">
-            <CheckCircle2 className="size-7 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircleIcon className="size-7 text-status-success" />
             <p className="text-sm font-semibold text-foreground">Không có giao dịch cần đối soát</p>
             <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
               Các giao dịch chuyển khoản khớp điều kiện đã được tự động xử lý. Giao dịch bất thường mới sẽ xuất hiện tại
@@ -166,6 +215,7 @@ export default function PaymentReviewList() {
             <PaymentReviewCard
               key={item.id}
               item={item}
+              highlighted={focusReviewId === item.id}
               disabled={resolveMutation.isPending}
               onResolve={openResolveDialog}
             />
@@ -177,13 +227,14 @@ export default function PaymentReviewList() {
             <Button
               type="button"
               variant="outline"
+              className="h-11"
               disabled={reviewsQuery.isFetchingNextPage}
               onClick={() => void reviewsQuery.fetchNextPage()}
             >
               {reviewsQuery.isFetchingNextPage ? (
-                <Loader2 className="size-4 animate-spin" />
+                <CircleNotchIcon className="size-4 animate-spin" />
               ) : (
-                <RefreshCw className="size-4" />
+                <ArrowsClockwiseIcon className="size-4" />
               )}
               Tải thêm giao dịch
             </Button>
@@ -192,18 +243,18 @@ export default function PaymentReviewList() {
       </div>
 
       <Dialog open={target !== null} onOpenChange={(open) => (!open ? closeResolveDialog() : undefined)}>
-        <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-lg">
           <form onSubmit={(event) => void handleResolve(event)}>
             <DialogHeader className="pr-6 text-left">
               <DialogTitle>
-                {target?.action === 'APPLY' ? 'Ghi nhận đã thu tiền' : 'Kết thúc kiểm tra giao dịch'}
+                {target?.action === 'APPLY' ? 'Ghi nhận đã nhận tiền' : 'Kết thúc kiểm tra giao dịch'}
               </DialogTitle>
               <DialogDescription className="space-y-1 text-xs leading-relaxed">
                 {target?.action === 'APPLY' ? (
                   <>
                     <span className="block">
-                      Ghi nhận số tiền khách đã chuyển làm khoản thanh toán của phiên và đóng phiên. Nếu số tiền lệch
-                      với hóa đơn hiện tại, lý do bên dưới cũng được lưu làm lý do đối soát.
+                      Ghi nhận số tiền khách đã chuyển là khoản đã nhận của phiên và đóng phiên. Nếu số tiền lệch với
+                      hóa đơn hiện tại, lý do bên dưới cũng được lưu làm lý do đối soát.
                     </span>
                     <span className="block">
                       Giao dịch này sẽ không còn trong danh sách chờ. Hệ thống không hoàn tiền thừa.
@@ -218,6 +269,43 @@ export default function PaymentReviewList() {
               </DialogDescription>
             </DialogHeader>
 
+            {targetItem ? (
+              <div className="mt-4 rounded-lg border border-border/70 bg-muted/15 p-3">
+                <dl className="grid gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <dt className="text-muted-foreground">Bàn</dt>
+                    <dd className="font-medium break-words text-foreground">{targetItem.tableName || 'Chưa rõ bàn'}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Tiền khách chuyển</dt>
+                    <dd className="font-semibold text-foreground tabular-nums">{targetReceivedLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Phải thu theo hóa đơn</dt>
+                    <dd className="font-semibold text-foreground tabular-nums">{targetBillDueLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Chênh lệch</dt>
+                    <dd className="font-medium text-foreground">{targetDifferenceLabel}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Thời điểm nhận</dt>
+                    <dd className="text-foreground">{formatDateTimeToShortLocaleString(targetItem.receivedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Thời điểm giao dịch</dt>
+                    <dd className="text-foreground">{formatDateTimeToShortLocaleString(targetItem.occurredAt)}</dd>
+                  </div>
+                  {targetItem.transferCode ? (
+                    <div className="sm:col-span-2">
+                      <dt className="text-muted-foreground">Mã tham chiếu</dt>
+                      <dd className="font-mono break-all text-foreground">{targetItem.transferCode}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+            ) : null}
+
             <div className="mt-4 space-y-2">
               <Label htmlFor="payment-review-reason">
                 Lý do xử lý <span className="text-destructive">*</span>
@@ -228,7 +316,7 @@ export default function PaymentReviewList() {
                 onChange={(event) => setReason(event.target.value)}
                 placeholder={
                   target?.action === 'APPLY'
-                    ? 'Ví dụ: khách chuyển thiếu 10.000đ, đã thu bù bằng tiền mặt...'
+                    ? 'Ví dụ: khách chuyển thiếu 10.000đ, đã nhận bù bằng tiền mặt...'
                     : 'Ví dụ: giao dịch trùng với khoản đã xác nhận trước đó...'
                 }
                 maxLength={200}
@@ -236,7 +324,7 @@ export default function PaymentReviewList() {
                 disabled={resolveMutation.isPending}
                 className="resize-none"
               />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>Bắt buộc nhập lý do để lưu nhật ký đối soát.</span>
                 <span className="tabular-nums">{reason.length}/200</span>
               </div>
@@ -249,18 +337,28 @@ export default function PaymentReviewList() {
             ) : null}
 
             <DialogFooter className="mt-4 gap-2 sm:gap-2">
-              <Button type="button" variant="outline" onClick={closeResolveDialog} disabled={resolveMutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-11 py-2 whitespace-normal"
+                onClick={closeResolveDialog}
+                disabled={resolveMutation.isPending}
+              >
                 Quay lại
               </Button>
-              <Button type="submit" disabled={resolveMutation.isPending || reason.trim().length === 0}>
+              <Button
+                type="submit"
+                className="h-auto min-h-11 py-2 whitespace-normal"
+                disabled={resolveMutation.isPending || reason.trim().length === 0}
+              >
                 {resolveMutation.isPending ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <CircleNotchIcon className="size-4 animate-spin" />
                 ) : target?.action === 'APPLY' ? (
-                  <CheckCircle2 className="size-4" />
+                  <CheckCircleIcon className="size-4" />
                 ) : (
-                  <ShieldAlert className="size-4" />
+                  <ShieldWarningIcon className="size-4" />
                 )}
-                {target?.action === 'APPLY' ? 'Xác nhận đã thu & đóng phiên' : 'Xác nhận kết thúc kiểm tra'}
+                {target?.action === 'APPLY' ? 'Xác nhận đã nhận & đóng phiên' : 'Xác nhận kết thúc kiểm tra'}
               </Button>
             </DialogFooter>
           </form>

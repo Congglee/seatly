@@ -6,7 +6,10 @@ import { IMAGE_INPUT_ACCEPT, MAX_DISH_IMAGE_FILES } from '@/constants/media'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
-import { ImagePlus, Loader2, Upload, X } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ImageSquareIcon } from '@phosphor-icons/react/dist/csr/ImageSquare'
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -115,7 +118,7 @@ export default function DishImageUpload({ value, onChange, altText }: DishImageU
             />
             {isUploading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70">
-                <Loader2 className="size-5 animate-spin text-primary" />
+                <CircleNotchIcon className="size-5 animate-spin text-primary" />
                 <span className="text-xs font-medium text-foreground">Đang tải ảnh lên...</span>
               </div>
             ) : (
@@ -125,7 +128,7 @@ export default function DishImageUpload({ value, onChange, altText }: DishImageU
                   onClick={() => imageInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-md bg-background/90 px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-background"
                 >
-                  <Upload className="size-3.5" />
+                  <UploadSimpleIcon className="size-3.5" />
                   Đổi ảnh
                 </button>
                 <button
@@ -137,7 +140,7 @@ export default function DishImageUpload({ value, onChange, altText }: DishImageU
                   className="inline-flex items-center gap-1 rounded-md bg-background/90 px-2.5 py-1.5 text-xs font-medium text-destructive shadow-sm hover:bg-background"
                   aria-label="Xoá ảnh món"
                 >
-                  <X className="size-3.5" />
+                  <XIcon className="size-3.5" />
                   Xoá
                 </button>
               </div>
@@ -145,7 +148,7 @@ export default function DishImageUpload({ value, onChange, altText }: DishImageU
           </div>
         ) : isUploading ? (
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center">
-            <Loader2 className="size-5 animate-spin text-primary" />
+            <CircleNotchIcon className="size-5 animate-spin text-primary" />
             <p className="text-sm font-medium text-foreground">Đang tải ảnh lên...</p>
             <p className="text-xs text-muted-foreground">Vui lòng chờ trong giây lát.</p>
           </div>
@@ -156,7 +159,7 @@ export default function DishImageUpload({ value, onChange, altText }: DishImageU
             className="flex w-full flex-col items-center justify-center gap-2 px-4 py-8 text-center"
           >
             <span className="flex size-11 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-sm">
-              <ImagePlus className="size-5" />
+              <ImageSquareIcon className="size-5" />
             </span>
             <span className="text-sm font-medium text-foreground">Tải ảnh món lên</span>
             <span className="text-xs text-muted-foreground">

@@ -10,16 +10,30 @@ import AutoPagination from '@/components/auto-pagination'
 import DataTable from '@/components/data-table'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { accountRoleOptions, accountStatusOptions } from '@/constants/options'
 import { DEFAULT_LIMIT } from '@/constants/pagination'
 import { useConfirm } from '@/hooks/use-confirm'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
 import { useStaffAccountsQuery, useUpdateStaffAccountMutation } from '@/queries/use-accounts'
 import type { StaffAccountType } from '@seatly/shared'
-import { AlertCircle, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { UserGearIcon } from '@phosphor-icons/react/dist/csr/UserGear'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+
+const ACCOUNT_TABLE_URL_SYNC = {
+  filters: {
+    role: accountRoleOptions.map((option) => option.value),
+    status: accountStatusOptions.map((option) => option.value),
+  },
+}
 
 export default function AccountTable() {
   const { profile } = useAuth()
@@ -28,11 +42,12 @@ export default function AccountTable() {
   const [newAccountOpen, setNewAccountOpen] = useState(false)
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null)
   const [pendingAccountId, setPendingAccountId] = useState<string | null>(null)
-  const [ConfirmationDialog, confirm] = useConfirm(
-    'Ngưng tài khoản',
-    'Tài khoản này sẽ không thể đăng nhập và sử dụng hệ thống cho đến khi được kích hoạt lại. Bạn có chắc không?',
-    'destructive',
-  )
+  const [ConfirmationDialog, confirm] = useConfirm({
+    title: 'Ngưng tài khoản',
+    description: 'Tài khoản này sẽ không thể đăng nhập và sử dụng hệ thống cho đến khi được kích hoạt lại.',
+    confirmLabel: 'Ngưng tài khoản',
+    variant: 'destructive',
+  })
 
   const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data])
   const editingAccount = useMemo(
@@ -51,7 +66,11 @@ export default function AccountTable() {
       const nextStatus = account.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
 
       if (nextStatus === 'INACTIVE') {
-        const confirmed = await confirm()
+        const confirmed = await confirm({
+          title: `Ngưng tài khoản ${account.displayName}?`,
+          description: `Tài khoản ${account.displayName} (${account.email}) sẽ không thể đăng nhập và sử dụng hệ thống cho đến khi được kích hoạt lại.`,
+          confirmLabel: 'Ngưng tài khoản',
+        })
         if (!confirmed) return
       }
 
@@ -88,7 +107,7 @@ export default function AccountTable() {
   if (errorMessage) {
     return (
       <Alert variant="destructive">
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>Không thể tải danh sách tài khoản</AlertTitle>
         <AlertDescription>{errorMessage}</AlertDescription>
         <AlertAction>
@@ -99,7 +118,7 @@ export default function AccountTable() {
             className="h-11 px-3"
             onClick={() => void accountsQuery.refetch()}
           >
-            <RefreshCw data-icon="inline-start" />
+            <ArrowsClockwiseIcon data-icon="inline-start" />
             Thử lại
           </Button>
         </AlertAction>
@@ -113,8 +132,35 @@ export default function AccountTable() {
         columns={columns}
         tableData={accounts}
         pageSize={DEFAULT_LIMIT}
+        urlSync={ACCOUNT_TABLE_URL_SYNC}
         loading={accountsQuery.isLoading}
         loadingFallback={<AccountSkeleton />}
+        emptyState={({ isFiltered, clearFilters }) => (
+          <Empty className="border-0 py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">{isFiltered ? <MagnifyingGlassIcon /> : <UserGearIcon />}</EmptyMedia>
+              <EmptyTitle>{isFiltered ? 'Không có tài khoản phù hợp' : 'Chưa có tài khoản nào'}</EmptyTitle>
+              <EmptyDescription>
+                {isFiltered
+                  ? 'Thử đổi vai trò, trạng thái hoặc từ khóa tìm kiếm.'
+                  : 'Tạo tài khoản nhân viên để bắt đầu phân quyền sử dụng hệ thống.'}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {isFiltered ? (
+                <Button type="button" variant="outline" className="h-11" onClick={clearFilters}>
+                  <XIcon data-icon="inline-start" />
+                  Xóa bộ lọc
+                </Button>
+              ) : (
+                <Button type="button" className="h-11" onClick={() => setNewAccountOpen(true)}>
+                  <PlusIcon data-icon="inline-start" />
+                  Thêm tài khoản
+                </Button>
+              )}
+            </EmptyContent>
+          </Empty>
+        )}
         onRenderToolbar={(table) => {
           const isFiltered = table.getState().columnFilters.length > 0
           const hasRoleColumn = table.getAllColumns().find((column) => column.id === 'role')
@@ -124,7 +170,7 @@ export default function AccountTable() {
             <div className="mb-3 flex flex-col gap-3 py-1 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
-                  <Search
+                  <MagnifyingGlassIcon
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                   />
@@ -141,12 +187,12 @@ export default function AccountTable() {
                 {isFiltered && (
                   <Button variant="ghost" onClick={() => table.resetColumnFilters()} className="h-11 px-3">
                     Đặt lại
-                    <X />
+                    <XIcon />
                   </Button>
                 )}
               </div>
               <Button className="h-11 w-full gap-1.5 sm:w-auto" onClick={() => setNewAccountOpen(true)}>
-                <Plus className="size-4" />
+                <PlusIcon className="size-4" />
                 Thêm tài khoản
               </Button>
             </div>

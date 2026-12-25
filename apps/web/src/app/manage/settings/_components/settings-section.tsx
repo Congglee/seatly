@@ -1,11 +1,11 @@
 import { cn } from '@/lib/utils'
-import type { LucideIcon } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
 interface SettingsSectionProps {
   title: string
   description?: string
-  icon?: LucideIcon
+  icon?: PhosphorIcon
   children: ReactNode
   footer?: ReactNode
   className?: string

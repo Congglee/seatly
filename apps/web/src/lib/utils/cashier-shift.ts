@@ -18,16 +18,12 @@ export const getCashDifferenceLabel = (differenceVnd: number | null) => {
   return 'Chưa chốt'
 }
 
-export const getCashDifferenceBadgeClassName = (differenceVnd: number | null) => {
+export const getCashDifferenceBadgeVariant = (differenceVnd: number | null) => {
   const kind = getCashDifferenceKind(differenceVnd)
 
-  if (kind === 'EXACT') {
-    return 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-  }
+  if (kind === 'EXACT') return 'success' as const
 
-  if (kind === 'SHORT' || kind === 'OVER') {
-    return 'border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-  }
+  if (kind === 'SHORT' || kind === 'OVER') return 'warning' as const
 
-  return ''
+  return 'neutral' as const
 }

@@ -7,7 +7,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { usePaymentAccountQuery, useUpdatePaymentAccountMutation } from '@/queries/use-vietqr'
-import { AlertCircle, Loader2, QrCode, RefreshCw, Save } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk'
+import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
@@ -89,7 +93,7 @@ export default function PaymentAccountSection() {
       <SettingsSection
         title="Tài khoản nhận tiền VietQR"
         description="Cấu hình ngân hàng nhận chuyển khoản để sinh mã QR đúng số tiền và nội dung tham chiếu phiên."
-        icon={QrCode}
+        icon={QrCodeIcon}
         footer={
           accountQuery.isLoading || accountQuery.isError ? undefined : (
             <>
@@ -103,7 +107,7 @@ export default function PaymentAccountSection() {
                 Đặt lại
               </Button>
               <Button type="submit" className="w-full sm:w-auto" disabled={updateMutation.isPending}>
-                {updateMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                {updateMutation.isPending ? <CircleNotchIcon className="size-4 animate-spin" /> : <FloppyDiskIcon className="size-4" />}
                 Lưu cấu hình
               </Button>
             </>
@@ -128,7 +132,7 @@ export default function PaymentAccountSection() {
           </div>
         ) : accountQuery.isError ? (
           <Alert variant="destructive">
-            <AlertCircle />
+            <WarningCircleIcon />
             <AlertTitle>Không thể tải cấu hình nhận tiền</AlertTitle>
             <AlertDescription>{getApiErrorMessage(accountQuery.error)}</AlertDescription>
             <div className="col-start-2 mt-2">
@@ -136,10 +140,10 @@ export default function PaymentAccountSection() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 rounded-lg px-2.5 text-xs"
+                className="h-11 gap-1.5 rounded-lg px-3 text-xs"
                 onClick={() => void accountQuery.refetch()}
               >
-                <RefreshCw className="size-3.5" />
+                <ArrowsClockwiseIcon className="size-3.5" />
                 Thử lại
               </Button>
             </div>

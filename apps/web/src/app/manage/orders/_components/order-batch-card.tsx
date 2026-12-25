@@ -13,7 +13,11 @@ import {
   LIVE_ORDER_ITEM_STATUSES,
 } from '@/lib/utils/order'
 import type { OrderItemType, StaffOrderBatchType } from '@seatly/shared'
-import { History, Loader2, Receipt, Truck, XCircle } from 'lucide-react'
+import { BowlSteamIcon } from '@phosphor-icons/react/dist/csr/BowlSteam'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise'
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 interface OrderBatchCardProps {
   batch: StaffOrderBatchType
@@ -59,7 +63,7 @@ export default function OrderBatchCard({
               className="h-11 gap-1.5 rounded-lg px-3 text-sm font-medium"
               onClick={onCheckout}
             >
-              <Receipt className="size-3.5" />
+              <ReceiptIcon className="size-3.5" />
               Thanh toán
             </Button>
           ) : null}
@@ -82,7 +86,7 @@ export default function OrderBatchCard({
           const isPending = pendingItemId === item.id
 
           return (
-            <div key={item.id} className={cn('px-4 py-3.5', canServe && 'bg-emerald-500/5')}>
+            <div key={item.id} className={cn('px-4 py-3.5', canServe && 'bg-status-success-surface/30')}>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -100,15 +104,8 @@ export default function OrderBatchCard({
                     <OrderStatusBadge status={item.status} />
                     {isLive && !canServe ? (
                       <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-xs tabular-nums',
-                          dueState === 'late'
-                            ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
-                            : dueState === 'soon'
-                              ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                              : 'border-border/70 bg-muted/30 text-muted-foreground',
-                        )}
+                        variant={dueState === 'late' ? 'danger' : dueState === 'soon' ? 'warning' : 'neutral'}
+                        className="text-xs tabular-nums"
                       >
                         {dueLabel}
                       </Badge>
@@ -124,7 +121,7 @@ export default function OrderBatchCard({
                     ) : null}
                   </div>
                   {item.note ? (
-                    <p className="inline-block rounded-md bg-amber-500/10 px-2 py-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                    <p className="inline-block rounded-md bg-status-warning-surface/60 px-2 py-1 text-xs leading-relaxed text-status-warning">
                       Ghi chú: {item.note}
                     </p>
                   ) : null}
@@ -136,10 +133,10 @@ export default function OrderBatchCard({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-9 gap-1.5 px-2.5 text-xs"
+                    className="h-11 gap-1.5 px-3 text-xs"
                     onClick={() => onViewDetails(item)}
                   >
-                    <History className="size-3.5" />
+                    <ClockCounterClockwiseIcon className="size-3.5" />
                     Lịch sử
                   </Button>
                   {canServe ? (
@@ -151,7 +148,7 @@ export default function OrderBatchCard({
                       disabled={isPending || isBusy}
                       onClick={() => onServe(item)}
                     >
-                      {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Truck className="size-3.5" />}
+                      {isPending ? <CircleNotchIcon className="size-3.5 animate-spin" /> : <BowlSteamIcon className="size-3.5" />}
                       Xác nhận đã giao
                     </Button>
                   ) : null}
@@ -160,11 +157,11 @@ export default function OrderBatchCard({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-9 gap-1.5 border-destructive/30 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="h-11 gap-1.5 border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                       disabled={isPending || isBusy}
                       onClick={() => onCancel(item)}
                     >
-                      {isPending ? <Loader2 className="size-3.5 animate-spin" /> : <XCircle className="size-3.5" />}
+                      {isPending ? <CircleNotchIcon className="size-3.5 animate-spin" /> : <XCircleIcon className="size-3.5" />}
                       Huỷ
                     </Button>
                   ) : null}

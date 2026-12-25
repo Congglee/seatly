@@ -1,24 +1,25 @@
 import type { OrderItemStatus, OrderActorType } from '@seatly/shared'
-import {
-  Ban,
-  CheckCheck,
-  CheckCircle2,
-  Clock3,
-  Flame,
-  Truck,
-  UtensilsCrossed,
-  XCircle,
-  type LucideIcon,
-} from 'lucide-react'
+import { BowlSteamIcon } from '@phosphor-icons/react/dist/csr/BowlSteam'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { ChecksIcon } from '@phosphor-icons/react/dist/csr/Checks'
+import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
+import { FlameIcon } from '@phosphor-icons/react/dist/csr/Flame'
+import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
+import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 export type StaffOrderStatusFilter = 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'READY' | 'SERVED' | 'CLOSED'
+
+export type BadgeTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'progress'
 
 export const ORDER_ITEM_STATUS_CONFIG: Record<
   OrderItemStatus,
   {
     label: string
     description: string
-    icon: LucideIcon
+    icon: PhosphorIcon
+    badgeVariant: BadgeTone
     badgeClassName: string
     dotClassName: string
   }
@@ -26,51 +27,57 @@ export const ORDER_ITEM_STATUS_CONFIG: Record<
   PENDING: {
     label: 'Chờ bếp nhận',
     description: 'Đã gửi tới bếp và đang chờ xác nhận.',
-    icon: Clock3,
-    badgeClassName: 'border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-300 dark:border-amber-400/20',
-    dotClassName: 'bg-amber-500',
+    icon: ClockIcon,
+    badgeVariant: 'warning',
+    badgeClassName: 'border-status-warning-border bg-status-warning-surface text-status-warning',
+    dotClassName: 'bg-status-warning',
   },
   ACCEPTED: {
     label: 'Bếp đã nhận',
     description: 'Bếp đã xác nhận và sẵn sàng bắt đầu.',
-    icon: CheckCircle2,
-    badgeClassName: 'border-sky-500/25 bg-sky-500/12 text-sky-700 dark:text-sky-300 dark:border-sky-400/20',
-    dotClassName: 'bg-sky-500',
+    icon: CheckCircleIcon,
+    badgeVariant: 'info',
+    badgeClassName: 'border-status-info-border bg-status-info-surface text-status-info',
+    dotClassName: 'bg-status-info',
   },
   PREPARING: {
     label: 'Đang chế biến',
     description: 'Bếp đang chuẩn bị món này.',
-    icon: Flame,
+    icon: FlameIcon,
+    badgeVariant: 'progress',
     badgeClassName:
-      'border-orange-500/25 bg-orange-500/12 text-orange-700 dark:text-orange-300 dark:border-orange-400/20',
+      'border-orange-500/25 bg-orange-500/12 text-orange-700 dark:border-orange-400/20 dark:text-orange-300',
     dotClassName: 'bg-orange-500',
   },
   READY: {
-    label: 'Sẵn sàng phục vụ',
-    description: 'Món đã xong, nhân viên sẽ mang ra bàn.',
-    icon: CheckCheck,
-    badgeClassName:
-      'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 dark:border-emerald-400/20',
-    dotClassName: 'bg-emerald-500',
+    label: 'Bếp đã xong',
+    description: 'Món bếp đã xong, chờ nhân viên giao ra bàn.',
+    icon: ChecksIcon,
+    badgeVariant: 'success',
+    badgeClassName: 'border-status-success-border bg-status-success-surface text-status-success',
+    dotClassName: 'bg-status-success',
   },
   SERVED: {
-    label: 'Đã phục vụ',
+    label: 'Đã giao',
     description: 'Món đã được mang ra bàn.',
-    icon: Truck,
+    icon: BowlSteamIcon,
+    badgeVariant: 'neutral',
     badgeClassName: 'border-border bg-muted/70 text-muted-foreground',
     dotClassName: 'bg-muted-foreground/60',
   },
   REJECTED: {
     label: 'Bị từ chối',
     description: 'Bếp không thể chuẩn bị món này.',
-    icon: XCircle,
-    badgeClassName: 'border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-300 dark:border-red-400/20',
-    dotClassName: 'bg-red-500',
+    icon: XCircleIcon,
+    badgeVariant: 'danger',
+    badgeClassName: 'border-status-danger-border bg-status-danger-surface text-status-danger',
+    dotClassName: 'bg-status-danger',
   },
   CANCELLED: {
     label: 'Đã huỷ',
     description: 'Món đã được huỷ khỏi phiên.',
-    icon: Ban,
+    icon: ProhibitIcon,
+    badgeVariant: 'neutral',
     badgeClassName: 'border-border bg-muted/60 text-muted-foreground',
     dotClassName: 'bg-muted-foreground/40',
   },
@@ -90,7 +97,7 @@ export const KITCHEN_PRIMARY_ACTIONS: Partial<
       label: string
       nextStatus: 'ACCEPTED' | 'PREPARING' | 'READY'
       successMessage: string
-      icon: LucideIcon
+      icon: PhosphorIcon
     }
   >
 > = {
@@ -98,29 +105,29 @@ export const KITCHEN_PRIMARY_ACTIONS: Partial<
     label: 'Nhận món',
     nextStatus: 'ACCEPTED',
     successMessage: 'Đã nhận món',
-    icon: CheckCircle2,
+    icon: CheckCircleIcon,
   },
   ACCEPTED: {
     label: 'Bắt đầu làm',
     nextStatus: 'PREPARING',
     successMessage: 'Đã bắt đầu chế biến',
-    icon: Flame,
+    icon: FlameIcon,
   },
   PREPARING: {
     label: 'Báo xong',
     nextStatus: 'READY',
     successMessage: 'Đã báo xong món',
-    icon: CheckCheck,
+    icon: ChecksIcon,
   },
 }
 
 export const STAFF_ORDER_FILTER_OPTIONS: Array<{ value: StaffOrderStatusFilter; label: string }> = [
   { value: 'ALL', label: 'Tất cả' },
-  { value: 'READY', label: 'Sẵn sàng giao' },
+  { value: 'READY', label: 'Bếp đã xong' },
   { value: 'PENDING', label: 'Chờ bếp' },
   { value: 'IN_PROGRESS', label: 'Đang làm' },
   { value: 'SERVED', label: 'Đã giao' },
   { value: 'CLOSED', label: 'Đã huỷ / từ chối' },
 ]
 
-export const KitchenDishIcon = UtensilsCrossed
+export const KitchenDishIcon = ForkKnifeIcon

@@ -9,7 +9,9 @@ import { STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
 import { useUpdateMeMutation } from '@/queries/use-auth'
-import { Lock, ShieldCheck, UserCog } from 'lucide-react'
+import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock'
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { UserGearIcon } from '@phosphor-icons/react/dist/csr/UserGear'
 import { useRouter } from 'next/navigation'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
@@ -72,7 +74,7 @@ export default function ProfileSection() {
       <SettingsSection
         title="Hồ sơ"
         description="Cập nhật cách tài khoản của bạn hiển thị trong hệ thống."
-        icon={UserCog}
+        icon={UserGearIcon}
         footer={
           <>
             <Button
@@ -136,18 +138,14 @@ export default function ProfileSection() {
                   className="pr-10"
                   placeholder="you@example.com"
                 />
-                <Lock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <LockIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
               </div>
               <p className="text-xs text-muted-foreground">Email dùng để đăng nhập và không thể thay đổi tại đây.</p>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground">
-                  <ShieldCheck className="size-4" />
-                </span>
-                <p className="text-sm font-medium">Vai trò truy cập</p>
-              </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
+              <span>Vai trò truy cập</span>
               <Badge variant={isOwner ? 'default' : 'secondary'} className="w-fit">
                 {STAFF_ROLE_LABELS[profile.role]}
               </Badge>

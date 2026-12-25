@@ -7,7 +7,12 @@ import { useAuth } from '@/providers/auth-provider'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useUpdateMenuItemStatusMutation } from '@/queries/use-menu'
 import type { MenuItemStatus, MenuItemType } from '@seatly/shared'
-import { Edit, Eye, EyeOff, MoreHorizontal, PackageX, RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
+import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye'
+import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash'
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
+import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit'
 import { toast } from 'sonner'
 
 interface DishActionsProps {
@@ -33,12 +38,12 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-lg" aria-label={`Thao tác với món ${dish.name}`}>
-          <MoreHorizontal className="size-4" />
+          <DotsThreeIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem onClick={() => onEdit(dish)} className="cursor-pointer p-[10px] font-medium">
-          <Edit className="mr-2 size-4 stroke-2" />
+          <PencilSimpleIcon className="mr-2 size-4 stroke-2" />
           Chỉnh sửa món
         </DropdownMenuItem>
         {dish.status === 'ACTIVE' && (
@@ -47,7 +52,7 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
             onClick={() => void handleStatusChange('SOLD_OUT', 'Đã đánh dấu tạm hết')}
             className="cursor-pointer p-[10px] font-medium"
           >
-            <PackageX className="mr-2 size-4 stroke-2" />
+            <ProhibitIcon className="mr-2 size-4 stroke-2" />
             Đánh dấu tạm hết
           </DropdownMenuItem>
         )}
@@ -57,7 +62,7 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
             onClick={() => void handleStatusChange('ACTIVE', 'Đã mở bán lại món')}
             className="cursor-pointer p-[10px] font-medium"
           >
-            <RotateCcw className="mr-2 size-4 stroke-2" />
+            <ArrowCounterClockwiseIcon className="mr-2 size-4 stroke-2" />
             Mở bán lại
           </DropdownMenuItem>
         )}
@@ -67,7 +72,7 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
             onClick={() => void handleStatusChange('HIDDEN', 'Đã ẩn món')}
             className="cursor-pointer p-[10px] font-medium"
           >
-            <EyeOff className="mr-2 size-4 stroke-2" />
+            <EyeSlashIcon className="mr-2 size-4 stroke-2" />
             Ẩn món
           </DropdownMenuItem>
         )}
@@ -77,7 +82,7 @@ export default function DishActions({ dish, onEdit }: DishActionsProps) {
             onClick={() => void handleStatusChange('ACTIVE', 'Đã hiện món')}
             className="cursor-pointer p-[10px] font-medium"
           >
-            <Eye className="mr-2 size-4 stroke-2" />
+            <EyeIcon className="mr-2 size-4 stroke-2" />
             Hiện món
           </DropdownMenuItem>
         )}

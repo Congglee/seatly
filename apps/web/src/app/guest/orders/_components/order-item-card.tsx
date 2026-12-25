@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { getLatestStatusNote } from '@/lib/utils/order'
 import type { OrderItemType } from '@seatly/shared'
-import { Loader2, X } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 interface OrderItemCardProps {
   item: OrderItemType
@@ -35,8 +36,9 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
               'flex size-10 shrink-0 items-center justify-center rounded-lg border',
               statusConfig.badgeClassName,
             )}
+            data-status={item.status}
           >
-            <StatusIcon className="size-4.5" strokeWidth={1.75} />
+            <StatusIcon className="size-4.5" weight="regular" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
@@ -67,16 +69,14 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
               </p>
             ) : null}
             {item.note ? (
-              <p className="rounded-md bg-amber-500/10 px-2 py-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+              <p className="rounded-md bg-status-warning-surface/60 px-2 py-1 text-xs leading-relaxed text-status-warning">
                 Ghi chú: {item.note}
               </p>
             ) : null}
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <OrderStatusBadge status={item.status} />
               {item.status === 'READY' ? (
-                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  Nhân viên sẽ mang ra bàn
-                </span>
+                <span className="text-xs font-medium text-status-success">Nhân viên sẽ mang ra bàn</span>
               ) : null}
               {waitingLabel ? <span className="text-xs text-muted-foreground">{waitingLabel}</span> : null}
             </div>
@@ -95,7 +95,7 @@ export default function OrderItemCard({ item, onCancel, isCancelling = false }: 
               onClick={() => onCancel(item)}
               className="h-11 gap-1.5 rounded-lg border-border/60 px-2.5 text-xs"
             >
-              {isCancelling ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+              {isCancelling ? <CircleNotchIcon className="size-3.5 animate-spin" /> : <XIcon className="size-3.5" />}
               Huỷ món
             </Button>
           </div>

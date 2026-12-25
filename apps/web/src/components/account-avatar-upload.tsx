@@ -6,7 +6,11 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { getInitials } from '@/lib/utils/text'
 import { validateImageFile, withUnchangedImageHint } from '@/lib/utils/upload'
-import { ImagePlus, Loader2, Upload, UserRound, X } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ImageSquareIcon } from '@phosphor-icons/react/dist/csr/ImageSquare'
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
+import { UserIcon } from '@phosphor-icons/react/dist/csr/User'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -140,7 +144,7 @@ export default function AccountAvatarUpload({
             <Image src={previewUrl} alt="Xem trước ảnh đại diện" fill className="object-cover" unoptimized />
             {isUploading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70">
-                <Loader2 className="size-5 animate-spin text-primary" />
+                <CircleNotchIcon className="size-5 animate-spin text-primary" />
                 <span className="text-xs font-medium text-foreground">Đang tải ảnh lên...</span>
               </div>
             ) : (
@@ -151,7 +155,7 @@ export default function AccountAvatarUpload({
                   onClick={() => imageInputRef.current?.click()}
                   className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-foreground shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <Upload className="h-3.5 w-3.5" />
+                  <UploadSimpleIcon className="h-3.5 w-3.5" />
                   Đổi ảnh
                 </button>
                 <button
@@ -160,7 +164,7 @@ export default function AccountAvatarUpload({
                   onClick={handleRemoveImage}
                   className="flex items-center gap-1.5 rounded-md bg-background/90 px-3 py-2 text-xs font-medium text-destructive shadow-md transition-all duration-150 hover:bg-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <XIcon className="h-3.5 w-3.5" />
                   {removeActionLabel}
                 </button>
               </div>
@@ -168,7 +172,7 @@ export default function AccountAvatarUpload({
           </div>
         ) : isUploading ? (
           <div className="mx-auto flex w-full max-w-64 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-            <Loader2 className="size-5 animate-spin text-primary" />
+            <CircleNotchIcon className="size-5 animate-spin text-primary" />
             <p className="text-sm font-medium text-foreground">Đang tải ảnh lên...</p>
             <p className="text-xs text-muted-foreground">Vui lòng chờ trong giây lát.</p>
           </div>
@@ -184,7 +188,7 @@ export default function AccountAvatarUpload({
                 {fallbackText ? (
                   <span className="text-2xl font-semibold tracking-tight">{initials}</span>
                 ) : (
-                  <UserRound className="size-10" />
+                  <UserIcon className="size-10" />
                 )}
               </div>
             </div>
@@ -195,7 +199,7 @@ export default function AccountAvatarUpload({
               </p>
             </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground">
-              <ImagePlus className="size-3.5" />
+              <ImageSquareIcon className="size-3.5" />
               Chọn ảnh
             </div>
           </button>
