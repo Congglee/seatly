@@ -12,11 +12,18 @@ import {
   useGuestServiceRequestsQuery,
 } from '@/queries/use-service-requests'
 import type { ServiceRequestEntityType, ServiceRequestType } from '@seatly/shared'
-import { Bell, Loader2, Receipt, X } from 'lucide-react'
+import { BellIcon } from '@phosphor-icons/react/dist/csr/Bell'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-export default function GuestServiceRequestPanel() {
+interface GuestServiceRequestPanelProps {
+  paymentReceived?: boolean
+}
+
+export default function GuestServiceRequestPanel({ paymentReceived = false }: GuestServiceRequestPanelProps) {
   const requestsQuery = useGuestServiceRequestsQuery()
   const createMutation = useCreateGuestServiceRequestMutation()
   const cancelMutation = useCancelGuestServiceRequestMutation()
@@ -33,6 +40,7 @@ export default function GuestServiceRequestPanel() {
 
   const handleCreate = async (type: ServiceRequestType) => {
     if (pendingType) return
+    if (paymentReceived && type === 'REQUEST_BILL') return
 
     setPendingType(type)
 
@@ -71,9 +79,11 @@ export default function GuestServiceRequestPanel() {
       <Card>
         <CardContent className="p-3.5">
           <p className="text-sm font-semibold text-foreground">Hỗ trợ tại bàn</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Gọi nhân viên hoặc yêu cầu thanh toán khi cần.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {paymentReceived ? 'Gọi nhân viên khi cần hỗ trợ.' : 'Gọi nhân viên hoặc yêu cầu thanh toán khi cần.'}
+          </p>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          <div className={cn('mt-3 grid grid-cols-1 gap-2', !paymentReceived && 'min-[360px]:grid-cols-2')}>
             <Button
               type="button"
               variant="outline"
@@ -83,27 +93,29 @@ export default function GuestServiceRequestPanel() {
               onClick={() => void handleCreate('CALL_STAFF')}
             >
               {pendingType === 'CALL_STAFF' ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <CircleNotchIcon className="size-3.5 animate-spin" />
               ) : (
-                <Bell className="size-3.5" strokeWidth={2} />
+                <BellIcon className="size-3.5" weight="regular" />
               )}
               {callStaffRequest ? 'Đang gọi nhân viên' : 'Gọi nhân viên'}
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-11 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
-              disabled={Boolean(requestBillRequest) || pendingType !== null}
-              onClick={() => void handleCreate('REQUEST_BILL')}
-            >
-              {pendingType === 'REQUEST_BILL' ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Receipt className="size-3.5" strokeWidth={2} />
-              )}
-              {requestBillRequest ? 'Đang chờ thanh toán' : 'Yêu cầu thanh toán'}
-            </Button>
+            {!paymentReceived ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-11 justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
+                disabled={Boolean(requestBillRequest) || pendingType !== null}
+                onClick={() => void handleCreate('REQUEST_BILL')}
+              >
+                {pendingType === 'REQUEST_BILL' ? (
+                  <CircleNotchIcon className="size-3.5 animate-spin" />
+                ) : (
+                  <ReceiptIcon className="size-3.5" weight="regular" />
+                )}
+                {requestBillRequest ? 'Đang chờ thanh toán' : 'Yêu cầu thanh toán'}
+              </Button>
+            ) : null}
           </div>
 
           {requestsQuery.isLoading ? (
@@ -152,7 +164,7 @@ export default function GuestServiceRequestPanel() {
                         <span className="text-xs font-medium text-foreground">
                           {SERVICE_REQUEST_TYPE_LABELS[request.type]}
                         </span>
-                        <Badge variant="outline" className={cn('px-1.5 font-medium', statusConfig.badgeClassName)}>
+                        <Badge variant={statusConfig.badgeVariant} className="px-1.5 font-medium">
                           {statusConfig.label}
                         </Badge>
                       </div>
@@ -173,9 +185,9 @@ export default function GuestServiceRequestPanel() {
                         onClick={() => void handleCancel(request)}
                       >
                         {cancellingId === request.id ? (
-                          <Loader2 className="size-3 animate-spin" />
+                          <CircleNotchIcon className="size-3 animate-spin" />
                         ) : (
-                          <X className="size-3" />
+                          <XIcon className="size-3" />
                         )}
                         Huỷ
                       </Button>

@@ -12,7 +12,13 @@ import {
   useUpdateStaffServiceRequestStatusMutation,
 } from '@/queries/use-service-requests'
 import type { StaffServiceRequestType } from '@seatly/shared'
-import { AlertCircle, Bell, CheckCircle2, Loader2, Receipt, RefreshCw, X } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { BellIcon } from '@phosphor-icons/react/dist/csr/Bell'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -57,10 +63,7 @@ export default function ServiceRequestQueue() {
           <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             Yêu cầu từ khách
             {requests.length > 0 ? (
-              <Badge
-                variant="outline"
-                className="border-border/70 bg-background/60 px-1.5 font-medium text-muted-foreground tabular-nums"
-              >
+              <Badge variant={pendingCount > 0 ? 'warning' : 'neutral'} className="px-1.5 font-medium tabular-nums">
                 {pendingCount > 0 ? `${pendingCount} chờ nhận` : `${requests.length} đang xử lý`}
               </Badge>
             ) : requestsQuery.isSuccess ? (
@@ -76,7 +79,7 @@ export default function ServiceRequestQueue() {
           disabled={requestsQuery.isFetching}
           onClick={() => void requestsQuery.refetch()}
         >
-          <RefreshCw className={cn('size-3.5', requestsQuery.isFetching && 'animate-spin')} />
+          <ArrowsClockwiseIcon className={cn('size-3.5', requestsQuery.isFetching && 'animate-spin')} />
         </Button>
       </CardHeader>
       <CardContent className="p-0">
@@ -101,14 +104,14 @@ export default function ServiceRequestQueue() {
             role="alert"
           >
             <span className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+              <WarningCircleIcon className="mt-0.5 size-3.5 shrink-0" />
               <span>Không thể tải yêu cầu: {getApiErrorMessage(requestsQuery.error)}</span>
             </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
+              className="h-11 shrink-0 gap-1.5 rounded-lg px-3 text-xs"
               onClick={() => void requestsQuery.refetch()}
             >
               Thử lại
@@ -126,9 +129,9 @@ export default function ServiceRequestQueue() {
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground">
                       {request.type === 'CALL_STAFF' ? (
-                        <Bell className="size-4" strokeWidth={1.75} />
+                        <BellIcon className="size-4" weight="regular" />
                       ) : (
-                        <Receipt className="size-4" strokeWidth={1.75} />
+                        <ReceiptIcon className="size-4" weight="regular" />
                       )}
                     </div>
                     <div className="min-w-0 space-y-1">
@@ -136,7 +139,7 @@ export default function ServiceRequestQueue() {
                         <h3 className="text-sm font-semibold wrap-anywhere">
                           {request.session.tableName} · {SERVICE_REQUEST_TYPE_LABELS[request.type]}
                         </h3>
-                        <Badge variant="outline" className={cn('px-1.5 font-medium', statusConfig.badgeClassName)}>
+                        <Badge variant={statusConfig.badgeVariant} className="px-1.5 font-medium">
                           {statusConfig.label}
                         </Badge>
                       </div>
@@ -160,9 +163,9 @@ export default function ServiceRequestQueue() {
                         onClick={() => void handleUpdate(request, 'ACKNOWLEDGED')}
                       >
                         {isActing && pendingAction?.status === 'ACKNOWLEDGED' ? (
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <CircleNotchIcon className="size-3.5 animate-spin" />
                         ) : (
-                          <CheckCircle2 className="size-3.5" />
+                          <CheckCircleIcon className="size-3.5" />
                         )}
                         Nhận
                       </Button>
@@ -175,9 +178,9 @@ export default function ServiceRequestQueue() {
                           onClick={() => void handleUpdate(request, 'DONE')}
                         >
                           {isActing && pendingAction?.status === 'DONE' ? (
-                            <Loader2 className="size-3.5 animate-spin" />
+                            <CircleNotchIcon className="size-3.5 animate-spin" />
                           ) : (
-                            <CheckCircle2 className="size-3.5" />
+                            <CheckCircleIcon className="size-3.5" />
                           )}
                           Hoàn tất
                         </Button>
@@ -189,9 +192,9 @@ export default function ServiceRequestQueue() {
                           onClick={() => void handleUpdate(request, 'CANCELLED')}
                         >
                           {isActing && pendingAction?.status === 'CANCELLED' ? (
-                            <Loader2 className="size-3.5 animate-spin" />
+                            <CircleNotchIcon className="size-3.5 animate-spin" />
                           ) : (
-                            <X className="size-3.5" />
+                            <XIcon className="size-3.5" />
                           )}
                           Huỷ
                         </Button>

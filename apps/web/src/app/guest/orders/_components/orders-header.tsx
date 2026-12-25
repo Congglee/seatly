@@ -1,9 +1,8 @@
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { RealtimeConnectionStatus } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
 import type { SessionDetailType } from '@seatly/shared'
-import { Plus } from 'lucide-react'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import Link from 'next/link'
 
 interface OrdersHeaderProps {
@@ -31,19 +30,17 @@ export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeS
               <span
                 className={cn(
                   'inline-flex items-center gap-1 text-xs font-medium',
-                  realtimeStatus === 'connected'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-800 dark:text-amber-400',
+                  realtimeStatus === 'connected' ? 'text-status-success' : 'text-status-warning',
                 )}
               >
                 <span
                   className={cn(
                     'size-1.5 rounded-full',
                     realtimeStatus === 'connected'
-                      ? 'bg-emerald-500'
+                      ? 'bg-status-success'
                       : realtimeStatus === 'connecting'
-                        ? 'animate-pulse bg-amber-400'
-                        : 'bg-amber-500',
+                        ? 'animate-pulse bg-status-warning'
+                        : 'bg-status-warning',
                   )}
                 />
                 {connectionLabel}
@@ -54,11 +51,7 @@ export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeS
             {session.guestDisplayName || session.table.name} · Bàn đã mở {session.elapsedMinutes} phút
           </p>
         </div>
-        {session.orderingPaused ? (
-          <Badge variant="outline" className="shrink-0 border-amber-500/30 px-2.5 py-1 text-xs font-medium">
-            Tạm khóa gọi thêm
-          </Badge>
-        ) : hasOrders && !hasSummary ? (
+        {!session.orderingPaused && hasOrders && !hasSummary ? (
           <Button
             asChild
             variant="outline"
@@ -66,7 +59,7 @@ export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeS
             className="h-11 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
           >
             <Link href="/guest/menu">
-              <Plus className="size-3.5" strokeWidth={2} />
+              <PlusIcon className="size-3.5" weight="regular" />
               Thêm món
             </Link>
           </Button>

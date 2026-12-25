@@ -13,11 +13,8 @@ export default function OrderStatusBadge({ status, className }: OrderStatusBadge
   const StatusIcon = config.icon
 
   return (
-    <Badge
-      variant="outline"
-      className={cn('gap-1.5 whitespace-nowrap px-2 py-0.5 font-medium', config.badgeClassName, className)}
-    >
-      <StatusIcon className="size-3.5" />
+    <Badge variant={config.badgeVariant} className={cn('gap-1.5 whitespace-nowrap px-2 py-0.5 font-medium', className)}>
+      <StatusIcon className="size-3.5" aria-hidden="true" />
       {config.label}
     </Badge>
   )

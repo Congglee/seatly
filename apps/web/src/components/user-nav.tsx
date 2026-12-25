@@ -13,7 +13,7 @@ import { getRoleHomePath, STAFF_ROLE_LABELS, StaffRole } from '@/constants/auth'
 import { getInitials } from '@/lib/utils/text'
 import { useAuth } from '@/providers/auth-provider'
 import { useLogoutMutation } from '@/queries/use-auth'
-import { LogOut } from 'lucide-react'
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -65,18 +65,18 @@ export default function UserNav() {
         </div>
         <DropdownMenuSeparator className="bg-border" />
         <DropdownMenuGroup>
-          <DropdownMenuItem className="h-9 cursor-pointer px-4 font-medium" asChild>
+          <DropdownMenuItem className="min-h-11 cursor-pointer px-4 font-medium" asChild>
             <Link href={getRoleHomePath(profile.role)}>Trang chính</Link>
           </DropdownMenuItem>
           {canAccessSettings && (
-            <DropdownMenuItem className="h-9 cursor-pointer px-4 font-medium" asChild>
+            <DropdownMenuItem className="min-h-11 cursor-pointer px-4 font-medium" asChild>
               <Link href="/manage/settings">Cài đặt</Link>
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="h-9 cursor-pointer px-4 font-medium" onClick={handleLogout}>
-          <LogOut className="mr-2 size-4" />
+        <DropdownMenuItem className="min-h-11 cursor-pointer px-4 font-medium" onClick={handleLogout}>
+          <SignOutIcon className="mr-2 size-4" />
           Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>

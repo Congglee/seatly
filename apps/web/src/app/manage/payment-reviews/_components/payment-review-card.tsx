@@ -4,12 +4,19 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import { paymentReviewReasonLabels } from '@/lib/utils/reconciliation'
+import { cn } from '@/lib/utils'
 import type { PaymentReviewItemType } from '@seatly/shared'
-import { CheckCircle2, CircleAlert, Clock3, Landmark, Receipt, XCircle } from 'lucide-react'
+import { BankIcon } from '@phosphor-icons/react/dist/csr/Bank'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 interface PaymentReviewCardProps {
   item: PaymentReviewItemType
   disabled: boolean
+  highlighted?: boolean
   onResolve: (item: PaymentReviewItemType, action: 'APPLY' | 'DISMISS') => void
 }
 
@@ -32,13 +39,13 @@ const getDifferenceLabel = (item: PaymentReviewItemType) => {
 
   const difference = received - item.billAmountDueVnd
 
-  if (difference === 0) return 'Khớp hóa đơn hiện tại'
-  if (difference > 0) return `Thừa ${formatCurrency(difference)} so với hóa đơn hiện tại`
+  if (difference === 0) return 'Khớp số phải thu'
+  if (difference > 0) return `Thừa ${formatCurrency(difference)} so với số phải thu`
 
-  return `Thiếu ${formatCurrency(Math.abs(difference))} so với hóa đơn hiện tại`
+  return `Thiếu ${formatCurrency(Math.abs(difference))} so với số phải thu`
 }
 
-export default function PaymentReviewCard({ item, disabled, onResolve }: PaymentReviewCardProps) {
+export default function PaymentReviewCard({ item, disabled, highlighted = false, onResolve }: PaymentReviewCardProps) {
   const canApply = Boolean(
     item.accountMatched &&
     item.sessionId &&
@@ -52,16 +59,19 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
     : 'Cần kiểm tra thủ công'
 
   return (
-    <Card className="overflow-hidden">
+    <Card
+      id={`payment-review-${item.id}`}
+      className={cn(
+        'scroll-mt-20 overflow-hidden',
+        highlighted && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
+      )}
+    >
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold wrap-anywhere">{item.tableName ?? 'Không xác định bàn'}</h2>
-            <Badge
-              variant="outline"
-              className="h-auto max-w-full border-amber-500/30 bg-amber-500/10 py-1 font-medium whitespace-normal text-amber-800 dark:text-amber-300"
-            >
-              <CircleAlert className="mr-1 size-3" />
+            <Badge variant="danger" className="h-auto max-w-full py-1 font-medium whitespace-normal">
+              <WarningCircleIcon className="mr-1 size-3" aria-hidden="true" />
               {reasonLabel}
             </Badge>
             {item.transferCode ? (
@@ -82,7 +92,7 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Landmark className="size-3.5" />
+              <BankIcon className="size-3.5" />
               Tài khoản nhận tiền
             </p>
             <p className="text-sm font-medium">
@@ -94,8 +104,8 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
           </div>
           <div className="space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Receipt className="size-3.5" />
-              Hóa đơn hiện tại
+              <ReceiptIcon className="size-3.5" />
+              Phải thu theo hóa đơn
             </p>
             {item.sessionId ? (
               <>
@@ -137,7 +147,7 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
             className="gap-1.5"
             onClick={() => onResolve(item, 'DISMISS')}
           >
-            <XCircle className="size-4" />
+            <XCircleIcon className="size-4" />
             Kết thúc kiểm tra
           </Button>
           <Button
@@ -146,13 +156,13 @@ export default function PaymentReviewCard({ item, disabled, onResolve }: Payment
             className="gap-1.5"
             onClick={() => onResolve(item, 'APPLY')}
           >
-            <CheckCircle2 className="size-4" />
-            Ghi nhận đã thu
+            <CheckCircleIcon className="size-4" />
+            Ghi nhận đã nhận tiền
           </Button>
         </div>
         {item.waitingStartedAt ? (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock3 className="size-3.5" />
+            <ClockIcon className="size-3.5" />
             Trước đó bàn đang chờ giao đủ món; gọi thêm vẫn bị tạm khóa cho tới khi xử lý xong.
           </p>
         ) : null}

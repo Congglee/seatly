@@ -13,20 +13,61 @@ import {
   type ReconciliationLedgerKindFilter,
   type ReconciliationLedgerStatusFilter,
 } from '@seatly/shared'
-import { AlertCircle, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 
 interface ReconciliationLedgerProps {
   from: string
   to: string
-  onOpenReview?: () => void
+  isDefaultRange: boolean
+  onResetDate: () => void
+  onOpenReview?: (reviewId: string) => void
 }
 
-export default function ReconciliationLedger({ from, to, onOpenReview }: ReconciliationLedgerProps) {
+export default function ReconciliationLedger({
+  from,
+  to,
+  isDefaultRange,
+  onResetDate,
+  onOpenReview,
+}: ReconciliationLedgerProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const kindParam = searchParams.get('kind')
+  const statusParam = searchParams.get('status')
+  const kind: ReconciliationLedgerKindFilter = reconciliationLedgerKindFilterValues.includes(
+    kindParam as ReconciliationLedgerKindFilter,
+  )
+    ? (kindParam as ReconciliationLedgerKindFilter)
+    : 'ALL'
+  const status: ReconciliationLedgerStatusFilter = reconciliationLedgerStatusFilterValues.includes(
+    statusParam as ReconciliationLedgerStatusFilter,
+  )
+    ? (statusParam as ReconciliationLedgerStatusFilter)
+    : 'ALL'
   const [searchInput, setSearchInput] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
-  const [kind, setKind] = useState<ReconciliationLedgerKindFilter>('ALL')
-  const [status, setStatus] = useState<ReconciliationLedgerStatusFilter>('ALL')
+
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams.toString())
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === '' || value === 'ALL') {
+        next.delete(key)
+      } else {
+        next.set(key, value)
+      }
+    }
+
+    const queryString = next.toString()
+    router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
+  }
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -49,10 +90,9 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
   const isFiltering = query.isFetching && !query.isLoading
 
   const resetFilters = () => {
-    setKind('ALL')
-    setStatus('ALL')
     setSearchInput('')
     setSearchTerm('')
+    updateQuery({ kind: null, status: null })
   }
 
   return (
@@ -64,13 +104,13 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
               Tìm kiếm
             </label>
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="reconciliation-search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Mã QR/hóa đơn, tên bàn, khách, mã giao dịch..."
-                className="pl-9"
+                className="h-11 pl-9"
                 maxLength={100}
               />
             </div>
@@ -79,8 +119,11 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
             <label htmlFor="reconciliation-kind" className="text-xs font-medium text-muted-foreground">
               Loại giao dịch
             </label>
-            <Select value={kind} onValueChange={(value) => setKind(value as ReconciliationLedgerKindFilter)}>
-              <SelectTrigger id="reconciliation-kind">
+            <Select
+              value={kind}
+              onValueChange={(value) => updateQuery({ kind: value as ReconciliationLedgerKindFilter })}
+            >
+              <SelectTrigger id="reconciliation-kind" className="h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -99,8 +142,11 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
             <label htmlFor="reconciliation-status" className="text-xs font-medium text-muted-foreground">
               Trạng thái
             </label>
-            <Select value={status} onValueChange={(value) => setStatus(value as ReconciliationLedgerStatusFilter)}>
-              <SelectTrigger id="reconciliation-status">
+            <Select
+              value={status}
+              onValueChange={(value) => updateQuery({ status: value as ReconciliationLedgerStatusFilter })}
+            >
+              <SelectTrigger id="reconciliation-status" className="h-11">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -115,46 +161,59 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" variant="outline" disabled={!hasActiveFilters} onClick={resetFilters}>
-            <X className="size-4" />
+          <Button type="button" variant="outline" className="h-11" disabled={!hasActiveFilters} onClick={resetFilters}>
+            <XIcon className="size-4" />
             Xóa lọc
           </Button>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          Sổ gồm khoản thu đã xác nhận, giao dịch ngân hàng và QR thanh toán; sắp theo thời gian ghi nhận gần nhất. QR
-          chuyển sang “Hết hiệu lực” khi hóa đơn thay đổi hoặc phiên đóng, chưa tự hết hạn theo thời gian.
+          Sổ gồm khoản thanh toán đã xác nhận, giao dịch ngân hàng và QR thanh toán; sắp theo thời gian ghi nhận gần
+          nhất. QR chuyển sang “Hết hiệu lực” khi hóa đơn thay đổi hoặc phiên đóng, chưa tự hết hạn theo thời gian.
         </p>
       </div>
 
       {query.isLoading ? (
-        <div className="space-y-4" aria-hidden="true">
-          <Skeleton className="h-36 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
+        <div className="space-y-2" aria-hidden="true">
+          <Skeleton className="h-16 w-full rounded-lg" />
+          <Skeleton className="h-16 w-full rounded-lg" />
+          <Skeleton className="h-16 w-full rounded-lg" />
         </div>
       ) : query.isError ? (
         <Alert variant="destructive">
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Không thể tải sổ giao dịch</AlertTitle>
           <AlertDescription>{getApiErrorMessage(query.error)}</AlertDescription>
           <AlertAction>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
-              <RefreshCw data-icon="inline-start" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 px-3"
+              onClick={() => void query.refetch()}
+            >
+              <ArrowsClockwiseIcon data-icon="inline-start" />
               Thử lại
             </Button>
           </AlertAction>
         </Alert>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/10 px-6 py-12 text-center">
-          <Search className="size-6 text-muted-foreground" />
-          <p className="text-sm font-semibold text-foreground">Không có giao dịch phù hợp</p>
+          <MagnifyingGlassIcon className="size-6 text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm font-semibold text-foreground">
+            {hasActiveFilters ? 'Không có giao dịch phù hợp bộ lọc' : 'Chưa có giao dịch trong kỳ này'}
+          </p>
           <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-            Thử đổi khoảng ngày, trạng thái hoặc từ khóa tìm kiếm. Giao dịch mới sẽ tự cập nhật khi có thay đổi từ hệ
-            thống.
+            {hasActiveFilters
+              ? 'Thử đổi trạng thái, loại giao dịch hoặc từ khóa tìm kiếm.'
+              : 'Chọn khoảng ngày khác hoặc chờ giao dịch mới; sổ sẽ tự cập nhật khi có thay đổi từ hệ thống.'}
           </p>
           {hasActiveFilters ? (
-            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={resetFilters}>
+            <Button type="button" variant="outline" className="mt-2 h-11" onClick={resetFilters}>
               Xóa bộ lọc
+            </Button>
+          ) : !isDefaultRange ? (
+            <Button type="button" variant="outline" className="mt-2 h-11" onClick={onResetDate}>
+              Về hôm nay
             </Button>
           ) : null}
         </div>
@@ -167,17 +226,17 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
             </span>
             {isFiltering ? (
               <span className="flex items-center gap-1.5">
-                <Loader2 className="size-3.5 animate-spin" />
+                <CircleNotchIcon className="size-3.5 animate-spin" aria-hidden="true" />
                 Đang cập nhật…
               </span>
             ) : null}
           </div>
-          <div className="space-y-4">
+          <div className="divide-y divide-border/60 overflow-hidden rounded-lg border bg-card shadow-sm">
             {items.map((item) => (
               <ReconciliationLedgerItem
                 key={`${item.kind}:${item.id}`}
                 item={item}
-                onOpenReview={item.status === 'REVIEW' ? onOpenReview : undefined}
+                onOpenReview={item.status === 'REVIEW' ? () => onOpenReview?.(item.id) : undefined}
               />
             ))}
           </div>
@@ -186,13 +245,14 @@ export default function ReconciliationLedger({ from, to, onOpenReview }: Reconci
               <Button
                 type="button"
                 variant="outline"
+                className="h-11"
                 disabled={query.isFetchingNextPage}
                 onClick={() => void query.fetchNextPage()}
               >
                 {query.isFetchingNextPage ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <CircleNotchIcon className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <RefreshCw className="size-4" />
+                  <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
                 )}
                 Tải thêm giao dịch
               </Button>

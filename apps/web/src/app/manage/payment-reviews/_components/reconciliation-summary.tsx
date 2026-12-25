@@ -5,7 +5,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { ReconciliationSummaryType } from '@seatly/shared'
-import { AlertCircle, CheckCircle2, Clock3, Landmark, QrCode, RefreshCw, Wallet } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { BankIcon } from '@phosphor-icons/react/dist/csr/Bank'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
+import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
+import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
+import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 
 interface ReconciliationSummaryProps {
   summary: ReconciliationSummaryType | undefined
@@ -35,12 +41,12 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
   if (error) {
     return (
       <Alert variant="destructive">
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>Không thể tải tổng hợp đối soát</AlertTitle>
         <AlertDescription>{getApiErrorMessage(error)}</AlertDescription>
         <AlertAction>
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            <RefreshCw data-icon="inline-start" />
+          <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={onRetry}>
+            <ArrowsClockwiseIcon data-icon="inline-start" />
             Thử lại
           </Button>
         </AlertAction>
@@ -55,15 +61,15 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
     payments.differenceVnd === 0
       ? 'text-muted-foreground'
       : payments.differenceVnd > 0
-        ? 'text-amber-700 dark:text-amber-300'
-        : 'text-rose-700 dark:text-rose-300'
+        ? 'text-status-warning'
+        : 'text-status-danger'
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Card className="shadow-sm">
         <CardContent className="space-y-2 p-4">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Wallet className="size-3.5" />
+            <WalletIcon className="size-3.5" />
             Thực nhận trong kỳ
           </p>
           <p className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -82,25 +88,25 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
       <Card className="shadow-sm">
         <CardContent className="space-y-3 p-4">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <CheckCircle2 className="size-3.5" />
+            <CheckCircleIcon className="size-3.5" />
             Kết quả đối soát
           </p>
           <dl className="grid grid-cols-3 gap-2">
             <div>
               <dt className="text-xs text-muted-foreground">Thu đủ</dt>
-              <dd className="text-lg font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+              <dd className="text-lg font-semibold text-status-success tabular-nums">
                 {payments.exactCount.toLocaleString('vi-VN')}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Thu thiếu</dt>
-              <dd className="text-lg font-semibold text-amber-700 tabular-nums dark:text-amber-300">
+              <dd className="text-lg font-semibold text-status-warning tabular-nums">
                 {payments.underpaidCount.toLocaleString('vi-VN')}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Thu thừa</dt>
-              <dd className="text-lg font-semibold text-rose-700 tabular-nums dark:text-rose-300">
+              <dd className="text-lg font-semibold text-status-danger tabular-nums">
                 {payments.overpaidCount.toLocaleString('vi-VN')}
               </dd>
             </div>
@@ -114,7 +120,7 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
       <Card className="shadow-sm">
         <CardContent className="space-y-2 p-4">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Landmark className="size-3.5" />
+            <BankIcon className="size-3.5" />
             Phương thức &amp; nguồn xác nhận
           </p>
           <p className="text-sm font-medium tabular-nums">
@@ -139,13 +145,13 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
       <Card className="shadow-sm">
         <CardContent className="space-y-2 p-4">
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Clock3 className="size-3.5" />
+            <ClockIcon className="size-3.5" />
             Đang chờ xử lý
           </p>
           <p className="text-xs text-muted-foreground">Tính đến hiện tại, không phụ thuộc khoảng ngày.</p>
           <dl className="space-y-1.5 text-xs">
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-violet-700 dark:text-violet-300">Chờ giao món</dt>
+              <dt className="text-status-warning">Chờ giao món</dt>
               <dd className="text-right tabular-nums">
                 <span className="font-semibold">{pending.waitingServiceCount.toLocaleString('vi-VN')}</span>
                 <span className="ml-1.5 text-muted-foreground">
@@ -154,15 +160,15 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-amber-700 dark:text-amber-300">Cần kiểm tra</dt>
+              <dt className="text-status-danger">Cần kiểm tra</dt>
               <dd className="text-right tabular-nums">
                 <span className="font-semibold">{pending.reviewCount.toLocaleString('vi-VN')}</span>
                 <span className="ml-1.5 text-muted-foreground">· {formatCurrency(pending.reviewAmountVnd)}</span>
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="flex items-center gap-1 text-sky-700 dark:text-sky-300">
-                <QrCode className="size-3.5" />
+              <dt className="flex items-center gap-1 text-status-info">
+                <QrCodeIcon className="size-3.5" />
                 QR chờ thanh toán
               </dt>
               <dd className="text-right tabular-nums">

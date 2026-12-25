@@ -7,7 +7,9 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useOpenCashierShiftMutation } from '@/queries/use-cashier-shifts'
 import { MAX_VND_AMOUNT } from '@seatly/shared'
-import { AlertCircle, Banknote, Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { MoneyIcon } from '@phosphor-icons/react/dist/csr/Money'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import type { FormEvent } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -53,7 +55,7 @@ export default function OpenShiftCard() {
         <CardHeader>
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-primary/30 bg-primary/15 text-primary">
-              <Banknote className="size-5" />
+              <MoneyIcon className="size-5" />
             </span>
             <div className="space-y-1">
               <CardTitle className="text-lg">Mở ca thu ngân</CardTitle>
@@ -88,16 +90,16 @@ export default function OpenShiftCard() {
               <>
                 Tiền mặt đầu ca sẽ ghi nhận:{' '}
                 <span className="font-medium text-foreground">{formatCurrency(parsedOpening)}</span>. Tiền mặt dự kiến
-                khi chốt ca = tiền mặt đầu ca + tổng tiền mặt đã thu trong ca.
+                khi chốt ca = tiền mặt đầu ca + tổng tiền mặt thực nhận trong ca.
               </>
             ) : (
-              <>Tiền mặt dự kiến khi chốt ca = tiền mặt đầu ca + tổng tiền mặt đã thu trong ca.</>
+              <>Tiền mặt dự kiến khi chốt ca = tiền mặt đầu ca + tổng tiền mặt thực nhận trong ca.</>
             )}
           </div>
 
           {formError ? (
             <Alert variant="destructive">
-              <AlertCircle />
+              <WarningCircleIcon />
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
@@ -105,9 +107,9 @@ export default function OpenShiftCard() {
         <CardFooter className="justify-end">
           <Button type="submit" className="h-11" disabled={!isOpeningValid || openShiftMutation.isPending}>
             {openShiftMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
+              <CircleNotchIcon className="size-4 animate-spin" />
             ) : (
-              <Banknote className="size-4" />
+              <MoneyIcon className="size-4" />
             )}
             Mở ca thu ngân
           </Button>

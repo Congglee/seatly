@@ -2,7 +2,7 @@ import SettingsSection from '@/app/manage/settings/_components/settings-section'
 import { Button } from '@/components/ui/button'
 import { StaffRole } from '@/constants/auth'
 import { useAuth } from '@/providers/auth-provider'
-import { KeyRound } from 'lucide-react'
+import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key'
 import Link from 'next/link'
 
 export default function SecuritySection() {
@@ -13,7 +13,7 @@ export default function SecuritySection() {
     <SettingsSection
       title="Mật khẩu & bảo mật"
       description="Bạn chưa thể đổi mật khẩu trực tiếp tại đây."
-      icon={KeyRound}
+      icon={KeyIcon}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-prose text-sm leading-relaxed">

@@ -5,6 +5,7 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
+  BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import Link from 'next/link'
@@ -27,23 +28,29 @@ export default function ManageContentLayout({
 }: ManageContentLayoutProps) {
   return (
     <div className="px-4 py-8 sm:px-8">
-      <Breadcrumb>
-        <BreadcrumbList>
-          {breadcrumbs.map((breadcrumb, index) => {
-            const isLastBreadcrumb = index === breadcrumbs.length - 1
-            return (
-              <Fragment key={`${breadcrumb.href}-${index}`}>
-                <BreadcrumbItem>
-                  <BreadcrumbLink asChild>
-                    <Link href={breadcrumb.href}>{breadcrumb.name}</Link>
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                {!isLastBreadcrumb && <BreadcrumbSeparator />}
-              </Fragment>
-            )
-          })}
-        </BreadcrumbList>
-      </Breadcrumb>
+      {breadcrumbs.length > 0 ? (
+        <Breadcrumb>
+          <BreadcrumbList>
+            {breadcrumbs.map((breadcrumb, index) => {
+              const isLastBreadcrumb = index === breadcrumbs.length - 1
+              return (
+                <Fragment key={`${breadcrumb.href}-${index}`}>
+                  <BreadcrumbItem>
+                    {isLastBreadcrumb ? (
+                      <BreadcrumbPage>{breadcrumb.name}</BreadcrumbPage>
+                    ) : (
+                      <BreadcrumbLink asChild>
+                        <Link href={breadcrumb.href}>{breadcrumb.name}</Link>
+                      </BreadcrumbLink>
+                    )}
+                  </BreadcrumbItem>
+                  {!isLastBreadcrumb && <BreadcrumbSeparator />}
+                </Fragment>
+              )
+            })}
+          </BreadcrumbList>
+        </Breadcrumb>
+      ) : null}
 
       <div className="space-y-4">
         <ManageHeading heading={heading} description={description} />

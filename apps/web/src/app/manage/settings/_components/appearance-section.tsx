@@ -2,7 +2,8 @@ import SettingsSection from '@/app/manage/settings/_components/settings-section'
 import ThemePreview from '@/app/manage/settings/_components/theme-preview'
 import { themeOptions } from '@/constants/options'
 import { cn } from '@/lib/utils'
-import { Check, Palette } from 'lucide-react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette'
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
 
@@ -17,7 +18,7 @@ export default function AppearanceSection() {
   const activeTheme = mounted ? (theme ?? 'system') : undefined
 
   return (
-    <SettingsSection title="Giao diện" description="Tùy chỉnh cách Seatly hiển thị trên thiết bị này." icon={Palette}>
+    <SettingsSection title="Giao diện" description="Tùy chỉnh cách Seatly hiển thị trên thiết bị này." icon={PaletteIcon}>
       <fieldset>
         <legend className="sr-only">Tùy chọn giao diện</legend>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -51,7 +52,7 @@ export default function AppearanceSection() {
                       isActive ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-transparent',
                     )}
                   >
-                    <Check className="size-3" />
+                    <CheckIcon className="size-3" />
                   </span>
                 </div>
               </button>

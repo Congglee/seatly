@@ -11,7 +11,9 @@ import { getRoleHomePath } from '@/constants/auth'
 import { getAuthErrorMessage } from '@/lib/utils/auth-error'
 import { getSafeRedirectPath } from '@/lib/utils/redirect'
 import { useLoginMutation } from '@/queries/use-auth'
-import { CircleAlert, Eye, EyeOff } from 'lucide-react'
+import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye'
+import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -77,9 +79,7 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
         <div className="mx-auto w-full max-w-[380px]">
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Chào mừng quay lại</h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Đăng nhập bằng tài khoản được quán cấp để bắt đầu ca làm việc.
-            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">Đăng nhập bằng tài khoản do quán cấp.</p>
           </div>
 
           <Form {...form}>
@@ -131,7 +131,7 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
                         className="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         onClick={() => setShowPassword((visible) => !visible)}
                       >
-                        {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                        {showPassword ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
                       </Button>
                     </div>
                     <FormMessage />
@@ -143,7 +143,7 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
                   role="alert"
                   className="flex items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/10 px-3.5 py-3 text-sm leading-relaxed text-foreground"
                 >
-                  <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+                  <WarningCircleIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
                   <p>{serverErrorMessage}</p>
                 </div>
               )}
@@ -156,12 +156,6 @@ export default function LoginCard({ redirectTo }: LoginCardProps) {
               </SubmitButton>
             </form>
           </Form>
-
-          <div className="mt-6 border-t border-border/70 pt-5">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Tài khoản do quán cấp cho chủ quán, nhân viên và bếp. Hệ thống sẽ mở đúng màn hình làm việc của bạn.
-            </p>
-          </div>
         </div>
       </div>
     </Card>

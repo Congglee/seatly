@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { ChevronLeft } from 'lucide-react'
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
 
 interface SidebarToggleProps {
   sidebarOpen: boolean
@@ -17,7 +17,7 @@ export default function SidebarToggle({ sidebarOpen, onSidebarToggle }: SidebarT
         onClick={onSidebarToggle}
         aria-label={sidebarOpen ? 'Thu gọn thanh bên' : 'Mở rộng thanh bên'}
       >
-        <ChevronLeft
+        <CaretLeftIcon
           className={cn('h-4 w-4 transition-transform duration-700 ease-in-out', !sidebarOpen && 'rotate-180')}
         />
       </Button>

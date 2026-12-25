@@ -14,7 +14,8 @@ import { Separator } from '@/components/ui/separator'
 import { accountRoleOptions } from '@/constants/options'
 import { cn } from '@/lib/utils'
 import type { Column } from '@tanstack/react-table'
-import { CheckIcon, UserCog } from 'lucide-react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { UserGearIcon } from '@phosphor-icons/react/dist/csr/UserGear'
 
 interface AccountRoleFilterProps<TData, TValue> {
   column?: Column<TData, TValue>
@@ -27,7 +28,7 @@ export default function AccountRoleFilter<TData, TValue>({ column }: AccountRole
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="h-11 px-3">
-          <UserCog className="size-4" />
+          <UserGearIcon className="size-4" />
           Vai trò
           {selectedValues.size > 0 && (
             <>

@@ -10,14 +10,28 @@ import AutoPagination from '@/components/auto-pagination'
 import DataTable from '@/components/data-table'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { dishStatusOptions } from '@/constants/options'
 import { DEFAULT_LIMIT } from '@/constants/pagination'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
 import { useMenuCategoriesQuery, useMenuItemsQuery } from '@/queries/use-menu'
 import type { MenuItemType } from '@seatly/shared'
-import { AlertCircle, FolderCog, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { FoldersIcon } from '@phosphor-icons/react/dist/csr/Folders'
+import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { useCallback, useMemo, useState } from 'react'
+
+const DISH_TABLE_URL_SYNC = {
+  filters: {
+    status: dishStatusOptions.map((option) => option.value),
+  },
+}
 
 export default function DishTable() {
   const { profile } = useAuth()
@@ -49,7 +63,7 @@ export default function DishTable() {
   if (errorMessage) {
     return (
       <Alert variant="destructive">
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>Không thể tải danh sách món</AlertTitle>
         <AlertDescription>{errorMessage}</AlertDescription>
         <AlertAction>
@@ -63,7 +77,7 @@ export default function DishTable() {
               void categoriesQuery.refetch()
             }}
           >
-            <RefreshCw data-icon="inline-start" />
+            <ArrowsClockwiseIcon data-icon="inline-start" />
             Thử lại
           </Button>
         </AlertAction>
@@ -77,8 +91,42 @@ export default function DishTable() {
         columns={columns}
         tableData={dishes}
         pageSize={DEFAULT_LIMIT}
+        urlSync={DISH_TABLE_URL_SYNC}
         loading={isLoading}
         loadingFallback={<DishSkeleton />}
+        emptyState={({ isFiltered, clearFilters }) => (
+          <Empty className="border-0 py-10">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">{isFiltered ? <MagnifyingGlassIcon /> : <ForkKnifeIcon />}</EmptyMedia>
+              <EmptyTitle>{isFiltered ? 'Không có món phù hợp' : 'Chưa có món nào'}</EmptyTitle>
+              <EmptyDescription>
+                {isFiltered
+                  ? 'Thử đổi trạng thái hoặc từ khóa tìm kiếm.'
+                  : categories.length === 0
+                    ? 'Tạo danh mục trước, sau đó thêm món vào thực đơn.'
+                    : 'Thêm món đầu tiên để khách có thể gọi món bằng mã QR.'}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {isFiltered ? (
+                <Button type="button" variant="outline" className="h-11" onClick={clearFilters}>
+                  <XIcon data-icon="inline-start" />
+                  Xóa bộ lọc
+                </Button>
+              ) : categories.length === 0 ? (
+                <Button type="button" className="h-11" onClick={() => setCategoryManagerOpen(true)}>
+                  <FoldersIcon data-icon="inline-start" />
+                  Tạo danh mục
+                </Button>
+              ) : (
+                <Button type="button" className="h-11" onClick={() => setNewDishOpen(true)}>
+                  <PlusIcon data-icon="inline-start" />
+                  Thêm món
+                </Button>
+              )}
+            </EmptyContent>
+          </Empty>
+        )}
         onRenderToolbar={(table) => {
           const isFiltered = table.getState().columnFilters.length > 0
           const allColumns = table.getAllColumns()
@@ -88,7 +136,7 @@ export default function DishTable() {
             <div className="mb-3 flex flex-col gap-3 py-1 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
-                  <Search
+                  <MagnifyingGlassIcon
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                   />
@@ -104,7 +152,7 @@ export default function DishTable() {
                 {isFiltered && (
                   <Button variant="ghost" onClick={() => table.resetColumnFilters()} className="h-11 px-3">
                     Đặt lại
-                    <X />
+                    <XIcon />
                   </Button>
                 )}
               </div>
@@ -114,11 +162,11 @@ export default function DishTable() {
                   className="h-11 flex-1 gap-1.5 sm:flex-none"
                   onClick={() => setCategoryManagerOpen(true)}
                 >
-                  <FolderCog className="size-4" />
+                  <FoldersIcon className="size-4" />
                   Danh mục
                 </Button>
                 <Button className="h-11 flex-1 gap-1.5 sm:flex-none" onClick={() => setNewDishOpen(true)}>
-                  <Plus className="size-4" />
+                  <PlusIcon className="size-4" />
                   Thêm món
                 </Button>
               </div>

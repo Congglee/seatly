@@ -9,36 +9,71 @@ import ServiceRequestQueue from '@/app/manage/orders/_components/service-request
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import ordersApi from '@/apis/orders.api'
+import serviceRequestsApi from '@/apis/service-requests.api'
 import { STAFF_ORDER_FILTER_OPTIONS, type StaffOrderStatusFilter } from '@/constants/order-item-status'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { getDefaultDateRange } from '@/lib/utils/date'
+import { getDefaultDateRange, toDateKey } from '@/lib/utils/date'
 import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/utils/order'
 import { checkoutQueryKeys } from '@/queries/use-checkout'
 import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
 import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
 import { paymentQrQueryKeys } from '@/queries/use-vietqr'
-import type { OrderItemType, StaffOrdersQueryType } from '@seatly/shared'
+import type { OrderItemType, ServiceRequestCreatedEventType, StaffOrdersQueryType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ClipboardList, RefreshCw, Search } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 type OrdersViewMode = 'active' | 'history'
 
+const isDateKey = (value: string | null): value is string => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const parsed = new Date(year, month - 1, day)
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
+}
+
+const parseDateKey = (value: string, endOfDay: boolean) => {
+  const [year, month, day] = value.split('-').map(Number)
+  return endOfDay ? new Date(year, month - 1, day, 23, 59, 59, 999) : new Date(year, month - 1, day)
+}
+
 export default function OrdersView() {
   const queryClient = useQueryClient()
-  const [view, setView] = useState<OrdersViewMode>('active')
-  const [fromDate, setFromDate] = useState(() => getDefaultDateRange().fromDate)
-  const [toDate, setToDate] = useState(() => getDefaultDateRange().toDate)
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const viewParam = searchParams.get('view')
+  const view: OrdersViewMode = viewParam === 'history' ? 'history' : 'active'
+  const statusParam = searchParams.get('status')
+  const statusFilter: StaffOrderStatusFilter =
+    STAFF_ORDER_FILTER_OPTIONS.find((option) => option.value === statusParam)?.value ?? 'ALL'
+  const defaultRange = getDefaultDateRange()
+  const defaultFromKey = toDateKey(defaultRange.fromDate)
+  const defaultToKey = toDateKey(defaultRange.toDate)
+  const fromParam = searchParams.get('from')
+  const toParam = searchParams.get('to')
+  const validRange =
+    isDateKey(fromParam) && isDateKey(toParam) && fromParam <= toParam ? { from: fromParam, to: toParam } : null
+  const hasValidUrlRange = validRange !== null
+  const fromKey = validRange?.from ?? defaultFromKey
+  const toKey = validRange?.to ?? defaultToKey
+  const fromDate = useMemo(() => parseDateKey(fromKey, false), [fromKey])
+  const toDate = useMemo(() => parseDateKey(toKey, true), [toKey])
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StaffOrderStatusFilter>('ALL')
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
   const [detailItem, setDetailItem] = useState<OrderItemType | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{
@@ -46,6 +81,21 @@ export default function OrdersView() {
     tableName: string
   } | null>(null)
   const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null)
+
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams.toString())
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === '') {
+        next.delete(key)
+      } else {
+        next.set(key, value)
+      }
+    }
+
+    const queryString = next.toString()
+    router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
+  }
 
   const queryParams = useMemo<StaffOrdersQueryType>(
     () => ({
@@ -75,6 +125,57 @@ export default function OrdersView() {
       queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
     ])
   }
+  const showReadyItemToast = async (itemId: string) => {
+    try {
+      const data = await queryClient.fetchQuery({
+        queryKey: orderQueryKeys.staffOrders({ view: 'active' }),
+        queryFn: () => ordersApi.staff.list({ view: 'active' }),
+        staleTime: 0,
+      })
+
+      for (const batch of data.batches) {
+        const item = batch.orderItems.find((orderItem) => orderItem.id === itemId)
+
+        if (!item) continue
+
+        if (item.status !== 'READY') return
+
+        toast.info(`Bếp đã xong · ${item.nameSnapshot} ×${item.quantity}`, {
+          description: batch.session.tableName,
+        })
+        return
+      }
+    } catch {
+      // Fall back to a generic alert when the refreshed order data is unavailable.
+    }
+
+    toast.info('Có món bếp đã xong, chờ giao ra bàn')
+  }
+
+  const showServiceRequestToast = async (payload: ServiceRequestCreatedEventType) => {
+    const fallbackLabel = payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán'
+
+    try {
+      const requests = await queryClient.fetchQuery({
+        queryKey: serviceRequestQueryKeys.staff,
+        queryFn: async () => (await serviceRequestsApi.staff.list()).requests,
+        staleTime: 0,
+      })
+      const request = requests.find((item) => item.id === payload.requestId && item.sessionId === payload.sessionId)
+
+      if (request) {
+        if (request.status !== 'PENDING') return
+
+        toast.info(fallbackLabel, { description: request.session.tableName })
+        return
+      }
+    } catch {
+      // Fall back to a generic alert when the refreshed request data is unavailable.
+    }
+
+    toast.info(fallbackLabel)
+  }
+
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'staff',
     onEvent: (event) => {
@@ -92,7 +193,7 @@ export default function OrdersView() {
       }
 
       if (event.type === 'service_request.created') {
-        toast.info(event.payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán')
+        void showServiceRequestToast(event.payload)
       }
 
       if (event.type === 'payment.qr.changed' && event.payload.change === 'reported') {
@@ -114,7 +215,7 @@ export default function OrdersView() {
       }
 
       if (event.type === 'item.status_changed' && event.payload.toStatus === 'READY') {
-        toast.info('Có món vừa xong, sẵn sàng giao ra bàn')
+        void showReadyItemToast(event.payload.itemId)
       }
     },
     onConnect: () => {
@@ -159,15 +260,27 @@ export default function OrdersView() {
   }
 
   const handleResetDateFilter = () => {
-    const nextRange = getDefaultDateRange()
-
-    setFromDate(nextRange.fromDate)
-    setToDate(nextRange.toDate)
+    updateQuery({ from: null, to: null })
   }
 
   const handleDateRangeChange = ({ from, to }: { from: Date; to: Date }) => {
-    setFromDate(from)
-    setToDate(to)
+    updateQuery({ from: toDateKey(from), to: toDateKey(to) })
+  }
+
+  const handleViewChange = (value: string) => {
+    const nextView: OrdersViewMode = value === 'history' ? 'history' : 'active'
+    updateQuery({ view: nextView === 'history' ? 'history' : null })
+  }
+
+  const handleStatusFilterChange = (value: string) => {
+    const nextFilter = STAFF_ORDER_FILTER_OPTIONS.find((option) => option.value === value)?.value
+    if (!nextFilter) return
+    updateQuery({ status: nextFilter === 'ALL' ? null : nextFilter })
+  }
+
+  const handleClearFilters = () => {
+    setSearchQuery('')
+    updateQuery({ status: null })
   }
 
   const handleServeItem = async (item: OrderItemType) => {
@@ -224,12 +337,12 @@ export default function OrdersView() {
     <div className="mt-4 space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
-          <Tabs value={view} onValueChange={(value) => setView(value as OrdersViewMode)}>
+          <Tabs value={view} onValueChange={handleViewChange}>
             <TabsList className="h-auto" aria-label="Phạm vi đơn hàng">
-              <TabsTrigger value="active" className="min-h-10 text-sm">
+              <TabsTrigger value="active" className="min-h-11 text-sm">
                 Đang phục vụ
               </TabsTrigger>
-              <TabsTrigger value="history" className="min-h-10 text-sm">
+              <TabsTrigger value="history" className="min-h-11 text-sm">
                 Lịch sử
               </TabsTrigger>
             </TabsList>
@@ -237,9 +350,7 @@ export default function OrdersView() {
           <span
             className={cn(
               'text-xs font-medium',
-              realtimeStatus === 'connected'
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-amber-800 dark:text-amber-400',
+              realtimeStatus === 'connected' ? 'text-status-success' : 'text-status-warning',
             )}
           >
             {realtimeLabel}
@@ -247,7 +358,7 @@ export default function OrdersView() {
         </div>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:w-72">
-            <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <MagnifyingGlassIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
@@ -264,7 +375,7 @@ export default function OrdersView() {
             disabled={ordersQuery.isFetching}
             aria-label="Tải lại danh sách đơn"
           >
-            <RefreshCw className={cn('size-3.5', ordersQuery.isFetching && 'animate-spin')} />
+            <ArrowsClockwiseIcon className={cn('size-3.5', ordersQuery.isFetching && 'animate-spin')} />
           </Button>
         </div>
       </div>
@@ -287,9 +398,7 @@ export default function OrdersView() {
         size="sm"
         aria-label="Lọc món theo trạng thái"
         className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap"
-        onValueChange={(value) => {
-          if (value) setStatusFilter(value as StaffOrderStatusFilter)
-        }}
+        onValueChange={handleStatusFilterChange}
       >
         {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
           <ToggleGroupItem
@@ -333,12 +442,18 @@ export default function OrdersView() {
         </div>
       ) : ordersQuery.isError ? (
         <Alert variant="destructive">
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Không thể tải danh sách đơn</AlertTitle>
           <AlertDescription>{getApiErrorMessage(ordersQuery.error)}</AlertDescription>
           <AlertAction>
-            <Button type="button" variant="outline" size="sm" onClick={() => void ordersQuery.refetch()}>
-              <RefreshCw data-icon="inline-start" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 px-3"
+              onClick={() => void ordersQuery.refetch()}
+            >
+              <ArrowsClockwiseIcon data-icon="inline-start" />
               Thử lại
             </Button>
           </AlertAction>
@@ -347,7 +462,7 @@ export default function OrdersView() {
         <Empty className="border border-dashed border-border bg-card/60">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <ClipboardList />
+              <ClipboardTextIcon />
             </EmptyMedia>
             <EmptyTitle>
               {batches.length > 0
@@ -364,6 +479,20 @@ export default function OrdersView() {
                   : 'Chọn khoảng ngày khác để xem các đơn đã đóng.'}
             </EmptyDescription>
           </EmptyHeader>
+          {batches.length > 0 ? (
+            <EmptyContent>
+              <Button type="button" variant="outline" className="h-11" onClick={handleClearFilters}>
+                <XIcon data-icon="inline-start" />
+                Xóa bộ lọc
+              </Button>
+            </EmptyContent>
+          ) : view === 'history' && hasValidUrlRange && (fromKey !== defaultFromKey || toKey !== defaultToKey) ? (
+            <EmptyContent>
+              <Button type="button" variant="outline" className="h-11" onClick={handleResetDateFilter}>
+                Về hôm nay
+              </Button>
+            </EmptyContent>
+          ) : null}
         </Empty>
       ) : (
         <div className="space-y-4">
@@ -407,7 +536,6 @@ export default function OrdersView() {
         onOpenChange={(open) => {
           if (!open) setCheckoutSessionId(null)
         }}
-        onRequestCancelItem={(item, contextLabel) => setCancelTarget({ item, tableName: contextLabel })}
       />
     </div>
   )

@@ -24,7 +24,11 @@ import { orderQueryKeys, useCreateGuestOrderBatchMutation } from '@/queries/use-
 import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { GuestMenuItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ClipboardList, QrCode, RefreshCw, Search } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -53,11 +57,12 @@ export default function GuestMenuView() {
     getDishQuantity,
     getDishOptionIds,
   } = useGuestCart()
-  const [ConfirmationDialog, confirm] = useConfirm(
-    'Đặt lại lựa chọn?',
-    'Bạn có chắc muốn xoá toàn bộ món, tuỳ chọn và ghi chú đã chọn?',
-    'destructive',
-  )
+  const [ConfirmationDialog, confirm] = useConfirm({
+    title: 'Đặt lại lựa chọn?',
+    description: 'Bạn có chắc muốn xoá toàn bộ món, tuỳ chọn và ghi chú đã chọn?',
+    confirmLabel: 'Đặt lại lựa chọn',
+    variant: 'destructive',
+  })
   const [searchQuery, setSearchQuery] = useState('')
   const [cartOpen, setCartOpen] = useState(false)
   const idempotencyKeyRef = useRef<string | null>(null)
@@ -104,6 +109,7 @@ export default function GuestMenuView() {
   }, [categories, searchQuery])
 
   const totalVisibleItems = visibleCategories.reduce((total, category) => total + category.items.length, 0)
+  const firstVisibleDishId = visibleCategories[0]?.items[0]?.id ?? null
 
   const handleDishQuantityChange = (dish: GuestMenuItemType, delta: number) => {
     changeDishQuantity(dish, delta)
@@ -131,7 +137,15 @@ export default function GuestMenuView() {
   }
 
   const handleResetSelection = async () => {
-    if (!(await confirm())) return
+    if (totalItems === 0) return
+
+    const confirmed = await confirm({
+      title: `Đặt lại ${totalItems} món đã chọn?`,
+      description: `Bạn có chắc muốn xoá toàn bộ ${totalItems} món đã chọn, cùng tuỳ chọn và ghi chú?`,
+      confirmLabel: 'Đặt lại lựa chọn',
+    })
+
+    if (!confirmed) return
 
     clearCart()
     idempotencyKeyRef.current = null
@@ -210,7 +224,7 @@ export default function GuestMenuView() {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
         <div className="flex size-16 items-center justify-center rounded-2xl border border-border/60 bg-muted/60">
-          <QrCode className="size-7 text-muted-foreground" strokeWidth={1.5} />
+          <QrCodeIcon className="size-7 text-muted-foreground" weight="duotone" />
         </div>
         <div className="max-w-[300px] space-y-1.5">
           <h1 className="text-base font-semibold text-foreground">Cần quét mã QR tại bàn</h1>
@@ -239,7 +253,7 @@ export default function GuestMenuView() {
             void menuQuery.refetch()
           }}
         >
-          <RefreshCw className="size-4" />
+          <ArrowsClockwiseIcon className="size-4" />
           Thử lại
         </Button>
       </div>
@@ -260,13 +274,13 @@ export default function GuestMenuView() {
             asChild
             variant="outline"
             size="sm"
-            className="h-11 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium"
+            className="group h-11 shrink-0 gap-1.5 rounded-xl border-border/60 px-2.5 text-xs font-medium transition-none"
           >
             <Link href="/guest/orders">
-              <ClipboardList className="size-3.5" strokeWidth={1.75} />
+              <ClipboardTextIcon className="size-3.5" weight="regular" />
               Đơn của bạn
               {session.unpaidItemCount > 0 ? (
-                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary-ink tabular-nums">
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary-ink tabular-nums group-hover:bg-accent-foreground/10 group-hover:text-accent-foreground">
                   {session.unpaidItemCount}
                 </span>
               ) : null}
@@ -274,28 +288,28 @@ export default function GuestMenuView() {
           </Button>
         </div>
         {session.settlementStatus === 'WAITING_SERVICE' ? (
-          <Alert className="border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300">
-            <AlertTriangle />
-            <AlertTitle>Đã nhận thanh toán · Đang chờ giao đủ món</AlertTitle>
-            <AlertDescription className="text-xs leading-relaxed text-emerald-800/90 dark:text-emerald-300/90">
+          <Alert className="border-status-success-border bg-status-success-surface text-status-success">
+            <WarningIcon />
+            <AlertTitle>Đã nhận thanh toán, đang chờ giao đủ món</AlertTitle>
+            <AlertDescription className="text-xs leading-relaxed text-status-success/90">
               Tạm khóa gọi thêm món cho tới khi nhân viên giao xong. Bạn vẫn xem được đơn và gọi nhân viên nếu cần.
             </AlertDescription>
           </Alert>
         ) : session.settlementStatus === 'REVIEW' ? (
-          <Alert className="border-amber-500/30 bg-amber-500/[0.08] text-amber-800 dark:text-amber-300">
-            <AlertTriangle />
-            <AlertTitle>Quán đang kiểm tra giao dịch thanh toán</AlertTitle>
-            <AlertDescription className="text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+          <Alert className="border-status-warning-border bg-status-warning-surface text-status-warning">
+            <WarningIcon />
+            <AlertTitle>Quán đang kiểm tra thanh toán</AlertTitle>
+            <AlertDescription className="text-xs leading-relaxed text-status-warning/90">
               {session.orderingPaused
                 ? 'Tạm khóa gọi thêm món cho tới khi chủ quán xử lý xong. Vui lòng không chuyển thêm tiền.'
                 : 'Vui lòng không chuyển thêm tiền. Liên hệ nhân viên nếu cần hỗ trợ.'}
             </AlertDescription>
           </Alert>
         ) : session.isLongSession ? (
-          <Alert className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400">
-            <AlertTriangle />
+          <Alert className="border-status-warning-border bg-status-warning-surface text-status-warning">
+            <WarningIcon />
             <AlertTitle>Kiểm tra lại đơn của bàn</AlertTitle>
-            <AlertDescription className="flex flex-col gap-1 text-xs text-amber-700/90 dark:text-amber-400/90 [&_p:not(:last-child)]:mb-0">
+            <AlertDescription className="flex flex-col gap-1 text-xs text-status-warning/90 [&_p:not(:last-child)]:mb-0">
               {session.unpaidItemCount > 0 ? (
                 <p className="font-medium">Bàn còn {session.unpaidItemCount} món chưa thanh toán.</p>
               ) : null}
@@ -308,7 +322,7 @@ export default function GuestMenuView() {
       </div>
       <div className="mx-auto w-full max-w-lg space-y-3.5 px-4 pb-2">
         <div className="relative">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+          <MagnifyingGlassIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" weight="light" />
           <Input
             type="text"
             placeholder="Tìm món ăn..."
@@ -327,7 +341,7 @@ export default function GuestMenuView() {
       </div>
       <div className={cn('mx-auto w-full max-w-lg flex-1 px-4 py-3', totalItems > 0 ? 'pb-36' : 'pb-8')}>
         {totalVisibleItems === 0 ? (
-          <MenuEmptyState />
+          <MenuEmptyState isSearch={searchQuery.trim().length > 0} onClearSearch={() => setSearchQuery('')} />
         ) : (
           <div className="space-y-5">
             {visibleCategories.map((category) => (
@@ -344,6 +358,7 @@ export default function GuestMenuView() {
                       onDecrement={(target) => handleDishQuantityChange(target, -1)}
                       onOptionIdsChange={handleDishOptionIdsChange}
                       disabled={orderingPaused}
+                      priority={dish.id === firstVisibleDishId}
                     />
                   ))}
                 </div>

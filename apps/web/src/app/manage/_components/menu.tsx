@@ -8,16 +8,18 @@ import { menuItems } from '@/constants/menu-items'
 import { useLogoutMutation } from '@/queries/use-auth'
 import { useAuth } from '@/providers/auth-provider'
 import { cn } from '@/lib/utils'
-import { Ellipsis, LogOut } from 'lucide-react'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
+import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
 interface MenuProps {
   sidebarOpen: boolean
+  onNavigate?: () => void
 }
 
-export default function Menu({ sidebarOpen }: MenuProps) {
+export default function Menu({ sidebarOpen, onNavigate }: MenuProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { profile } = useAuth()
@@ -62,7 +64,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
                     <Tooltip delayDuration={100}>
                       <TooltipTrigger className="w-full">
                         <div className="flex w-full items-center justify-center">
-                          <Ellipsis className="h-5 w-5" />
+                          <DotsThreeIcon className="h-5 w-5" />
                         </div>
                       </TooltipTrigger>
                       <TooltipContent side="right">
@@ -86,9 +88,9 @@ export default function Menu({ sidebarOpen }: MenuProps) {
                               className="mb-1 h-11 w-full justify-start gap-0 focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
                               asChild
                             >
-                              <Link href={href} aria-current={active ? 'page' : undefined}>
+                              <Link href={href} aria-current={active ? 'page' : undefined} onClick={onNavigate}>
                                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
-                                  <Icon />
+                                  <Icon weight={active ? 'fill' : 'regular'} />
                                 </span>
                                 <p
                                   className={cn(
@@ -113,6 +115,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
                         active={active}
                         submenus={submenus}
                         sidebarOpen={sidebarOpen}
+                        onNavigate={onNavigate}
                       />
                     </div>
                   )
@@ -127,9 +130,14 @@ export default function Menu({ sidebarOpen }: MenuProps) {
         <TooltipProvider disableHoverableContent>
           <Tooltip delayDuration={100}>
             <TooltipTrigger asChild>
-              <Button variant="outline" className="h-10 w-full justify-center" onClick={handleLogout}>
+              <Button
+                variant="outline"
+                className="h-11 w-full justify-center"
+                aria-label="Đăng xuất"
+                onClick={handleLogout}
+              >
                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
-                  <LogOut size={18} />
+                  <SignOutIcon size={18} />
                 </span>
                 <p className={cn('whitespace-nowrap', sidebarOpen === false ? 'hidden opacity-0' : 'opacity-100')}>
                   Đăng xuất
@@ -138,7 +146,7 @@ export default function Menu({ sidebarOpen }: MenuProps) {
             </TooltipTrigger>
             {sidebarOpen === false && (
               <TooltipContent side="right">
-                <button onClick={handleLogout}>Đăng xuất</button>
+                <span>Đăng xuất</span>
               </TooltipContent>
             )}
           </Tooltip>

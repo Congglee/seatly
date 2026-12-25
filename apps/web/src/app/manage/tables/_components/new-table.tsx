@@ -11,7 +11,7 @@ import { tableStatusOptions } from '@/constants/options'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateTableMutation } from '@/queries/use-tables'
 import type { CreateTableBodyType, DiningTableStatus } from '@seatly/shared'
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -156,7 +156,7 @@ export default function NewTable({ open, onOpenChange, role }: NewTableProps) {
             ) : null}
             {serverError ? (
               <Alert variant="destructive">
-                <AlertCircle />
+                <WarningCircleIcon />
                 <AlertDescription>{serverError}</AlertDescription>
               </Alert>
             ) : null}
