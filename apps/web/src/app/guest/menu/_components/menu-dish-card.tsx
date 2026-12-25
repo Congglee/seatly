@@ -4,7 +4,12 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { GuestMenuItemType } from '@seatly/shared'
-import { Check, ImageOff, Minus, Plus } from 'lucide-react'
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
+import { ImageBrokenIcon } from '@phosphor-icons/react/dist/csr/ImageBroken'
+import { MinusIcon } from '@phosphor-icons/react/dist/csr/Minus'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import Image from 'next/image'
+import { useState } from 'react'
 
 interface MenuDishCardProps {
   dish: GuestMenuItemType
@@ -14,6 +19,24 @@ interface MenuDishCardProps {
   onDecrement: (dish: GuestMenuItemType) => void
   onOptionIdsChange: (dish: GuestMenuItemType, optionIds: string[]) => void
   disabled?: boolean
+  priority?: boolean
+}
+
+const canOptimizeImage = (url: string) => {
+  if (url.startsWith('/')) return true
+
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:') return false
+
+    return (
+      ['images.unsplash.com', 'images.pexels.com', 'api.qrserver.com'].includes(parsed.hostname) ||
+      parsed.hostname.endsWith('.ufs.sh') ||
+      parsed.hostname.endsWith('.ufs.io')
+    )
+  } catch {
+    return false
+  }
 }
 
 export default function MenuDishCard({
@@ -24,22 +47,42 @@ export default function MenuDishCard({
   onDecrement,
   onOptionIdsChange,
   disabled = false,
+  priority = false,
 }: MenuDishCardProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const isSoldOut = dish.status === 'SOLD_OUT' || !dish.isOrderable
   const isUnavailable = isSoldOut || disabled
+  const showImage = Boolean(dish.imageUrl) && failedUrl !== dish.imageUrl
+  const imageLoading = priority ? 'eager' : 'lazy'
 
   return (
     <div className="flex gap-3 rounded-xl border border-border bg-card p-3 transition-colors duration-150">
       <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:size-28">
-        {dish.imageUrl ? (
-          <div
-            role="img"
-            aria-label={dish.name}
-            className={cn('h-full w-full bg-cover bg-center', isUnavailable && 'grayscale')}
-            style={{ backgroundImage: `url(${dish.imageUrl})` }}
-          />
+        {showImage && dish.imageUrl ? (
+          canOptimizeImage(dish.imageUrl) ? (
+            <Image
+              src={dish.imageUrl}
+              alt={dish.name}
+              fill
+              sizes="(min-width: 640px) 112px, 96px"
+              quality={70}
+              loading={imageLoading}
+              fetchPriority={priority ? 'high' : 'auto'}
+              className={cn('object-cover', isUnavailable && 'grayscale')}
+              onError={() => setFailedUrl(dish.imageUrl)}
+            />
+          ) : (
+            <img
+              src={dish.imageUrl}
+              alt={dish.name}
+              loading={imageLoading}
+              decoding="async"
+              className={cn('absolute inset-0 h-full w-full object-cover', isUnavailable && 'grayscale')}
+              onError={() => setFailedUrl(dish.imageUrl)}
+            />
+          )
         ) : (
-          <ImageOff className="size-5 text-muted-foreground" />
+          <ImageBrokenIcon className="size-5 text-muted-foreground" aria-hidden="true" />
         )}
         {isUnavailable && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/60">
@@ -93,7 +136,7 @@ export default function MenuDishCard({
                       value={option.id}
                       className="h-auto min-h-11 min-w-11 gap-1 rounded-full border-border/60 bg-muted/30 px-2.5 text-xs font-medium wrap-anywhere whitespace-normal text-muted-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary-ink"
                     >
-                      {isSelected ? <Check className="size-3" strokeWidth={2.5} /> : null}
+                      {isSelected ? <CheckIcon className="size-3" weight="bold" /> : null}
                       {option.name}
                     </ToggleGroupItem>
                   )
@@ -117,7 +160,7 @@ export default function MenuDishCard({
                 quantity === 0 && 'invisible',
               )}
             >
-              <Minus className="size-3.5" strokeWidth={2} />
+              <MinusIcon className="size-3.5" weight="regular" />
             </Button>
             <span
               className={cn(
@@ -136,7 +179,7 @@ export default function MenuDishCard({
               aria-label={`Tăng số lượng ${dish.name}`}
               className="rounded-lg border-border/60 transition-transform duration-100 active:scale-95"
             >
-              <Plus className="size-3.5" strokeWidth={2} />
+              <PlusIcon className="size-3.5" weight="regular" />
             </Button>
           </div>
         ) : null}

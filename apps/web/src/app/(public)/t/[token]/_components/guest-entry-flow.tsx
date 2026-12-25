@@ -9,7 +9,10 @@ import SubmitButton from '@/components/submit-button'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { guestQueryKeys, useGuestTablePreviewQuery, useOpenGuestSessionMutation } from '@/queries/use-guest'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, RefreshCw, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
+import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -56,13 +59,13 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
     return (
       <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
         <div className="flex size-16 items-center justify-center rounded-2xl border border-destructive/20 bg-destructive/10">
-          <UtensilsCrossed className="size-7 text-destructive" strokeWidth={1.5} />
+          <ForkKnifeIcon className="size-7 text-destructive" weight="light" />
         </div>
         <div className="space-y-1.5">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">Không thể vào bàn</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">{getApiErrorMessage(previewQuery.error)}</p>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground/80">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           Vui lòng quét lại mã QR trên bàn hoặc nhờ nhân viên hỗ trợ.
         </p>
         <Button
@@ -71,7 +74,7 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
           onClick={() => void previewQuery.refetch()}
           disabled={previewQuery.isFetching}
         >
-          <RefreshCw className="size-4" />
+          <ArrowsClockwiseIcon className="size-4" />
           Thử lại
         </Button>
       </div>
@@ -85,7 +88,7 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
       <div className="flex flex-col items-center gap-4">
         <div className="relative">
           <div className="flex size-20 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
-            <UtensilsCrossed className="size-9 text-primary" strokeWidth={1.5} />
+            <ForkKnifeIcon className="size-9 text-primary" weight="duotone" />
           </div>
           <Badge className="absolute -top-2 -right-3 border-2 border-background bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground shadow-sm">
             {table.name}
@@ -102,7 +105,7 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
       </div>
       {table.capacity ? (
         <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted/60 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-          <Users className="size-3.5" strokeWidth={1.5} />
+          <UsersIcon className="size-3.5" weight="light" />
           <span>Sức chứa tối đa {table.capacity} khách</span>
         </div>
       ) : null}
@@ -119,7 +122,7 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
               maxLength={50}
               value={guestName}
               onChange={(event) => setGuestName(event.target.value)}
-              className="h-12 rounded-xl border-border/60 bg-muted/40 px-4 text-base transition-colors duration-200 placeholder:text-muted-foreground/50 focus-visible:border-primary/50 focus-visible:ring-primary/30"
+              className="h-12 px-3.5 text-base md:text-base"
             />
             <p className="text-xs text-muted-foreground">
               Người mở phiên có thể đặt tên hiển thị; người vào sau không thay đổi được tên này.
@@ -133,15 +136,13 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
         ) : null}
         <SubmitButton
           isLoading={openSessionMutation.isPending}
-          className="h-12 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:translate-y-[1px] active:scale-[0.98]"
+          size="lg"
+          className="h-12 w-full text-base font-semibold"
         >
           {openSession ? 'Tham gia phiên' : 'Vào bàn'}
-          <ArrowRight className="size-4" />
+          <ArrowRightIcon className="size-4" />
         </SubmitButton>
       </form>
-      <p className="mx-auto max-w-[280px] text-center text-xs leading-relaxed text-muted-foreground/70">
-        Sau khi vào bàn, bạn có thể xem thực đơn của quán.
-      </p>
     </div>
   )
 }

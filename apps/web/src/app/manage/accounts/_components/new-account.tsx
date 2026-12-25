@@ -11,7 +11,7 @@ import { accountAssignableRoleOptions } from '@/constants/options'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateStaffAccountMutation } from '@/queries/use-accounts'
 import type { CreateStaffAccountBodyType, StaffAccountRoleType } from '@seatly/shared'
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -215,7 +215,7 @@ export default function NewAccount({ open, onOpenChange }: NewAccountProps) {
             />
             {formError ? (
               <Alert variant="destructive">
-                <AlertCircle />
+                <WarningCircleIcon />
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             ) : null}

@@ -12,17 +12,15 @@ export default function KitchenReadySection({ items }: KitchenReadySectionProps)
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-base font-semibold tracking-tight text-foreground">Món vừa xong · chờ giao</h2>
-        <p className="text-xs text-muted-foreground">
-          Bếp đã báo xong; nhân viên sẽ mang ra bàn và đánh dấu đã phục vụ.
-        </p>
+        <h2 className="text-base font-semibold tracking-tight text-foreground">Món bếp đã xong, chờ giao</h2>
+        <p className="text-xs text-muted-foreground">Nhân viên mang ra bàn và đánh dấu đã giao.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {items.map((item) => {
           const guestLabel = getGuestDisplayLabel(item.session.tableName, item.session.guestDisplayName)
 
           return (
-            <Card key={item.id} className="border-emerald-500/25 bg-emerald-500/5">
+            <Card key={item.id} className="border-status-success-border bg-status-success-surface/40">
               <CardContent className="flex flex-col gap-2 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -42,10 +40,7 @@ export default function KitchenReadySection({ items }: KitchenReadySectionProps)
                     {item.options.map((option) => option.optionNameSnapshot).join(' · ')}
                   </p>
                 ) : null}
-                {item.note ? (
-                  <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">Ghi chú: {item.note}</p>
-                ) : null}
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Chờ nhân viên giao ra bàn</p>
+                {item.note ? <p className="text-xs leading-relaxed text-status-warning">Ghi chú: {item.note}</p> : null}
               </CardContent>
             </Card>
           )

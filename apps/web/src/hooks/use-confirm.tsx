@@ -1,58 +1,83 @@
 'use client'
 
-import { useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import ResponsiveModal from '@/components/responsive-modal'
 import type { ComponentProps } from 'react'
 
 type ButtonVariant = ComponentProps<typeof Button>['variant']
 
-export const useConfirm = (
-  title: string,
-  message: string,
-  variant: ButtonVariant = 'default',
-): [() => ReactElement, () => Promise<unknown>] => {
-  const [promise, setPromise] = useState<{ resolve: (value: boolean) => void } | null>(null)
+export interface ConfirmOptions {
+  title: string
+  description: ReactNode
+  confirmLabel?: string
+  cancelLabel?: string
+  variant?: ButtonVariant
+}
 
-  const confirm = () => {
-    return new Promise((resolve) => {
-      setPromise({ resolve })
+export const useConfirm = (
+  defaultOptions: ConfirmOptions,
+): [() => ReactElement, (overrides?: Partial<ConfirmOptions>) => Promise<boolean>] => {
+  const [options, setOptions] = useState<ConfirmOptions | null>(null)
+  const lastOptionsRef = useRef<ConfirmOptions>(defaultOptions)
+  const resolveRef = useRef<((value: boolean) => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      resolveRef.current?.(false)
+      resolveRef.current = null
+    }
+  }, [])
+
+  const settle = (value: boolean) => {
+    const resolve = resolveRef.current
+    resolveRef.current = null
+    if (resolve) resolve(value)
+    setOptions(null)
+  }
+
+  const confirm = (overrides?: Partial<ConfirmOptions>) => {
+    return new Promise<boolean>((resolve) => {
+      resolveRef.current?.(false)
+      resolveRef.current = resolve
+      const nextOptions = { ...defaultOptions, ...overrides }
+      lastOptionsRef.current = nextOptions
+      setOptions(nextOptions)
     })
   }
 
-  const handleClose = () => {
-    setPromise(null)
+  const handleOpenChange = (open: boolean) => {
+    if (!open) settle(false)
   }
 
-  const handleConfirm = () => {
-    promise?.resolve(true)
-    handleClose()
-  }
-
-  const handleCancel = () => {
-    promise?.resolve(false)
-    handleClose()
-  }
+  const activeOptions = options ?? lastOptionsRef.current
+  const confirmVariant = activeOptions.variant ?? 'default'
 
   const ConfirmationDialog = () => (
-    <ResponsiveModal open={promise !== null} onOpenChange={handleClose}>
-      <Card className="h-full w-full border-none shadow-none">
-        <CardContent className="pt-6">
-          <CardHeader className="p-0">
-            <CardTitle className="text-lg">{title}</CardTitle>
-            <CardDescription>{message}</CardDescription>
-          </CardHeader>
-          <div className="mt-4 flex w-full flex-col items-center justify-end gap-x-2 gap-y-2 lg:flex-row">
-            <Button onClick={handleCancel} variant="outline" className="w-full lg:w-auto">
-              Hủy
-            </Button>
-            <Button onClick={handleConfirm} variant={variant} className="w-full lg:w-auto">
-              Xác nhận
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <ResponsiveModal
+      open={options !== null}
+      onOpenChange={handleOpenChange}
+      title={activeOptions.title}
+      description={activeOptions.description}
+    >
+      <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          onClick={() => settle(false)}
+          variant="outline"
+          className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
+        >
+          {activeOptions.cancelLabel ?? 'Hủy'}
+        </Button>
+        <Button
+          type="button"
+          onClick={() => settle(true)}
+          variant={confirmVariant}
+          className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
+        >
+          {activeOptions.confirmLabel ?? 'Xác nhận'}
+        </Button>
+      </div>
     </ResponsiveModal>
   )
 

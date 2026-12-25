@@ -12,7 +12,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useAuth } from '@/providers/auth-provider'
 import { useUpdateStaffAccountMutation } from '@/queries/use-accounts'
 import type { StaffAccountRoleType, StaffAccountType } from '@seatly/shared'
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -249,7 +249,7 @@ function EditAccountForm({ account, onSaved }: EditAccountFormProps) {
         ) : null}
         {formError ? (
           <Alert variant="destructive">
-            <AlertCircle />
+            <WarningCircleIcon />
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}

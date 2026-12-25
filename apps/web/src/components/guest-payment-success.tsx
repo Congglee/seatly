@@ -2,7 +2,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToTimeString } from '@/lib/utils/date'
 import type { GuestPaymentResultPaymentType } from '@seatly/shared'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 
 interface GuestPaymentSuccessProps {
   tableName: string
@@ -15,10 +15,10 @@ export default function GuestPaymentSuccess({ tableName, guestDisplayName, payme
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center px-4 py-10">
-      <Card className="w-full border-emerald-500/30 bg-emerald-500/[0.04] shadow-sm">
+      <Card className="w-full border-status-success-border bg-status-success-surface/50 shadow-sm">
         <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-          <div className="flex size-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-9" strokeWidth={1.8} />
+          <div className="flex size-16 items-center justify-center rounded-full bg-status-success-surface text-status-success">
+            <CheckCircleIcon className="size-9" weight="duotone" />
           </div>
           <div className="space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">Thanh toán thành công</h1>
@@ -27,7 +27,7 @@ export default function GuestPaymentSuccess({ tableName, guestDisplayName, payme
               {guestDisplayName ? ` · ${guestDisplayName}` : ''} đã được thanh toán và đóng.
             </p>
           </div>
-          <p className="text-3xl font-bold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-300">
+          <p className="text-3xl font-bold tracking-tight text-status-success tabular-nums">
             {formatCurrency(payment.amountReceivedVnd)}
           </p>
           <dl className="w-full space-y-2 rounded-xl border border-border/60 bg-background/70 p-4 text-left text-sm">

@@ -12,7 +12,7 @@ import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useCreateMenuItemMutation } from '@/queries/use-menu'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createMenuItemBodySchema, type CreateMenuItemBodyType, type MenuCategoryType } from '@seatly/shared'
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -239,7 +239,7 @@ export default function NewDish({ open, onOpenChange, categories, role }: NewDis
             />
             {serverErrorMessage ? (
               <Alert variant="destructive">
-                <AlertCircle />
+                <WarningCircleIcon />
                 <AlertDescription>{serverErrorMessage}</AlertDescription>
               </Alert>
             ) : null}

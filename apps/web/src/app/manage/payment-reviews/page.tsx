@@ -15,7 +15,7 @@ export default async function PaymentReviewsPage() {
     <ManageContentLayout
       breadcrumbs={breadcrumbs}
       heading="Đối soát giao dịch"
-      description="Theo dõi khoản thu, trạng thái QR và xử lý giao dịch ngân hàng bất thường"
+      description="Theo dõi phải thu, thực nhận, trạng thái QR và xử lý giao dịch ngân hàng bất thường"
       hasManageFilters={false}
     >
       <PaymentReviewsView />

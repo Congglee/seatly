@@ -18,14 +18,18 @@ export default function CurrentShiftSkeleton() {
             <Skeleton className="h-8 w-20 rounded-md" />
           </div>
         </div>
-        <div className="mt-5 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="space-y-2 bg-card p-4">
-              <Skeleton className="h-3.5 w-24" />
-              <Skeleton className="h-6 w-28 max-w-full" />
-              <Skeleton className="h-3 w-32 max-w-full" />
-            </div>
-          ))}
+        <div className="mt-5 grid gap-6 md:grid-cols-2">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-8 w-44 max-w-full" />
+            <Skeleton className="h-4 w-56 max-w-full" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-5 w-40 max-w-full" />
+          </div>
         </div>
         <div className="mt-4 space-y-1.5">
           <Skeleton className="h-3 w-full" />

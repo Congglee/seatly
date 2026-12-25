@@ -2,7 +2,9 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 import { Button } from '@/components/ui/button'
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react'
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree'
 
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
@@ -44,7 +46,7 @@ function PaginationPrevious({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink aria-label="Go to previous page" size="default" className={cn('pl-1.5!', className)} {...props}>
-      <ChevronLeftIcon data-icon="inline-start" />
+      <CaretLeftIcon data-icon="inline-start" />
       <span className="hidden sm:block">{text}</span>
     </PaginationLink>
   )
@@ -58,7 +60,7 @@ function PaginationNext({
   return (
     <PaginationLink aria-label="Go to next page" size="default" className={cn('pr-1.5!', className)} {...props}>
       <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" />
+      <CaretRightIcon data-icon="inline-end" />
     </PaginationLink>
   )
 }
@@ -71,7 +73,7 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'
       className={cn("flex h-9 w-9 items-center justify-center [&_svg:not([class*='size-'])]:size-4", className)}
       {...props}
     >
-      <MoreHorizontalIcon />
+      <DotsThreeIcon />
       <span className="sr-only">More pages</span>
     </span>
   )

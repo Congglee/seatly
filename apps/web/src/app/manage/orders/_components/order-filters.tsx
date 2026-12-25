@@ -27,11 +27,11 @@ export default function OrderFilters({ fromDate, toDate, onDateRangeChange, onRe
             onDateSelect={onDateRangeChange}
             variant="outline"
             numberOfMonths={2}
-            className="h-10 w-full justify-start text-left font-normal sm:w-auto"
+            className="h-11 w-full justify-start text-left font-normal sm:w-auto"
             aria-label="Chọn khoảng thời gian cho đơn hàng"
           />
         </div>
-        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={onReset}>
+        <Button type="button" variant="outline" className="h-11 w-full sm:w-auto" onClick={onReset}>
           Về hôm nay
         </Button>
       </CardContent>

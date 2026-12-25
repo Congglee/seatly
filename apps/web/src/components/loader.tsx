@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 
 const DEFAULT_MESSAGE = 'Đang tải...'
 
@@ -10,7 +10,7 @@ interface LoaderProps {
 export default function Loader({ message = DEFAULT_MESSAGE, fullPage = false }: LoaderProps) {
   const content = (
     <div className="flex flex-col items-center justify-center gap-3">
-      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden />
+      <CircleNotchIcon className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden />
       {message && (
         <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
           {message}

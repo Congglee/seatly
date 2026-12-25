@@ -1,7 +1,7 @@
 import KitchenQueueCard from '@/app/manage/kitchen/_components/kitchen-queue-card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import type { KitchenQueueItemType } from '@seatly/shared'
-import { ChefHat } from 'lucide-react'
+import { ChefHatIcon } from '@phosphor-icons/react/dist/csr/ChefHat'
 
 interface KitchenQueueSectionProps {
   items: KitchenQueueItemType[]
@@ -42,10 +42,10 @@ export default function KitchenQueueSection({
         <Empty className="border border-dashed border-border bg-card/60">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <ChefHat />
+              <ChefHatIcon />
             </EmptyMedia>
             <EmptyTitle>Chưa có món chờ xử lý</EmptyTitle>
-            <EmptyDescription>Chưa có món mới. Hàng đợi sẽ tự xuất hiện khi khách gửi món.</EmptyDescription>
+            <EmptyDescription>Hàng đợi sẽ tự cập nhật khi khách gửi món.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
