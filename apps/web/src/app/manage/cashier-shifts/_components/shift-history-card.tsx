@@ -6,11 +6,14 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { getCashDifferenceBadgeClassName, getCashDifferenceLabel } from '@/lib/utils/cashier-shift'
+import { getCashDifferenceBadgeVariant, getCashDifferenceLabel } from '@/lib/utils/cashier-shift'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateKeyLabel, formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import type { CashierShiftHistoryItemType } from '@seatly/shared'
-import { AlertCircle, History, Loader2, RefreshCw } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 
 interface ShiftHistoryCardProps {
   shifts: CashierShiftHistoryItemType[]
@@ -27,13 +30,10 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <History className="size-4 text-muted-foreground" aria-hidden />
+              <ClockCounterClockwiseIcon className="size-4 text-muted-foreground" aria-hidden />
               <CardTitle className="text-lg">Lịch sử ca đã chốt</CardTitle>
             </div>
-            <CardDescription>
-              Các ca đã chốt gần nhất; tiền mặt tính theo số thực nhận và kiểm đếm cuối ca. Ca kéo dài qua ngày có thêm
-              doanh thu theo từng ngày. Nhân viên chỉ thấy các ca do mình mở.
-            </CardDescription>
+            <CardDescription>Các ca đã chốt gần nhất. Nhân viên chỉ thấy các ca do mình mở.</CardDescription>
           </div>
           <Button
             type="button"
@@ -43,7 +43,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
             disabled={isRefreshing}
             onClick={onRefresh}
           >
-            {isRefreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+            {isRefreshing ? <CircleNotchIcon className="size-4 animate-spin" /> : <ArrowsClockwiseIcon className="size-4" />}
             Làm mới
           </Button>
         </div>
@@ -96,12 +96,12 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
           </div>
         ) : error ? (
           <Alert variant="destructive">
-            <AlertCircle />
+            <WarningCircleIcon />
             <AlertTitle>Không thể tải lịch sử ca</AlertTitle>
             <AlertDescription>{getApiErrorMessage(error)}</AlertDescription>
             <AlertAction>
               <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={onRefresh}>
-                <RefreshCw data-icon="inline-start" />
+                <ArrowsClockwiseIcon data-icon="inline-start" />
                 Thử lại
               </Button>
             </AlertAction>
@@ -110,7 +110,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
           <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <History />
+                <ClockCounterClockwiseIcon />
               </EmptyMedia>
               <EmptyTitle>Chưa có ca thu ngân nào được chốt</EmptyTitle>
               <EmptyDescription>
@@ -132,10 +132,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
               {shifts.map((shift) => (
                 <TableRow key={shift.id}>
                   <TableCell className="align-top space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{formatDateTimeToShortLocaleString(shift.openedAt)}</span>
-                      <Badge variant="secondary">Đã chốt</Badge>
-                    </div>
+                    <span className="font-medium">{formatDateTimeToShortLocaleString(shift.openedAt)}</span>
                     <p className="text-xs text-muted-foreground">Mở bởi {shift.openedByName}</p>
                     {shift.closedAt ? (
                       <p className="text-xs text-muted-foreground">
@@ -183,7 +180,7 @@ export default function ShiftHistoryCard({ shifts, isLoading, error, isRefreshin
                   </TableCell>
                   <TableCell className="align-top space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className={getCashDifferenceBadgeClassName(shift.cashDifferenceVnd)}>
+                      <Badge variant={getCashDifferenceBadgeVariant(shift.cashDifferenceVnd)}>
                         {getCashDifferenceLabel(shift.cashDifferenceVnd)}
                       </Badge>
                     </div>

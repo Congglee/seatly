@@ -5,7 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Separator } from '@/components/ui/separator'
 import { formatDateTimeToTimeString } from '@/lib/utils/date'
 import type { KitchenQueueItemType } from '@seatly/shared'
-import { ChevronDown } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 
 interface KitchenHistorySectionProps {
   items: KitchenQueueItemType[]
@@ -22,7 +22,7 @@ export default function KitchenHistorySection({ items }: KitchenHistorySectionPr
             className="h-auto w-full justify-between rounded-none px-4 py-3 text-sm font-medium"
           >
             Vừa hoàn thành gần đây ({items.length})
-            <ChevronDown />
+            <CaretDownIcon />
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent>

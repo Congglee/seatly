@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/components/ui/pagination'
 import { RANGE } from '@/constants/pagination'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft'
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight'
 
 interface AutoPaginationProps {
   page: number
@@ -83,7 +84,7 @@ export default function AutoPagination({ page, pageSize, onClick = () => {} }: A
             aria-label="Trang trước"
             onClick={() => onClick(page - 1)}
           >
-            <ChevronLeft className="h-4 w-4" /> Trước
+            <CaretLeftIcon className="h-4 w-4" /> Trước
           </Button>
         </PaginationItem>
         {renderPagination()}
@@ -95,7 +96,7 @@ export default function AutoPagination({ page, pageSize, onClick = () => {} }: A
             aria-label="Trang sau"
             onClick={() => onClick(page + 1)}
           >
-            Sau <ChevronRight className="h-4 w-4" />
+            Sau <CaretRightIcon className="h-4 w-4" />
           </Button>
         </PaginationItem>
       </PaginationContent>

@@ -1,15 +1,13 @@
-import {
-  Banknote,
-  ChefHat,
-  CircleDollarSign,
-  LayoutGrid,
-  type LucideIcon,
-  Settings,
-  ShoppingCart,
-  Square,
-  UtensilsCrossed,
-  Users,
-} from 'lucide-react'
+import { ChefHatIcon } from '@phosphor-icons/react/dist/csr/ChefHat'
+import { CurrencyCircleDollarIcon } from '@phosphor-icons/react/dist/csr/CurrencyCircleDollar'
+import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
+import { GearIcon } from '@phosphor-icons/react/dist/csr/Gear'
+import { MoneyIcon } from '@phosphor-icons/react/dist/csr/Money'
+import { ShoppingCartIcon } from '@phosphor-icons/react/dist/csr/ShoppingCart'
+import { SquareIcon } from '@phosphor-icons/react/dist/csr/Square'
+import { SquaresFourIcon } from '@phosphor-icons/react/dist/csr/SquaresFour'
+import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { StaffRole, type StaffRoleType } from '@/constants/auth'
 
 export type MenuGroup = {
@@ -17,7 +15,7 @@ export type MenuGroup = {
   menus: {
     href: string
     label: string
-    icon: LucideIcon
+    icon: PhosphorIcon
     roles: StaffRoleType[]
     submenus: Submenu[]
   }[]
@@ -35,7 +33,7 @@ export const menuItems: MenuGroup[] = [
       {
         href: '/manage/dashboard',
         label: 'Tổng quan',
-        icon: LayoutGrid,
+        icon: SquaresFourIcon,
         roles: [StaffRole.OWNER],
         submenus: [],
       },
@@ -47,28 +45,28 @@ export const menuItems: MenuGroup[] = [
       {
         href: '/manage/orders',
         label: 'Đơn hàng',
-        icon: ShoppingCart,
+        icon: ShoppingCartIcon,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
       {
         href: '/manage/kitchen',
         label: 'Bếp',
-        icon: ChefHat,
+        icon: ChefHatIcon,
         roles: [StaffRole.OWNER, StaffRole.KITCHEN],
         submenus: [],
       },
       {
         href: '/manage/tables',
         label: 'Bàn',
-        icon: Square,
+        icon: SquareIcon,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
       {
         href: '/manage/cashier-shifts',
         label: 'Ca thu ngân',
-        icon: Banknote,
+        icon: MoneyIcon,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
@@ -80,7 +78,7 @@ export const menuItems: MenuGroup[] = [
       {
         href: '/manage/dishes',
         label: 'Món ăn',
-        icon: UtensilsCrossed,
+        icon: ForkKnifeIcon,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },
@@ -92,21 +90,21 @@ export const menuItems: MenuGroup[] = [
       {
         href: '/manage/payment-reviews',
         label: 'Đối soát giao dịch',
-        icon: CircleDollarSign,
+        icon: CurrencyCircleDollarIcon,
         roles: [StaffRole.OWNER],
         submenus: [],
       },
       {
         href: '/manage/accounts',
         label: 'Tài khoản',
-        icon: Users,
+        icon: UsersIcon,
         roles: [StaffRole.OWNER],
         submenus: [],
       },
       {
         href: '/manage/settings',
         label: 'Cài đặt',
-        icon: Settings,
+        icon: GearIcon,
         roles: [StaffRole.OWNER, StaffRole.EMPLOYEE],
         submenus: [],
       },

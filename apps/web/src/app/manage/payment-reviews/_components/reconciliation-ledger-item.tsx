@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import {
@@ -10,11 +11,12 @@ import {
   paymentReconciliationLabels,
   paymentReviewReasonLabels,
   reconciliationLedgerKindLabels,
-  reconciliationLedgerStatusBadgeClassName,
+  reconciliationLedgerStatusBadgeVariant,
   reconciliationLedgerStatusLabels,
 } from '@/lib/utils/reconciliation'
 import type { ReconciliationLedgerItemType } from '@seatly/shared'
-import { CheckCircle2, Clock3, Landmark, QrCode, ReceiptText, ShieldAlert, UserRound, XCircle } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { useId, useState, type ReactNode } from 'react'
 
 interface ReconciliationLedgerItemProps {
   item: ReconciliationLedgerItemType
@@ -31,191 +33,186 @@ const formatDifferenceLabel = (item: ReconciliationLedgerItemType) => {
 
   const difference = item.amountReceivedVnd - item.amountDueVnd
 
-  if (difference === 0) return 'Khớp hóa đơn'
-  if (difference > 0) return `Thừa ${formatCurrency(difference)} so với hóa đơn`
-  return `Thiếu ${formatCurrency(Math.abs(difference))} so với hóa đơn`
+  if (difference === 0) return 'Khớp số phải thu'
+  if (difference > 0) return `Thừa ${formatCurrency(difference)} so với số phải thu`
+  return `Thiếu ${formatCurrency(Math.abs(difference))} so với số phải thu`
+}
+
+interface DetailFieldProps {
+  label: string
+  children: ReactNode
+}
+
+function DetailField({ label, children }: DetailFieldProps) {
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium break-words text-foreground">{children}</dd>
+    </div>
+  )
 }
 
 export default function ReconciliationLedgerItem({ item, onOpenReview }: ReconciliationLedgerItemProps) {
+  const [expanded, setExpanded] = useState(false)
+  const detailsId = useId()
   const statusLabel = reconciliationLedgerStatusLabels[item.status]
-  const statusClassName = reconciliationLedgerStatusBadgeClassName[item.status]
+  const statusVariant = reconciliationLedgerStatusBadgeVariant[item.status]
   const kindLabel = reconciliationLedgerKindLabels[item.kind]
   const code = item.transferCode ?? item.paymentReference
   const reasonLabel = item.reasonCode ? (paymentReviewReasonLabels[item.reasonCode] ?? item.reasonCode) : null
   const differenceLabel = item.kind === 'PAYMENT' ? formatDifferenceLabel(item) : null
+  const amountLabel =
+    item.kind === 'PAYMENT' ? 'Thực nhận' : item.kind === 'BANK_TRANSACTION' ? 'Số tiền chuyển' : 'Số tiền QR'
+  const isReview = item.status === 'REVIEW'
+  const isWaitingService = item.status === 'WAITING_SERVICE'
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="px-2.5 font-semibold">
-              {item.tableName ?? 'Không xác định bàn'}
-            </Badge>
-            <Badge variant="outline" className="font-medium">
-              {kindLabel}
-            </Badge>
-            <Badge variant="outline" className={`font-medium ${statusClassName}`}>
+    <div className={cn('px-4 py-3', isReview && 'bg-status-warning-surface/50')}>
+      <button
+        type="button"
+        className="flex w-full flex-col gap-3 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between"
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        onClick={() => setExpanded((current) => !current)}
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-semibold text-foreground tabular-nums">
+              {formatDateTimeToShortLocaleString(item.eventAt)}
+            </span>
+            <span className="text-sm font-medium text-foreground">{item.tableName ?? 'Không xác định bàn'}</span>
+            <span className="text-xs text-muted-foreground">{kindLabel}</span>
+            <Badge variant={statusVariant} className="px-1.5 py-0 text-xs font-medium">
               {statusLabel}
             </Badge>
-            {code ? <span className="font-mono text-xs font-semibold text-muted-foreground">{code}</span> : null}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Ghi nhận lúc {formatDateTimeToShortLocaleString(item.eventAt)}
-            {item.kind !== 'QR' && item.occurredAt && item.occurredAt !== item.receivedAt
-              ? ` · Giao dịch ngân hàng lúc ${formatDateTimeToShortLocaleString(item.occurredAt)}`
-              : ''}
-            {item.guestDisplayName ? ` · ${item.guestDisplayName}` : ''}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {code ? <span className="font-mono font-medium text-foreground/80">{code}</span> : null}
+            {item.guestDisplayName ? <span>{item.guestDisplayName}</span> : null}
+            {isReview ? <span className="font-medium text-status-danger">Cần chủ quán xử lý</span> : null}
+            {isWaitingService ? <span className="font-medium text-status-warning">Chờ giao đủ món</span> : null}
+          </div>
         </div>
-        <div className="text-right">
-          <p className="text-xs text-muted-foreground">
-            {item.kind === 'PAYMENT' ? 'Thực nhận' : item.kind === 'BANK_TRANSACTION' ? 'Số tiền chuyển' : 'Số tiền QR'}
-          </p>
-          <p className="text-lg font-semibold text-foreground tabular-nums">{formatAmountVnd(item.amountVnd)}</p>
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+          <div className="text-right">
+            <p className="text-sm font-semibold text-foreground tabular-nums">{formatAmountVnd(item.amountVnd)}</p>
+            <p className="text-xs text-muted-foreground">{amountLabel}</p>
+          </div>
+          <CaretDownIcon
+            className={cn('size-4 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')}
+            aria-hidden="true"
+          />
         </div>
-      </CardHeader>
+      </button>
 
-      <CardContent className="space-y-3 p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/15 p-3">
+      {expanded ? (
+        <div id={detailsId} className="mt-3 space-y-3">
+          <Separator className="bg-border/60" />
+          <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
             {item.kind === 'PAYMENT' ? (
               <>
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <ReceiptText className="size-3.5" />
-                  Khoản thu đã xác nhận
-                </p>
-                <p className="text-sm font-medium text-foreground">
+                <DetailField label="Phương thức & nguồn xác nhận">
                   {item.paymentMethod ? paymentMethodLabels[item.paymentMethod] : '—'}
                   {item.confirmationSource ? ` · ${paymentConfirmationSourceLabels[item.confirmationSource]}` : ''}
                   {item.reconciliation ? ` · ${paymentReconciliationLabels[item.reconciliation]}` : ''}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Phải thu {item.amountDueVnd !== null ? formatCurrency(item.amountDueVnd) : '—'} · Thực nhận{' '}
+                </DetailField>
+                <DetailField label="Phải thu · Thực nhận">
+                  {item.amountDueVnd !== null ? formatCurrency(item.amountDueVnd) : '—'} ·{' '}
                   {item.amountReceivedVnd !== null ? formatCurrency(item.amountReceivedVnd) : '—'}
-                  {differenceLabel ? ` · ${differenceLabel}` : ''}
-                </p>
+                </DetailField>
+                <DetailField label="Chênh lệch">{differenceLabel ?? '—'}</DetailField>
+                <DetailField label="Người xác nhận">
+                  {item.confirmedByName ?? (item.confirmationSource === 'SEPAY' ? 'SePay tự động' : '—')}
+                  {item.confirmedAt ? ` · ${formatDateTimeToShortLocaleString(item.confirmedAt)}` : ''}
+                </DetailField>
                 {item.reconciliationNote ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Lý do đối soát: {item.reconciliationNote}
-                  </p>
+                  <DetailField label="Lý do đối soát">{item.reconciliationNote}</DetailField>
                 ) : null}
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <UserRound className="size-3.5" />
-                  Xác nhận bởi {item.confirmedByName ?? (item.confirmationSource === 'SEPAY' ? 'SePay tự động' : '—')}
-                </p>
+                {item.gateway ? (
+                  <DetailField label="Ngân hàng nhận tiền">
+                    {item.gateway} · Tài khoản ****{item.accountLast4 ?? '—'}
+                    {item.accountMatched ? ' · Khớp tài khoản' : ''}
+                  </DetailField>
+                ) : null}
+                {item.transferCode ? (
+                  <DetailField label="Nguồn tiền đối chiếu">QR {item.transferCode}</DetailField>
+                ) : null}
               </>
             ) : item.kind === 'BANK_TRANSACTION' ? (
               <>
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <Landmark className="size-3.5" />
-                  Giao dịch ngân hàng
-                </p>
-                <p className="text-sm font-medium text-foreground">
+                <DetailField label="Ngân hàng nhận tiền">
                   {item.gateway ?? 'Ngân hàng'} · Tài khoản ****{item.accountLast4 ?? '—'}
-                </p>
-                <p className="text-xs text-muted-foreground">
+                </DetailField>
+                <DetailField label="Đối chiếu tài khoản">
                   {item.accountMatched === true
                     ? 'Khớp tài khoản nhận tiền'
                     : item.accountMatched === false
                       ? 'Không khớp tài khoản nhận tiền'
                       : 'Chưa xác định tài khoản nhận tiền'}
-                </p>
-                {reasonLabel ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">Lý do: {reasonLabel}</p>
-                ) : null}
-                {item.status === 'WAITING_SERVICE' ? (
-                  <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-                    <Clock3 className="mt-0.5 size-3.5 shrink-0" />
+                </DetailField>
+                {reasonLabel ? <DetailField label="Lý do kiểm tra">{reasonLabel}</DetailField> : null}
+                {isWaitingService ? (
+                  <DetailField label="Trạng thái giao món">
                     Đã khớp tiền, đang chờ giao đủ món; hệ thống tự kiểm tra lại khi giao món cuối.
-                  </p>
+                  </DetailField>
                 ) : null}
-                {item.status === 'REVIEW' ? (
-                  <div className="space-y-2 pt-1">
-                    <p className="flex items-start gap-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-                      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-                      Chỉ chủ quán xử lý giao dịch này tại tab Cần xử lý.
-                    </p>
-                    {onOpenReview ? (
-                      <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onOpenReview}>
-                        Mở tab Cần xử lý
-                      </Button>
-                    ) : null}
-                  </div>
+                {isReview ? (
+                  <DetailField label="Xử lý">Chỉ chủ quán xử lý giao dịch này tại tab Cần xử lý.</DetailField>
                 ) : null}
                 {item.status === 'DISMISSED' ? (
-                  <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-                    <XCircle className="mt-0.5 size-3.5 shrink-0" />
-                    Đã kết thúc kiểm tra, không ghi nhận doanh thu.
-                  </p>
+                  <DetailField label="Kết quả">Đã kết thúc kiểm tra, không ghi nhận doanh thu.</DetailField>
+                ) : null}
+                {item.waitingStartedAt ? (
+                  <DetailField label="Chờ giao món từ">
+                    {formatDateTimeToShortLocaleString(item.waitingStartedAt)}
+                  </DetailField>
+                ) : null}
+                {item.resolvedAt || item.resolvedByName || item.resolutionNote ? (
+                  <DetailField label="Xử lý bởi">
+                    {item.resolvedByName ?? '—'}
+                    {item.resolvedAt ? ` · ${formatDateTimeToShortLocaleString(item.resolvedAt)}` : ''}
+                    {item.resolutionNote ? ` · Lý do: ${item.resolutionNote}` : ''}
+                  </DetailField>
                 ) : null}
               </>
             ) : (
               <>
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <QrCode className="size-3.5" />
-                  QR thanh toán {item.qrVersion ? `phiên bản ${item.qrVersion}` : ''}
-                </p>
-                {item.status === 'PENDING' ? (
-                  <p className="text-sm font-medium text-foreground">Đang chờ khách quét mã chuyển khoản</p>
-                ) : (
-                  <p className="text-sm font-medium text-foreground">
-                    Hết hiệu lực
-                    {item.qrInvalidatedAt ? ` lúc ${formatDateTimeToShortLocaleString(item.qrInvalidatedAt)}` : ''}
-                  </p>
-                )}
-                <p className="text-xs leading-relaxed text-muted-foreground">
+                <DetailField label="QR thanh toán">{item.qrVersion ? `Phiên bản ${item.qrVersion}` : '—'}</DetailField>
+                <DetailField label="Trạng thái QR">
                   {item.status === 'PENDING'
-                    ? 'QR chưa có hạn tự động theo thời gian.'
-                    : 'Hóa đơn đã thay đổi hoặc phiên đã đóng; khách không nên chuyển thêm theo mã này.'}
-                </p>
+                    ? 'Đang chờ khách quét mã chuyển khoản; chưa có hạn tự động theo thời gian.'
+                    : `Hết hiệu lực${item.qrInvalidatedAt ? ` lúc ${formatDateTimeToShortLocaleString(item.qrInvalidatedAt)}` : ''}. Hóa đơn đã thay đổi hoặc phiên đã đóng; không nên chuyển thêm theo mã này.`}
+                </DetailField>
               </>
             )}
-          </div>
-
-          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/15 p-3">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <CheckCircle2 className="size-3.5" />
-              Thông tin phiên &amp; mã tham chiếu
-            </p>
-            <p className="text-sm font-medium text-foreground">
+            <DetailField label="Thời gian">
+              Ghi nhận {formatDateTimeToShortLocaleString(item.eventAt)}
+              {item.occurredAt ? ` · Giao dịch ${formatDateTimeToShortLocaleString(item.occurredAt)}` : ''}
+              {item.receivedAt ? ` · Nhận ${formatDateTimeToShortLocaleString(item.receivedAt)}` : ''}
+            </DetailField>
+            <DetailField label="Phiên & bàn">
               {item.tableName ?? 'Không xác định bàn'}
               {item.sessionStatus ? ` · ${item.sessionStatus === 'OPEN' ? 'Phiên đang mở' : 'Phiên đã đóng'}` : ''}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Mã QR: {item.transferCode ? <span className="font-mono">{item.transferCode}</span> : '—'}
-              {' · '}
-              Mã hóa đơn: {item.paymentReference ? <span className="font-mono">{item.paymentReference}</span> : '—'}
-            </p>
-            {item.kind !== 'QR' && item.kind !== 'PAYMENT' && item.waitingStartedAt ? (
-              <p className="text-xs text-muted-foreground">
-                Chờ giao món từ {formatDateTimeToShortLocaleString(item.waitingStartedAt)}
-              </p>
-            ) : null}
-            {item.kind === 'PAYMENT' && item.gateway ? (
-              <p className="text-xs text-muted-foreground">
-                Ngân hàng: {item.gateway} · Tài khoản ****{item.accountLast4 ?? '—'}
-                {item.accountMatched ? ' · Khớp tài khoản' : ''}
-              </p>
-            ) : null}
-            {item.providerTransactionId ? (
-              <p className="text-xs text-muted-foreground">
-                Mã giao dịch ngân hàng: <span className="font-mono">{item.providerTransactionId}</span>
-              </p>
-            ) : null}
-            {item.kind === 'PAYMENT' && item.transferCode ? (
-              <p className="text-xs text-muted-foreground">Nguồn tiền đã đối chiếu với QR {item.transferCode}.</p>
-            ) : null}
-            {item.kind === 'BANK_TRANSACTION' && (item.resolvedAt || item.resolvedByName || item.resolutionNote) ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Xử lý bởi {item.resolvedByName ?? '—'}
-                {item.resolvedAt ? ` lúc ${formatDateTimeToShortLocaleString(item.resolvedAt)}` : ''}
-                {item.resolutionNote ? ` · Lý do: ${item.resolutionNote}` : ''}
-              </p>
-            ) : null}
-          </div>
+              {item.guestDisplayName ? ` · ${item.guestDisplayName}` : ''}
+            </DetailField>
+            <DetailField label="Mã tham chiếu">
+              Mã QR: {item.transferCode ? <span className="font-mono">{item.transferCode}</span> : '—'} · Mã hóa đơn:{' '}
+              {item.paymentReference ? <span className="font-mono">{item.paymentReference}</span> : '—'}
+              {item.providerTransactionId ? (
+                <>
+                  {' '}
+                  · Mã giao dịch: <span className="font-mono">{item.providerTransactionId}</span>
+                </>
+              ) : null}
+            </DetailField>
+          </dl>
+          {isReview && onOpenReview ? (
+            <Button type="button" variant="outline" size="sm" className="h-11" onClick={onOpenReview}>
+              Mở tab Cần xử lý
+            </Button>
+          ) : null}
         </div>
-      </CardContent>
-    </Card>
+      ) : null}
+    </div>
   )
 }

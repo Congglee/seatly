@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useConfirm } from '@/hooks/use-confirm'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import {
   useCreateMenuOptionMutation,
@@ -12,8 +11,9 @@ import {
   useUpdateMenuOptionMutation,
 } from '@/queries/use-menu'
 import type { MenuOptionType } from '@seatly/shared'
-import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 interface DishOptionsEditorProps {
@@ -25,17 +25,21 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
   const createOptionMutation = useCreateMenuOptionMutation()
   const updateOptionMutation = useUpdateMenuOptionMutation()
   const deleteOptionMutation = useDeleteMenuOptionMutation()
-  const [ConfirmationDialog, confirm] = useConfirm(
-    'Xoá tuỳ chọn',
-    'Tuỳ chọn này sẽ bị xoá khỏi món nếu chưa được sử dụng trong đơn. Bạn có chắc không?',
-    'destructive',
-  )
   const [newOptionName, setNewOptionName] = useState('')
   const [draftNames, setDraftNames] = useState<Record<string, string>>({})
+  const [pendingDelete, setPendingDelete] = useState<MenuOptionType | null>(null)
+  const deleteButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const deleteInFlightRef = useRef(false)
 
   useEffect(() => {
     setDraftNames(Object.fromEntries(options.map((option) => [option.id, option.name])))
   }, [options])
+
+  useEffect(() => {
+    if (pendingDelete && !options.some((option) => option.id === pendingDelete.id)) {
+      setPendingDelete(null)
+    }
+  }, [options, pendingDelete])
 
   const handleAddOption = async () => {
     const name = newOptionName.trim()
@@ -80,18 +84,26 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
     }
   }
 
-  const handleDeleteOption = async (option: MenuOptionType) => {
-    const confirmed = await confirm()
+  const confirmDeleteOption = async () => {
+    if (!pendingDelete || deleteOptionMutation.isPending || deleteInFlightRef.current) return
 
-    if (!confirmed) {
-      return
-    }
-
+    deleteInFlightRef.current = true
     try {
-      await deleteOptionMutation.mutateAsync(option.id)
+      await deleteOptionMutation.mutateAsync(pendingDelete.id)
       toast.success('Đã xoá tuỳ chọn')
+      setPendingDelete(null)
     } catch (error) {
       toast.error(getApiErrorMessage(error))
+    } finally {
+      deleteInFlightRef.current = false
+    }
+  }
+
+  const cancelDeleteOption = () => {
+    const optionId = pendingDelete?.id
+    setPendingDelete(null)
+    if (optionId) {
+      window.requestAnimationFrame(() => deleteButtonRefs.current[optionId]?.focus())
     }
   }
 
@@ -106,47 +118,81 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
       {options.length > 0 ? (
         <div className="space-y-2">
           {options.map((option) => (
-            <div key={option.id} className="flex items-center gap-2">
-              <Input
-                value={draftNames[option.id] ?? option.name}
-                onChange={(event) =>
-                  setDraftNames((current) => ({
-                    ...current,
-                    [option.id]: event.target.value,
-                  }))
-                }
-                onBlur={() => {
-                  void handleRenameOption(option)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void handleRenameOption(option)
+            <div key={option.id} className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={draftNames[option.id] ?? option.name}
+                  onChange={(event) =>
+                    setDraftNames((current) => ({
+                      ...current,
+                      [option.id]: event.target.value,
+                    }))
                   }
-                }}
-                maxLength={80}
-                aria-label={`Tên tuỳ chọn ${option.name}`}
-              />
-              <Switch
-                checked={option.isActive}
-                onCheckedChange={(checked) => {
-                  void handleToggleOption(option, checked)
-                }}
-                aria-label={`Bật tuỳ chọn ${option.name}`}
-                size="sm"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="shrink-0 text-muted-foreground hover:text-destructive"
-                onClick={() => {
-                  void handleDeleteOption(option)
-                }}
-                aria-label={`Xoá tuỳ chọn ${option.name}`}
-              >
-                <Trash2 className="size-4" />
-              </Button>
+                  onBlur={() => {
+                    void handleRenameOption(option)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void handleRenameOption(option)
+                    }
+                  }}
+                  maxLength={80}
+                  aria-label={`Tên tuỳ chọn ${option.name}`}
+                />
+                <Switch
+                  checked={option.isActive}
+                  onCheckedChange={(checked) => {
+                    void handleToggleOption(option, checked)
+                  }}
+                  aria-label={`Bật tuỳ chọn ${option.name}`}
+                  size="sm"
+                />
+                <Button
+                  ref={(element) => {
+                    deleteButtonRefs.current[option.id] = element
+                  }}
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  className="shrink-0 text-muted-foreground hover:text-destructive"
+                  disabled={deleteOptionMutation.isPending}
+                  onClick={() => setPendingDelete(option)}
+                  aria-label={`Xoá tuỳ chọn ${option.name}`}
+                >
+                  <TrashIcon className="size-4" />
+                </Button>
+              </div>
+              {pendingDelete?.id === option.id ? (
+                <div className="flex flex-col gap-2 rounded-lg bg-destructive/5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-relaxed text-foreground">
+                    Xoá tuỳ chọn “{option.name}”? Tuỳ chọn sẽ bị xoá khỏi món nếu chưa được sử dụng trong đơn.
+                  </p>
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-10"
+                      onClick={cancelDeleteOption}
+                      disabled={deleteOptionMutation.isPending}
+                      autoFocus
+                    >
+                      Giữ lại
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      className="h-10"
+                      onClick={() => void confirmDeleteOption()}
+                      disabled={deleteOptionMutation.isPending}
+                    >
+                      {deleteOptionMutation.isPending ? 'Đang xoá...' : 'Xoá tuỳ chọn'}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -175,11 +221,10 @@ export default function DishOptionsEditor({ itemId, options }: DishOptionsEditor
           disabled={createOptionMutation.isPending}
           onClick={() => void handleAddOption()}
         >
-          <Plus className="size-4" />
+          <PlusIcon className="size-4" />
           Thêm
         </Button>
       </div>
-      <ConfirmationDialog />
     </div>
   )
 }

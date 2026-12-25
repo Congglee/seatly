@@ -8,31 +8,34 @@ import { formatDateTimeToLocaleString } from '@/lib/utils/date'
 import { getInitials } from '@/lib/utils/text'
 import type { StaffAccountRoleType, StaffAccountType } from '@seatly/shared'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ArrowUpDown, ChefHat, ShieldCheck, UserCog } from 'lucide-react'
+import { ArrowsDownUpIcon } from '@phosphor-icons/react/dist/csr/ArrowsDownUp'
+import { ChefHatIcon } from '@phosphor-icons/react/dist/csr/ChefHat'
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck'
+import { UserGearIcon } from '@phosphor-icons/react/dist/csr/UserGear'
 
 const roleConfig: Record<
   StaffAccountRoleType,
   {
     label: string
-    icon: typeof ShieldCheck
+    icon: typeof ShieldCheckIcon
     className: string
   }
 > = {
   [StaffRole.OWNER]: {
     label: 'Chủ quán',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     className:
       'border-sky-500/25 bg-sky-500/15 text-sky-700 hover:bg-sky-500/20 dark:border-sky-400/20 dark:text-sky-400',
   },
   [StaffRole.EMPLOYEE]: {
     label: 'Nhân viên',
-    icon: UserCog,
+    icon: UserGearIcon,
     className:
       'border-amber-500/25 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:border-amber-400/20 dark:text-amber-400',
   },
   [StaffRole.KITCHEN]: {
     label: 'Bếp',
-    icon: ChefHat,
+    icon: ChefHatIcon,
     className:
       'border-violet-500/25 bg-violet-500/15 text-violet-700 hover:bg-violet-500/20 dark:border-violet-400/20 dark:text-violet-400',
   },
@@ -56,7 +59,7 @@ export const createAccountColumns = ({
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
         Tài khoản
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+        <ArrowsDownUpIcon className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => (
@@ -82,7 +85,7 @@ export const createAccountColumns = ({
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
         Email
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+        <ArrowsDownUpIcon className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.email}</span>,
@@ -92,7 +95,7 @@ export const createAccountColumns = ({
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
         Vai trò
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+        <ArrowsDownUpIcon className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => {
@@ -101,7 +104,7 @@ export const createAccountColumns = ({
 
       return (
         <Badge variant="outline" className={cn('gap-1.5 px-2 py-0.5 font-medium transition-colors', config.className)}>
-          <Icon className="size-3.5" />
+          <Icon className="size-3.5" aria-hidden="true" />
           {config.label}
         </Badge>
       )
@@ -116,14 +119,11 @@ export const createAccountColumns = ({
     header: 'Trạng thái',
     cell: ({ row }) =>
       row.original.status === 'ACTIVE' ? (
-        <Badge
-          variant="outline"
-          className="gap-1.5 border-emerald-500/25 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/20 dark:text-emerald-400"
-        >
+        <Badge variant="success" className="px-2 py-0.5 font-medium">
           Đang hoạt động
         </Badge>
       ) : (
-        <Badge variant="outline" className="gap-1.5 border-border bg-muted/60 text-muted-foreground">
+        <Badge variant="neutral" className="px-2 py-0.5 font-medium">
           Tạm ngưng
         </Badge>
       ),
@@ -137,7 +137,7 @@ export const createAccountColumns = ({
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
         Ngày tạo
-        <ArrowUpDown className="ml-2 h-4 w-4" />
+        <ArrowsDownUpIcon className="ml-2 h-4 w-4" />
       </Button>
     ),
     cell: ({ row }) => (

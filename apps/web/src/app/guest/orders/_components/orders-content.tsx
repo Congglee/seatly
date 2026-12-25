@@ -5,7 +5,6 @@ import OrdersHeader from '@/app/guest/orders/_components/orders-header'
 import OrdersSummaryFooter from '@/app/guest/orders/_components/orders-summary-footer'
 import OrdersViewState from '@/app/guest/orders/_components/orders-view-state'
 import GuestPaymentSuccess from '@/components/guest-payment-success'
-import { Separator } from '@/components/ui/separator'
 import { useConfirm } from '@/hooks/use-confirm'
 import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
@@ -27,11 +26,12 @@ export default function OrdersContent() {
   const ordersQuery = useGuestOrdersQuery()
   const cancelItemMutation = useCancelGuestOrderItemMutation()
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(null)
-  const [ConfirmationDialog, confirm] = useConfirm(
-    'Huỷ món',
-    'Bạn có chắc muốn huỷ món này? Chỉ món đang chờ bếp mới có thể huỷ.',
-    'destructive',
-  )
+  const [ConfirmationDialog, confirm] = useConfirm({
+    title: 'Huỷ món',
+    description: 'Chỉ món đang chờ bếp mới có thể huỷ.',
+    confirmLabel: 'Huỷ món',
+    variant: 'destructive',
+  })
   const session = sessionQuery.data
   const { paidResult, isResolving, handleRealtimeEvent } = useGuestSessionOutcome({
     session,
@@ -84,7 +84,17 @@ export default function OrdersContent() {
   }
 
   const handleCancelItem = async (item: OrderItemType) => {
-    if (cancellingItemId || !(await confirm())) return
+    if (cancellingItemId) return
+
+    const optionSummary = item.options.map((option) => option.optionNameSnapshot).join(', ')
+    const confirmed = await confirm({
+      title: `Huỷ ${item.nameSnapshot}?`,
+      description: `×${item.quantity}${optionSummary ? ` · Tuỳ chọn: ${optionSummary}` : ''}`,
+      confirmLabel: 'Huỷ món',
+      cancelLabel: 'Giữ món',
+    })
+
+    if (!confirmed) return
 
     setCancellingItemId(item.id)
 
@@ -122,6 +132,8 @@ export default function OrdersContent() {
     return <OrdersViewState state="error" errorMessage={errorMessage} onRetry={refetchAll} />
   }
 
+  const prioritizeItems = session.settlementStatus === 'WAITING_SERVICE'
+
   return (
     <>
       <OrdersHeader
@@ -130,20 +142,34 @@ export default function OrdersContent() {
         hasSummary={summary.itemCount > 0}
         realtimeStatus={realtimeStatus}
       />
-      <GuestPaymentQrPanel />
-      <GuestServiceRequestPanel />
-      <Separator className="bg-border/40" />
-      <OrdersBatchList
-        batches={batches}
-        hasSummary={summary.itemCount > 0}
-        cancellingItemId={cancellingItemId}
-        onCancel={(selectedItem) => void handleCancelItem(selectedItem)}
-      />
+      <GuestServiceRequestPanel paymentReceived={prioritizeItems} />
+      {prioritizeItems ? (
+        <>
+          <OrdersBatchList
+            batches={batches}
+            hasSummary={summary.itemCount > 0}
+            cancellingItemId={cancellingItemId}
+            onCancel={(selectedItem) => void handleCancelItem(selectedItem)}
+            reserveFooterSpace={false}
+          />
+          <GuestPaymentQrPanel />
+          {summary.itemCount > 0 ? <div className="h-20" aria-hidden="true" /> : null}
+        </>
+      ) : (
+        <>
+          <GuestPaymentQrPanel />
+          <OrdersBatchList
+            batches={batches}
+            hasSummary={summary.itemCount > 0}
+            cancellingItemId={cancellingItemId}
+            onCancel={(selectedItem) => void handleCancelItem(selectedItem)}
+          />
+        </>
+      )}
       <OrdersSummaryFooter
         totalAmount={summary.totalAmount}
         itemCount={summary.itemCount}
-        orderingPaused={session.orderingPaused}
-        waitingForService={session.settlementStatus === 'WAITING_SERVICE'}
+        canAddMore={!session.orderingPaused}
       />
       <ConfirmationDialog />
     </>

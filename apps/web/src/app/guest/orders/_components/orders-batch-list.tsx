@@ -3,18 +3,31 @@ import OrdersEmptyState from '@/app/guest/orders/_components/orders-empty-state'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
 import type { OrderBatchType, OrderItemType } from '@seatly/shared'
-import { ClipboardList } from 'lucide-react'
+import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
 
 interface OrdersBatchListProps {
   batches: OrderBatchType[]
   hasSummary: boolean
   cancellingItemId: string | null
   onCancel: (item: OrderItemType) => void
+  reserveFooterSpace?: boolean
 }
 
-export default function OrdersBatchList({ batches, hasSummary, cancellingItemId, onCancel }: OrdersBatchListProps) {
+export default function OrdersBatchList({
+  batches,
+  hasSummary,
+  cancellingItemId,
+  onCancel,
+  reserveFooterSpace = true,
+}: OrdersBatchListProps) {
   return (
-    <div className={cn('mx-auto w-full max-w-lg flex-1 px-4 py-4', hasSummary ? 'pb-36' : 'pb-8')}>
+    <div
+      className={cn(
+        'mx-auto w-full max-w-lg px-4 py-4',
+        reserveFooterSpace && 'flex-1',
+        reserveFooterSpace && hasSummary ? 'pb-36' : 'pb-4',
+      )}
+    >
       {batches.length === 0 ? (
         <OrdersEmptyState />
       ) : (
@@ -23,7 +36,7 @@ export default function OrdersBatchList({ batches, hasSummary, cancellingItemId,
             <section key={batch.id} className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ClipboardList className="size-3.5 text-muted-foreground" strokeWidth={1.75} />
+                  <ClipboardTextIcon className="size-3.5 text-muted-foreground" weight="regular" />
                   <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Đợt {batches.length - index}
                   </h2>

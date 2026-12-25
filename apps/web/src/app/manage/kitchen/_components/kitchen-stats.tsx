@@ -28,7 +28,7 @@ export default function KitchenStats({
       {stats.map((stat) => (
         <div key={stat.label} className="flex items-center justify-between gap-2">
           <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-          <dd className={cn('text-lg font-semibold tabular-nums', stat.urgent && 'text-red-700 dark:text-red-300')}>
+          <dd className={cn('text-lg font-semibold tabular-nums', stat.urgent && 'text-status-danger')}>
             {isLoading ? <Skeleton className="h-5 w-6" /> : stat.value}
           </dd>
         </div>

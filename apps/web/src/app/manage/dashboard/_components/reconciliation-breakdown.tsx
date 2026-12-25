@@ -2,11 +2,13 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { ReportReconciliationRowType, ReportReconciliationStatusType } from '@seatly/shared'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import Link from 'next/link'
 
 interface ReconciliationBreakdownProps {
   rows: ReportReconciliationRowType[]
+  from: string
+  to: string
 }
 
 const RECONCILIATION_COPY: Record<
@@ -52,7 +54,9 @@ const getAmountVnd = (row: ReportReconciliationRowType) => {
   return row.amountReceivedVnd
 }
 
-export default function ReconciliationBreakdown({ rows }: ReconciliationBreakdownProps) {
+export default function ReconciliationBreakdown({ rows, from, to }: ReconciliationBreakdownProps) {
+  const ledgerHref = `/manage/payment-reviews?tab=ledger&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+
   return (
     <Card className="shadow-sm">
       <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
@@ -60,15 +64,10 @@ export default function ReconciliationBreakdown({ rows }: ReconciliationBreakdow
           <CardTitle className="text-lg">Đối soát thanh toán</CardTitle>
           <CardDescription>Các phiên đã đóng trong kỳ · giờ Việt Nam (UTC+7)</CardDescription>
         </div>
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="h-11 w-fit shrink-0 gap-1.5 px-3 text-primary-ink hover:text-primary-ink"
-        >
-          <Link href="/manage/payment-reviews">
+        <Button asChild variant="ghost" size="sm" className="h-11 w-fit shrink-0 gap-1.5 px-3 text-primary-ink">
+          <Link href={ledgerHref}>
             Xem đối soát
-            <ArrowRight data-icon="inline-end" />
+            <ArrowRightIcon data-icon="inline-end" />
           </Link>
         </Button>
       </CardHeader>

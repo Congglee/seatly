@@ -14,7 +14,8 @@ import {
   useCurrentCashierShiftQuery,
 } from '@/queries/use-cashier-shifts'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 
 export default function CashierShiftsView() {
   const queryClient = useQueryClient()
@@ -46,7 +47,7 @@ export default function CashierShiftsView() {
         <CurrentShiftSkeleton />
       ) : currentQuery.isError ? (
         <Alert variant="destructive">
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Không thể tải ca thu ngân hiện tại</AlertTitle>
           <AlertDescription>{getApiErrorMessage(currentQuery.error)}</AlertDescription>
           <AlertAction>
@@ -57,7 +58,7 @@ export default function CashierShiftsView() {
               className="h-11 px-3"
               onClick={() => void currentQuery.refetch()}
             >
-              <RefreshCw data-icon="inline-start" />
+              <ArrowsClockwiseIcon data-icon="inline-start" />
               Thử lại
             </Button>
           </AlertAction>

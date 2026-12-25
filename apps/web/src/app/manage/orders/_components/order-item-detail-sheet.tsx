@@ -44,7 +44,7 @@ export default function OrderItemDetailSheet({ open, onOpenChange, item }: Order
               </p>
             ) : null}
             {item.note ? (
-              <p className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-sm leading-relaxed text-amber-700 dark:text-amber-300">
+              <p className="rounded-lg bg-status-warning-surface/60 px-2.5 py-2 text-sm leading-relaxed text-status-warning">
                 Ghi chú: {item.note}
               </p>
             ) : null}
@@ -55,10 +55,19 @@ export default function OrderItemDetailSheet({ open, onOpenChange, item }: Order
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-foreground">Lịch sử trạng thái</h3>
             <ScrollArea className="max-h-[55vh] pr-2">
-              <div className="space-y-3">
-                {item.statusHistory.map((entry) => (
-                  <div key={entry.id} className="relative border-l border-border/70 pl-4">
-                    <span className="absolute top-1.5 -left-[5px] size-2.5 rounded-full border-2 border-background bg-primary" />
+              <div className="pl-1.5">
+                {item.statusHistory.map((entry, index) => (
+                  <div key={entry.id} className="relative pb-3 pl-4 last:pb-0">
+                    {index < item.statusHistory.length - 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-[0.6875rem] bottom-[-0.6875rem] left-[0.5px] w-px -translate-x-1/2 bg-border/70"
+                      />
+                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 left-[0.5px] z-10 size-2.5 -translate-x-1/2 rounded-full border-2 border-background bg-primary"
+                    />
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <OrderStatusBadge status={entry.toStatus} />

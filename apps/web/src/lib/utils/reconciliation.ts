@@ -57,13 +57,16 @@ export const paymentConfirmationSourceLabels: Record<PaymentConfirmationSource, 
   SEPAY: 'SePay tự động',
 }
 
-export const reconciliationLedgerStatusBadgeClassName: Record<ReconciliationLedgerStatus, string> = {
-  PENDING: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  INVALIDATED: 'border-border bg-muted/60 text-muted-foreground',
-  WAITING_SERVICE: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  REVIEW: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  SUCCESS: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  DISMISSED: 'border-border bg-muted/40 text-muted-foreground',
+export const reconciliationLedgerStatusBadgeVariant: Record<
+  ReconciliationLedgerStatus,
+  'info' | 'neutral' | 'warning' | 'danger' | 'success'
+> = {
+  PENDING: 'info',
+  INVALIDATED: 'neutral',
+  WAITING_SERVICE: 'warning',
+  REVIEW: 'danger',
+  SUCCESS: 'success',
+  DISMISSED: 'neutral',
 }
 
 export const formatLedgerAmount = (value: string) => {

@@ -1,7 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { formatCurrency } from '@/lib/utils/currency'
-import { ArrowRight, RotateCcw, ShoppingBag } from 'lucide-react'
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise'
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
+import { ShoppingBagIcon } from '@phosphor-icons/react/dist/csr/ShoppingBag'
 
 interface MenuOrderSummaryProps {
   totalItems: number
@@ -25,7 +27,7 @@ export default function MenuOrderSummary({
       <div className="mx-auto max-w-lg space-y-2.5 px-4 py-3">
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-2 text-muted-foreground">
-            <ShoppingBag className="size-4" strokeWidth={1.5} />
+            <ShoppingBagIcon className="size-4" weight="light" />
             <span>
               <span className="font-semibold text-foreground tabular-nums">{totalItems}</span> món đã chọn
             </span>
@@ -42,7 +44,7 @@ export default function MenuOrderSummary({
             aria-label="Đặt lại lựa chọn món"
             className="h-full min-h-0 shrink-0 rounded-xl border-border/70 bg-muted/30 px-3 py-0 text-sm font-medium text-muted-foreground shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
           >
-            <RotateCcw className="size-4" />
+            <ArrowCounterClockwiseIcon className="size-4" />
             Đặt lại
           </Button>
           <Button
@@ -53,7 +55,7 @@ export default function MenuOrderSummary({
             className="h-full min-h-0 flex-1 justify-between rounded-xl bg-primary px-4 py-0 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:translate-y-[1px] active:scale-[0.98]"
           >
             <span>{orderingPaused ? 'Tạm khóa gọi thêm món' : 'Xem giỏ & gửi món'}</span>
-            <ArrowRight className="size-4" />
+            <ArrowRightIcon className="size-4" />
           </Button>
         </div>
       </div>

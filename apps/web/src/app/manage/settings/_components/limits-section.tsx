@@ -4,7 +4,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { useLimitsQuery } from '@/queries/use-guardrails'
-import { AlertCircle, Gauge, RefreshCw, Square, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
+import { GaugeIcon } from '@phosphor-icons/react/dist/csr/Gauge'
+import { SquareIcon } from '@phosphor-icons/react/dist/csr/Square'
+import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 
 export default function LimitsSection() {
   const limitsQuery = useLimitsQuery()
@@ -17,21 +22,21 @@ export default function LimitsSection() {
           used: limits.usedTables,
           max: limits.maxTables,
           hint: 'Không tính bàn đang tạm ngưng.',
-          icon: Square,
+          icon: SquareIcon,
         },
         {
           label: 'Món',
           used: limits.usedMenuItems,
           max: limits.maxMenuItems,
           hint: 'Gồm món đang bán và tạm hết; không tính món đang ẩn.',
-          icon: UtensilsCrossed,
+          icon: ForkKnifeIcon,
         },
         {
           label: 'Nhân viên',
           used: limits.usedStaff,
           max: limits.maxStaff,
           hint: 'Không tính Chủ quán; áp dụng khi tạo hoặc kích hoạt nhân viên.',
-          icon: Users,
+          icon: UsersIcon,
         },
       ]
     : []
@@ -40,7 +45,7 @@ export default function LimitsSection() {
     <SettingsSection
       title="Hạn mức sử dụng"
       description="Giới hạn số bàn, món và nhân viên đang hoạt động của quán. Hạn mức do hệ thống quy định và chỉ xem, không thể chỉnh sửa."
-      icon={Gauge}
+      icon={GaugeIcon}
     >
       {limitsQuery.isLoading ? (
         <div className="grid gap-6 lg:grid-cols-3">
@@ -57,7 +62,7 @@ export default function LimitsSection() {
         </div>
       ) : limitsQuery.isError ? (
         <Alert variant="destructive">
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Không thể tải hạn mức sử dụng</AlertTitle>
           <AlertDescription>{getApiErrorMessage(limitsQuery.error)}</AlertDescription>
           <div className="col-start-2 mt-2">
@@ -65,10 +70,10 @@ export default function LimitsSection() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-lg px-2.5 text-xs hover:bg-muted hover:text-foreground"
+              className="h-11 gap-1.5 rounded-lg px-3 text-xs hover:bg-muted hover:text-foreground"
               onClick={() => void limitsQuery.refetch()}
             >
-              <RefreshCw className="size-3.5" />
+              <ArrowsClockwiseIcon className="size-3.5" />
               Thử lại
             </Button>
           </div>

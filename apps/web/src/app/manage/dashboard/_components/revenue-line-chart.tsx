@@ -22,14 +22,15 @@ export default function RevenueLineChart({
 }: RevenueLineChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data}>
-        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+      <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <CartesianGrid stroke="var(--border)" vertical={false} />
         <XAxis
           dataKey={xAxisKey}
+          padding={{ left: 12, right: 12 }}
           tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
           tickLine={false}
           axisLine={false}
-          interval="preserveStartEnd"
+          interval={data.length === 1 ? 0 : 'preserveStartEnd'}
           minTickGap={24}
           tickFormatter={xAxisFormatter}
           tickMargin={12}
@@ -42,6 +43,7 @@ export default function RevenueLineChart({
           width={56}
         />
         <Tooltip
+          isAnimationActive={false}
           content={
             <ChartTooltip
               labelKey={xAxisKey}
@@ -54,19 +56,23 @@ export default function RevenueLineChart({
         {configs.map((config) => (
           <Line
             key={config.dataKey}
-            type="monotone"
+            type="linear"
             dataKey={config.dataKey}
             stroke={config.color}
             strokeWidth={2}
-            dot={false}
+            dot={{
+              r: 3,
+              strokeWidth: 2,
+              stroke: config.color,
+              fill: 'var(--background)',
+            }}
             activeDot={{
               r: 5,
               strokeWidth: 2,
               stroke: config.color,
               fill: 'var(--background)',
             }}
-            animationDuration={800}
-            animationEasing="ease-out"
+            isAnimationActive={false}
           />
         ))}
       </LineChart>

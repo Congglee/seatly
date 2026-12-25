@@ -7,7 +7,8 @@ import { formatDateTimeToTimeString } from '@/lib/utils/date'
 import { getWaitLabel, isLongWaiting } from '@/lib/utils/kitchen-dispatch'
 import { getDueLabel, getDueState, getGuestDisplayLabel } from '@/lib/utils/order'
 import type { KitchenQueueItemType } from '@seatly/shared'
-import { Loader2, XCircle } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 
 interface KitchenQueueCardProps {
   item: KitchenQueueItemType
@@ -37,18 +38,17 @@ export default function KitchenQueueCard({
   const PrimaryIcon = primaryAction?.icon
   const canReject = item.status === 'PENDING' || item.status === 'ACCEPTED'
   const guestLabel = getGuestDisplayLabel(item.session.tableName, item.session.guestDisplayName)
-  const dueBadgeClassName =
-    dueState === 'late'
-      ? 'border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300'
-      : dueState === 'soon'
-        ? 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-        : 'border-border/70 bg-muted/40 text-muted-foreground'
+  const dueBadgeVariant = dueState === 'late' ? 'danger' : dueState === 'soon' ? 'warning' : 'neutral'
 
   return (
     <article
       className={cn(
         'rounded-xl border bg-card p-4 transition-colors',
-        dueState === 'late' ? 'border-red-500/35' : dueState === 'soon' ? 'border-amber-500/35' : 'border-border/70',
+        dueState === 'late'
+          ? 'border-status-danger-border'
+          : dueState === 'soon'
+            ? 'border-status-warning-border'
+            : 'border-border/70',
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -56,14 +56,14 @@ export default function KitchenQueueCard({
           <span className="text-base font-semibold wrap-anywhere tabular-nums">{item.session.tableName}</span>
           {guestLabel ? <span className="truncate text-xs text-muted-foreground">{guestLabel}</span> : null}
           <OrderStatusBadge status={item.status} />
-          {item.isRushed ? <Badge className="border-transparent bg-red-600 text-white">Gấp</Badge> : null}
+          {item.isRushed ? <Badge variant="danger">Gấp</Badge> : null}
           {showLongWait ? (
-            <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+            <Badge variant="warning" className="font-medium">
               Chờ lâu
             </Badge>
           ) : null}
         </div>
-        <Badge variant="outline" className={cn('shrink-0 text-sm font-semibold tabular-nums', dueBadgeClassName)}>
+        <Badge variant={dueBadgeVariant} className="shrink-0 text-sm font-semibold tabular-nums">
           {dueLabel}
         </Badge>
       </div>
@@ -104,7 +104,7 @@ export default function KitchenQueueCard({
               onClick={() => onAdvance(item)}
               className="h-11 min-w-36 justify-center"
             >
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : <PrimaryIcon className="size-4" />}
+              {isPending ? <CircleNotchIcon className="size-4 animate-spin" /> : <PrimaryIcon className="size-4" />}
               {primaryAction.label}
             </Button>
           ) : null}
@@ -117,7 +117,7 @@ export default function KitchenQueueCard({
               onClick={() => onReject(item)}
               className="h-11 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
-              <XCircle className="size-4" />
+              <XCircleIcon className="size-4" />
               Từ chối
             </Button>
           ) : null}

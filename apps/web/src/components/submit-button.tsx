@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { Button } from '@/components/ui/button'
 import type { ComponentProps } from 'react'
 
@@ -17,7 +17,7 @@ export default function SubmitButton({ children, isLoading = false, disabled, ..
     >
       {isLoading ? (
         <>
-          <Loader2 className="size-4 animate-spin" aria-hidden />
+          <CircleNotchIcon className="size-4 animate-spin" aria-hidden />
           {children}
         </>
       ) : (

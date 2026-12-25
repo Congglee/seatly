@@ -11,17 +11,20 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Submenu } from '@/constants/menu-items'
 import { cn } from '@/lib/utils'
-import { ChevronDown, Dot, type LucideIcon } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
+import { DotIcon } from '@phosphor-icons/react/dist/csr/Dot'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 interface CollapseMenuButtonProps {
-  icon: LucideIcon
+  icon: PhosphorIcon
   label: string
   active: boolean
   submenus: Submenu[]
   sidebarOpen: boolean
+  onNavigate?: () => void
 }
 
 export default function CollapseMenuButton({
@@ -30,6 +33,7 @@ export default function CollapseMenuButton({
   active,
   submenus,
   sidebarOpen,
+  onNavigate,
 }: CollapseMenuButtonProps) {
   const pathname = usePathname()
   const isSubmenuActive = submenus.some(({ href }) => pathname === href)
@@ -51,12 +55,12 @@ export default function CollapseMenuButton({
           <div className="flex w-full items-center justify-between">
             <div className="flex items-center">
               <span className="mr-4">
-                <Icon size={18} />
+                <Icon size={18} weight={active || isSubmenuActive ? 'fill' : 'regular'} />
               </span>
               <p className="max-w-[150px] truncate">{label}</p>
             </div>
             <div>
-              <ChevronDown size={18} className="transition-transform duration-200" />
+              <CaretDownIcon size={18} className="transition-transform duration-200" />
             </div>
           </div>
         </Button>
@@ -72,9 +76,9 @@ export default function CollapseMenuButton({
               className="mb-1 h-11 w-full justify-start gap-0 focus-visible:ring-inset focus-visible:ring-offset-0 [&_svg]:size-[18px]"
               asChild
             >
-              <Link href={href} aria-current={submenuActive ? 'page' : undefined}>
+              <Link href={href} aria-current={submenuActive ? 'page' : undefined} onClick={onNavigate}>
                 <span className="mr-4 ml-2">
-                  <Dot />
+                  <DotIcon weight="fill" />
                 </span>
                 <p className="max-w-[170px] truncate">{submenuLabel}</p>
               </Link>
@@ -94,7 +98,7 @@ export default function CollapseMenuButton({
                 className="mb-1 h-11 w-full justify-start focus-visible:ring-inset focus-visible:ring-offset-0"
               >
                 <span className={cn(sidebarOpen === false ? '' : 'mr-4')}>
-                  <Icon size={18} />
+                  <Icon size={18} weight={active || isSubmenuActive ? 'fill' : 'regular'} />
                 </span>
                 <p className={cn('max-w-[200px] truncate', sidebarOpen === false ? 'opacity-0' : 'opacity-100')}>
                   {label}
@@ -113,7 +117,7 @@ export default function CollapseMenuButton({
         <DropdownMenuSeparator />
         {submenus.map(({ href, label: submenuLabel }) => (
           <DropdownMenuItem key={href} asChild>
-            <Link className="cursor-pointer" href={href}>
+            <Link className="cursor-pointer" href={href} onClick={onNavigate}>
               <p className="max-w-[180px] truncate">{submenuLabel}</p>
             </Link>
           </DropdownMenuItem>

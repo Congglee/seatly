@@ -12,6 +12,18 @@
   --breakpoint-xs: 30rem;
 
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-status-success: var(--status-success);
+  --color-status-success-surface: var(--status-success-surface);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-surface: var(--status-warning-surface);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-surface: var(--status-info-surface);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-surface: var(--status-danger-surface);
+  --color-status-danger-border: var(--status-danger-border);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -110,6 +122,18 @@
   --sidebar-accent-foreground: hsl(0 0% 10.1961%);
   --sidebar-border: hsl(49.5652 28.3951% 84.1176%);
   --sidebar-ring: var(--ring);
+  --status-success: hsl(152 62% 25%);
+  --status-success-surface: hsl(148 42% 93%);
+  --status-success-border: hsl(149 30% 78%);
+  --status-warning: hsl(30 82% 29%);
+  --status-warning-surface: hsl(40 82% 92%);
+  --status-warning-border: hsl(38 55% 76%);
+  --status-info: hsl(208 72% 33%);
+  --status-info-surface: hsl(208 58% 94%);
+  --status-info-border: hsl(208 35% 80%);
+  --status-danger: hsl(0 68% 38%);
+  --status-danger-surface: hsl(0 65% 95%);
+  --status-danger-border: hsl(0 45% 82%);
   --radius: 0.5rem;
 }
 
@@ -147,6 +171,18 @@
   --sidebar-accent-foreground: hsl(50 30% 96.0784%);
   --sidebar-border: hsl(36 5.8824% 16.6667%);
   --sidebar-ring: hsl(40.274 45.9119% 68.8235%);
+  --status-success: hsl(150 50% 70%);
+  --status-success-surface: hsl(152 28% 15%);
+  --status-success-border: hsl(152 26% 30%);
+  --status-warning: hsl(42 88% 72%);
+  --status-warning-surface: hsl(38 32% 15%);
+  --status-warning-border: hsl(38 28% 30%);
+  --status-info: hsl(208 78% 76%);
+  --status-info-surface: hsl(208 34% 15%);
+  --status-info-border: hsl(208 28% 30%);
+  --status-danger: hsl(0 88% 74%);
+  --status-danger-surface: hsl(0 32% 16%);
+  --status-danger-border: hsl(0 30% 32%);
   --radius: 0.5rem;
 }
 

@@ -3,7 +3,9 @@ import DishRankingPieChart from '@/app/manage/dashboard/_components/dish-ranking
 import type { DishRankingDataPoint } from '@/app/manage/dashboard/_components/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { ChartColumn, ChartPie, FileSearch } from 'lucide-react'
+import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar'
+import { ChartPieIcon } from '@phosphor-icons/react/dist/csr/ChartPie'
+import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/FileMagnifyingGlass'
 import { useState } from 'react'
 
 type DishChartType = 'bar' | 'pie'
@@ -43,14 +45,14 @@ export default function DishRankingCharts({ data }: DishRankingChartsProps) {
             value="bar"
             className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
           >
-            <ChartColumn aria-hidden="true" />
+            <ChartBarIcon aria-hidden="true" />
             Cột
           </ToggleGroupItem>
           <ToggleGroupItem
             value="pie"
             className="h-11 min-h-11 flex-1 gap-1.5 px-3 text-muted-foreground data-[state=on]:font-semibold data-[state=on]:text-foreground sm:flex-none"
           >
-            <ChartPie aria-hidden="true" />
+            <ChartPieIcon aria-hidden="true" />
             Tròn
           </ToggleGroupItem>
         </ToggleGroup>
@@ -59,7 +61,7 @@ export default function DishRankingCharts({ data }: DishRankingChartsProps) {
       <CardContent className="min-w-0 px-4 pb-5 pt-0 sm:px-6 sm:pb-6">
         {data.length === 0 ? (
           <div className="flex h-[300px] w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 text-center">
-            <FileSearch className="size-6 text-muted-foreground" aria-hidden="true" />
+            <FileMagnifyingGlassIcon className="size-6 text-muted-foreground" aria-hidden="true" />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               Chưa có món trong các phiên đã đóng của kỳ này.
             </p>

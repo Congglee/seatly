@@ -1,27 +1,38 @@
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { StaffTableType } from '@seatly/shared'
-import { Edit, MoreHorizontal } from 'lucide-react'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 
 interface TableActionsProps {
   table: StaffTableType
-  onEdit: (table: StaffTableType) => void
+  onOpenService: (table: StaffTableType) => void
+  onOpenConfig: (table: StaffTableType) => void
 }
 
-export default function TableActions({ table, onEdit }: TableActionsProps) {
+export default function TableActions({ table, onOpenService, onOpenConfig }: TableActionsProps) {
+  const hasSession = Boolean(table.currentSession)
+  const serviceLabel = hasSession ? 'Xem phiên' : table.status === 'ACTIVE' ? 'Mở phiên' : 'Chi tiết'
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-lg" aria-label={`Thao tác với ${table.name}`}>
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onClick={() => onEdit(table)} className="cursor-pointer p-[10px] font-medium">
-          <Edit className="mr-2 size-4 stroke-2" />
-          Chỉnh sửa bàn
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        type="button"
+        variant={hasSession || table.status === 'ACTIVE' ? 'outline' : 'ghost'}
+        size="sm"
+        className="h-11 gap-1.5 px-3 text-sm"
+        onClick={() => onOpenService(table)}
+      >
+        {serviceLabel}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-lg"
+        aria-label={`Cấu hình bàn ${table.name}`}
+        title="Cấu hình & mã QR"
+        onClick={() => onOpenConfig(table)}
+      >
+        <SlidersHorizontalIcon className="size-4" />
+      </Button>
+    </div>
   )
 }

@@ -3,7 +3,13 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { GuestCartLine } from '@/app/guest/menu/hooks/use-guest-cart'
 import { formatCurrency } from '@/lib/utils/currency'
-import { Loader2, MessageSquarePlus, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
+import { ChatCenteredTextIcon } from '@phosphor-icons/react/dist/csr/ChatCenteredText'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
+import { MinusIcon } from '@phosphor-icons/react/dist/csr/Minus'
+import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { ShoppingBagIcon } from '@phosphor-icons/react/dist/csr/ShoppingBag'
+import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
+import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 interface GuestCartSheetProps {
   tableName: string
@@ -43,7 +49,7 @@ export default function GuestCartSheet({
       >
         <SheetHeader className="border-b border-border/60 px-5 pt-5 pb-4 text-left">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="size-4 text-primary-ink" strokeWidth={1.75} />
+            <ShoppingBagIcon className="size-4 text-primary-ink" weight="regular" />
             <SheetTitle className="text-base wrap-anywhere">{tableName} · Món đã chọn</SheetTitle>
             <SheetClose asChild>
               <Button
@@ -53,7 +59,7 @@ export default function GuestCartSheet({
                 className="-my-2 -mr-2 ml-auto"
                 aria-label="Đóng giỏ món"
               >
-                <X />
+                <XIcon />
               </Button>
             </SheetClose>
           </div>
@@ -85,7 +91,7 @@ export default function GuestCartSheet({
                           aria-label={`Xoá ${line.name}`}
                           className="text-muted-foreground hover:text-destructive"
                         >
-                          <Trash2 className="size-3.5" />
+                          <TrashIcon className="size-3.5" />
                         </Button>
                       </div>
                     </div>
@@ -97,9 +103,9 @@ export default function GuestCartSheet({
                   </div>
 
                   <div className="relative">
-                    <MessageSquarePlus
+                    <ChatCenteredTextIcon
                       className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/70"
-                      strokeWidth={1.75}
+                      weight="regular"
                     />
                     <Input
                       type="text"
@@ -126,7 +132,7 @@ export default function GuestCartSheet({
                         disabled={isSubmitting}
                         aria-label={`Giảm ${line.name}`}
                       >
-                        <Minus className="size-3.5" />
+                        <MinusIcon className="size-3.5" />
                       </Button>
                       <span className="w-7 text-center text-sm font-semibold tabular-nums">{line.quantity}</span>
                       <Button
@@ -137,7 +143,7 @@ export default function GuestCartSheet({
                         disabled={isSubmitting || line.quantity >= 99}
                         aria-label={`Tăng ${line.name}`}
                       >
-                        <Plus className="size-3.5" />
+                        <PlusIcon className="size-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -163,7 +169,7 @@ export default function GuestCartSheet({
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="size-4 animate-spin" />
+                <CircleNotchIcon className="size-4 animate-spin" />
                 Đang gửi tới bếp...
               </>
             ) : orderingPaused ? (
