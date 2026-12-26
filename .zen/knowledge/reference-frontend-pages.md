@@ -2,17 +2,17 @@
 title: Màn hình và luồng trình diễn Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Màn hình và luồng trình diễn Seatly cho một quán ăn
 
-> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món, thu tiền và chốt ca. Chủ quán xem doanh thu, đối soát giao dịch bất thường và quản lý tài khoản nhân viên. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Hồ sơ (tên hiển thị, ảnh đại diện) của Owner/Employee đã lưu qua API; đổi mật khẩu tự phục vụ vẫn chưa có trên giao diện.
+> Khách vào bằng QR bàn. Bếp xử lý từng món. Nhân viên theo dõi các bàn, giao món, thu tiền và chốt ca. Chủ quán xem doanh thu, đối soát giao dịch bất thường và quản lý tài khoản nhân viên. VietQR thủ công vẫn là mặc định; tự động đối soát qua SePay hoạt động khi cấu hình. Hồ sơ (tên hiển thị, ảnh đại diện) của Owner/Employee đã lưu qua API; đổi mật khẩu tự phục vụ chỉ còn hướng dẫn trên giao diện. UI hiện dùng Phosphor Icons và đã qua đợt làm mới giao diện (PR #38); luồng nghiệp vụ và đường dẫn giữ nguyên.
 
 ## 1. Cách kiểm tra
 
-Đối chiếu 15 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 21/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
+Đối chiếu 16 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 26/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
 
 “Đã nối API” mô tả đường gọi trong mã nguồn, qua lớp API trung gian của Next.js và backend Seatly. Lần rà soát này chưa chạy lại trình duyệt. Xem [danh mục tính năng](reference-feature-catalog.md) để phân biệt phần đã có với mục tiêu và [lộ trình](roadmap-implementation.md) để xem tiêu chí nghiệm thu.
 
@@ -44,7 +44,7 @@ QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo 
 Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên và đợt, kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
 
 - `ServiceRequestQueue` nằm trong trang đơn hàng. Nhân viên nhận, hoàn tất hoặc hủy yêu cầu gọi phục vụ và tính tiền.
-- `CheckoutSessionDialog` dùng chung với trang bàn. Hộp thoại hiển thị món chưa giao, tổng tiền, số thực nhận và lý do chênh lệch. Khi phiên `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng phiên khi khách bỏ về khi không có giao dịch chờ.
+- `CheckoutSessionDialog` (bọc `CheckoutSessionPanel`, dùng chung với trang bàn) hiển thị món chưa giao, tổng tiền, số thực nhận và lý do chênh lệch. Khi phiên `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng phiên khi khách bỏ về khi không có giao dịch chờ.
 - Với VietQR, nhân viên tạo mã, xem thông báo từ khách và kiểm tra tiền về trước khi xác nhận. Mã hiển thị dùng nội dung `SQ` của phiên bản QR. Nếu hóa đơn thay đổi, tải lại số liệu và đối chiếu thông báo chuyển khoản còn chờ.
 
 ### `/manage/tables` — `Owner`, `Employee`
@@ -95,7 +95,7 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 3. **Chủ quán, `/manage/payment-reviews`:** trang Đối soát giao dịch gồm tab Cần xử lý (chỉ giao dịch `REVIEW`, xử lý kèm lý do) và Sổ giao dịch (khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu, QR thanh toán; lọc/tìm kiếm/phân trang cursor; cập nhật qua Socket.IO). Trên `/manage/dashboard`, chỉ tính khoản đã xác nhận một lần. Không hiển thị thông tin ngân hàng cho bếp.
 4. **Mất kết nối:** khi mở lại trang hoặc nối lại mạng, tải trạng thái từ máy chủ trước khi cho xác nhận tiếp. Socket.IO phát sự kiện trạng thái thanh toán và đối soát cho đúng quyền/phòng.
 
-`guest/orders/_components/payment-qr-dialog.tsx` là thành phần cũ. Luồng khách đang dùng `GuestPaymentQrPanel` trong `guest/orders/_components/orders-content.tsx`. Kiểm thử giao diện tự động chưa có; cần kiểm tra thủ công trên trình duyệt với cấu hình thật.
+Luồng khách dùng `GuestPaymentQrPanel` trong `guest/orders/_components/orders-content.tsx`; thành phần `payment-qr-dialog.tsx` cũ đã được gỡ. Kiểm thử giao diện tự động chưa có; cần kiểm tra thủ công trên trình duyệt với cấu hình thật.
 
 ### Các phần có thể làm sau
 
@@ -108,4 +108,4 @@ Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 - Dùng các phiên trình duyệt riêng cho chủ quán, phục vụ, bếp và khách. Kiểm tra cả quyền vào bằng đường dẫn trực tiếp.
 - Gọi hai đợt, từ chối một món và giao các món còn lại. So sánh trạng thái trên điện thoại, bếp và trang đơn hàng.
 - Chạy riêng một phiên tiền mặt và một phiên VietQR thủ công. Kiểm tra thông báo đã chuyển của khách chưa làm bàn trống. Sau xác nhận, tải lại trang bàn và báo cáo để đối chiếu.
-- Có thể đổi tên hiển thị và ảnh đại diện tại `/manage/settings` (Owner/Employee) hoặc `/manage/accounts` (Owner); thao tác đổi mật khẩu tự phục vụ chưa có nên bỏ qua khi trình diễn. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).
+- Có thể đổi tên hiển thị và ảnh đại diện tại `/manage/settings` (Owner/Employee) hoặc `/manage/accounts` (Owner); thao tác đổi mật khẩu tự phục vụ chỉ là hướng dẫn nên bỏ qua khi trình diễn, dùng đặt lại mật khẩu ở `/manage/accounts` nếu cần. Chỉ trình diễn xác nhận tự động khi có bằng chứng theo [tiêu chí nghiệm thu](roadmap-implementation.md#7-tiêu-chí-nghiệm-thu).

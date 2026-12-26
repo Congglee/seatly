@@ -2,12 +2,13 @@
 title: Quan hệ giữa các bảng
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Quan hệ giữa các bảng
 
-> TL;DR: Schema Prisma và ERD hiện tại có 45 quan hệ (37 quan hệ thiết kế rev2 + 8 FK bổ sung khi materialize), chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items` và `menu_items`. Có sáu quan hệ one-to-one (gồm self FK thay refresh token) và sáu FK many-to-one cho phép null. Mọi FK hiện là đơn cột; cô lập tenant dựa vào service và integration test, composite FK là hardening. Cập nhật 2026-12-20: tài liệu và ERD đã đồng bộ theo `apps/api/prisma/schema.prisma`.
+> TL;DR: Schema Prisma và ERD hiện tại có 52 quan hệ/FK (gồm các FK bổ sung qua migration SePay/cashier shifts), chủ yếu là many-to-one về `restaurants`, `sessions`, `order_items`, `menu_items` và `sepay_transactions`. Có các quan hệ one-to-one (gồm self FK thay refresh token, payment/session, sepay transaction/payment) và nhiều FK cho phép null. Phần lớn FK là đơn cột; đã có composite FK ghép quán cho `sepay_transactions` → `payment_qrs` và `payments` → `sepay_transactions`. Cập nhật 2026-12-26: tài liệu và ERD đã đồng bộ theo `apps/api/prisma/schema.prisma` và migration SQL.
 
 ## 1. Cách đọc
 
@@ -90,35 +91,44 @@ Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 
 ## 5. Nhóm dịch vụ, thanh toán và audit
 
-| Quan hệ                                                          | Cardinality | FK                                               | Null  | Ghi chú                                        |
-| ---------------------------------------------------------------- | ----------- | ------------------------------------------------ | ----- | ---------------------------------------------- |
-| `restaurants` — `service_requests`                               | 1 — 0..N    | `service_requests.restaurant_id`                 | Không | Yêu cầu của quán                               |
-| `sessions` — `service_requests`                                  | 1 — 0..N    | `service_requests.session_id`                    | Không | Yêu cầu trong phiên                            |
-| `memberships` — `service_requests.acknowledged_by_membership_id` | 1 — 0..N    | `service_requests.acknowledged_by_membership_id` | Có    | Người nhận yêu cầu                             |
-| `memberships` — `service_requests.closed_by_membership_id`       | 1 — 0..N    | `service_requests.closed_by_membership_id`       | Có    | Người đóng yêu cầu (staff hoặc khi đóng phiên) |
-| `restaurants` — `payments`                                       | 1 — 0..N    | `payments.restaurant_id`                         | Không | Thanh toán của quán                            |
-| `sessions` — `payments`                                          | 1 — 0..1    | `payments.session_id`                            | Không | `session_id` unique; một khoản mỗi phiên       |
-| `memberships` — `payments.confirmed_by_membership_id`            | 1 — 0..N    | `payments.confirmed_by_membership_id`            | Không | Người xác nhận thanh toán                      |
-| `restaurants` — `payment_qrs`                                    | 1 — 0..N    | `payment_qrs.restaurant_id`                      | Không | QR của quán                                    |
-| `sessions` — `payment_qrs`                                       | 1 — 0..N    | `payment_qrs.session_id`                         | Không | Nhiều version QR trong phiên                   |
-| `restaurants` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.restaurant_id`                       | Không | Audit của quán                                 |
-| `memberships` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.actor_membership_id`                 | Không | Người thực hiện                                |
+| Quan hệ                                                          | Cardinality | FK                                               | Null  | Ghi chú                                                                         |
+| ---------------------------------------------------------------- | ----------- | ------------------------------------------------ | ----- | ------------------------------------------------------------------------------- |
+| `restaurants` — `service_requests`                               | 1 — 0..N    | `service_requests.restaurant_id`                 | Không | Yêu cầu của quán                                                                |
+| `sessions` — `service_requests`                                  | 1 — 0..N    | `service_requests.session_id`                    | Không | Yêu cầu trong phiên                                                             |
+| `memberships` — `service_requests.acknowledged_by_membership_id` | 1 — 0..N    | `service_requests.acknowledged_by_membership_id` | Có    | Người nhận yêu cầu                                                              |
+| `memberships` — `service_requests.closed_by_membership_id`       | 1 — 0..N    | `service_requests.closed_by_membership_id`       | Có    | Người đóng yêu cầu (staff hoặc khi đóng phiên)                                  |
+| `restaurants` — `payments`                                       | 1 — 0..N    | `payments.restaurant_id`                         | Không | Thanh toán của quán                                                             |
+| `sessions` — `payments`                                          | 1 — 0..1    | `payments.session_id`                            | Không | `session_id` unique; một khoản mỗi phiên                                        |
+| `memberships` — `payments.confirmed_by_membership_id`            | 1 — 0..N    | `payments.confirmed_by_membership_id`            | Có    | Người xác nhận thủ công; null khi nguồn `SEPAY`                                 |
+| `restaurants` — `payment_qrs`                                    | 1 — 0..N    | `payment_qrs.restaurant_id`                      | Không | QR của quán                                                                     |
+| `sessions` — `payment_qrs`                                       | 1 — 0..N    | `payment_qrs.session_id`                         | Không | Nhiều version QR trong phiên                                                    |
+| `restaurants` — `sepay_transactions`                             | 1 — 0..N    | `sepay_transactions.restaurant_id`               | Không | Giao dịch ngân hàng của quán                                                    |
+| `payment_qrs` — `sepay_transactions`                             | 1 — 0..N    | `(restaurant_id, payment_qr_id)`                 | Có    | Composite FK ghép quán; QR có thể chưa xác định                                 |
+| `memberships` — `sepay_transactions.resolved_by_membership_id`   | 1 — 0..N    | `sepay_transactions.resolved_by_membership_id`   | Có    | Owner xử lý ngoại lệ (`REVIEW`)                                                 |
+| `sepay_transactions` — `payments`                                | 1 — 0..1    | `(restaurant_id, sepay_transaction_id)`          | Có    | Composite FK; unique `sepay_transaction_id`; tối đa một khoản thu cho giao dịch |
+| `restaurants` — `cashier_shifts`                                 | 1 — 0..N    | `cashier_shifts.restaurant_id`                   | Không | Ca thu ngân của quán                                                            |
+| `memberships` — `cashier_shifts.opened_by_membership_id`         | 1 — 0..N    | `cashier_shifts.opened_by_membership_id`         | Không | Người mở ca                                                                     |
+| `memberships` — `cashier_shifts.closed_by_membership_id`         | 1 — 0..N    | `cashier_shifts.closed_by_membership_id`         | Có    | Người chốt ca                                                                   |
+| `restaurants` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.restaurant_id`                       | Không | Audit của quán                                                                  |
+| `memberships` — `audit_logs`                                     | 1 — 0..N    | `audit_logs.actor_membership_id`                 | Không | Người thực hiện                                                                 |
 
 Các bảng này cần kiểm tra tenant và tính nhất quán khi ghi:
 
-- `payments.session_id` unique enforce một khoản/phiên; `payments.restaurant_id` phải khớp `sessions.restaurant_id`.
-- `payment_qrs.session_id` không unique vì có version; đã có unique `(session_id, version)` và partial unique QR còn hiệu lực (`invalidated_at IS NULL`).
+- `payments.session_id` unique enforce một khoản/phiên; `payments.restaurant_id` phải khớp `sessions.restaurant_id`. `payments.sepay_transaction_id` unique và composite FK `(restaurant_id, sepay_transaction_id)` đảm bảo giao dịch cùng quán.
+- `payment_qrs.session_id` không unique vì có version; đã có unique `(session_id, version)`, unique `transfer_code` và partial unique QR còn hiệu lực (`invalidated_at IS NULL`). `(restaurant_id, id)` unique làm đích composite FK từ `sepay_transactions`.
+- `sepay_transactions` liên kết QR qua composite FK `(restaurant_id, payment_qr_id)` → `payment_qrs(restaurant_id, id)`; `provider_transaction_id` unique toàn cục; `resolved_by_membership_id` nullable.
+- `cashier_shifts` có partial unique một ca `OPEN` mỗi quán; `opened_by_membership_id` bắt buộc, `closed_by_membership_id` nullable khi còn mở.
 - `service_requests.session_id` phải cùng quán; partial unique mở theo `(session_id, type)`.
 - `audit_logs.actor_membership_id` not null; không ghi được thao tác của Guest/system. Nếu cần, thêm `actor_type` hoặc cho phép null.
 - `audit_logs.entity_id` là UUID nhưng không có FK đa hình; không thể enforce referential integrity cho mọi `entity_type`. Service phải kiểm tra.
 
 ## 6. Cô lập tenant
 
-- 17 bảng nghiệp vụ có `restaurant_id`; `restaurants` là gốc tenant, `users` và `refresh_tokens` là bảng toàn cục; `order_item_options` suy ra tenant qua `order_items`.
-- Tất cả FK hiện là đơn cột. Một FK đơn cột chỉ bảo đảm dòng cha tồn tại, không bảo đảm dòng cha thuộc cùng quán.
-- D-025 chọn service scoping + integration test cho v1; composite FK `(restaurant_id, id)` là hardening, chưa dùng.
-- Các điểm dễ rò tenant: `sessions.table_id`, `session_table_moves.from_table_id`/`to_table_id`, `menu_items.category_id`, `menu_options.menu_item_id`, `order_items.menu_item_id`, `order_batches.created_by_membership_id`, `order_item_options.option_id`, `payments.session_id`, `payment_qrs.session_id`, `service_requests.session_id`, `audit_logs.actor_membership_id`.
-- Integration test tối thiểu: quán A không đọc được dữ liệu quán B; không gắn được bàn/món/membership của B vào phiên/đơn của A; không nhận sự kiện realtime của B.
+- 19 bảng nghiệp vụ có `restaurant_id` (gồm `sepay_transactions`, `cashier_shifts`); `restaurants` là gốc tenant, `users` và `refresh_tokens` là bảng toàn cục; `order_item_options` suy ra tenant qua `order_items`.
+- Phần lớn FK là đơn cột; một FK đơn cột chỉ bảo đảm dòng cha tồn tại, không bảo đảm dòng cha thuộc cùng quán. Đã có composite FK ghép quán cho `sepay_transactions` → `payment_qrs` và `payments` → `sepay_transactions`.
+- D-025 chọn service scoping + integration test cho v1; composite FK `(restaurant_id, id)` tiếp tục là hướng hardening cho các quan hệ còn lại.
+- Các điểm dễ rò tenant: `sessions.table_id`, `session_table_moves.from_table_id`/`to_table_id`, `menu_items.category_id`, `menu_options.menu_item_id`, `order_items.menu_item_id`, `order_batches.created_by_membership_id`, `order_item_options.option_id`, `payments.session_id`, `payment_qrs.session_id`, `service_requests.session_id`, `audit_logs.actor_membership_id`; `cashier_shifts` cần kiểm tra membership cùng quán.
+- Integration test tối thiểu: quán A không đọc được dữ liệu quán B; không gắn được bàn/món/membership của B vào phiên/đơn của A; không nhận sự kiện realtime của B; không lộ dữ liệu đối soát/SePay của quán khác.
 
 ## 7. On delete và on update
 

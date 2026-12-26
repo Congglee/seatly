@@ -12,6 +12,8 @@ See [PRODUCT.md](PRODUCT.md) for the product scope and `.zen/knowledge/domain/` 
 
 ## Run locally
 
+Requires Node.js >= 24.19 and pnpm >= 11.5.
+
 1. Install dependencies:
 
    ```bash
@@ -20,30 +22,28 @@ See [PRODUCT.md](PRODUCT.md) for the product scope and `.zen/knowledge/domain/` 
 
 2. Create `apps/api/.env` from `apps/api/.env.example` and fill `DATABASE_URL`, `DIRECT_URL`, `ACCESS_TOKEN_SECRET`, and `SEED_STAFF_PASSWORD`. Optional email and upload variables are only needed for those features.
 
-3. Create `apps/web/.env.local`:
+3. Create `apps/web/.env.local` from `apps/web/.env.example` (or use `apps/web/.env`):
 
    ```dotenv
    NEXT_PUBLIC_API_URL=http://localhost:8080
    NEXT_PUBLIC_APP_URL=http://localhost:3000
    ```
 
-4. Apply migrations and seed the three sample restaurants:
+4. Prepare the local database and shared package:
 
    ```bash
-   pnpm --filter @seatly/api db:migrate:deploy
-   pnpm --filter @seatly/api db:seed
+   pnpm local:setup
    ```
 
-   `pnpm --filter @seatly/api db:reset-demo` resets and reseeds only the sample tenants A/B/C. Use it only on a database whose sample data may be reset.
+   This builds `@seatly/shared`, generates the Prisma client, applies migrations, and seeds the three sample restaurants. `pnpm --filter @seatly/api db:reset-demo` resets and reseeds only the sample tenants A/B/C; use it only on a database whose sample data may be reset.
 
-5. Build the shared package and start the apps:
+5. Start the API and web app together:
 
    ```bash
-   pnpm --filter @seatly/shared build
-   pnpm dev
+   pnpm local:start
    ```
 
-   Open `http://localhost:3000`. The API runs at `http://localhost:8080`; Swagger is at `/docs`.
+   Open `http://localhost:3000`. The API runs at `http://localhost:8080`; Swagger is at `/docs`. You can also run the individual commands manually (`pnpm --filter @seatly/shared build`, `pnpm --filter @seatly/api db:migrate:deploy`, `pnpm --filter @seatly/api db:seed`, and `pnpm dev`).
 
 ## Demo data and roles
 
@@ -53,7 +53,7 @@ The seed creates three sample restaurants with deterministic accounts. For a sin
 - Employee: `employee.b@seatly.local`
 - Kitchen: `kitchen.b@seatly.local`
 
-The password is the value of `SEED_STAFF_PASSWORD`. Sample A and C exist to verify restaurant-scoped access. The tables page prints static table QR codes. The staff account screen uses the accounts API to create, edit, change roles, reset passwords, and inactivate or reactivate accounts within the restaurant's staff limit. The profile and password forms on the settings page are still local-only UI; use staff account management for account changes.
+The password is the value of `SEED_STAFF_PASSWORD`. Sample A and C exist to verify restaurant-scoped access. The tables page prints static table QR codes. The staff account screen uses the accounts API to create, edit, change roles, reset passwords, and inactivate or reactivate accounts within the restaurant's staff limit. The profile form (display name and avatar) saves through `PATCH /auth/me`; changing a password from the settings page shows guidance only, so use the password-reset action in staff account management instead.
 
 Recommended demo flow on a fresh table:
 
@@ -99,6 +99,20 @@ To connect a real bank account and SePay webhook:
 5. Send a SePay test notification or make a small real transfer. Seatly verifies the source, stores the bank transaction, waits for every billable item to be `SERVED`, then settles once and closes the session. If money arrives earlier, the table stays busy, new orders are paused across devices, and staff are notified. Exceptions appear for the owner at `/manage/payment-reviews`.
 
 The legacy environment shape differs from the new one: `SEPAY_BANK_ACCOUNT` corresponds to the account saved in Seatly settings, `SEPAY_BANK_CODE` must be represented by the 6-digit `SEPAY_BANK_BIN`, and `PAYMENT_API_KEY` is supported as an alias. Do not copy secrets into source files or chat.
+
+## Screenshots
+
+These screenshots were captured from the local app on 2026-12-26 using the seeded **Quán B - Demo** data, two guest order rounds at Bàn 3, and a cash checkout. Source files are in `.zen/shared/assets/screenshots/`. Step-by-step annotated screenshots for the demo walkthrough are embedded in `.zen/knowledge/guide-demo-walkthrough.md` and stored in `.zen/shared/assets/screenshots/guide/`.
+
+| Screen                     | Preview                                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign in                    | ![Sign-in page with Seatly illustration](.zen/shared/assets/screenshots/01-login.png)                                                     |
+| Guest order status         | ![Two guest order rounds with item status and table support actions](.zen/shared/assets/screenshots/02-guest-orders.png)                  |
+| Kitchen queue              | ![Kitchen queue with mixed item states and the busy-restaurant alert](.zen/shared/assets/screenshots/03-kitchen.png)                      |
+| Orders and service         | ![Active orders grouped by table with item status filters](.zen/shared/assets/screenshots/04-orders.png)                                  |
+| Checkout dialog            | ![Checkout dialog with bill lines, unserved warning, payment methods and received amount](.zen/shared/assets/screenshots/05-checkout.png) |
+| Owner dashboard            | ![Owner dashboard showing revenue, sessions, reconciliation groups and top dishes](.zen/shared/assets/screenshots/06-dashboard.png)       |
+| Transaction reconciliation | ![Owner reconciliation ledger with summary cards, filters and confirmed payments](.zen/shared/assets/screenshots/07-reconciliation.png)   |
 
 ## Verification
 

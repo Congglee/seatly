@@ -2,8 +2,8 @@
 title: Bảng chú giải thuật ngữ kỹ thuật Seatly
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Bảng chú giải thuật ngữ kỹ thuật Seatly
@@ -13,40 +13,40 @@ last_verified: 2026-12-21
 ## 1. Cách dùng
 
 - Giữ nguyên thuật ngữ tiếng Anh và identifier; phần sau là nghĩa trong ngữ cảnh Seatly.
-- Trạng thái trong bảng là hiện trạng đã đối chiếu code/cấu hình ngày 2026-12-20; khi mâu thuẫn với code/test, code/test thắng.
+- Trạng thái trong bảng là hiện trạng đã đối chiếu code/cấu hình ngày 2026-12-26; khi mâu thuẫn với code/test, code/test thắng.
 - Khi glossary khác quyết định `D-*`, quy tắc `BR-*` hoặc schema đã materialize, nguồn có thẩm quyền thắng.
 
 ## 2. Schema và database
 
-| Thuật ngữ                | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Schema**               | Cấu trúc bảng, cột, khóa, quan hệ và ràng buộc của database. Schema hiện tại là baseline sống, không phải hợp đồng bất biến.                                                                                      |
-| **Schema rev2**          | Bản thiết kế 21 bảng, 14 enum và 37 quan hệ gốc; schema Prisma hiện tại có 45 FK; đã materialize tại `apps/api/prisma/schema.prisma` kèm bổ sung M0; migration init và migration `transfer_reported_at` đã apply. |
-| **Materialize**          | Chuyển thiết kế DBML thành `schema.prisma`/DDL thật. Đã thực hiện ngày 2026-12-16; Prisma schema là nguồn cấu trúc hiện tại.                                                                                      |
-| **Migration**            | Thay đổi schema có kiểm soát bằng SQL/Prisma. Đã có `20261216000000_init` và `20261220000000_add_payment_qr_transfer_reported_at`, cả hai đã apply trên Neon `seatly_db`.                                         |
-| **Seed**                 | Dữ liệu mẫu ban đầu. Hiện có 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món, 27 tuỳ chọn, 4 phiên, 7 order item, 3 payment; `db:reset-demo` reset 3 tenant seed rồi seed lại.                                         |
-| **Prisma**               | ORM và CLI cho PostgreSQL. Dùng Prisma `7.10.1` + `@prisma/adapter-neon`; schema ở `apps/api/prisma/schema.prisma`; `prisma validate`/generate/migrate/seed đã chạy.                                              |
-| **ORM**                  | Lớp ánh xạ bảng database sang object trong code. Prisma là ORM của dự án.                                                                                                                                         |
-| **PostgreSQL**           | Database quan hệ dùng cho Seatly; hỗ trợ UUID, `timestamptz`, JSONB.                                                                                                                                              |
-| **Neon**                 | Dịch vụ PostgreSQL hosted của dự án; database `seatly_db` (branch `development`) đang dùng cho dev/test/demo. Đôi lúc có lỗi mạng/500 tạm thời khi chạy test dài.                                                 |
-| **UUID**                 | Khóa chính 128-bit; hầu hết bảng dùng `gen_random_uuid()`.                                                                                                                                                        |
-| **`timestamptz`**        | Kiểu timestamp có múi giờ trong PostgreSQL; schema dùng `timestamptz(3)`.                                                                                                                                         |
-| **Enum**                 | Tập giá trị cố định; ví dụ `OrderItemStatus` gồm `PENDING`, `ACCEPTED`, `PREPARING`, `READY`, `SERVED`, `REJECTED`, `CANCELLED`.                                                                                  |
-| **PK / primary key**     | Khóa chính, định danh duy nhất một dòng.                                                                                                                                                                          |
-| **FK / foreign key**     | Khóa ngoại, tham chiếu tới khóa chính của bảng khác.                                                                                                                                                              |
-| **Composite FK**         | FK gồm nhiều cột, ví dụ `(restaurant_id, id)`, để chặn tham chiếu chéo tenant. Là hardening để sau; v1 dùng service scoping + integration test (D-025).                                                           |
-| **Unique**               | Ràng buộc không cho trùng giá trị.                                                                                                                                                                                |
-| **Partial unique index** | Unique chỉ áp dụng trên các dòng thoả điều kiện. Ví dụ: một bàn có nhiều phiên `CLOSED` nhưng chỉ một phiên `OPEN`.                                                                                               |
-| **Check constraint**     | Ràng buộc giá trị của cột; schema Prisma không biểu diễn trực tiếp nên nằm trong migration SQL (23 CHECK đã apply).                                                                                               |
-| **Index**                | Cấu trúc tăng tốc truy vấn. Index theo tenant thường bắt đầu bằng `restaurant_id`.                                                                                                                                |
-| **Cardinality**          | Quan hệ 1-1, 1-n hoặc n-n giữa hai bảng.                                                                                                                                                                          |
-| **JSONB**                | Kiểu JSON nhị phân của PostgreSQL; dùng cho `audit_logs.old_values`/`new_values`.                                                                                                                                 |
+| Thuật ngữ                | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Schema**               | Cấu trúc bảng, cột, khóa, quan hệ và ràng buộc của database. Schema hiện tại là baseline sống, không phải hợp đồng bất biến.                                                                                                                                                                                    |
+| **Schema rev2**          | Bản thiết kế ban đầu 21 bảng/14 enum; schema Prisma hiện tại có 23 bảng, 18 enum, 52 FK, 33 CHECK và 8 partial index sau các migration SePay/ca thu ngân/avatar; đã materialize tại `apps/api/prisma/schema.prisma`.                                                                                            |
+| **Materialize**          | Chuyển thiết kế DBML thành `schema.prisma`/DDL thật. Đã thực hiện ngày 2026-12-16; Prisma schema là nguồn cấu trúc hiện tại.                                                                                                                                                                                    |
+| **Migration**            | Thay đổi schema có kiểm soát bằng SQL/Prisma. Đã có `20261216000000_init`, `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar`; đã áp dụng trên dev/staging/production theo tài liệu triển khai. |
+| **Seed**                 | Dữ liệu mẫu ban đầu. Hiện có 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món (đã có ảnh minh họa), 27 tuỳ chọn, 4 phiên, 7 order item, 3 payment; `db:reset-demo` reset 3 tenant seed rồi seed lại.                                                                                                                  |
+| **Prisma**               | ORM và CLI cho PostgreSQL. Dùng Prisma `7.10.1` + `@prisma/adapter-neon`; schema ở `apps/api/prisma/schema.prisma`; `prisma validate`/generate/migrate/seed đã chạy.                                                                                                                                            |
+| **ORM**                  | Lớp ánh xạ bảng database sang object trong code. Prisma là ORM của dự án.                                                                                                                                                                                                                                       |
+| **PostgreSQL**           | Database quan hệ dùng cho Seatly; hỗ trợ UUID, `timestamptz`, JSONB.                                                                                                                                                                                                                                            |
+| **Neon**                 | Dịch vụ PostgreSQL hosted của dự án; database `seatly_db` (branch `development`) đang dùng cho dev/test/demo. Đôi lúc có lỗi mạng/500 tạm thời khi chạy test dài.                                                                                                                                               |
+| **UUID**                 | Khóa chính 128-bit; hầu hết bảng dùng `gen_random_uuid()`.                                                                                                                                                                                                                                                      |
+| **`timestamptz`**        | Kiểu timestamp có múi giờ trong PostgreSQL; schema dùng `timestamptz(3)`.                                                                                                                                                                                                                                       |
+| **Enum**                 | Tập giá trị cố định; ví dụ `OrderItemStatus` gồm `PENDING`, `ACCEPTED`, `PREPARING`, `READY`, `SERVED`, `REJECTED`, `CANCELLED`.                                                                                                                                                                                |
+| **PK / primary key**     | Khóa chính, định danh duy nhất một dòng.                                                                                                                                                                                                                                                                        |
+| **FK / foreign key**     | Khóa ngoại, tham chiếu tới khóa chính của bảng khác.                                                                                                                                                                                                                                                            |
+| **Composite FK**         | FK gồm nhiều cột, ví dụ `(restaurant_id, id)`, để chặn tham chiếu chéo tenant. Đã dùng cho `sepay_transactions` → `payment_qrs` và `payments` → `sepay_transactions`; các quan hệ còn lại vẫn dựa vào service scoping + integration test (D-025).                                                               |
+| **Unique**               | Ràng buộc không cho trùng giá trị.                                                                                                                                                                                                                                                                              |
+| **Partial unique index** | Unique chỉ áp dụng trên các dòng thoả điều kiện. Ví dụ: một bàn có nhiều phiên `CLOSED` nhưng chỉ một phiên `OPEN`.                                                                                                                                                                                             |
+| **Check constraint**     | Ràng buộc giá trị của cột; schema Prisma không biểu diễn trực tiếp nên nằm trong migration SQL (33 CHECK đang có sau các migration bổ sung).                                                                                                                                                                    |
+| **Index**                | Cấu trúc tăng tốc truy vấn. Index theo tenant thường bắt đầu bằng `restaurant_id`.                                                                                                                                                                                                                              |
+| **Cardinality**          | Quan hệ 1-1, 1-n hoặc n-n giữa hai bảng.                                                                                                                                                                                                                                                                        |
+| **JSONB**                | Kiểu JSON nhị phân của PostgreSQL; dùng cho `audit_logs.old_values`/`new_values`.                                                                                                                                                                                                                               |
 
 ## 3. Sơ đồ và công cụ vẽ
 
 | Thuật ngữ            | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **DBML**             | Ngôn ngữ mô tả schema của dbdiagram.io. `erd-full.dbml` có 21 bảng, 14 enum, 45 quan hệ; `erd-core.dbml` có 12 bảng chính; đã đồng bộ schema ngày 2026-12-20. |
+| **DBML**             | Ngôn ngữ mô tả schema của dbdiagram.io. `erd-full.dbml` có 23 bảng, 18 enum, 52 quan hệ; `erd-core.dbml` có 14 bảng chính; đã đồng bộ schema ngày 2026-12-26. |
 | **ERD**              | Entity Relationship Diagram, sơ đồ bảng và quan hệ. Bản full dùng cho toàn bộ schema; bản core để đọc nhanh.                                                  |
 | **dbdiagram.io**     | Công cụ vẽ ERD từ DBML. Bản free có watermark "dbdiagram.io" ở góc ảnh.                                                                                       |
 | **PlantUML**         | Công cụ vẽ UML từ file text `.puml`; dùng cho Use Case, Class, Sequence và Activity. Phiên bản đã kiểm tra là 1.2026.10.                                      |
@@ -113,4 +113,4 @@ last_verified: 2026-12-21
 - [Bản đồ workspace](architecture/architecture-workspace-map.md)
 - [PlantUML toolchain](../shared/plantuml-toolchain.md)
 
-Giới hạn: hiện trạng mô tả dự án đến 2026-12-20 (M0–M4 xong; M5 còn README/demo/đóng gói); khi code/test khác tài liệu, code/test là nguồn hành vi hiện tại.
+Giới hạn: hiện trạng mô tả dự án đến 2026-12-26 (M0–M5 cùng các tính năng mở rộng đã merge/promote; M5 đã đóng với ảnh minh họa và lệnh chạy local; còn các mục `P`/`S`, `OQ-07` và giao dịch SePay khớp phiên trên production ngoài phạm vi đóng); khi code/test khác tài liệu, code/test là nguồn hành vi hiện tại.

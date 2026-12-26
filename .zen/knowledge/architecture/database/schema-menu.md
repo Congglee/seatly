@@ -2,14 +2,15 @@
 title: Schema nhóm thực đơn và bàn
 type: knowledge
 status: active
-updated: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema nhóm thực đơn và bàn
 
 > TL;DR: Bốn bảng quản lý bàn, danh mục, món và tuỳ chọn. Món và bàn không bị xoá cứng; món có ba trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; tuỳ chọn là danh sách phẳng gắn trực tiếp vào món và không đổi giá. Danh mục và tuỳ chọn chỉ xoá được khi chưa có dữ liệu tham chiếu.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` (và bản PlantUML fallback) đã đồng bộ schema ngày 2026-12-26. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `dining_tables`
 

@@ -2,8 +2,8 @@
 title: Luồng tính năng Seatly và kịch bản trình diễn
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Luồng tính năng Seatly và kịch bản trình diễn
@@ -87,5 +87,5 @@ Tài liệu là bản tổng hợp phục vụ trình diễn (Derived), không t
 
 - Phạm vi và trạng thái tính năng: [Danh mục tính năng](reference-feature-catalog.md) (Authoritative cho phạm vi), [Lộ trình triển khai](roadmap-implementation.md).
 - Luồng nghiệp vụ và quy tắc: [Luồng nghiệp vụ](domain/use-cases-core-flows.md), [Quy tắc nghiệp vụ](domain/rules-business-rules.md), [Nhật ký quyết định](domain/decisions-business-log.md#quyết-định-ngày-21122026) (`D-036`–`D-045`).
-- Màn hình, đường dẫn và hành vi quan sát ngày 21/12/2026: [Màn hình và luồng trình diễn](reference-frontend-pages.md), [PRODUCT](../../PRODUCT.md), [README](../../README.md); đã đối chiếu thêm `apps/web/src/constants/menu-items.ts` và các `page.tsx` dưới `apps/web/src/app`.
+- Màn hình, đường dẫn và hành vi quan sát ngày 26/12/2026: [Màn hình và luồng trình diễn](reference-frontend-pages.md), [PRODUCT](../../PRODUCT.md), [README](../../README.md); đã đối chiếu thêm `apps/web/src/constants/menu-items.ts` và các `page.tsx` dưới `apps/web/src/app`.
 - Dữ liệu mẫu và lệnh reset: [data-constraints](domain/data-constraints.md).

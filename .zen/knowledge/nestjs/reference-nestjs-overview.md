@@ -2,7 +2,7 @@
 title: Bộ tài liệu tham khảo NestJS cho Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
 ---
 
 # Bộ tài liệu tham khảo NestJS cho Seatly
@@ -21,7 +21,7 @@ Không đưa vào bộ này:
 
 - Chi tiết nghiệp vụ của một dự án bán hàng mẫu (sản phẩm, giỏ hàng, đơn hàng, cổng thanh toán, ví điện tử, đa ngôn ngữ).
 - Tên codebase tham chiếu nội bộ, đường dẫn tuyệt đối, session ID hoặc thông tin máy cá nhân (theo `.zen/AGENTS.md` §8.1).
-- Nội dung đã có ở nhóm tài liệu khác của Seatly: schema 21 bảng nằm ở [architecture/database](../architecture/database/schema-overview.md), lộ trình ở [roadmap-implementation.md](../roadmap-implementation.md), bối cảnh sản phẩm ở [domain/context-seatly-business.md](../domain/context-seatly-business.md).
+- Nội dung đã có ở nhóm tài liệu khác của Seatly: schema 23 bảng nằm ở [architecture/database](../architecture/database/schema-overview.md), lộ trình ở [roadmap-implementation.md](../roadmap-implementation.md), bối cảnh sản phẩm ở [domain/context-seatly-business.md](../domain/context-seatly-business.md).
 
 ## 2. Bối cảnh Seatly liên quan
 
@@ -31,7 +31,7 @@ Các dữ kiện dưới đây là **Authoritative** (đã chốt trong quyết 
 - Monorepo `pnpm` + `Turborepo` với `apps/api` (NestJS), `apps/web` (Next.js), `packages/shared` (Zod contract dùng chung).
 - Stack API đang ghim: NestJS `11.2.12`, `nestjs-zod` `5.6.0`, Zod `4.6.7`, TypeScript `5.9.3`, Node `24.19.0`, pnpm `11.5.0`.
 - `apps/api` hiện có `GET /health`, Swagger tại `/docs`, Helmet, `@nestjs/throttler`, Pino logging, Pino buffer log, global `APP_PIPE`/`APP_INTERCEPTOR`/`APP_FILTER`/`APP_GUARD`, custom validation pipe trả 422, `JsonSerializeInterceptor`, `ZodSerializerInterceptor`, `AuthenticationGuard` mặc định private và `@IsPublic()` cho route công khai.
-- Cập nhật 2026-12-20: `apps/api` đã có Prisma/Neon, auth/tenant, menu/tables/sessions, orders/kitchen + Socket.IO, service-requests, checkout/VietQR, reports, audit, limits, uploads (UploadThing) và `EmailService` (Resend) + template `OtpEmail`; các module này là hiện trạng Observed, các tài liệu dưới đây giải thích pattern tương ứng.
+- Cập nhật 2026-12-26: `apps/api` đã có Prisma/Neon, auth/tenant, accounts, menu/tables/sessions, orders/kitchen + Socket.IO, service-requests, checkout/VietQR, SePay webhook + đối soát giao dịch, cashier-shifts, reports, audit, limits, uploads (UploadThing) và `EmailService` (Resend) + template `OtpEmail`; các module này là hiện trạng Observed, các tài liệu dưới đây giải thích pattern tương ứng.
 - Seatly chưa có nhu cầu đa ngôn ngữ nên bộ tài liệu không gồm phần đa ngôn ngữ.
 
 Bộ tài liệu cũng phục vụ người viết code quen Node.js/Express: các khái niệm được giải thích từ cách tổ chức module/DI thay vì mặc định đã biết NestJS.

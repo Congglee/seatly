@@ -2,7 +2,7 @@
 title: Testing và quality gate cho NestJS API
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
 ---
 
 # Testing và quality gate cho NestJS API
@@ -96,7 +96,7 @@ describe('Health (e2e)', () => {
 - `createNestApplication()` + `await app.init()` mới khởi tạo app; luôn `await app.close()` trong `afterEach` để nhả kết nối.
 - Mặc định route private; endpoint public phải có `@IsPublic()`, nếu không E2E sẽ nhận 401 thay vì 200.
 - Test cần DB thật nên dùng database test riêng hoặc transaction rollback/seed riêng; chạy `--runInBand` để tránh hai test tranh chấp dữ liệu. Seatly hiện dùng Neon `seatly_db` thật, fixture random và cleanup sau mỗi suite.
-- Cập nhật 2026-12-20: `apps/api` có 10 suite E2E/54 test (M1–M5) và `apps/web/tests/order-realtime-connection.test.mjs` 9 test; từng suite pass nhưng full run dài đôi lúc gặp 1 lỗi 500 `ErrorEvent` Neon tạm thời — rerun riêng suite lỗi và ghi nhận flake, không che giấu bằng retry mù. UploadThing/`EmailService` chưa có test riêng; EmailService có thể override provider khi cần.
+- Cập nhật 2026-12-26: `apps/api` có 10 suite E2E/69 test khai báo (M1–M5, SePay, đối soát, ca thu ngân; trong đó `checkout.e2e-spec.ts` 24 ca) và `apps/web/tests/order-realtime-connection.test.mjs` kiểm tra realtime; full e2e chạy liên tục `--runInBand` đạt 10/10 suite, 69/69 test (543s) trên Neon `seatly_db`; các lần chạy trước có flake Neon được ghi trong [hồ sơ M5](../../tasks/done/m5-hardening/m5-hardening.md). UploadThing/`EmailService` chưa có test riêng; EmailService có thể override provider khi cần.
 - Nếu muốn bỏ qua guard/cấu hình phụ thuộc ngoài (Redis, mail), override provider trong module test bằng `overrideProvider(MailService).useValue(...)`.
 
 ## 4. Chiến lược kiểm thử theo tầng

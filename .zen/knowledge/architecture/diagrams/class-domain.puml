@@ -18,6 +18,7 @@ class User #E8F0FE {
   +id : UUID
   +email : string
   +displayName : string
+  +avatarUrl : string
 }
 
 class Membership #E6F4EA {
@@ -65,9 +66,20 @@ class DiningSession #FCE8E6 {
   +status : SessionStatus
   +paymentReference : string
   +openedAt : DateTime
+  +closedAt : DateTime
   +closeReason : SessionCloseReason
+  +closeSource : SessionCloseSource
   +submitOrder(items : OrderItem[]) : OrderBatch
+  +moveToTable(table : DiningTable, by : Membership) : void
   +close(payment : Payment) : void
+}
+
+class SessionTableMove #FCE8E6 {
+  +id : UUID
+  +fromTableId : UUID
+  +toTableId : UUID
+  +movedAt : DateTime
+  +movedByMembershipId : UUID
 }
 
 class OrderBatch #FCE8E6 {
@@ -111,6 +123,9 @@ class Payment #F3E8FD {
   +amountReceivedVnd : int
   +reconciliation : ReconciliationStatus
   +reconciliationNote : string
+  +confirmedAt : DateTime
+  +confirmationSource : PaymentConfirmationSource
+  +sepayTransactionId : UUID
   +confirm(by : Membership) : void
 }
 
@@ -119,8 +134,36 @@ class PaymentQr #F3E8FD {
   +version : int
   +amountVnd : int
   +payload : string
+  +transferCode : string
+  +billFingerprint : string
   +invalidatedAt : DateTime
   +transferReportedAt : DateTime
+}
+
+class SepayTransaction #F3E8FD {
+  +id : UUID
+  +providerTransactionId : BigInteger
+  +amountVnd : BigInteger
+  +status : SepayTransactionStatus
+  +transferCode : string
+  +reasonCode : string
+  +receivedAt : DateTime
+  +resolvedAt : DateTime
+  +resolve(action : string, reason : string) : void
+}
+
+class CashierShift #F3E8FD {
+  +id : UUID
+  +status : CashierShiftStatus
+  +openingCashVnd : int
+  +totalRevenueVnd : int
+  +expectedCashVnd : int
+  +countedCashVnd : int
+  +differenceReason : string
+  +openedAt : DateTime
+  +closedAt : DateTime
+  +open(by : Membership, openingCashVnd : int) : void
+  +close(by : Membership, countedCashVnd : int, reason : string) : void
 }
 
 Restaurant "1" -- "*" Membership : có
@@ -137,6 +180,13 @@ MenuItem "1" -- "*" OrderItem : snapshot
 DiningSession "1" -- "*" ServiceRequest : có
 DiningSession "1" -- "0..1" Payment : thanh toán
 DiningSession "1" -- "*" PaymentQr : sinh QR
+DiningSession "1" -- "*" SessionTableMove : ghi nhận
 Membership "0..1" -- "0..*" OrderBatch : tạo hộ
+Membership "0..1" -- "0..*" SessionTableMove : thực hiện
+PaymentQr "0..1" -- "0..*" SepayTransaction : đối chiếu
+SepayTransaction "0..1" -- "0..1" Payment : nguồn thu
+Membership "0..1" -- "0..*" SepayTransaction : xử lý ngoại lệ
+Restaurant "1" -- "*" CashierShift : có
+Membership "1" -- "*" CashierShift : mở/chốt
 
 @enduml

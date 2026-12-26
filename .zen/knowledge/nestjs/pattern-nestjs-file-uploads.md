@@ -2,14 +2,14 @@
 title: Upload file, static asset và S3 presigned URL trong NestJS
 type: knowledge
 status: active
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Upload file, static asset và S3 presigned URL trong NestJS
 
 > TL;DR: NestJS dùng Multer qua `FileInterceptor`/`FilesInterceptor`; mặc định Multer giữ file trong bộ nhớ, muốn ghi đĩa phải cấu hình `MulterModule` với `diskStorage` và tự tạo thư mục. `ParseFilePipe` kiểm tra sau Multer nên thứ tự và giới hạn phải khớp; validate lỗi phải xoá file tạm. Static asset không đi qua guard. Với file lớn hoặc nhiều instance, presigned URL cho client PUT trực tiếp lên object storage, server chỉ cấp URL và kiểm tra metadata.
 
-## Hiện trạng Seatly (2026-12-21)
+## Hiện trạng Seatly (2026-12-26)
 
 - Endpoint `POST /uploads/images` (`apps/api/src/routes/uploads/`) dùng `FileInterceptor('file', { limits: { fileSize: 4MB, files: 1 } })`, guard `@Roles(OWNER, EMPLOYEE)`; memory storage nên đọc `file.buffer`.
 - `UploadsService.uploadImage` kiểm tra có file, kích thước ≤ `MAX_IMAGE_SIZE` (4MB), magic bytes JPG/PNG/WEBP rồi upload bằng `UTApi.uploadFiles(new UTFile(...))` của UploadThing; trả `{ url, key, name, size }`. URL được lưu vào `menu_items.image_url` cho ảnh món và `users.avatar_url` cho ảnh đại diện.

@@ -2,8 +2,8 @@
 title: Danh mục tính năng Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Danh mục tính năng Seatly cho một quán ăn
@@ -12,7 +12,7 @@ last_verified: 2026-12-21
 
 ## 1. Cách đọc
 
-[Lộ trình](roadmap-implementation.md) mô tả thứ tự thực hiện và tiêu chí nghiệm thu. Tài liệu này xác định phạm vi từng nghiệp vụ. [Danh sách màn hình](reference-frontend-pages.md) cho biết người dùng thực hiện nghiệp vụ ở đâu và phần nào còn dùng dữ liệu mẫu.
+[Lộ trình](roadmap-implementation.md) mô tả thứ tự thực hiện và tiêu chí nghiệm thu. Tài liệu này xác định phạm vi từng nghiệp vụ. [Danh sách màn hình](reference-frontend-pages.md) cho biết người dùng thực hiện nghiệp vụ ở đâu và phần nào còn là hướng dẫn cục bộ.
 
 Mức ưu tiên áp dụng cho phạm vi một quán từ ngày 21/12/2026:
 
@@ -32,7 +32,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 - `M` · **Đã có (M1).** `Owner`, `Employee`, `Kitchen` đăng nhập bằng email và mật khẩu, làm mới phiên và đăng xuất. Backend lấy quán và quyền từ tư cách thành viên (`Membership`). Giữ kiểm tra chéo quán và giới hạn truy cập theo vai trò cả khi chỉ vận hành một quán.
 - `M` · **Đã có.** `Guest` không cần tài khoản. QR bàn cho phép tham gia phiên của bàn đó; khách không có quyền thu tiền, sửa thực đơn hay xem báo cáo.
 - `M` · **Đã có (M1).** `LoginRateLimitGuard` áp dụng `BR-100` theo cặp email đã chuẩn hóa và IP. `apps/api/test/auth.e2e-spec.ts` kiểm tra lần thứ sáu trong một phút trả HTTP 429.
-- `M` · **Đã có.** Chủ quán quản lý tài khoản nhân viên tại `/manage/accounts`: tạo tài khoản `Employee`/`Kitchen`, sửa tên/email/vai trò, đặt lại mật khẩu, ngưng hoặc kích hoạt lại; áp dụng hạn mức `maxStaff`, bảo vệ tài khoản đang đăng nhập, ràng buộc một `Owner` hoạt động mỗi quán, ghi audit và thu hồi refresh token khi cần. Hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ.
+- `M` · **Đã có.** Chủ quán quản lý tài khoản nhân viên tại `/manage/accounts`: tạo tài khoản `Employee`/`Kitchen`, sửa tên/email/vai trò, đặt lại mật khẩu, đặt/xóa ảnh đại diện, ngưng hoặc kích hoạt lại; áp dụng hạn mức `maxStaff`, bảo vệ tài khoản đang đăng nhập, ràng buộc một `Owner` hoạt động mỗi quán, ghi audit `MEMBERSHIP` và thu hồi refresh token khi cần. `Owner`/`Employee` tự cập nhật tên hiển thị và ảnh đại diện qua `PATCH /auth/me`. Đổi mật khẩu tự phục vụ trên trang cài đặt chỉ còn là hướng dẫn; dùng đặt lại mật khẩu ở `/manage/accounts`.
 - `F` · Đăng ký quán công khai, quản trị viên nền tảng, quản lý nhiều chi nhánh, thuê bao và ví nội bộ. Chưa đưa đăng nhập ngoài, xác thực hai bước hoặc khôi phục mật khẩu vào luồng chính. Hạ tầng gửi thư Resend và mẫu `OtpEmail` đã có riêng.
 
 ### Thực đơn và bàn
@@ -58,7 +58,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 - `M` · **Đã có.** Xếp hàng đợi theo `dueAt`, sau đó theo thời điểm tạo. Hạn dự kiến bằng lúc gửi cộng thời gian chế biến và thời gian đệm, mặc định 5 phút. Bếp thấy món đang làm và vừa hoàn thành. Nhân viên xác nhận đã giao riêng; `READY` vẫn chưa phải `SERVED`.
 - `M` · **Đã có (M4).** Khách gọi nhân viên (`CALL_STAFF`) hoặc yêu cầu tính tiền (`REQUEST_BILL`). Mỗi loại có tối đa một yêu cầu đang mở trong phiên. Nhân viên nhận và hoàn thành; khách có thể hủy khi còn `PENDING`. Yêu cầu tính tiền không chứng minh khách đã trả.
 - `M` · **Đã có (M3–M5).** Socket.IO phát sự kiện theo quán, vai trò và phiên. Khi nối lại, tải dữ liệu mới qua API. `Kitchen` không nhận thông tin thanh toán hoặc doanh thu.
-- `M` · **Đã có điều phối bếp nâng cao.** Gom hiển thị món giống nhau theo món, tùy chọn và ghi chú kèm số phần theo bàn; banner cảnh báo quán đông khi từ 20 phần chưa xong hoặc món chờ quá 15 phút; thẻ hiệu suất bếp hôm nay gọi `GET /kitchen/stats` (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). Vẫn giữ danh sách hàng đợi từng món và thứ tự `dueAt`. Cờ gấp và cấu hình ngưỡng nâng cao chưa triển khai.
+- `M` · **Đã có điều phối bếp nâng cao.** Gom hiển thị món giống nhau theo món, tùy chọn và ghi chú kèm số phần theo bàn; banner cảnh báo quán đông khi từ 20 phần chưa xong hoặc món chờ quá 15 phút (UI hiện dùng hằng số mặc định, chưa đọc cấu hình động); thẻ hiệu suất bếp hôm nay gọi `GET /kitchen/stats` (số lượt xong, tỷ lệ đúng hạn theo `dueAt`, thời gian chế biến trung bình từ `PREPARING` đến `READY`). Vẫn giữ danh sách hàng đợi từng món và thứ tự `dueAt`. Cờ gấp và cấu hình ngưỡng nâng cao chưa triển khai.
 
 ## 4. Thanh toán và đóng phiên
 
@@ -110,7 +110,7 @@ flowchart TD
 
 ## 6. Nền tảng, chất lượng và bàn giao
 
-- `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực, phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Xem [tổng quan dữ liệu](architecture/database/schema-overview.md) và [xác thực](architecture/architecture-authentication.md).
-- `M` · **Một phần (M5).** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát và công cụ đặt lại dữ liệu mẫu. Đã deploy/migrate staging/production; còn hoàn thiện hướng dẫn/đóng gói bản chạy, ảnh minh họa và xác nhận yêu cầu của giảng viên. Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
-- `P` · **Một phần.** Đã đo API tuần tự; cần ảnh minh họa và bằng chứng giao diện. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
-- `S` · Công khai kho mã nếu cần và khi được phép. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.
+- `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực (gồm refresh singleflight/Web Lock cho staff), phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Giao diện đã qua đợt làm mới UI/UX (Phosphor Icons, trang đăng nhập có ảnh minh họa), đã gỡ mock UI/placeholder cũ, bổ sung avatar upload, ảnh món trong seed và loading UX. Xem [tổng quan dữ liệu](architecture/database/schema-overview.md) và [xác thực](architecture/architecture-authentication.md).
+- `M` · **Đã có.** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát, chốt ca, công cụ đặt lại dữ liệu mẫu, bộ ảnh chụp trong `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start`. Đã deploy/migrate staging/production. Đóng M5 ghi nhận `OQ-15` là giả định mô hình tham chiếu và giữ repo public hiện trạng (`D-046`). Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
+- `P` · **Một phần.** Đã đo API tuần tự và có ảnh minh họa giao diện; chưa đo tải đồng thời. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
+- `S` · Công khai kho mã đang giữ nguyên trạng thái repo public hiện có; không tạo release/tag mới. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.

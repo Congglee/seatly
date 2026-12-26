@@ -2,8 +2,8 @@
 title: Ràng buộc dữ liệu cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Ràng buộc thiết kế dữ liệu
@@ -37,23 +37,24 @@ Nguồn đối chiếu là `apps/api/prisma/schema.prisma` và `apps/api/prisma/
 
 ### Hóa đơn, QR và khoản thu
 
-- `sessions.payment_reference` có dạng `^SL[0-9A-F]{12}$` và sinh một lần khi mở phiên (`OQ-DB-09`). `payment_qrs(session_id, version)` duy nhất; mỗi phiên có tối đa một QR còn hiệu lực (`OQ-11`, `D-035`). Mã tham chiếu phiên hiện chưa phân biệt được hai phiên bản QR của cùng phiên.
+- `sessions.payment_reference` có dạng `^SL[0-9A-F]{12}$` và sinh một lần khi mở phiên (`OQ-DB-09`). `payment_qrs(session_id, version)` duy nhất; mỗi phiên có tối đa một QR còn hiệu lực (`OQ-11`, `D-035`). Từ migration `20261221000000_sepay_reconciliation`, mỗi phiên bản QR mới có `transfer_code` dạng `^SQ[0-9A-F]{12}$` (unique) và `bill_fingerprint` SHA-256 để nhận diện đúng phiên bản QR khi đối soát; QR cũ để trống cặp cột này.
 - `payment_qrs.transfer_reported_at` ghi lúc **khách báo đã chuyển**. Đây chưa phải bằng chứng từ ngân hàng. Nếu hóa đơn đổi, giữ thông báo đã nhận để nhân viên đối chiếu.
 - `payments.session_id` duy nhất. `reconciliation_note` bắt buộc có nội dung khi thiếu hoặc thừa, để `null` khi khớp (`D-029`). Phiên `ABANDONED_UNPAID` không có khoản thanh toán.
-- Hiện `payments.confirmed_by_membership_id` bắt buộc. Ràng buộc `sessions_closed_state_check` cũng yêu cầu `closed_by_membership_id` khi đóng. Cần đối chiếu cả Prisma và SQL trước khi thiết kế nguồn xác nhận tự động (`D-031`, `D-037`).
+- Nguồn xác nhận được tách tường minh: `payments.confirmation_source` (`MANUAL`/`SEPAY`) và `sessions.close_source` (`MANUAL`/`SEPAY`). `payments.confirmed_by_membership_id` và `sessions.closed_by_membership_id` được phép `null` khi nguồn là `SEPAY`; CHECK `payments_confirmation_source_check` và `sessions_closed_state_check` buộc cặp nguồn/người xác nhận/trạng thái khớp nhau (`D-031`, `D-037`, `D-042`). `payments.sepay_transaction_id` unique và nullable, chỉ có khi `confirmation_source = 'SEPAY'`.
+- Bảng vận hành mới: `sepay_transactions` lưu giao dịch ngân hàng (`provider_transaction_id` unique, `status` `WAITING_SERVICE`/`REVIEW`/`APPLIED`/`DISMISSED`, FK ghép quán tới `payment_qrs`); `cashier_shifts` lưu ca thu ngân với unique một ca `OPEN` mỗi quán và snapshot doanh thu/tiền mặt khi chốt (`D-044`, `D-045`). `users.avatar_url` lưu URL ảnh đại diện (migration `20261221020000_add_user_avatar`).
 
 ## Dữ liệu đối soát SePay (đã triển khai)
 
 Một giao dịch ngân hàng, một thông báo về giao dịch và một khoản thanh toán đã xác nhận có ý nghĩa khác nhau. Ví dụ, SePay gửi hai thông báo cho cùng một giao dịch thì quán chỉ nhận tiền một lần. Nếu khách thực sự chuyển hai lần, phải giữ dấu vết cả hai giao dịch dù hóa đơn chỉ ghi thu một lần.
 
-Để đáp ứng `BR-104`–`BR-112`, thiết kế cần:
+Để đáp ứng `BR-104`–`BR-113`, thiết kế đã triển khai các điểm sau:
 
-1. Nhận biết giao dịch đã xử lý, phân biệt tài khoản nhận và xác định đúng phiên bản QR, kể cả khi số tiền trên hai phiên bản bằng nhau.
-2. Lưu được giao dịch chưa khớp, giao dịch đến muộn và trường hợp tiền về trước khi giao đủ món, không ép gắn vào một phiên chưa xác định.
-3. Phân biệt thời điểm nhận thông báo, thời điểm giao dịch và thời điểm xác nhận khoản thu. Truy được nguồn xác nhận mà không gán cho nhân viên không thực hiện thao tác.
-4. Kiểm tra lại hóa đơn, món tính tiền và phiên khi ghi thu. Bảo đảm một lần ghi nhận ngay cả khi nhân viên và hệ thống cùng xử lý.
+1. Nhận biết giao dịch đã xử lý bằng unique `sepay_transactions.provider_transaction_id`, phân biệt tài khoản nhận và xác định đúng phiên bản QR qua `transfer_code`/`bill_fingerprint`, kể cả khi số tiền trên hai phiên bản bằng nhau.
+2. Lưu được giao dịch chưa khớp (`REVIEW`), giao dịch đến muộn và trường hợp tiền về trước khi giao đủ món (`WAITING_SERVICE`), không ép gắn vào một phiên chưa xác định.
+3. Phân biệt thời điểm nhận thông báo (`received_at`), thời điểm giao dịch (`occurred_at`) và thời điểm xác nhận khoản thu (`confirmed_at`/`resolved_at`). Truy được nguồn xác nhận `MANUAL`/`SEPAY` mà không gán cho nhân viên không thực hiện thao tác.
+4. Kiểm tra lại hóa đơn, món tính tiền và phiên khi ghi thu. Bảo đảm một lần ghi nhận nhờ unique `payments.session_id`, unique `payments.sepay_transaction_id` và khóa giao dịch khi nhân viên và hệ thống cùng xử lý.
 
-Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-041` đã chốt cách hoàn tất, khóa gọi thêm và quyền đối soát. `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; đã deploy, migrate và cấu hình tài khoản nhận tiền TPBank trên staging/production, production đã xác nhận webhook và xử lý ngoại lệ.
+Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts` và `20261221020000_add_user_avatar`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-043` đã chốt cách hoàn tất, khóa gọi thêm, quyền đối soát và sổ giao dịch. `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; đã deploy, migrate và cấu hình tài khoản nhận tiền TPBank trên staging/production, production đã xác nhận webhook và xử lý ngoại lệ.
 
 ## Dữ liệu cá nhân và lưu trữ
 

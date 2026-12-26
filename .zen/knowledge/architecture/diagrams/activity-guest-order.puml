@@ -22,6 +22,10 @@ else (Không)
 endif
 :Hiển thị thực đơn\n(ẩn món HIDDEN, đánh dấu SOLD_OUT);
 :Chọn món + tuỳ chọn + ghi chú;
+if (Phiên đang tạm khóa gọi thêm?\nSePay WAITING_SERVICE/REVIEW) then (Có)
+  :Ẩn nút gửi món, hiển thị trạng thái chờ;\nkhách vẫn xem đơn và gọi nhân viên;
+  stop
+endif
 :Gửi batch món (idempotencyKey);
 if (Món/tuỳ chọn còn bán và hợp lệ?) then (Không)
   :Báo món không khả dụng;

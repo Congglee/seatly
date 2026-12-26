@@ -2,23 +2,23 @@
 title: Câu hỏi nghiệp vụ và giới hạn đã biết
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Câu hỏi nghiệp vụ và giới hạn đã biết
 
-> `OQ-17`, `OQ-18`, `OQ-19` và `OQ-21` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. Quán áp dụng và tiêu chí duyệt đồ án vẫn chưa được xác nhận.
+> `OQ-17`, `OQ-18`, `OQ-19` và `OQ-21` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. `OQ-16` có ghi nhận giảng viên duyệt dự án sau buổi demo ngày 21/12/2026 (theo trao đổi, chưa có biên bản trong repo). `OQ-15` đã chốt ngày 26/12/2026 theo hướng dùng mô hình quán tham chiếu làm giả định thiết kế (`D-046`), không tuyên bố khảo sát thực địa.
 
-## Cần xác nhận cho bản trình diễn
+## Bản trình diễn, xác nhận và mô hình tham chiếu
 
 ### OQ-15 — Quán nào là đối tượng áp dụng?
 
-Chưa có tên quán, kết quả khảo sát hoặc xác nhận triển khai thực tế. Nếu có quán cụ thể, đối chiếu số bàn, nhân sự, cách chuyển đơn xuống bếp và cách kiểm tra tiền về. Nếu dùng hồ sơ giả định, ghi rõ nguồn và phạm vi giả định trong báo cáo. Quán B trong bộ dữ liệu mẫu không chứng minh đã khảo sát quán thật.
+**Đã chốt trong phạm vi đồ án (`D-046`, 2026-12-26):** dùng mô hình quán ăn gia đình tham chiếu ở `D-001` (15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, một địa điểm) làm giả định thiết kế và dữ liệu trình diễn. Báo cáo phải ghi rõ đây là giả định; không nhận đã khảo sát tên quán, khu vực hay số liệu thực địa. Quán B trong bộ dữ liệu mẫu (10 bàn) chỉ là dữ liệu trình diễn. Nếu có quán thật sau này, đối chiếu số bàn, nhân sự, cách chuyển đơn xuống bếp và cách kiểm tra tiền về trước khi dùng số liệu thực tế.
 
 ### OQ-16 — Giảng viên yêu cầu chứng minh thanh toán ở mức nào?
 
-Cần xác nhận phạm vi một quán, mốc phải trình diễn xác nhận tự động, việc chấp nhận SePay Webhooks và môi trường thử nghiệm hay giao dịch thật. Giữ riêng bằng chứng của VietQR thủ công, kiểm thử bằng dữ liệu tự tạo, mô phỏng từ nhà cung cấp và giao dịch thật. Chưa coi một hình thức là đủ điều kiện duyệt khi chưa có phản hồi.
+**Đã được xác nhận trong buổi demo ngày 21/12/2026 (theo trao đổi, chưa có biên bản trong repo):** giảng viên đã duyệt dự án để mang đi phản biện/bảo vệ sau khi xem phạm vi một quán và luồng thanh toán; tên đề tài được điều chỉnh thành “Xây dựng hệ thống quản lý quán ăn”. Các yêu cầu kỹ thuật bổ sung (nếu có) trong các buổi bảo vệ tiếp theo vẫn cần được ghi nhận khi phát sinh. Giữ riêng bằng chứng của VietQR thủ công, kiểm thử bằng dữ liệu tự tạo, mô phỏng từ nhà cung cấp và giao dịch thật.
 
 ## Đối soát qua SePay
 
@@ -67,6 +67,6 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 
 ## Giới hạn bằng chứng
 
-Theo [hồ sơ M5](../../tasks/active/m5-hardening/m5-hardening.md), `apps/api/scripts/benchmark-api.ts` đo tuần tự trên máy phát triển và Neon: p50 đọc khoảng 124–500 ms, ghi 843–1.260 ms. Chưa đo tải đồng thời theo `BR-098`. Không dùng kết quả này để cam kết hiệu năng thực tế.
+Theo [hồ sơ M5](../../tasks/done/m5-hardening/m5-hardening.md), `apps/api/scripts/benchmark-api.ts` đo tuần tự trên máy phát triển và Neon: p50 đọc khoảng 124–500 ms, ghi 843–1.260 ms. Chưa đo tải đồng thời theo `BR-098`. Không dùng kết quả này để cam kết hiệu năng thực tế.
 
 Xem [bối cảnh và phạm vi](context-seatly-business.md), [nhật ký quyết định](decisions-business-log.md), [quy tắc nghiệp vụ](rules-business-rules.md) và [lộ trình](../roadmap-implementation.md) để đối chiếu khi đóng từng câu hỏi.

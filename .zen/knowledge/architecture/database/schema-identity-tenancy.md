@@ -2,12 +2,13 @@
 title: Schema nhóm danh tính và tenant
 type: knowledge
 status: active
-updated: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema nhóm danh tính và tenant
 
-> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào. Cập nhật 2026-12-20: các cột bổ sung như `password_hash`, `replaced_by_token_id`, timestamps và default/check đã được materialize trong `apps/api/prisma/schema.prisma`; DBML trong `knowledge/architecture/diagrams/` đã đồng bộ schema hiện tại. Cơ chế auth dùng các bảng này được mô tả tại [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md).
+> TL;DR: Bảy bảng nền của hệ thống: tài khoản, refresh token, quán, cấu hình quán, hạn mức, tài khoản nhận tiền và membership. Đây là nơi xác định tenant, vai trò và các tham số vận hành mà phần còn lại của schema đọc vào. Các cột bổ sung như `password_hash`, `avatar_url`, `replaced_by_token_id`, timestamps và default/check đã được materialize trong `apps/api/prisma/schema.prisma`; DBML trong `knowledge/architecture/diagrams/` đã đồng bộ schema hiện tại ngày 2026-12-26. Cơ chế auth dùng các bảng này được mô tả tại [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md).
 
 ## Quy ước đọc bảng
 
@@ -43,8 +44,8 @@ Tài khoản đăng nhập toàn cục, không gắn trực tiếp vào quán. V
 **Quy tắc và khoảng trống**
 
 - Mỗi tài khoản nhân viên thuộc một quán và một vai trò (D-001, D-010).
-- Đã materialize `password_hash`, `created_at`, `updated_at` trong `apps/api/prisma/schema.prisma`; mô hình auth M1 dùng `bcryptjs` và refresh token SHA-256 (xem [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md)).
-- Thay đổi tên/email vẫn nên ghi audit nếu thuộc phạm vi.
+- Đã materialize `password_hash`, `avatar_url`, `created_at`, `updated_at` trong `apps/api/prisma/schema.prisma`; mô hình auth M1 dùng `bcryptjs` và refresh token SHA-256 (xem [Cơ chế xác thực trong web app Seatly](../architecture-authentication.md)).
+- Thay đổi tài khoản nhân viên (tên/email/vai trò/trạng thái/mật khẩu/avatar) qua `/accounts` ghi audit `MEMBERSHIP` trong cùng transaction; `Owner`/`Employee` tự cập nhật tên hiển thị và ảnh đại diện qua `PATCH /auth/me`.
 
 ## 2. `refresh_tokens`
 
@@ -176,8 +177,8 @@ Tài khoản ngân hàng nhận tiền VietQR của quán, quan hệ one-to-one.
 
 - Mỗi quán cấu hình ngân hàng nhận tiền; QR sinh đúng số tiền và nội dung tham chiếu phiên (BR-072); API Owner-only qua `PUT /settings/payment-account`.
 - Chỉ Owner cấu hình tài khoản nhận tiền (BR-081, D-010).
-- Cập nhật tài khoản nhận tiền đã ghi audit `RESTAURANT_PAYMENT_ACCOUNT` (M4); còn hạn chế thay đổi khi có QR đang chờ báo chuyển đối chiếu.
-- Format memo ngân hàng/VietQR đã chốt `^SL[0-9A-F]{12}$` (`OQ-DB-09`); đã có `created_at`/`updated_at`.
+- Cập nhật tài khoản nhận tiền đã ghi audit `RESTAURANT_PAYMENT_ACCOUNT` (M4); chặn thay đổi khi còn QR/giao dịch chờ báo chuyển hoặc giao dịch SePay đang chờ đối soát. Tài khoản phải khớp `SEPAY_BANK_BIN`/gateway khi bật SePay.
+- `sessions.payment_reference` dùng format `^SL[0-9A-F]{12}$`; mỗi phiên bản QR thanh toán có thêm `transfer_code` `^SQ[0-9A-F]{12}$` (migration SePay). Các bảng đã có `created_at`/`updated_at`.
 
 ## 7. `memberships`
 
@@ -196,8 +197,8 @@ Gắn một user với một quán và một vai trò. Đây là nguồn tenant 
 **Khóa và index**
 
 - PK `id`; unique `user_id`; FK `user_id`, `restaurant_id`.
-- Đề xuất index `(restaurant_id, role, status)` cho danh sách nhân viên và kiểm tra quyền.
-- Đề xuất index `(restaurant_id, status)` nếu truy vấn hạn mức nhân viên.
+- Đã có index `(restaurant_id, role, status)` cho danh sách nhân viên và kiểm tra quyền.
+- Đã có index `(restaurant_id, status)` cho truy vấn hạn mức nhân viên.
 
 **Quy tắc và khoảng trống**
 
@@ -205,14 +206,14 @@ Gắn một user với một quán và một vai trò. Đây là nguồn tenant 
 - Owner toàn quyền; Employee quản lý món, bàn, QR, phiên, đơn, yêu cầu, thanh toán; Kitchen chỉ hàng đợi; Guest không có membership (BR-080, BR-081).
 - Hạn mức nhân viên tính membership `ACTIVE`, không tính Owner (BR-083).
 - "Một Owner một quán" đã enforce bằng partial unique `memberships_one_active_owner` trên `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`.
-- Thay đổi membership thuộc audit (`AuditEntityType.MEMBERSHIP`); chưa có API/UI quản lý tài khoản nhân viên (mục `P`, trang `/manage/accounts` còn mock).
+- Thay đổi membership thuộc audit (`AuditEntityType.MEMBERSHIP`). API/UI quản lý tài khoản nhân viên đã triển khai tại `/manage/accounts` (PR #32): tạo/sửa vai trò, đặt lại mật khẩu, ngưng/kích hoạt, avatar, hạn mức `maxStaff`, thu hồi refresh token khi cần, bảo vệ tài khoản đang đăng nhập và ràng buộc một `Owner` active.
 - Đã materialize `created_at`/`updated_at` và `(restaurant_id, role, status)` + `(restaurant_id, status)` index; trạng thái mặc định `ACTIVE`.
 
 ## Tổng hợp khoảng trống của nhóm
 
-- Auth/schema M1 đã chốt và materialize `users.password_hash`, `refresh_tokens.replaced_by_token_id`, rotation, partial unique Owner và timestamps; các khoảng trống còn lại là follow-up vận hành (logout revoke, rate limit IP/bộ nhớ) tại [Ghi chú follow-up review](../../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
+- Auth/schema M1 đã chốt và materialize `users.password_hash`, `users.avatar_url`, `refresh_tokens.replaced_by_token_id`, rotation, partial unique Owner và timestamps; các khoảng trống còn lại là follow-up vận hành (logout revoke, rate limit IP/bộ nhớ) tại [Ghi chú follow-up review](../../../tasks/done/identity-tenant/report-auth-review-followups-2026-12-16.md).
 - Đã materialize `created_at`/`updated_at` cho toàn bộ bảng nhóm này; default của `restaurant_settings`, `restaurant_limits`, `memberships.status` theo schema/reference.
-- `sessions` không thuộc nhóm này nhưng phụ thuộc membership để biết ai mở/đóng phiên; xem `schema-sessions.md`. Chưa có quản lý tài khoản nhân viên/quota 8 nhân viên (mục `P`).
+- `sessions` không thuộc nhóm này nhưng phụ thuộc membership để biết ai mở/đóng phiên; xem `schema-sessions.md`. Quản lý tài khoản nhân viên và quota 8 nhân viên đã được kiểm soát qua `/accounts` và `restaurant_limits.max_staff`; còn nợ follow-up vận hành auth (logout revoke, rate limit IP/bộ nhớ) như ghi ở nhóm trên.
 
 ## Liên kết
 
