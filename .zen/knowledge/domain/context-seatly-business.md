@@ -40,7 +40,7 @@ Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ
 - Mở hoặc tham gia phiên, gọi món nhiều đợt, lưu thông tin món tại thời điểm đặt, xử lý từng món ở bếp, giao món và gọi nhân viên. Khi kết nối lại, ứng dụng tải trạng thái từ API.
 - Thu tiền mặt hoặc xác nhận chuyển khoản VietQR **thủ công**. `Owner` hoặc `Employee` kiểm tra hóa đơn, ghi số thực nhận, giải thích chênh lệch và đóng phiên. Phiên khách bỏ về được tách khỏi doanh thu.
 - Quản lý tài khoản nhân viên, phân quyền, ảnh đại diện và hồ sơ cá nhân; chuyển bàn; điều phối bếp nâng cao (gom món, cảnh báo quán đông, hiệu suất bếp hôm nay); chốt ca thu ngân với cảnh báo quá hạn và breakdown nhiều ngày; sổ đối soát giao dịch dành cho chủ quán.
-- Chủ quán xem báo cáo theo ngày, số phiên, món bán chạy và các khoản chênh lệch. [Danh sách màn hình](../reference-frontend-pages.md) ghi rõ phần còn là hướng dẫn cục bộ (đổi mật khẩu tự phục vụ); hồ sơ, ảnh đại diện và các luồng quản trị chính đã lưu qua API.
+- Chủ quán xem báo cáo theo ngày, số phiên, món bán chạy và các khoản chênh lệch. [Danh sách màn hình](../product/reference-frontend-pages.md) ghi rõ phần còn là hướng dẫn cục bộ (đổi mật khẩu tự phục vụ); hồ sơ, ảnh đại diện và các luồng quản trị chính đã lưu qua API.
 
 ### Đối soát tự động qua SePay (đã triển khai, mặc định tắt)
 
@@ -50,7 +50,7 @@ Chức năng có trong mã nguồn và hoạt động khi bật `SEPAY_ENABLED`,
 
 ### Các đề xuất còn lại
 
-Quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao, chốt ca thu ngân, đối soát giao dịch và báo cáo hiệu suất bếp đã được triển khai trong các đợt 21/12/2026. Các mục còn là đề xuất: gọi món hộ (`UC-08`), cờ gấp, cấu hình nâng cao ngưỡng/ETA, báo cáo theo giờ và thời gian phản hồi. [Danh mục tính năng](../reference-feature-catalog.md) phân loại từng mục; chốt ca thu ngân theo `D-044` và `D-045`.
+Quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao, chốt ca thu ngân, đối soát giao dịch và báo cáo hiệu suất bếp đã được triển khai trong các đợt 21/12/2026. Các mục còn là đề xuất: gọi món hộ (`UC-08`), cờ gấp, cấu hình nâng cao ngưỡng/ETA, báo cáo theo giờ và thời gian phản hồi. [Danh mục tính năng](../product/reference-feature-catalog.md) phân loại từng mục; chốt ca thu ngân theo `D-044` và `D-045`.
 
 ## Ranh giới sản phẩm
 
@@ -66,4 +66,4 @@ Ngoài phạm vi đồ án:
 
 [Nhật ký quyết định](decisions-business-log.md) giữ lịch sử từ 01/12/2026. Các quyết định `D-036`–`D-045` ngày 21/12/2026 xác định phạm vi một quán, điều kiện tự đóng phiên, quyền đối soát, sổ giao dịch và quy tắc chốt ca. [Quy tắc nghiệp vụ](rules-business-rules.md) mô tả hành vi cần bảo đảm; mã nguồn và kết quả kiểm tra xác định phần đã chạy. Mã nguồn cũ chỉ dùng để tham khảo theo [quy ước tra cứu](../../shared/paths-legacy-archive.md).
 
-Đánh giá bằng một lượt phục vụ có nhiều đợt gọi, một món bị từ chối, các món được giao khác thời điểm và đối chiếu doanh thu sau khi đóng bàn. [Lộ trình](../roadmap-implementation.md) tách bằng chứng của bản hiện tại với tiêu chí cho SePay. Các giả định còn thiếu bằng chứng nằm trong [câu hỏi mở](open-questions-business.md); cách dùng thuật ngữ nằm trong [bảng chú giải](../glossary-seatly.md).
+Đánh giá bằng một lượt phục vụ có nhiều đợt gọi, một món bị từ chối, các món được giao khác thời điểm và đối chiếu doanh thu sau khi đóng bàn. [Lộ trình](../product/roadmap-implementation.md) tách bằng chứng của bản hiện tại với tiêu chí cho SePay. Các giả định còn thiếu bằng chứng nằm trong [câu hỏi mở](open-questions-business.md); cách dùng thuật ngữ nằm trong [bảng chú giải](../glossary/glossary-seatly.md).

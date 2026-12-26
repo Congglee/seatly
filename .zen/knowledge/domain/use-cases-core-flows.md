@@ -10,7 +10,7 @@ last_verified: 2026-12-26
 
 > Theo dõi một bàn từ lúc khách quét QR đến khi chủ quán kiểm tra số tiền đã thu. `UC-04` mô tả cách thu thủ công. `UC-09` mô tả luồng đối soát tự động qua SePay đã có trong mã nguồn, mặc định tắt, đã deploy và kiểm chứng bằng giao dịch thật ở local cùng staging; production đã xác nhận webhook và xử lý ngoại lệ.
 
-Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md), `D-*` dẫn đến [nhật ký quyết định](decisions-business-log.md). Đối chiếu [màn hình thực tế](../reference-frontend-pages.md) và [bằng chứng kiểm thử](../roadmap-implementation.md) trước khi dùng từng luồng để trình diễn.
+Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md), `D-*` dẫn đến [nhật ký quyết định](decisions-business-log.md). Đối chiếu [màn hình thực tế](../product/reference-frontend-pages.md) và [bằng chứng kiểm thử](../product/roadmap-implementation.md) trước khi dùng từng luồng để trình diễn.
 
 ## UC-01 — Khách vào bàn và gọi món
 

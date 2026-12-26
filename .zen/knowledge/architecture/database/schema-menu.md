@@ -144,7 +144,7 @@ Tuỳ chọn phẳng của món, ví dụ "Ít cay", "Không hành". Không có 
 - `menu_categories`: có `DELETE` khi danh mục rỗng; trả `409` nếu còn món. `menu_options`: có `DELETE` khi chưa dùng trong `order_item_options`; trả `409` nếu đã dùng, hoặc tắt `isActive` thay thế.
 - Trên web: xoá danh mục nằm trong nút `Danh mục` ở `/manage/dishes`; xoá/tắt tuỳ chọn nằm trong sheet `Chỉnh sửa món`; món và bàn chỉ có hành động trạng thái, không có nút xoá cứng.
 - QR bàn là token tĩnh gắn bàn, không có xoá/rotation ở M2; phiên phục vụ đóng theo luồng thanh toán ở M4, không xoá.
-- Tổng hợp hành vi xoá trên API và giao diện: [Quy ước xoá dữ liệu và CRUD trong Seatly](../../reference-delete-behavior.md).
+- Tổng hợp hành vi xoá trên API và giao diện: [Quy ước xoá dữ liệu và CRUD trong Seatly](../../product/reference-delete-behavior.md).
 
 ## Tổng hợp khoảng trống của nhóm
 

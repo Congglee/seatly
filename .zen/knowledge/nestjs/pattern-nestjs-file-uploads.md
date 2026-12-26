@@ -7,17 +7,18 @@ updated: 2026-12-26
 
 # Upload file, static asset và S3 presigned URL trong NestJS
 
-> TL;DR: NestJS dùng Multer qua `FileInterceptor`/`FilesInterceptor`; mặc định Multer giữ file trong bộ nhớ, muốn ghi đĩa phải cấu hình `MulterModule` với `diskStorage` và tự tạo thư mục. `ParseFilePipe` kiểm tra sau Multer nên thứ tự và giới hạn phải khớp; validate lỗi phải xoá file tạm. Static asset không đi qua guard. Với file lớn hoặc nhiều instance, presigned URL cho client PUT trực tiếp lên object storage, server chỉ cấp URL và kiểm tra metadata.
+> TL;DR: Upload trong Nest dùng Multer qua `FileInterceptor`/`FilesInterceptor`. Không cấu hình storage thì file nằm trong bộ nhớ (`file.buffer`); muốn ghi đĩa phải cấu hình `MulterModule` với `diskStorage` và tự tạo thư mục. `ParseFilePipe` chạy sau Multer nên giới hạn phải khớp; validate lỗi phải xoá file tạm. Static asset không đi qua guard. Seatly hiện dùng memory storage + UploadThing; presigned URL là pattern tham khảo cho file lớn.
 
-## Hiện trạng Seatly (2026-12-26)
+## 1. Hiện trạng Seatly (Observed, 2026-12-26)
 
-- Endpoint `POST /uploads/images` (`apps/api/src/routes/uploads/`) dùng `FileInterceptor('file', { limits: { fileSize: 4MB, files: 1 } })`, guard `@Roles(OWNER, EMPLOYEE)`; memory storage nên đọc `file.buffer`.
-- `UploadsService.uploadImage` kiểm tra có file, kích thước ≤ `MAX_IMAGE_SIZE` (4MB), magic bytes JPG/PNG/WEBP rồi upload bằng `UTApi.uploadFiles(new UTFile(...))` của UploadThing; trả `{ url, key, name, size }`. URL được lưu vào `menu_items.image_url` cho ảnh món và `users.avatar_url` cho ảnh đại diện.
-- Error key: `Error.UploadFileRequired`, `Error.UploadFileTypeInvalid`, `Error.UploadFileTooLarge` (413), `Error.UploadStorageNotConfigured` (503), `Error.UploadStorageFailed` (502); env `UPLOADTHING_TOKEN` optional, service báo lỗi rõ nếu thiếu.
-- BFF `apps/web/src/app/api/uploads/images/route.ts` forward multipart qua `forwardStaffRequest`; UI `DishImageUpload` và `AccountAvatarUpload` kiểm tra client (JPG/PNG/WEBP, ≤4MB) và preview. Ảnh đại diện được cập nhật qua `PATCH /auth/me` (Owner/Employee tự đổi) hoặc `PATCH /accounts/:id` (Owner đổi cho mọi tài khoản). Chưa có cleanup/xoá file cũ trên UploadThing, chưa có test riêng cho upload.
-- Các pattern Multer/diskStorage/S3 bên dưới vẫn hữu ích cho tham chiếu; Seatly hiện dùng UploadThing + memory buffer.
+- `POST /uploads/images` (`apps/api/src/routes/uploads/`) dùng `FileInterceptor('file', { limits: { fileSize: 4MB, files: 1 } })`, guard `@Roles(OWNER, EMPLOYEE)`; memory storage nên đọc `file.buffer`.
+- Service kiểm tra có file, kích thước ≤ 4MB, magic bytes JPG/PNG/WEBP rồi upload bằng `UTApi.uploadFiles(new UTFile(...))` của UploadThing; trả `{ url, key, name, size }`.
+- URL được lưu vào `menu_items.image_url` (ảnh món) hoặc `users.avatar_url` (ảnh đại diện).
+- Error key: `Error.UploadFileRequired`, `Error.UploadFileTypeInvalid`, `Error.UploadFileTooLarge` (413), `Error.UploadStorageNotConfigured` (503), `Error.UploadStorageFailed` (502); env `UPLOADTHING_TOKEN` là tùy chọn, thiếu thì service báo lỗi rõ.
+- BFF `apps/web/src/app/api/uploads/images/route.ts` nhận `FormData` rồi forward multipart sang backend; UI kiểm tra client (JPG/PNG/WEBP, ≤ 4MB) và hiển thị preview.
+- Chưa có cleanup/xoá file cũ trên UploadThing và chưa có test riêng cho upload.
 
-## 1. Nhận file với Multer interceptor
+## 2. Multer interceptor và storage
 
 ```ts
 @Post('upload')
@@ -27,14 +28,13 @@ upload(@UploadedFile() file: Express.Multer.File) {
 }
 ```
 
-- `@nestjs/platform-express` đã kéo theo `multer`; chỉ cần cài `@types/multer` (devDependency) để có kiểu `Express.Multer.File`.
+- `@nestjs/platform-express` đã kèm Multer; chỉ cần cài `@types/multer` (devDependency) để có kiểu `Express.Multer.File`.
 - Một file: `FileInterceptor('file')` + `@UploadedFile()`.
-- Nhiều file cùng key: `FilesInterceptor('files', maxCount, localOptions)` + `@UploadedFiles() files: Array<Express.Multer.File>`; đổi đồng bộ cả ba chỗ: interceptor, decorator, kiểu tham số.
-- Key trong `form-data` phải trùng `fieldName`.
-- **Pitfall “upload 201 nhưng không có file”**: chưa cấu hình `dest`/`storage` thì Multer dùng memory storage, file chỉ có trong `file.buffer` và không xuất hiện trên đĩa.
-- Lỗi `Unexpected field` có thể do sai key **hoặc** vượt `maxCount`; `File too large` do vượt `limits.fileSize`.
+- Nhiều file cùng key: `FilesInterceptor('files', maxCount, options)` + `@UploadedFiles() files: Array<Express.Multer.File>`; đổi đồng bộ cả interceptor, decorator và kiểu tham số.
+- Key trong `form-data` phải trùng `fieldName`; lỗi `Unexpected field` thường do sai key hoặc vượt `maxCount`; `File too large` do vượt `limits.fileSize`.
+- **Upload trả 201 nhưng không có file trên đĩa**: chưa cấu hình storage nên Multer dùng memory storage, file chỉ nằm trong `file.buffer`.
 
-## 2. `MulterModule` và `diskStorage`
+Muốn ghi đĩa, cấu hình `MulterModule.register({...})` trong module sở hữu upload:
 
 ```ts
 MulterModule.register({
@@ -45,13 +45,11 @@ MulterModule.register({
 })
 ```
 
-- `MulterModule.register(...)` đặt trong module sở hữu tính năng upload (không nhất thiết ở `AppModule`).
-- `dest: './upload'` đặt tên ngẫu nhiên và **mất phần mở rộng**; muốn kiểm soát tên thì dùng `diskStorage` với `uuid` + `path.extname(file.originalname)`.
-- `diskStorage` không tự tạo thư mục đích. Tạo thư mục trong constructor của module hoặc trước khi upload: `if (!existsSync(uploadDir)) mkdirSync(uploadDir, { recursive: true })`. Dùng `path.resolve('upload')` để không phụ thuộc cwd.
-- Trong callback `filename`, `file.filename` chưa có giá trị; dùng `file.originalname`.
-- Thêm thư mục upload vào `.gitignore`.
+- `dest: './upload'` tự sinh tên ngẫu nhiên nhưng **mất phần mở rộng**; dùng `diskStorage` nếu cần giữ đuôi file.
+- `diskStorage` không tự tạo thư mục đích: `mkdirSync(path.resolve('upload'), { recursive: true })` khi khởi động; thêm thư mục upload vào `.gitignore`.
+- Trong callback `filename`, `file.filename` chưa có; dùng `file.originalname`.
 
-## 3. Validate file bằng `ParseFilePipe`
+## 3. Validate file và dọn file tạm
 
 ```ts
 @UploadedFile(
@@ -64,14 +62,12 @@ MulterModule.register({
 )
 ```
 
-- `MaxFileSizeValidator` tính bằng byte. `FileTypeValidator` nhận string hoặc regex; ở các bản mới nó đọc thêm magic number từ `file.buffer`. Với `diskStorage` (không có `buffer`), cần `skipMagicNumbersValidation: true` hoặc chuyển sang memoryStorage, nếu không file hợp lệ vẫn bị từ chối.
-- MIME type do client khai báo nên không phải lớp bảo mật tuyệt đối; nếu cần chắc chắn thì đọc magic bytes hoặc xử lý file lại phía server.
-- **Thứ tự chạy**: Multer interceptor chạy trước (kèm `limits.fileSize`), `ParseFilePipe` chạy sau. Nếu `limits.fileSize` nhỏ hơn `maxSize` của validator thì file bị Multer chặn trước và validator không bao giờ chạy. Đặt `limits.fileSize` ≥ ngưỡng muốn kiểm tra.
-- Muốn luật riêng (ví dụ kích thước ảnh, đuôi cụ thể) thì viết validator kế thừa `FileValidator`.
+- `MaxFileSizeValidator` tính bằng byte. `FileTypeValidator` kiểm tra regex/MIME; bản mới đọc thêm magic number từ `file.buffer`. Với `diskStorage` không có `buffer`, cần `skipMagicNumbersValidation: true` hoặc chuyển sang memory storage.
+- MIME type do client gửi có thể giả mạo; cần chắc chắn thì đọc magic bytes hoặc xử lý lại file phía server.
+- **Thứ tự chạy**: Multer (kèm `limits.fileSize`) chạy trước, `ParseFilePipe` chạy sau. Nếu `limits.fileSize` nhỏ hơn `maxSize` của validator, file bị Multer chặn trước. Đặt `limits.fileSize` ≥ ngưỡng muốn kiểm tra.
+- Luật riêng (kích thước ảnh, đuôi cụ thể) có thể viết class kế thừa `FileValidator`.
 
-## 4. Xoá file tạm khi validate thất bại
-
-Multer đã ghi file xuống đĩa rồi `ParseFilePipe` từ chối → file rác còn lại vì service không được gọi. Tạo pipe kế thừa `ParseFilePipe`:
+Khi `diskStorage` + `ParseFilePipe` từ chối file, file đã ghi xuống đĩa vẫn còn nếu không dọn. Tạo pipe kế thừa `ParseFilePipe` xoá file trước khi ném lỗi:
 
 ```ts
 export class ParseFilePipeWithUnlink extends ParseFilePipe {
@@ -84,60 +80,49 @@ export class ParseFilePipeWithUnlink extends ParseFilePipe {
 }
 ```
 
-- `unlink` từ `fs/promises`; phải `throw error` sau khi xoá, nếu không lỗi validate bị nuốt thành thành công giả.
-- Sau khi upload file lên nơi lưu trữ ngoài (S3), cũng phải `unlink(file.path)` để dọn file tạm.
+- `unlink` từ `fs/promises`; phải `throw error` sau khi xoá, đừng nuốt lỗi validate.
+- Sau khi upload file lên nơi lưu trữ ngoài (S3…), cũng `unlink(file.path)` để dọn file tạm.
 
-## 5. Static asset và giới hạn guard
+## 4. Static asset và phân quyền
 
 ```ts
 const app = await NestFactory.create<NestExpressApplication>(AppModule)
 app.useStaticAssets(uploadDir, { prefix: '/media/static' })
 ```
 
-- `useStaticAssets` cần generic `NestExpressApplication`; không có prefix thì file phục vụ ở gốc domain. URL trả client nên ghép từ biến môi trường (ví dụ `PREFIX_STATIC_ENDPOINT`) để đổi môi trường một chỗ.
-- `useStaticAssets` là middleware Express, chạy trước router nên **không gắn guard được** — mọi file trong thư mục public với bất kỳ ai, handler `@Get` cũng không được gọi. Không đặt file nhạy cảm ở đây.
-- Muốn phân quyền: bỏ `useStaticAssets`, viết endpoint có guard và `res.sendFile(path.resolve(uploadDir, filename), callback)`. Callback chỉ chạy khi có lỗi; khi lỗi dựng `NotFoundException`, rồi trả `notFound.getStatus()`/`getResponse()` để format 404 thống nhất. Không gọi `res.send` sau `sendFile`.
+- Cần generic `NestExpressApplication`; URL trả client nên ghép từ biến môi trường để đổi môi trường một chỗ.
+- `useStaticAssets` là middleware Express, chạy trước router nên **không gắn guard được**; mọi file trong thư mục public với bất kỳ ai. Không đặt file nhạy cảm ở đây.
+- Muốn phân quyền: bỏ `useStaticAssets`, viết endpoint có guard rồi `res.sendFile(path.resolve(uploadDir, filename), callback)`. Callback chỉ chạy khi có lỗi; dựng `NotFoundException` và trả theo format chung, không gọi `res.send` sau `sendFile`.
 
-## 6. Upload lên object storage S3 (pattern chung)
+## 5. Object storage S3 và presigned URL
 
-- Cùng SDK `@aws-sdk/client-s3` dùng được cho AWS, DigitalOcean, VNData… Khác nhau chủ yếu ở `endpoint`, `region`, credentials. Với nhà cung cấp không phải AWS, phải khai báo `endpoint`, nếu không SDK gọi nhầm sang Amazon.
-- `S3Service` giữ một client `S3` duy nhất, đặt trong `SharedModule` và export.
-- File lớn dùng `Upload` từ `@aws-sdk/lib-storage` (`client`, `params: { Bucket, Key, Body, ContentType }`, `partSize`, `queueSize`, `leavePartsOnError: false`); `.done()` trả Promise.
-- `Key` dùng `/` làm phân cách; `ContentType` phải đúng (`file.mimetype`) để trình duyệt hiển thị thay vì tải về. Trả DTO rõ ràng `{ url }`.
-
-## 7. Presigned URL
-
-Client xin URL từ server rồi `PUT` trực tiếp lên bucket, tránh server làm trung gian và tránh lộ access key:
+- Dùng `@aws-sdk/client-s3` cho AWS, DigitalOcean, VNData…; nhà cung cấp khác AWS cần khai báo `endpoint` kẻo SDK gọi nhầm Amazon. Giữ một client `S3` trong `S3Service` ở `SharedModule`.
+- File lớn dùng `Upload` từ `@aws-sdk/lib-storage` (`Bucket`, `Key`, `Body`, `ContentType`, `leavePartsOnError: false`); `Key` dùng `/` làm phân cách; `ContentType` phải đúng để trình duyệt hiển thị thay vì tải về.
+- Presigned URL: client xin URL từ server rồi `PUT` trực tiếp lên bucket, tránh server làm trung gian và tránh lộ access key.
 
 ```ts
-const command = new PutObjectCommand({
-  Bucket: envConfig.S3_BUCKET_NAME,
-  Key: key,
-  ContentType: contentType,
-})
+const command = new PutObjectCommand({ Bucket, Key: key, ContentType: contentType })
 const presignedUrl = await getSignedUrl(this.s3, command, { expiresIn: 60 * 10 })
 return { presignedUrl, url: presignedUrl.split('?')[0] }
 ```
 
-- Tạo bằng `PutObjectCommand` + `getSignedUrl` từ `@aws-sdk/s3-request-presigner`; đoán `contentType` bằng `mime.lookup(filename) || 'application/octet-stream'`.
-- Sinh tên file ngẫu nhiên phía server trước khi ký; không tin `filename` client đặt.
-- `expiresIn` nên ngắn; một URL chỉ dùng cho một file, không validate nội dung thay cho bucket policy/CORS.
-- S3 không trả URL sau upload nên server trả kèm URL gốc `presignedUrl.split('?')[0]`.
-- Phía client: `axios.put(presignedUrl, file, { headers: { 'Content-Type': file.type } })`, body là file/binary trực tiếp, không bọc `FormData`. Dùng `axios` trần vì instance có gắn token/baseURL sẽ gửi Authorization và bị S3 từ chối.
-- Lỗi CORS xảy ra ở bước PUT lên bucket: cần cấu hình CORS cho bucket với `AllowedMethods` gồm `GET` và `PUT`, `AllowedOrigin` cụ thể khi production. Cấu hình CORS/policy là cấu hình trên bucket, chỉ chạy một lần, không đặt trong constructor service.
-- **Validate khi dùng presigned URL**: S3 không kiểm tra file. Có thể chặn file quá lớn ngay tại API cấp URL bằng schema (`filename`, `filesize`) và chặn sớm phía client, nhưng client sửa được metadata; muốn chắc chắn thì dùng trigger/Lambda kiểm tra file sau khi upload và xoá nếu sai.
+- Tạo bằng `PutObjectCommand` + `getSignedUrl` (`@aws-sdk/s3-request-presigner`); đoán `contentType` bằng `mime.lookup(filename) || 'application/octet-stream'`.
+- Sinh tên file ngẫu nhiên phía server, không tin `filename` client đặt; `expiresIn` ngắn; mỗi URL dùng cho một file.
+- Client gửi `PUT` trực tiếp body là file nhị phân với header `Content-Type` đúng, không bọc `FormData`. Dùng HTTP client trần vì client có gắn token/baseURL sẽ gửi `Authorization` và bị S3 từ chối.
+- Lỗi CORS xảy ra ở bước `PUT`: cấu hình bucket cho phép `GET`/`PUT` với origin cụ thể ở production. Cấu hình bucket là việc một lần, không đặt trong constructor service.
+- **S3 không validate nội dung file**: có thể chặn kích thước/định dạng tại API cấp URL nhưng client sửa được metadata; muốn chắc chắn cần trigger/Lambda kiểm tra sau upload và xoá file sai.
 
-## 8. Checklist
+## 6. Checklist
 
 - [ ] Đã cấu hình `storage`/`dest`; không vô tình để memory storage mà tưởng có file trên đĩa.
-- [ ] Thư mục upload được tạo lúc khởi động; đường dẫn dùng `path.resolve`.
+- [ ] Thư mục upload được tạo lúc khởi động bằng `path.resolve`.
 - [ ] Giới hạn Multer và validator khớp nhau; file validate lỗi được xoá bằng `ParseFilePipeWithUnlink`.
 - [ ] Không dùng `useStaticAssets` cho file cần phân quyền.
 - [ ] Bucket CORS cho phép `PUT`; client gửi đúng `Content-Type`; presigned URL hết hạn ngắn.
 - [ ] File nhạy cảm không truy cập công khai; validate file phía server khi có thể.
 
-## 9. Liên quan
+## 7. Liên quan
 
-- [Validation và serialization trong NestJS với Zod](./pattern-nestjs-validation-and-serialization.md)
-- [Kiến trúc module, dependency injection và cấu trúc dự án](./concept-nestjs-architecture-and-di.md)
-- [Swagger, rate limit, Helmet và Pino logging](./pattern-nestjs-http-hardening.md)
+- [Validation và serialization](./pattern-nestjs-validation-and-serialization.md)
+- [Kiến trúc module, DI và cấu trúc dự án](./concept-nestjs-architecture-and-di.md)
+- [Swagger, rate limit, Helmet](./pattern-nestjs-http-hardening.md)

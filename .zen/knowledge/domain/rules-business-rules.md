@@ -12,7 +12,7 @@ last_verified: 2026-12-26
 
 ## Phạm vi và cách đọc
 
-Các quy tắc áp dụng cho một chủ quán tại một địa điểm theo `D-036`–`D-045` trong [nhật ký quyết định](./decisions-business-log.md). Quyền của nhân viên gắn với quán và vai trò. Khách chỉ thao tác trong phiên của bàn đã vào. Giữ kiểm thử cách ly bằng nhiều quán mẫu. Xem [lộ trình](../roadmap-implementation.md) để phân biệt yêu cầu và phần đã kiểm chứng.
+Các quy tắc áp dụng cho một chủ quán tại một địa điểm theo `D-036`–`D-045` trong [nhật ký quyết định](./decisions-business-log.md). Quyền của nhân viên gắn với quán và vai trò. Khách chỉ thao tác trong phiên của bàn đã vào. Giữ kiểm thử cách ly bằng nhiều quán mẫu. Xem [lộ trình](../product/roadmap-implementation.md) để phân biệt yêu cầu và phần đã kiểm chứng.
 
 Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Khi một quy tắc thay đổi, thêm quyết định mới vào nhật ký và sửa quy tắc tại đây; không tái sử dụng mã cũ cho nghĩa khác.
 

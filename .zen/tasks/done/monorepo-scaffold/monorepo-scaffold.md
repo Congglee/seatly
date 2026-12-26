@@ -122,7 +122,7 @@ Ghi chú:
 
 ## Links
 
-- Knowledge: [Roadmap triển khai](../../../knowledge/roadmap-implementation.md)
+- Knowledge: [Roadmap triển khai](../../../knowledge/product/roadmap-implementation.md)
 - Research:
   - [Monorepo và microservices](../../../research/analysis-monorepo-microservices-2026-12-09.md)
   - [Package manager](../../../research/analysis-package-managers-2026-12-09.md)

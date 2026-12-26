@@ -52,5 +52,5 @@ updated: 2026-12-26
 ## Liên kết
 
 - Hồ sơ task: [m5-hardening](m5-hardening.md)
-- Lộ trình: [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)
-- Danh mục tính năng: [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)
+- Lộ trình: [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)
+- Danh mục tính năng: [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md)

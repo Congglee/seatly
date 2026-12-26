@@ -23,7 +23,7 @@ Mức ưu tiên áp dụng cho phạm vi một quán từ ngày 21/12/2026:
 
 **Đã có** nghĩa là đã tìm thấy phần xử lý trong mã nguồn hoặc hồ sơ kiểm chứng tương ứng. **Một phần** nêu rõ giới hạn. **Mục tiêu** và **đề xuất** chưa phải chức năng đã bàn giao. M0–M5 là các mốc lịch sử; không dùng số mốc để suy ra mức ưu tiên.
 
-Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-business-log.md), [quy tắc](domain/rules-business-rules.md) và [luồng nghiệp vụ](domain/use-cases-core-flows.md). Đọc `D-036`–`D-041` khi đối chiếu phạm vi cũ với mục tiêu hiện tại.
+Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](../domain/decisions-business-log.md), [quy tắc](../domain/rules-business-rules.md) và [luồng nghiệp vụ](../domain/use-cases-core-flows.md). Đọc `D-036`–`D-041` khi đối chiếu phạm vi cũ với mục tiêu hiện tại.
 
 ## 2. Chuẩn bị quán và phân quyền
 
@@ -71,7 +71,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](domain/decisions-
 
 ### `M` · SePay — đã triển khai, mặc định tắt
 
-SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng bằng giao dịch chuyển khoản thật ở local/staging và xác nhận webhook trên production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi phiên tự đóng.
+SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](../domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng bằng giao dịch chuyển khoản thật ở local/staging và xác nhận webhook trên production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi phiên tự đóng.
 
 Sơ đồ mô tả khi nào một thông báo được phép dẫn tới đóng bàn trong thiết kế đích.
 
@@ -110,7 +110,7 @@ flowchart TD
 
 ## 6. Nền tảng, chất lượng và bàn giao
 
-- `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực (gồm refresh singleflight/Web Lock cho staff), phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Giao diện đã qua đợt làm mới UI/UX (Phosphor Icons, trang đăng nhập có ảnh minh họa), đã gỡ mock UI/placeholder cũ, bổ sung avatar upload, ảnh món trong seed và loading UX. Xem [tổng quan dữ liệu](architecture/database/schema-overview.md) và [xác thực](architecture/architecture-authentication.md).
+- `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực (gồm refresh singleflight/Web Lock cho staff), phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Giao diện đã qua đợt làm mới UI/UX (Phosphor Icons, trang đăng nhập có ảnh minh họa), đã gỡ mock UI/placeholder cũ, bổ sung avatar upload, ảnh món trong seed và loading UX. Xem [tổng quan dữ liệu](../architecture/database/schema-overview.md) và [xác thực](../architecture/architecture-authentication.md).
 - `M` · **Đã có.** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát, chốt ca, công cụ đặt lại dữ liệu mẫu, bộ ảnh chụp trong `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start`. Đã deploy/migrate staging/production. Đóng M5 ghi nhận `OQ-15` là giả định mô hình tham chiếu và giữ repo public hiện trạng (`D-046`). Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
 - `P` · **Một phần.** Đã đo API tuần tự và có ảnh minh họa giao diện; chưa đo tải đồng thời. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
 - `S` · Công khai kho mã đang giữ nguyên trạng thái repo public hiện có; không tạo release/tag mới. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.

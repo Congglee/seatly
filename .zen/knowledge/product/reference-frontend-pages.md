@@ -12,6 +12,8 @@ last_verified: 2026-12-26
 
 ## 1. Cách kiểm tra
 
+Kiến thức Next.js App Router dùng để xây các trang này (Server/Client Component, rendering, BFF, query, form) nằm ở [bộ tài liệu tham khảo Next.js](../nextjs/reference-nextjs-overview.md).
+
 Đối chiếu 16 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 26/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
 
 “Đã nối API” mô tả đường gọi trong mã nguồn, qua lớp API trung gian của Next.js và backend Seatly. Lần rà soát này chưa chạy lại trình duyệt. Xem [danh mục tính năng](reference-feature-catalog.md) để phân biệt phần đã có với mục tiêu và [lộ trình](roadmap-implementation.md) để xem tiêu chí nghiệm thu.

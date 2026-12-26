@@ -108,9 +108,9 @@ last_verified: 2026-12-26
 ## 6. Liên kết
 
 - [Bảng chú giải thuật ngữ nghiệp vụ](glossary-seatly.md)
-- [Tổng quan schema](architecture/database/schema-overview.md)
-- [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
-- [Bản đồ workspace](architecture/architecture-workspace-map.md)
-- [PlantUML toolchain](../shared/plantuml-toolchain.md)
+- [Tổng quan schema](../architecture/database/schema-overview.md)
+- [Câu hỏi mở schema](../architecture/database/schema-open-questions.md)
+- [Bản đồ workspace](../architecture/architecture-workspace-map.md)
+- [PlantUML toolchain](../../shared/plantuml-toolchain.md)
 
 Giới hạn: hiện trạng mô tả dự án đến 2026-12-26 (M0–M5 cùng các tính năng mở rộng đã merge/promote; M5 đã đóng với ảnh minh họa và lệnh chạy local; còn các mục `P`/`S`, `OQ-07` và giao dịch SePay khớp phiên trên production ngoài phạm vi đóng); khi code/test khác tài liệu, code/test là nguồn hành vi hiện tại.

@@ -2,65 +2,46 @@
 title: Queue, cron job và cache trong NestJS
 type: knowledge
 status: active
-updated: 2026-12-16
+updated: 2026-12-26
 ---
 
 # Queue, cron job và cache trong NestJS
 
-> TL;DR: BullMQ xử lý tác vụ nền/trì hoãn qua producer–consumer; `@nestjs/schedule` chạy cron định kỳ; `@nestjs/cache-manager` cache dữ liệu đọc nhiều, có thể dùng Redis để chia sẻ giữa các instance. Điểm chung cần nhớ: đăng ký đúng module/provider, đặt tên khóa/queue nhất quán, thiết kế consumer idempotent và xoá cache khi dữ liệu nguồn thay đổi.
+> TL;DR: BullMQ cho job nền/trì hoãn, `@nestjs/schedule` cho cron định kỳ, `@nestjs/cache-manager` cho cache đọc nhiều. Điểm chung: đăng ký đúng provider, dùng chung tên/khóa, viết consumer idempotent và xoá cache đúng key khi dữ liệu nguồn thay đổi.
 
-## 1. BullMQ: đăng ký queue
+## 1. Chọn công cụ
 
-```ts
-BullModule.forRoot({
-  connection: { url: envConfig.REDIS_URL },
-})
-```
+| Nhu cầu                    | Công cụ                 | Lưu ý chính                                              |
+| -------------------------- | ----------------------- | -------------------------------------------------------- |
+| Việc nền, trì hoãn, retry  | BullMQ                  | Producer/consumer tách lớp, `jobId` xác định, idempotent |
+| Việc lặp theo lịch cố định | `@nestjs/schedule`      | Khai báo provider; nhiều instance chạy trùng             |
+| Đọc nhiều, thay đổi ít     | `@nestjs/cache-manager` | Key ổn định, invalidation khi ghi, TTL hợp lý            |
 
-- Cài `@nestjs/bullmq` và `bullmq`; `forRoot` đặt ở `AppModule`.
-- Mỗi module dùng queue gọi `BullModule.registerQueue({ name: PAYMENT_QUEUE_NAME })` trong `imports`.
-- Tên queue và tên job để trong `shared/constants/queue.constant.ts`; tên phải khớp tuyệt đối giữa `registerQueue`, `@InjectQueue(name)` và `@Processor(name)`. Lệch tên gây lỗi `Bull Queue "X" not found`.
-- Dùng một biến `REDIS_URL` thay cho nhiều biến host/port/password; lỗi `ECONNREFUSED 127.0.0.1:6379` nghĩa là Redis chưa chạy hoặc sai địa chỉ.
-- BullMQ là lựa chọn cho dự án mới; Bull cũ chỉ còn bảo trì.
-
-## 2. Producer và consumer
-
-Producer tách thành class riêng để dễ test và tái sử dụng:
+## 2. BullMQ
 
 ```ts
-@Injectable()
-export class PaymentProducer {
-  constructor(@InjectQueue(PAYMENT_QUEUE_NAME) private readonly queue: Queue) {}
+// AppModule: BullModule.forRoot({ connection: { url: envConfig.REDIS_URL } })
+// Module dùng queue: BullModule.registerQueue({ name: PAYMENT_QUEUE_NAME })
+const jobId = `payment-${paymentId}`
 
-  addCancelPaymentJob(paymentId: string) {
-    return this.queue.add(
-      CANCEL_PAYMENT_JOB_NAME,
-      { paymentId },
-      {
-        delay: 24 * 60 * 60 * 1000,
-        jobId: `paymentId-${paymentId}`,
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
-    )
-  }
-
-  removeJob(jobId: string) {
-    return this.queue.remove(jobId)
-  }
-}
+await queue.add(
+  CANCEL_PAYMENT_JOB_NAME,
+  { paymentId },
+  { delay: 24 * 60 * 60 * 1000, jobId, removeOnComplete: true, removeOnFail: true },
+)
 ```
 
-- `jobId` phải là **string xác định** và cùng một helper tạo jobId cho cả lúc thêm lẫn lúc xoá job; nếu không sẽ không tìm thấy job để huỷ.
-- `delay` tính bằng mili giây. `removeOnComplete`/`removeOnFail` giữ Redis gọn.
-- Producer nên export để service trong module inject.
+- Cài `@nestjs/bullmq` + `bullmq`; `forRoot` đặt ở `AppModule`, mỗi module dùng queue gọi `registerQueue`.
+- Tên queue/job để trong `shared/constants/queue.constant.ts`; tên phải khớp giữa `registerQueue`, `@InjectQueue(name)` và `@Processor(name)`.
+- Dùng một biến `REDIS_URL`; lỗi `ECONNREFUSED 127.0.0.1:6379` nghĩa là Redis chưa chạy hoặc sai địa chỉ.
+- `jobId` phải xác định và tạo bằng cùng helper ở lúc thêm lẫn lúc xoá; `delay` tính bằng mili giây; `removeOnComplete`/`removeOnFail` giữ Redis gọn.
 
-Consumer:
+Consumer đặt trong `providers` của module:
 
 ```ts
 @Processor(PAYMENT_QUEUE_NAME)
 export class PaymentConsumer extends WorkerHost {
-  constructor(private readonly paymentRepository: SharedPaymentRepository) {
+  constructor(private readonly paymentRepository: PaymentRepository) {
     super()
   }
 
@@ -76,23 +57,12 @@ export class PaymentConsumer extends WorkerHost {
 }
 ```
 
-- Class `@Processor(...)` phải `extends WorkerHost` và gọi `super()` trong constructor.
-- Phải khai báo consumer trong `providers` của module (thường `AppModule` hoặc module queue); nếu thiếu, job vào queue mãi không được xử lý.
-- `process` ném lỗi thì job chuyển sang failed; dùng `queue.getJobs()` để debug trạng thái job khi phát triển.
-- Logic nghiệp vụ dùng chung giữa API và consumer đặt ở shared repository/service; consumer chỉ gọi lại.
+- Consumer phải `extends WorkerHost` và gọi `super()`; `process` ném lỗi thì job chuyển failed.
+- Logic dùng chung giữa API và consumer đặt ở shared repository/service; consumer chỉ gọi lại.
+- Delayed job “huỷ sau X phút nếu chưa xong”: tạo entity `PENDING` → thêm job; nếu hoàn tất sớm thì xoá job bằng cùng `jobId`; khi hết hạn, consumer kiểm tra trạng thái còn `PENDING`, cập nhật bằng điều kiện trạng thái và hoàn tác tài nguyên phụ trong cùng transaction.
+- **Redis không nằm trong transaction DB.** Thêm/xoá job cạnh transaction chỉ giảm lệch chứ không đảm bảo nguyên tử; consumer phải tự kiểm tra trạng thái/idempotent hoặc dùng outbox.
 
-## 3. Delayed job và tính nhất quán
-
-Mẫu “huỷ sau X phút nếu chưa hoàn tất”:
-
-1. Tạo entity ở trạng thái chờ và thêm job delay ngay sau đó.
-2. Nếu hoàn tất sớm, gọi `producer.removeJob(jobId)` để job không chạy nhầm.
-3. Khi job hết hạn, consumer xử lý huỷ trong một transaction gồm: cập nhật trạng thái chính với điều kiện còn `PENDING`, hoàn tác tài nguyên phụ (cộng lại tồn kho…), cập nhật record liên quan. Bỏ sót một trong ba phần là bug phổ biến.
-4. Consumer phải idempotent: trước khi huỷ kiểm tra trạng thái hiện tại và dùng `updateMany` có điều kiện trạng thái để không ghi đè bản đã xử lý.
-
-Cảnh báo: Redis không nằm trong transaction của database. Đặt lời gọi thêm/xoá job cạnh transaction DB giúp giảm lệch nhưng không đảm bảo nguyên tử hai hệ thống; cách an toàn là consumer tự kiểm tra trạng thái, hoặc dùng outbox/job bền để đồng bộ lại sau commit.
-
-## 4. Cron job với `@nestjs/schedule`
+## 3. Cron với `@nestjs/schedule`
 
 ```ts
 @Injectable()
@@ -109,69 +79,63 @@ export class RemoveExpiredTokensJob {
 }
 ```
 
-- Cài `@nestjs/schedule`, import `ScheduleModule.forRoot()` ở `AppModule`.
-- Class job phải là `@Injectable()` và có trong `providers`. Chỉ import `ScheduleModule` mà không khai báo job thì decorator không chạy.
-- Cron 6 trường: giây, phút, giờ, ngày trong tháng, tháng, ngày trong tuần (`1` = thứ Hai). Có thể viết 5 trường (bỏ giây, mặc định 0).
-- Dùng hằng `CronExpression` khi có (`EVERY_DAY_AT_1AM`, `EVERY_SECOND` để test nhanh); tránh chạy chu kỳ mỗi giây ở production.
-- `deleteMany`/`updateMany` trả `{ count }` để log; công việc nên rẻ, có thể chạy lại an toàn.
-- Mỗi instance chạy cron riêng nếu deploy nhiều bản; nếu tác vụ không idempotent thì cần lock hoặc chỉ chạy trên một instance được chỉ định.
+- Import `ScheduleModule.forRoot()` ở `AppModule`; class job phải `@Injectable()` và có trong `providers`.
+- Cron 6 trường: giây, phút, giờ, ngày, tháng, thứ; có thể viết 5 trường (mặc định giây = 0). Dùng hằng `CronExpression` khi có; tránh chạy mỗi giây ở production.
+- `deleteMany`/`updateMany` trả `{ count }` để log; job nên rẻ và chạy lại an toàn.
+- Nhiều instance sẽ chạy cron riêng: nếu job không idempotent cần lock hoặc chỉ chạy trên một instance.
 
-## 5. Cache với `@nestjs/cache-manager`
+## 4. Cache với `@nestjs/cache-manager`
 
 ```ts
-CacheModule.register({ isGlobal: true })
+// AppModule: CacheModule.register({ isGlobal: true })
+const cached = await this.cacheManager.get<RoleCache>(`role:${roleId}`)
+if (!cached) {
+  const value = await this.loadRole(roleId)
+  await this.cacheManager.set(`role:${roleId}`, value, 60 * 60 * 1000) // TTL = mili giây
+}
 ```
 
-- `isGlobal: true` để guard/provider ở module khác inject được mà không cần import `CacheModule`.
-- Inject bằng `@Inject(CACHE_MANAGER) private readonly cacheManager: Cache`; `CACHE_MANAGER` import từ `@nestjs/cache-manager`, kiểu `Cache` import từ `cache-manager`.
-- API: `get<T>(key)` trả `T | null` (không truyền generic thì là `unknown`); `set(key, value, ttl)` với `ttl` tính bằng **mili giây**; `del(key)`; `clear()`.
-- Luồng cache-aside: đọc cache → miss thì query DB → `set` → trả kết quả.
-- Cache key theo thực thể dùng chung (`role:${roleId}`), không theo request/user khi nhiều người dùng cùng dữ liệu.
-- Khi đổi mảng thành map tra cứu, khai báo map có `| undefined` (`{ [key: string]: T | undefined }`) để bắt buộc kiểm tra key tồn tại trước khi dùng.
+- Inject bằng `@Inject(CACHE_MANAGER) private readonly cacheManager: Cache` (`Cache` từ `cache-manager`).
+- `get<T>(key)` trả `T | null`; `set(key, value, ttl)` với `ttl` tính bằng **mili giây**; `del(key)` xoá.
+- Cache-aside: đọc cache → miss thì query DB → `set` → trả kết quả.
+- Key nên theo thực thể (`role:${roleId}`), không theo request/user khi nhiều người dùng chung dữ liệu.
+- Khi đổi mảng thành map tra cứu, khai báo `{ [key: string]: T | undefined }` để buộc kiểm tra key tồn tại.
 
-Xoá cache khi dữ liệu thay đổi:
+### Invalidate cache
 
-- TTL một mình có thể cho phép dữ liệu cũ còn hiệu lực tới 1 giờ dù đã bị sửa/thu hồi.
-- Ở mọi nhánh update/delete của dữ liệu nguồn, gọi `cacheManager.del(key)` với **đúng key đã dùng lúc đọc**. Key lệch không gây lỗi nhưng cache cũ vẫn còn.
-- Đặt logic xoá ở service (điều phối); repository trả kèm danh sách bản ghi liên quan cần xoá.
-- Không quét xoá theo prefix nếu không cần; xoá thừa cache không ảnh hưởng đúng đắn nhưng làm giảm hit rate.
+- TTL một mình có thể giữ dữ liệu cũ tới 1 giờ dù đã sửa/thu hồi.
+- Ở mọi nhánh update/delete, gọi `cacheManager.del(key)` với **đúng key lúc đọc**; key lệch không báo lỗi nhưng cache cũ vẫn còn.
+- Đặt logic xoá ở service; repository trả kèm danh sách bản ghi liên quan cần xoá.
+- Không cần quét xoá mọi key nếu chỉ một vài key bị ảnh hưởng.
 
-Cache in-memory mất khi restart và không chia sẻ giữa nhiều instance. Khi cần Redis:
+Cache in-memory mất khi restart và không chia sẻ giữa các instance. Khi cần Redis:
 
 ```ts
 CacheModule.registerAsync({
   isGlobal: true,
   useFactory: () => {
-    const store = createKeyv(redisUrl)
+    const store = createKeyv(envConfig.REDIS_URL)
     store.on('error', (error: Error) => new Logger('RedisCache').error(error.message))
     return { stores: [store] }
   },
 })
 ```
 
-- Dùng `@keyv/redis` với `createKeyv(redisUrl)`; `stores` là mảng, store đầu tiên là mặc định, `get` trả `null` mới thử store tiếp theo nên có thể đặt thêm in-memory làm fallback.
-- API và cách tính TTL của cache-manager giữ nguyên khi đổi store.
+- Dùng `@keyv/redis` + `createKeyv(redisUrl)`; API cache-manager giữ nguyên khi đổi store.
+- Có thể dùng store in-memory làm fallback phía sau nếu muốn; store đầu tiên là mặc định.
 
-## 6. Chọn công cụ nào
+## 5. Checklist
 
-| Nhu cầu                        | Công cụ                 | Lưu ý chính                                            |
-| ------------------------------ | ----------------------- | ------------------------------------------------------ |
-| Việc chạy nền, trì hoãn, retry | BullMQ                  | Producer/consumer tách lớp, jobId xác định, idempotent |
-| Việc lặp theo lịch cố định     | `@nestjs/schedule`      | Khai báo provider, tránh trùng khi nhiều instance      |
-| Đọc nhiều, thay đổi ít         | `@nestjs/cache-manager` | Key ổn định, invalidation khi ghi, TTL hợp lý          |
+- [ ] Tên queue/job constant dùng chung, khớp register/inject/processor.
+- [ ] Consumer có trong `providers`; `jobId` thêm/xoá dùng cùng helper.
+- [ ] Consumer kiểm tra trạng thái trước khi ghi, không xử lý đè bản đã xong.
+- [ ] Cron job có trong `providers`, log kết quả; ý thức multi-instance.
+- [ ] Cache có TTL, invalidation ở mọi nhánh ghi, key đọc/xoá thống nhất.
+- [ ] `REDIS_URL` lấy từ env đã validate; lỗi kết nối được log.
 
-## 7. Checklist
+## 6. Liên quan
 
-- [ ] Queue/job name dùng chung constant, khớp giữa register/inject/processor.
-- [ ] Consumer đăng ký trong providers; jobId thêm/xoá dùng cùng helper.
-- [ ] Consumer kiểm tra trạng thái trước khi cập nhật, không xử lý ghi đè bản đã xong.
-- [ ] Cron job có trong providers và có log kết quả; ý thức nhiều instance.
-- [ ] Cache có TTL và invalidation ở mọi nhánh ghi; key đọc/xoá thống nhất.
-- [ ] Redis URL lấy từ env đã validate; lỗi kết nối được log.
-
-## 8. Liên quan
-
-- [Guard, decorator xác thực và phân quyền](./pattern-nestjs-guards-and-authorization.md) — cache permission và invalidation
-- [Race condition, transaction và các kỹ thuật lock](./pattern-nestjs-concurrency-and-locking.md)
-- [Tích hợp Prisma, repository và migrations](./pattern-nestjs-prisma-data-access.md)
-- [Swagger, rate limit, Helmet và Pino logging](./pattern-nestjs-http-hardening.md)
+- [Guard và phân quyền](./pattern-nestjs-guards-and-authorization.md) — cache permission và invalidation
+- [Race condition, transaction và lock](./pattern-nestjs-concurrency-and-locking.md)
+- [Prisma, repository và migrations](./pattern-nestjs-prisma-data-access.md)
+- [Swagger, rate limit, Helmet](./pattern-nestjs-http-hardening.md)

@@ -12,7 +12,7 @@ last_verified: 2026-12-26
 
 ## Mục đích và cách đọc
 
-Tài liệu này để nắm nhanh các luồng tính năng và mức ưu tiên khi trình diễn. Thao tác bấm từng bước, câu nói gợi ý và kết quả cần thấy nằm ở [Hướng dẫn thao tác trình diễn từng bước](guide-demo-walkthrough.md). Quy tắc đầy đủ nằm ở [Danh mục tính năng](reference-feature-catalog.md), [Màn hình và luồng trình diễn](reference-frontend-pages.md) và [Luồng nghiệp vụ](domain/use-cases-core-flows.md).
+Tài liệu này để nắm nhanh các luồng tính năng và mức ưu tiên khi trình diễn. Thao tác bấm từng bước, câu nói gợi ý và kết quả cần thấy nằm ở [Hướng dẫn thao tác trình diễn từng bước](guide-demo-walkthrough.md). Quy tắc đầy đủ nằm ở [Danh mục tính năng](reference-feature-catalog.md), [Màn hình và luồng trình diễn](reference-frontend-pages.md) và [Luồng nghiệp vụ](../domain/use-cases-core-flows.md).
 
 Mã F01–F10 dùng để tham chiếu nhanh khi trình bày, tương ứng các luồng nghiệp vụ `UC-01`–`UC-09` và quyết định `D-036`–`D-045`. Mức độ dưới đây là **ưu tiên khi trình diễn**, không phải trạng thái phát triển: trong danh mục tính năng, các tính năng thuộc 10 luồng đều mang mức `M` (cốt lõi).
 
@@ -77,7 +77,7 @@ Tóm tắt 6 chặng: F02, F04 (khách quét QR, gọi 2 đợt) → F05 (bếp 
 
 - **Chưa có gọi món hộ** (`UC-08`); mở phiên hộ thì đã có. Cờ gấp và cấu hình ngưỡng bếp nâng cao chưa triển khai.
 - **Đổi mật khẩu tự phục vụ** trên `/manage/settings` mới chỉ là hướng dẫn, chưa lưu trên máy chủ; cần đổi thì Owner dùng đặt lại mật khẩu ở `/manage/accounts`. Hồ sơ (tên hiển thị, ảnh đại diện) đã lưu qua API.
-- **SePay mặc định tắt** (`SEPAY_ENABLED=false`); muốn trình diễn thật cần tài khoản nhận tiền khớp BIN/gateway và webhook HTTPS công khai. Bằng chứng hiện có: local và staging đã tự ghi thu bằng giao dịch thật 5.000 ₫; production đã nhận webhook thật và xử lý ngoại lệ `DISMISS`, **chưa có giao dịch thật khớp phiên nào trên production** (xem [PRODUCT](../../PRODUCT.md) và [OQ-18](domain/open-questions-business.md)).
+- **SePay mặc định tắt** (`SEPAY_ENABLED=false`); muốn trình diễn thật cần tài khoản nhận tiền khớp BIN/gateway và webhook HTTPS công khai. Bằng chứng hiện có: local và staging đã tự ghi thu bằng giao dịch thật 5.000 ₫; production đã nhận webhook thật và xử lý ngoại lệ `DISMISS`, **chưa có giao dịch thật khớp phiên nào trên production** (xem [PRODUCT](../../../PRODUCT.md) và [OQ-18](../domain/open-questions-business.md)).
 - **QR thanh toán chưa có thời hạn tự hết hiệu lực**; "Hết hiệu lực" phản ánh `invalidatedAt`.
 - **Ngoài phạm vi:** đăng ký quán công khai, đa chi nhánh, ví nội bộ, kho/định lượng, gộp/tách hóa đơn, hoàn tiền, đặt bàn, giao hàng, POS/máy in, khuyến mại/tích điểm. Hạn mức kỹ thuật hiện tại: 30 bàn, 60 món, 8 nhân viên.
 
@@ -86,6 +86,6 @@ Tóm tắt 6 chặng: F02, F04 (khách quét QR, gọi 2 đợt) → F05 (bếp 
 Tài liệu là bản tổng hợp phục vụ trình diễn (Derived), không thay thế nguồn gốc. Các nguồn đã đối chiếu:
 
 - Phạm vi và trạng thái tính năng: [Danh mục tính năng](reference-feature-catalog.md) (Authoritative cho phạm vi), [Lộ trình triển khai](roadmap-implementation.md).
-- Luồng nghiệp vụ và quy tắc: [Luồng nghiệp vụ](domain/use-cases-core-flows.md), [Quy tắc nghiệp vụ](domain/rules-business-rules.md), [Nhật ký quyết định](domain/decisions-business-log.md#quyết-định-ngày-21122026) (`D-036`–`D-045`).
-- Màn hình, đường dẫn và hành vi quan sát ngày 26/12/2026: [Màn hình và luồng trình diễn](reference-frontend-pages.md), [PRODUCT](../../PRODUCT.md), [README](../../README.md); đã đối chiếu thêm `apps/web/src/constants/menu-items.ts` và các `page.tsx` dưới `apps/web/src/app`.
-- Dữ liệu mẫu và lệnh reset: [data-constraints](domain/data-constraints.md).
+- Luồng nghiệp vụ và quy tắc: [Luồng nghiệp vụ](../domain/use-cases-core-flows.md), [Quy tắc nghiệp vụ](../domain/rules-business-rules.md), [Nhật ký quyết định](../domain/decisions-business-log.md#quyết-định-ngày-21122026) (`D-036`–`D-045`).
+- Màn hình, đường dẫn và hành vi quan sát ngày 26/12/2026: [Màn hình và luồng trình diễn](reference-frontend-pages.md), [PRODUCT](../../../PRODUCT.md), [README](../../../README.md); đã đối chiếu thêm `apps/web/src/constants/menu-items.ts` và các `page.tsx` dưới `apps/web/src/app`.
+- Dữ liệu mẫu và lệnh reset: [data-constraints](../domain/data-constraints.md).

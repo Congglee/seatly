@@ -14,7 +14,7 @@ last_verified: 2026-12-26
 
 Nhật ký này lưu lại các quyết định định hình hệ thống mới, để sau này code, test và báo cáo cùng tham chiếu một chỗ. Nó không thay thế tài liệu phạm vi; nó giải thích những chỗ tài liệu phạm vi để mở hoặc đã lỗi thời.
 
-Trạng thái **đã chấp nhận** ghi nhận lựa chọn của người phụ trách dự án tại thời điểm quyết định. [Lộ trình](../roadmap-implementation.md) và bằng chứng trong mã nguồn cho biết phần đã triển khai. Tích hợp SePay đã có trong mã nguồn, mặc định tắt cho tới khi cấu hình tài khoản/khóa thật; bằng chứng giao dịch thật được ghi tại `D-043` và `OQ-18`.
+Trạng thái **đã chấp nhận** ghi nhận lựa chọn của người phụ trách dự án tại thời điểm quyết định. [Lộ trình](../product/roadmap-implementation.md) và bằng chứng trong mã nguồn cho biết phần đã triển khai. Tích hợp SePay đã có trong mã nguồn, mặc định tắt cho tới khi cấu hình tài khoản/khóa thật; bằng chứng giao dịch thật được ghi tại `D-043` và `OQ-18`.
 
 ## Quyết định ban đầu và các bổ sung đến 16/12/2026
 

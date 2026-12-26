@@ -58,4 +58,4 @@ Repo công khai [pingdotgg/t3code](https://github.com/pingdotgg/t3code/tree/main
 ## 5. Liên kết
 
 - [Bản đồ workspace gốc Seatly](architecture-workspace-map.md)
-- [Lộ trình triển khai](../roadmap-implementation.md)
+- [Lộ trình triển khai](../product/roadmap-implementation.md)

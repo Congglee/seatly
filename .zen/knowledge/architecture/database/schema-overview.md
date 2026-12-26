@@ -92,7 +92,7 @@ Cách ghi trong bộ tài liệu:
 | EDD / ETA      | Hạn chót nội bộ của bếp / khoảng thời gian khách thấy          |
 | Hao hụt        | Món bị từ chối hoặc huỷ sau khi đã nhận/làm; suy ra từ lịch sử |
 
-Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-seatly.md](../../glossary-seatly.md) và [glossary-engineering.md](../../glossary-engineering.md).
+Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-seatly.md](../../glossary/glossary-seatly.md) và [glossary-engineering.md](../../glossary/glossary-engineering.md).
 
 ## 5. Bản đồ 23 bảng
 
@@ -172,7 +172,7 @@ Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-
 - `prisma validate` pass; Prisma Client generate pass vào `apps/api/src/generated/prisma`.
 - Các partial unique, CHECK constraint, expression index và partial index đã được apply trên Neon `seatly_db` và các môi trường deploy theo tài liệu triển khai.
 
-M0 đã đạt gate ngày 2026-12-16; M1–M4 hoàn tất; M5 đã đóng ngày 26/12/2026 với README/demo guide/kịch bản theo vai trò, bộ ảnh chụp `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start` (`D-046`). Các ràng buộc và invariant chính đã được kiểm chứng qua e2e M1–M5 cùng các bộ kiểm thử bổ sung; kiểm thử âm từng CHECK constraint vật lý đầy đủ, load test/CI e2e vẫn chưa làm. Xem [roadmap](../../roadmap-implementation.md) và [m5-hardening](../../../tasks/done/m5-hardening/m5-hardening.md).
+M0 đã đạt gate ngày 2026-12-16; M1–M4 hoàn tất; M5 đã đóng ngày 26/12/2026 với README/demo guide/kịch bản theo vai trò, bộ ảnh chụp `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start` (`D-046`). Các ràng buộc và invariant chính đã được kiểm chứng qua e2e M1–M5 cùng các bộ kiểm thử bổ sung; kiểm thử âm từng CHECK constraint vật lý đầy đủ, load test/CI e2e vẫn chưa làm. Xem [roadmap](../../product/roadmap-implementation.md) và [m5-hardening](../../../tasks/done/m5-hardening/m5-hardening.md).
 
 Danh sách đầy đủ nằm trong `schema-open-questions.md`.
 

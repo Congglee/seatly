@@ -2,7 +2,7 @@
 title: Next.js 15 so với Next.js 14, trong bối cảnh Next.js 16
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
 last_verified: 2026-12-20
 ---
 
@@ -193,7 +193,9 @@ Dòng 16.5 (16.5.1, 10/12/2026) tập trung vào tốc độ build Turbopack, `u
 
 ## Liên quan
 
-- [Bản đồ workspace](architecture/architecture-workspace-map.md).
+- [Bộ tài liệu tham khảo Next.js cho Seatly](reference-nextjs-overview.md)
+- [Nâng cấp Next.js 14 lên 15](guide-nextjs-upgrade-14-to-15.md)
+- [Bản đồ workspace](../architecture/architecture-workspace-map.md).
 - `apps/web/package.json`.
 - [Next.js 15 blog](https://nextjs.org/blog/next-15)
 - [Next.js 16 blog](https://nextjs.org/blog/next-16)

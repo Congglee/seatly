@@ -14,11 +14,11 @@ risk: medium
 
 ## Mục tiêu
 
-Chuẩn bị cho bản demo MVP theo [roadmap](../../../knowledge/roadmap-implementation.md): có e2e cho luồng demo chính kèm seed sạch/reset dữ liệu demo; kiểm tra và gia cố realtime khi mất mạng/nối lại cùng cách xử lý lỗi phổ biến; đo nhanh hiệu năng API đọc/ghi ở mức nhẹ. Phần bàn giao sau gồm README/demo script, ảnh chụp màn hình, đóng gói chạy cục bộ và quyết định phạm vi public.
+Chuẩn bị cho bản demo MVP theo [roadmap](../../../knowledge/product/roadmap-implementation.md): có e2e cho luồng demo chính kèm seed sạch/reset dữ liệu demo; kiểm tra và gia cố realtime khi mất mạng/nối lại cùng cách xử lý lỗi phổ biến; đo nhanh hiệu năng API đọc/ghi ở mức nhẹ. Phần bàn giao sau gồm README/demo script, ảnh chụp màn hình, đóng gói chạy cục bộ và quyết định phạm vi public.
 
 ## Căn cứ và hiện trạng
 
-- **Authoritative:** [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md) (nhóm demo/chất lượng M5), [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md) §5 M5 và §7, [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md) (`D-036`–`D-046`).
+- **Authoritative:** [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md) (nhóm demo/chất lượng M5), [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md) §5 M5 và §7, [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md) (`D-036`–`D-046`).
 - **Hiện trạng cuối (2026-12-26, Observed):** các thay đổi qua PR #34–#40 đã merge/promote; `origin/dev`, `origin/staging`, `origin/main` cùng tree `c2a7466`; hồ sơ tài khoản nhân viên/avatar, gỡ mock UI, ảnh món trong seed và làm mới UI/UX đã có trong mã nguồn. M5 đóng theo `D-046`; repo GitHub giữ nguyên trạng thái public, không tạo release/tag mới.
 - **Lịch sử chi tiết:** xem các báo cáo trong Artifact index bên dưới.
 
@@ -66,10 +66,10 @@ Ngoài phạm vi đợt này:
 
 ## Liên kết
 
-- Lộ trình: [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)
-- Hướng dẫn trình diễn: [guide-demo-walkthrough.md](../../../knowledge/guide-demo-walkthrough.md)
-- Danh mục tính năng: [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)
-- Luồng trình diễn: [reference-demo-flows.md](../../../knowledge/reference-demo-flows.md)
+- Lộ trình: [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)
+- Hướng dẫn trình diễn: [guide-demo-walkthrough.md](../../../knowledge/product/guide-demo-walkthrough.md)
+- Danh mục tính năng: [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md)
+- Luồng trình diễn: [reference-demo-flows.md](../../../knowledge/product/reference-demo-flows.md)
 
 ## Lịch sử trạng thái
 

@@ -69,4 +69,4 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 
 Theo [hồ sơ M5](../../tasks/done/m5-hardening/m5-hardening.md), `apps/api/scripts/benchmark-api.ts` đo tuần tự trên máy phát triển và Neon: p50 đọc khoảng 124–500 ms, ghi 843–1.260 ms. Chưa đo tải đồng thời theo `BR-098`. Không dùng kết quả này để cam kết hiệu năng thực tế.
 
-Xem [bối cảnh và phạm vi](context-seatly-business.md), [nhật ký quyết định](decisions-business-log.md), [quy tắc nghiệp vụ](rules-business-rules.md) và [lộ trình](../roadmap-implementation.md) để đối chiếu khi đóng từng câu hỏi.
+Xem [bối cảnh và phạm vi](context-seatly-business.md), [nhật ký quyết định](decisions-business-log.md), [quy tắc nghiệp vụ](rules-business-rules.md) và [lộ trình](../product/roadmap-implementation.md) để đối chiếu khi đóng từng câu hỏi.

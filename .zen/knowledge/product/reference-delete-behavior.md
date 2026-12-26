@@ -12,7 +12,7 @@ last_verified: 2026-12-26
 
 ## 1. Bối cảnh
 
-Câu hỏi thường gặp khi rà giao diện quản lý là vì sao gần như không thấy nút `Delete`. Câu trả lời nằm ở quyết định nghiệp vụ `D-011` và quy tắc `BR-030`: món và bàn không bị xoá cứng để giữ lịch sử đơn và báo cáo. Phần còn lại của tài liệu đối chiếu quy tắc đã chốt (Authoritative) với controller, service, schema và giao diện tại ngày 2026-12-26 (Observed). Nguồn chuẩn vẫn là [nhật ký quyết định](domain/decisions-business-log.md), [quy tắc nghiệp vụ](domain/rules-business-rules.md), [schema nhóm thực đơn và bàn](architecture/database/schema-menu.md) và mã nguồn.
+Câu hỏi thường gặp khi rà giao diện quản lý là vì sao gần như không thấy nút `Delete`. Câu trả lời nằm ở quyết định nghiệp vụ `D-011` và quy tắc `BR-030`: món và bàn không bị xoá cứng để giữ lịch sử đơn và báo cáo. Phần còn lại của tài liệu đối chiếu quy tắc đã chốt (Authoritative) với controller, service, schema và giao diện tại ngày 2026-12-26 (Observed). Nguồn chuẩn vẫn là [nhật ký quyết định](../domain/decisions-business-log.md), [quy tắc nghiệp vụ](../domain/rules-business-rules.md), [schema nhóm thực đơn và bàn](../architecture/database/schema-menu.md) và mã nguồn.
 
 ## 2. Câu trả lời ngắn
 
@@ -62,15 +62,15 @@ Các controller `tables` (`apps/api/src/routes/tables/tables.controller.ts`), `a
 
 Bảng dưới đây phân loại các nhận định chính để tách quyết định đã chốt khỏi hành vi quan sát từ mã nguồn.
 
-| Nhận định                                                                                                                                              | Loại               | Nguồn                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Món và bàn không bị xoá cứng; chỉ ngưng hoặc ẩn; chỉ Owner được ngưng                                                                                  | Authoritative      | `D-011`, `BR-030`; [nhật ký quyết định](domain/decisions-business-log.md), [quy tắc nghiệp vụ](domain/rules-business-rules.md), [AGENTS.md](../../AGENTS.md) |
-| `MenuItemStatus` gồm `ACTIVE`, `SOLD_OUT`, `HIDDEN`; Owner/Employee/Kitchen bật/tắt `SOLD_OUT`; chỉ Owner đặt `HIDDEN`; quota tính `ACTIVE + SOLD_OUT` | Authoritative      | `D-027`, `BR-102`                                                                                                                                            |
-| Không có endpoint `DELETE` cho `menu_items`, `dining_tables`, `accounts` và `sessions`; chỉ có `DELETE` cho danh mục và tuỳ chọn                       | Observed           | `apps/api/src/routes/**` ngày 2026-12-26; `menu.controller.ts`                                                                                               |
-| Giao diện ẩn `Ẩn món` với người không phải Owner; bàn chỉ Owner đổi được trạng thái                                                                    | Observed           | `dish-actions.tsx`, `edit-table.tsx`                                                                                                                         |
-| Tài khoản nhân viên dùng `ACTIVE`/`INACTIVE`, có audit `MEMBERSHIP` và thu hồi refresh token                                                           | Observed           | `accounts.controller.ts`, `accounts.service.ts`, `account-actions.tsx`                                                                                       |
-| Xoá cứng dữ liệu lịch sử sẽ làm mồ côi hoặc mất lịch sử đơn, báo cáo, audit; FK `Restrict` chặn ở database                                             | Derived / Observed | `D-011`, `schema-menu.md`, `schema.prisma`                                                                                                                   |
-| Chính sách lưu trữ dài hạn, sao lưu, xoá và ẩn danh                                                                                                    | Unknown (mở)       | `OQ-07` trong [câu hỏi mở nghiệp vụ](domain/open-questions-business.md)                                                                                      |
+| Nhận định                                                                                                                                              | Loại               | Nguồn                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Món và bàn không bị xoá cứng; chỉ ngưng hoặc ẩn; chỉ Owner được ngưng                                                                                  | Authoritative      | `D-011`, `BR-030`; [nhật ký quyết định](../domain/decisions-business-log.md), [quy tắc nghiệp vụ](../domain/rules-business-rules.md), [AGENTS.md](../../../AGENTS.md) |
+| `MenuItemStatus` gồm `ACTIVE`, `SOLD_OUT`, `HIDDEN`; Owner/Employee/Kitchen bật/tắt `SOLD_OUT`; chỉ Owner đặt `HIDDEN`; quota tính `ACTIVE + SOLD_OUT` | Authoritative      | `D-027`, `BR-102`                                                                                                                                                     |
+| Không có endpoint `DELETE` cho `menu_items`, `dining_tables`, `accounts` và `sessions`; chỉ có `DELETE` cho danh mục và tuỳ chọn                       | Observed           | `apps/api/src/routes/**` ngày 2026-12-26; `menu.controller.ts`                                                                                                        |
+| Giao diện ẩn `Ẩn món` với người không phải Owner; bàn chỉ Owner đổi được trạng thái                                                                    | Observed           | `dish-actions.tsx`, `edit-table.tsx`                                                                                                                                  |
+| Tài khoản nhân viên dùng `ACTIVE`/`INACTIVE`, có audit `MEMBERSHIP` và thu hồi refresh token                                                           | Observed           | `accounts.controller.ts`, `accounts.service.ts`, `account-actions.tsx`                                                                                                |
+| Xoá cứng dữ liệu lịch sử sẽ làm mồ côi hoặc mất lịch sử đơn, báo cáo, audit; FK `Restrict` chặn ở database                                             | Derived / Observed | `D-011`, `schema-menu.md`, `schema.prisma`                                                                                                                            |
+| Chính sách lưu trữ dài hạn, sao lưu, xoá và ẩn danh                                                                                                    | Unknown (mở)       | `OQ-07` trong [câu hỏi mở nghiệp vụ](../domain/open-questions-business.md)                                                                                            |
 
 ## 7. Còn mở
 
@@ -78,9 +78,9 @@ Bảng dưới đây phân loại các nhận định chính để tách quyết
 
 ## 8. Liên kết
 
-- [Nhật ký quyết định nghiệp vụ](domain/decisions-business-log.md) — `D-011`, `D-017`, `D-027`.
-- [Quy tắc nghiệp vụ](domain/rules-business-rules.md) — `BR-030`, `BR-102`, `BR-083`.
-- [Thuật ngữ Seatly](glossary-seatly.md) — mục `No-hard-delete`.
-- [Schema nhóm thực đơn và bàn](architecture/database/schema-menu.md) — quy ước xoá ở M2.
+- [Nhật ký quyết định nghiệp vụ](../domain/decisions-business-log.md) — `D-011`, `D-017`, `D-027`.
+- [Quy tắc nghiệp vụ](../domain/rules-business-rules.md) — `BR-030`, `BR-102`, `BR-083`.
+- [Thuật ngữ Seatly](../glossary/glossary-seatly.md) — mục `No-hard-delete`.
+- [Schema nhóm thực đơn và bàn](../architecture/database/schema-menu.md) — quy ước xoá ở M2.
 - [Danh mục tính năng](reference-feature-catalog.md) và [màn hình, luồng trình diễn](reference-frontend-pages.md).
-- [AGENTS.md](../../AGENTS.md) — quy ước repository về món và bàn không bị xoá cứng.
+- [AGENTS.md](../../../AGENTS.md) — quy ước repository về món và bàn không bị xoá cứng.

@@ -147,7 +147,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **Decision required** | Chưa có nguồn có thẩm quyền; cần hỏi câu nhỏ nhất.                                 |
 | **Unknown**           | Repository không xác lập được câu trả lời.                                         |
 
-Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
+Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](../product/reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
 
 ## 6. Viết tắt
 
@@ -185,16 +185,16 @@ Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature
 
 Nội dung được tổng hợp từ:
 
-- [Bối cảnh và phạm vi nghiệp vụ](domain/context-seatly-business.md)
-- [Nhật ký quyết định](domain/decisions-business-log.md)
-- [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
-- [Use case lõi](domain/use-cases-core-flows.md)
-- [Ràng buộc dữ liệu](domain/data-constraints.md)
-- [Câu hỏi mở nghiệp vụ](domain/open-questions-business.md)
-- [Tổng quan schema](architecture/database/schema-overview.md)
-- [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
-- [PlantUML toolchain](../shared/plantuml-toolchain.md)
-- [Handoff 2026-12-02](../archive/handoffs/handoff-20261202-0532-tai-cau-truc-du-an-seatly.md)
+- [Bối cảnh và phạm vi nghiệp vụ](../domain/context-seatly-business.md)
+- [Nhật ký quyết định](../domain/decisions-business-log.md)
+- [Quy tắc nghiệp vụ](../domain/rules-business-rules.md)
+- [Use case lõi](../domain/use-cases-core-flows.md)
+- [Ràng buộc dữ liệu](../domain/data-constraints.md)
+- [Câu hỏi mở nghiệp vụ](../domain/open-questions-business.md)
+- [Tổng quan schema](../architecture/database/schema-overview.md)
+- [Câu hỏi mở schema](../architecture/database/schema-open-questions.md)
+- [PlantUML toolchain](../../shared/plantuml-toolchain.md)
+- [Handoff 2026-12-02](../../archive/handoffs/handoff-20261202-0532-tai-cau-truc-du-an-seatly.md)
 
 Giới hạn:
 
