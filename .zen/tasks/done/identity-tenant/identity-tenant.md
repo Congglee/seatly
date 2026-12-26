@@ -16,7 +16,7 @@ risk: high
 
 ## Goal
 
-Hoàn tất M1 theo [roadmap](../../../knowledge/roadmap-implementation.md): Owner/Employee/Kitchen đăng nhập được, tenant lấy từ membership, role guard và tenant scoping hoạt động, staff shell có route guard và menu theo role; các kiểm thử bắt buộc của M1 đạt điều kiện thoát.
+Hoàn tất M1 theo [roadmap](../../../knowledge/product/roadmap-implementation.md): Owner/Employee/Kitchen đăng nhập được, tenant lấy từ membership, role guard và tenant scoping hoạt động, staff shell có route guard và menu theo role; các kiểm thử bắt buộc của M1 đạt điều kiện thoát.
 
 ## Scope
 
@@ -80,9 +80,9 @@ Out of scope:
 
 | File                                                                                             | Type      | Date       | Notes                                                                       |
 | ------------------------------------------------------------------------------------------------ | --------- | ---------- | --------------------------------------------------------------------------- |
-| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)                        | knowledge | 2026-12-16 | Roadmap M0–M5 và trạng thái milestone                                       |
-| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)                  | knowledge | 2026-12-16 | Danh mục tính năng M1 và mức ưu tiên                                        |
-| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)                    | knowledge | 2026-12-16 | Page cần thiết và khoảng trống `apps/web`                                   |
+| [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)                | knowledge | 2026-12-16 | Roadmap M0–M5 và trạng thái milestone                                       |
+| [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md)          | knowledge | 2026-12-16 | Danh mục tính năng M1 và mức ưu tiên                                        |
+| [reference-frontend-pages.md](../../../knowledge/product/reference-frontend-pages.md)            | knowledge | 2026-12-16 | Page cần thiết và khoảng trống `apps/web`                                   |
 | [architecture-authentication.md](../../../knowledge/architecture/architecture-authentication.md) | knowledge | 2026-12-16 | Cơ chế xác thực end-to-end, tenant/role boundaries và khoảng trống hiện tại |
 | [report-auth-review-followups-2026-12-16.md](report-auth-review-followups-2026-12-16.md)         | task      | 2026-12-16 | Ghi chú follow-up các finding `medium` từ review                            |
 
@@ -107,7 +107,7 @@ Out of scope:
 
 ## Links
 
-- Knowledge: [Roadmap](../../../knowledge/roadmap-implementation.md), [Feature catalog](../../../knowledge/reference-feature-catalog.md), [Frontend pages](../../../knowledge/reference-frontend-pages.md), [Cơ chế xác thực](../../../knowledge/architecture/architecture-authentication.md)
+- Knowledge: [Roadmap](../../../knowledge/product/roadmap-implementation.md), [Feature catalog](../../../knowledge/product/reference-feature-catalog.md), [Frontend pages](../../../knowledge/product/reference-frontend-pages.md), [Cơ chế xác thực](../../../knowledge/architecture/architecture-authentication.md)
 - Research: không
 - Shared: không
 

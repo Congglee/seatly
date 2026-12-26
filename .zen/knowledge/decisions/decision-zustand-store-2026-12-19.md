@@ -2,7 +2,8 @@
 title: Quyết định về việc tích hợp Zustand store
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Quyết định: Chưa tích hợp Zustand store vào web app
@@ -11,7 +12,7 @@ updated: 2026-12-20
 
 ## Bối cảnh
 
-- `apps/web/src/store` trước khi được xóa ngày 2026-12-20 chỉ có bốn thư mục placeholder `accounts/`, `dishes/`, `orders/`, `tables/` với file `.gitkeep`; chưa từng có store hay mock data nào được triển khai tại đó. Mock data hiện nằm ở `apps/web/src/constants/mock-data.ts` và các schema cũ.
+- `apps/web/src/store` trước khi được xóa ngày 2026-12-20 chỉ có bốn thư mục placeholder `accounts/`, `dishes/`, `orders/`, `tables/` với file `.gitkeep`; chưa từng có store hay mock data nào được triển khai tại đó. Các file mock UI/placeholder cũ (gồm `apps/web/src/constants/mock-data.ts`) đã được gỡ trong PR #36; hiện `apps/web/src/constants` không còn mock data dùng cho luồng sản phẩm.
 - `apps/web` đã có `@tanstack/react-query` cho dữ liệu server qua BFF Next.js; auth dùng HttpOnly cookie và `AuthProvider`; realtime dùng `useOrderRealtime` theo từng màn hình; form dùng `react-hook-form`; state UI như mở/đóng sheet, tab, bộ lọc hay giỏ món đang nằm local trong component.
 - Đã đối chiếu archive web tham chiếu (không ghi tên/path trong `.zen`): các store ở đó chủ yếu là những store rất nhỏ cho trạng thái mở/đóng sheet và ID item đang sửa của màn hình quản lý; ngoài ra provider toàn cục dùng `persist` cho `sidebarOpen`, `isAuth`/`role` và `socket`, đồng thời đọc token từ localStorage.
 - Kiến trúc web hiện tại đã thay thế các phần nhạy cảm của legacy bằng BFF HttpOnly cookie, route guard server, TanStack Query invalidation/refetch và realtime token ngắn hạn theo màn hình.
@@ -40,6 +41,6 @@ updated: 2026-12-20
 
 ## Kiểm chứng
 
-- Đối chiếu `apps/web/package.json`: chưa có dependency `zustand`; đang dùng `@tanstack/react-query` và `react-hook-form`.
+- Đối chiếu `apps/web/package.json`: chưa có dependency `zustand`; đang dùng `@tanstack/react-query` và `react-hook-form`; `@hookform/resolvers` đã được bổ sung cho form validation.
 - Đã kiểm tra và xóa `apps/web/src/store` ngày 2026-12-20; trước khi xóa chỉ có `.gitkeep` trong bốn thư mục, không có store/mock data được dùng.
-- Đối chiếu cách dùng state thực tế ở M1–M3: `AuthProvider`, `useOrderRealtime`, query hooks và state local trong các view/container.
+- Đối chiếu cách dùng state thực tế ở M1–M5 và các tính năng mở rộng: `AuthProvider`, `useOrderRealtime`, query hooks, state local trong các view/container; PR #36 đã gỡ nốt mock UI/placeholder cũ và PR #38 làm mới giao diện bằng Phosphor Icons.

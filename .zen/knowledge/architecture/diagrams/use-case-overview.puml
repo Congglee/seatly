@@ -32,16 +32,18 @@ rectangle "Seatly" {
   usecase "Đăng nhập" as UC01
   usecase "Quản lý bàn & QR" as UC02
   usecase "Quản lý thực đơn" as UC03
-  usecase "Quản lý nhân viên\n(chưa triển khai)" as UC04
+  usecase "Quản lý nhân viên\n& phân quyền" as UC04
   usecase "Vào bàn / mở phiên" as UC05
   usecase "Gọi món" as UC06
   usecase "Xử lý món ở bếp" as UC07
   usecase "Gửi / xử lý yêu cầu dịch vụ" as UC08
-  usecase "Thanh toán và đóng phiên" as UC09
-  usecase "Chuyển bàn\n(chưa triển khai)" as UC10
-  usecase "Xem báo cáo" as UC11
+  usecase "Thanh toán và đóng phiên\n(SePay tự động khi bật)" as UC09
+  usecase "Chuyển bàn" as UC10
+  usecase "Xem báo cáo & đối soát\ngiao dịch" as UC11
   usecase "Quản lý tài khoản nhận tiền,\nhạn mức & audit" as UC12
   usecase "Theo dõi đơn & giao món" as UC13
+  usecase "Chốt ca thu ngân" as UC14
+  usecase "Xử lý ngoại lệ SePay" as UC15
 }
 
 Owner --> UC01
@@ -49,11 +51,14 @@ Owner --> UC02
 Owner --> UC03
 Owner --> UC04
 Owner --> UC05
+Owner --> UC07
 Owner --> UC09
 Owner --> UC10
 Owner --> UC11
 Owner --> UC12
 Owner --> UC13
+Owner --> UC14
+Owner --> UC15
 Employee --> UC01
 Employee --> UC02
 Employee --> UC03
@@ -62,10 +67,12 @@ Employee --> UC08
 Employee --> UC09
 Employee --> UC10
 Employee --> UC13
+Employee --> UC14
 Kitchen --> UC01
 Kitchen --> UC07
 Guest --> UC05
 Guest --> UC06
 Guest --> UC08
+Guest --> UC09
 
 @enduml

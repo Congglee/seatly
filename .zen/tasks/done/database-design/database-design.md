@@ -84,7 +84,7 @@ Ngoài phạm vi:
 
 - Kiến thức: [Quy tắc](../../../knowledge/domain/rules-business-rules.md), [Quyết định](../../../knowledge/domain/decisions-business-log.md), [Câu hỏi mở](../../../knowledge/domain/open-questions-business.md), [Ràng buộc dữ liệu](../../../knowledge/domain/data-constraints.md)
 - Tài liệu database: [Tổng quan schema](../../../knowledge/architecture/database/schema-overview.md)
-- Sơ đồ: [Bộ sơ đồ](../../../knowledge/architecture/diagrams/)
+- Sơ đồ: [Bộ sơ đồ](../../../knowledge/architecture/diagrams)
 - Tài nguyên dùng chung: [Quy ước archive cũ](../../../shared/paths-legacy-archive.md)
 
 ## Lịch sử trạng thái

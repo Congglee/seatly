@@ -2,19 +2,19 @@
 title: Nhật ký quyết định nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Nhật ký quyết định nghiệp vụ
 
-> Từ 21/12/2026, đọc `D-036`–`D-045` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên và chốt ca. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. `D-045` quy định cảnh báo ca mở quá hạn, không tự đóng ca và breakdown doanh thu theo ngày. Các mục mới chỉ thay thế phần được nêu rõ.
+> Từ 21/12/2026, đọc `D-036`–`D-046` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên, chốt ca và phạm vi bàn giao M5. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. `D-045` quy định cảnh báo ca mở quá hạn, không tự đóng ca và breakdown doanh thu theo ngày. `D-046` chốt M5 với hồ sơ tham chiếu cho `OQ-15`, bộ ảnh minh họa và lệnh chạy local. Các mục mới chỉ thay thế phần được nêu rõ.
 
 ## Cách đọc
 
 Nhật ký này lưu lại các quyết định định hình hệ thống mới, để sau này code, test và báo cáo cùng tham chiếu một chỗ. Nó không thay thế tài liệu phạm vi; nó giải thích những chỗ tài liệu phạm vi để mở hoặc đã lỗi thời.
 
-Trạng thái **đã chấp nhận** ghi nhận lựa chọn của người phụ trách dự án tại thời điểm quyết định. [Lộ trình](../roadmap-implementation.md) và bằng chứng trong mã nguồn cho biết phần đã triển khai. Tích hợp SePay đã có trong mã nguồn, mặc định tắt cho tới khi cấu hình tài khoản/khóa thật; bằng chứng webhook thật còn mở.
+Trạng thái **đã chấp nhận** ghi nhận lựa chọn của người phụ trách dự án tại thời điểm quyết định. [Lộ trình](../product/roadmap-implementation.md) và bằng chứng trong mã nguồn cho biết phần đã triển khai. Tích hợp SePay đã có trong mã nguồn, mặc định tắt cho tới khi cấu hình tài khoản/khóa thật; bằng chứng giao dịch thật được ghi tại `D-043` và `OQ-18`.
 
 ## Quyết định ban đầu và các bổ sung đến 16/12/2026
 
@@ -78,7 +78,7 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 ### D-037 — Bổ sung đối soát chuyển khoản qua SePay
 
-**Đã chấp nhận về hướng sản phẩm, chưa triển khai.** VietQR hướng dẫn khách chuyển khoản. SePay dự kiến gửi thông báo giao dịch về máy chủ để quán kiểm tra tiền vào. Giữ tiền mặt và xác nhận thủ công cho `Owner` hoặc `Employee`. Tín hiệu do khách tự báo không đủ để xác nhận đã thu tiền.
+**Đã chấp nhận về hướng sản phẩm; sau đó đã triển khai theo `D-042`.** VietQR hướng dẫn khách chuyển khoản. SePay gửi thông báo giao dịch về máy chủ để quán kiểm tra tiền vào. Giữ tiền mặt và xác nhận thủ công cho `Owner` hoặc `Employee`. Tín hiệu do khách tự báo không đủ để xác nhận đã thu tiền.
 
 **Phạm vi thay thế:** gỡ phần loại trừ webhook chuyển khoản trong `D-020`. Giới hạn yêu cầu người xác nhận trong `D-009` và `D-031` cho luồng thủ công; luồng tự động phải truy được nguồn xác nhận. Giữ `D-019`, `D-021`, `D-029`, `D-035`: một khoản thu cho cả phiên, tính doanh thu theo thực nhận, kiểm soát chênh lệch và hiệu lực QR. Hoàn tiền và tranh chấp vẫn ngoài phạm vi.
 
@@ -110,7 +110,7 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 **Đã chấp nhận trong triển khai.** Cài đặt `UC-09` bằng webhook public HTTPS, xác thực HMAC-SHA256 hoặc API Key kiểu SePay (`Authorization: Apikey ...`), mã QR EMV thật theo từng phiên bản và nguồn xác nhận `MANUAL`/`SEPAY`. Chấp nhận cả các đường dẫn legacy `/sepay/webhook`, `/payments/sepay/webhook` và các biến `PAYMENT_API_KEY`, `SEPAY_EXPECTED_GATEWAY` để tái sử dụng cấu hình SePay hiện có; nếu SePay trả `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Tài khoản nhận tiền khai báo trong cài đặt quán và phải khớp BIN/gateway. `SEPAY_ENABLED` mặc định tắt.
 
-**Giới hạn:** cần cấu hình tài khoản ngân hàng thật, mã nhận diện `SQ` trên SePay và webhook public để kiểm chứng thực tế. E2E hiện dùng webhook ký mô phỏng; chưa có bằng chứng giao dịch thật hoặc SePay Test mode.
+**Giới hạn:** cần cấu hình tài khoản ngân hàng thật, mã nhận diện `SQ` trên SePay và webhook public để kiểm chứng thực tế. E2E dùng webhook ký mô phỏng; bằng chứng giao dịch thật ở local/staging và xác nhận webhook ở production được ghi bổ sung tại `D-043` và `OQ-18`.
 
 ### D-043 — Đối soát giao dịch đầy đủ cho chủ quán, chưa thêm TTL cho QR
 
@@ -133,6 +133,14 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 **Breakdown lịch sử:** ca đã chốt kéo dài qua từ hai ngày theo `Asia/Ho_Chi_Minh` trả thêm `dailyBreakdown` gồm ngày, tiền mặt, chuyển khoản, tổng doanh thu và số giao dịch, tổng hợp từ các `Payment.confirmedAt` trong khoảng ca. Ca trong một ngày không trả breakdown. Báo cáo doanh thu theo ngày vẫn tách riêng theo `Asia/Ho_Chi_Minh`.
 
 **Giữ nguyên `D-044`:** cảnh báo SePay đang chờ chỉ tính giao dịch có `receivedAt` trong ca hiện tại; giao dịch chờ tồn từ ca trước không tự hiện ở cảnh báo ca mới nhưng khi được xác nhận vẫn thuộc ca đang mở tại thời điểm xác nhận.
+
+## Quyết định ngày 26/12/2026
+
+### D-046 — Chốt M5 với mô hình tham chiếu, bộ ảnh minh họa và lệnh chạy local
+
+**Đã chấp nhận để đóng M5.** Dùng mô hình quán ăn gia đình tiêu biểu (15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, lượt khách 30–60 phút, một địa điểm) làm giả định tham chiếu cho báo cáo và demo; không tuyên bố đã khảo sát hoặc xác nhận quán thực tế (`OQ-15`). Lưu bộ ảnh chụp giao diện thật trong `.zen/shared/assets/screenshots/`. Bổ sung lệnh root `pnpm local:setup` và `pnpm local:start` để chuẩn bị và chạy API + web với `.env` và Neon hiện có; không thêm Docker hay Postgres cục bộ. Repo GitHub hiện public được giữ nguyên hiện trạng; không tạo release/tag mới trong đợt này.
+
+**Lý do:** đóng M5 bằng artifact kiểm chứng được mà không mở rộng phạm vi sản phẩm, không biến giả định khảo sát thành dữ liệu thực tế và không thay đổi quyền truy cập công khai đã có. `OQ-16` vẫn là ghi nhận trao đổi chưa có biên bản trong repo; `OQ-07`, các mục `P`/`S` và giao dịch SePay khớp phiên trên production nằm ngoài phạm vi đóng M5.
 
 ## Hệ quả của các quyết định ban đầu
 

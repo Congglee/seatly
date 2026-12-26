@@ -14,6 +14,7 @@ participant "API" as API
 database "PostgreSQL" as DB
 participant "Staff" as Staff
 participant "Bank" as Bank
+participant "SePay" as SePay
 participant "Realtime" as RT
 
 Guest -> Web : Yêu cầu thanh toán
@@ -23,16 +24,16 @@ DB --> API : request
 API -> RT : emit service_request.created
 RT --> Staff : realtime request
 Staff -> API : GET /sessions/{id}/bill
-API -> DB : Tính bill (món chưa CANCELLED/REJECTED)\n+ billVersion + món chưa SERVED
+API -> DB : Tính bill (món chưa CANCELLED/REJECTED)\n+ billVersion + bill_fingerprint + món chưa SERVED
 DB --> API : bill + items
 API --> Staff : bill
 opt Còn món chưa SERVED
   Staff -> API : PATCH /orders/items/{id}/status\n(SERVED hoặc CANCELLED + lý do)
-  API -> DB : Cập nhật trạng thái + lịch sử
+  API -> DB : Cập nhật trạng thái + lịch sử;\nkiểm tra lại giao dịch SePay chờ nếu vừa SERVED đủ
 end
-alt VietQR
+alt VietQR thủ công
   Staff -> API : POST /sessions/{id}/payment-qr
-  API -> DB : Kiểm tra tài khoản nhận tiền;\ntạo/đổi PaymentQr (version, amountVnd, payload)
+  API -> DB : Kiểm tra tài khoản nhận tiền;\ntạo/đổi PaymentQr (version, amountVnd, payload,\ntransfer_code SQ, bill_fingerprint)
   API -> RT : emit payment.qr.changed (created)
   API --> Staff : QR active
   RT --> Guest : QR sẵn sàng
@@ -43,16 +44,36 @@ alt VietQR
   API -> DB : Ghi transfer_reported_at
   API -> RT : emit payment.qr.changed (reported)
   Staff -> Bank : Đối chiếu giao dịch
+  Staff -> API : POST /sessions/{id}/payment\n(method, billVersion, amountReceivedVnd,\nreconciliationNote?)
+  API -> DB : BEGIN; kiểm tra billVersion/QR;\ninsert Payment (MANUAL); vô hiệu QR;\nđóng Session (PAYMENT_CONFIRMED, MANUAL);\nhủy yêu cầu mở; commit
 else Tiền mặt
   Staff -> Guest : Thu tiền mặt
+  Staff -> API : POST /sessions/{id}/payment\n(CASH, billVersion, amountReceivedVnd, note?)
+  API -> DB : Ghi Payment (MANUAL) + đóng Session\n(PAYMENT_CONFIRMED, MANUAL)
+else SePay tự động (khi bật)
+  Guest -> Bank : Chuyển khoản theo VietQR
+  Bank -> SePay : Giao dịch tiền vào
+  SePay -> API : POST /webhooks/sepay\n(hoặc /payments/sepay/webhook)
+  API -> DB : Xác thực HMAC/API key; lưu SepayTransaction\nunique provider_transaction_id; đối chiếu QR/bill/account
+  alt Khớp và mọi món tính tiền đã SERVED
+    API -> DB : BEGIN; khóa session/quán/QR;\ninsert Payment (SEPAY, EXACT); cập nhật APPLIED;\nđóng Session (SEPAY); vô hiệu QR; commit
+    API -> RT : emit payment.confirmed + session.closed
+  else Khớp nhưng còn món chưa SERVED
+    API -> DB : Lưu WAITING_SERVICE; khóa gọi thêm
+    API -> RT : emit payment.settlement.changed
+    note over Staff : Tiếp tục giao món; món cuối SERVED sẽ\nkích hoạt kiểm tra lại và tự hoàn tất nếu còn khớp
+  else Sai lệch / không ghép được / cần kiểm tra
+    API -> DB : Lưu REVIEW + reason_code (không ghi thu)
+    API -> RT : emit payment.review.changed (owner room)
+    Note over Staff : Chỉ Owner xử lý APPLY/DISMISS kèm lý do;\nEmployee thấy cảnh báo nhưng không thu thêm
+  end
 end
-Staff -> API : POST /sessions/{id}/payment\n(method, billVersion, amountReceivedVnd,\nreconciliationNote?)
-API -> DB : BEGIN; kiểm tra billVersion/QR;\ninsert Payment; vô hiệu QR;\nđóng Session (PAYMENT_CONFIRMED);\nhủy yêu cầu mở; commit
-note over API, DB : reconciliation server tự tính\nEXACT / UNDERPAID / OVERPAID
+note over API, DB : Luồng thủ công tự tính EXACT / UNDERPAID / OVERPAID;\nluồng SEPAY buộc VIETQR/EXACT và confirmed_by = null
 DB --> API : OK
-API -> RT : emit payment.confirmed
+API -> RT : emit payment.confirmed\n(chỉ khi ghi thu)
 API -> RT : emit session.closed
-RT --> Guest : Đã thanh toán
+RT --> Guest : Đã thanh toán / Thanh toán thành công
 API --> Staff : Hoàn tất
+API --> Staff : Lỗi xác thực/không hợp lệ (401/400/415/503)
 
 @enduml

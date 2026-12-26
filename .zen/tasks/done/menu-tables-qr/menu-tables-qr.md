@@ -12,7 +12,7 @@ risk: high
 
 ## Goal
 
-Hoàn tất M2 theo [roadmap](../../../knowledge/roadmap-implementation.md): quản lý danh mục/món/tuỳ chọn, bàn và QR tĩnh, mở/join phiên theo QR hoặc staff, guest menu; đạt điều kiện thoát “Quét QR mở đúng phiên và đúng menu” và xác minh `403/404` chéo tenant trên resource nghiệp vụ đầu tiên (tiếp nối M1).
+Hoàn tất M2 theo [roadmap](../../../knowledge/product/roadmap-implementation.md): quản lý danh mục/món/tuỳ chọn, bàn và QR tĩnh, mở/join phiên theo QR hoặc staff, guest menu; đạt điều kiện thoát “Quét QR mở đúng phiên và đúng menu” và xác minh `403/404` chéo tenant trên resource nghiệp vụ đầu tiên (tiếp nối M1).
 
 ## Scope
 
@@ -66,9 +66,9 @@ Out of scope:
 
 | File                                                                                     | Type      | Date       | Notes                                   |
 | ---------------------------------------------------------------------------------------- | --------- | ---------- | --------------------------------------- |
-| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)                | knowledge | 2026-12-18 | Trạng thái milestone M2                 |
-| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)          | knowledge | 2026-12-18 | Phạm vi và mức ưu tiên M2               |
-| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)            | knowledge | 2026-12-18 | Page inventory và khoảng trống frontend |
+| [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)        | knowledge | 2026-12-18 | Trạng thái milestone M2                 |
+| [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md)  | knowledge | 2026-12-18 | Phạm vi và mức ưu tiên M2               |
+| [reference-frontend-pages.md](../../../knowledge/product/reference-frontend-pages.md)    | knowledge | 2026-12-18 | Page inventory và khoảng trống frontend |
 | [schema-menu.md](../../../knowledge/architecture/database/schema-menu.md)                | knowledge | 2026-12-18 | Schema thực đơn/bàn                     |
 | [schema-sessions.md](../../../knowledge/architecture/database/schema-sessions.md)        | knowledge | 2026-12-18 | Schema phiên phục vụ                    |
 | [report-review-pr22-followups-2026-12-18.md](report-review-pr22-followups-2026-12-18.md) | report    | 2026-12-18 | Review PR #22: fix và follow-up còn lại |
@@ -89,7 +89,7 @@ Out of scope:
 
 ## Links
 
-- Knowledge: [Roadmap](../../../knowledge/roadmap-implementation.md), [Feature catalog](../../../knowledge/reference-feature-catalog.md), [Frontend pages](../../../knowledge/reference-frontend-pages.md)
+- Knowledge: [Roadmap](../../../knowledge/product/roadmap-implementation.md), [Feature catalog](../../../knowledge/product/reference-feature-catalog.md), [Frontend pages](../../../knowledge/product/reference-frontend-pages.md)
 - Research: không
 - Shared: không
 

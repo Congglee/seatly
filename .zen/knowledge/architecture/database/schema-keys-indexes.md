@@ -2,7 +2,8 @@
 title: Khóa và index schema
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Khóa và index schema
@@ -12,8 +13,8 @@ updated: 2026-12-20
 ## 1. Trạng thái nguồn
 
 - `apps/api/prisma/schema.prisma` đã có: PK, unique, FK, index thường và default; `prisma validate` đã pass.
-- `erd-full.dbml` đã đồng bộ schema ngày 2026-12-20, gồm PK/FK, unique cột và composite unique; partial unique/CHECK/index hiệu năng vẫn nằm trong migration SQL.
-- Partial unique/partial index/CHECK nằm trong migration đầu tiên `apps/api/prisma/migrations/20261216000000_init/migration.sql` và đã apply thành công trên Neon database `seatly_db`; đã xác nhận 6 partial index tồn tại.
+- `erd-full.dbml` đã đồng bộ schema ngày 2026-12-26, gồm PK/FK, unique cột và composite unique; partial unique/CHECK/index hiệu năng vẫn nằm trong migration SQL.
+- Partial unique/partial index/CHECK nằm trong migration `20261216000000_init` và các migration bổ sung `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`; hiện có 8 partial index (partial unique/index có `WHERE`) và đã apply theo tài liệu triển khai trên Neon `seatly_db` cùng staging/production.
 
 ## 2. Khóa chính
 
@@ -30,18 +31,23 @@ Các cột `id` dùng default `gen_random_uuid()` trong Prisma/migration (DBML k
 
 ## 3. Unique có trong DBML
 
-| Bảng                 | Cột                             | Ghi chú                                     |
-| -------------------- | ------------------------------- | ------------------------------------------- |
-| `users`              | `email`                         | Unique toàn cục                             |
-| `refresh_tokens`     | `token_hash`                    | Unique; hash SHA-256                        |
-| `refresh_tokens`     | `replaced_by_token_id`          | Unique; self FK, cho phép `NULL`            |
-| `memberships`        | `user_id`                       | Một user một quán                           |
-| `dining_tables`      | `qr_token`                      | Unique toàn cục                             |
-| `sessions`           | `payment_reference`             | Unique; 6–20 ký tự                          |
-| `order_batches`      | `(session_id, idempotency_key)` | Composite unique; chặn gửi trùng theo phiên |
-| `order_item_options` | `(order_item_id, option_id)`    | Composite unique; chống trùng option        |
-| `payments`           | `session_id`                    | Một khoản thanh toán mỗi phiên              |
-| `payment_qrs`        | `(session_id, version)`         | Composite unique; version QR                |
+| Bảng                 | Cột                             | Ghi chú                                                       |
+| -------------------- | ------------------------------- | ------------------------------------------------------------- |
+| `users`              | `email`                         | Unique toàn cục                                               |
+| `refresh_tokens`     | `token_hash`                    | Unique; hash SHA-256                                          |
+| `refresh_tokens`     | `replaced_by_token_id`          | Unique; self FK, cho phép `NULL`                              |
+| `memberships`        | `user_id`                       | Một user một quán                                             |
+| `dining_tables`      | `qr_token`                      | Unique toàn cục                                               |
+| `sessions`           | `payment_reference`             | Unique; 6–20 ký tự                                            |
+| `order_batches`      | `(session_id, idempotency_key)` | Composite unique; chặn gửi trùng theo phiên                   |
+| `order_item_options` | `(order_item_id, option_id)`    | Composite unique; chống trùng option                          |
+| `payments`           | `session_id`                    | Một khoản thanh toán mỗi phiên                                |
+| `payments`           | `sepay_transaction_id`          | Unique nullable; tối đa một khoản thu cho một giao dịch SePay |
+| `payment_qrs`        | `(session_id, version)`         | Composite unique; version QR                                  |
+| `payment_qrs`        | `transfer_code`                 | Unique nullable; mã `SQ` theo từng QR                         |
+| `payment_qrs`        | `(restaurant_id, id)`           | Composite unique; đích FK ghép quán của `sepay_transactions`  |
+| `sepay_transactions` | `provider_transaction_id`       | Unique toàn cục; khóa chống trùng webhook                     |
+| `sepay_transactions` | `(restaurant_id, id)`           | Composite unique; đích FK ghép quán của `payments`            |
 
 ## 4. Partial unique bắt buộc
 
@@ -106,6 +112,26 @@ WHERE status = 'ACTIVE';
 ```
 
 Nguồn: D-030. Không áp dụng unique tên cho bàn `INACTIVE` hoặc tên món/danh mục/tuỳ chọn.
+
+### 4.7. Một ca thu ngân mở mỗi quán
+
+```sql
+CREATE UNIQUE INDEX cashier_shifts_one_open_per_restaurant
+ON cashier_shifts (restaurant_id)
+WHERE status = 'OPEN';
+```
+
+Nguồn: `D-044`, `BR-114`; migration `20261221010000_add_cashier_shifts`.
+
+### 4.8. Hàng đợi đối soát SePay
+
+```sql
+CREATE INDEX sepay_transactions_review_queue
+ON sepay_transactions (restaurant_id, received_at DESC, id DESC)
+WHERE status = 'REVIEW';
+```
+
+Partial index phục vụ tab **Cần xử lý** của chủ quán; không phải unique.
 
 ## 5. Index hiệu năng
 
@@ -202,7 +228,20 @@ CREATE INDEX audit_logs_entity_time
 ON audit_logs (entity_type, entity_id, occurred_at);
 ```
 
-Các index này đã được tạo trong Prisma/migration init; database `seatly_db` đã có dữ liệu và e2e M1–M5 chạy trên đó. Chưa chạy `EXPLAIN`/benchmark query sâu; benchmark API nhẹ M5 đo end-to-end tuần tự (xem [m5-hardening](../../../tasks/active/m5-hardening/m5-hardening.md)). Index `menu_options_item_active` dùng `sort_order`, cột đã được bổ sung khi materialize.
+Các index nền đã được tạo trong Prisma/migration init; các migration bổ sung thêm index cho vận hành hiện tại:
+
+```sql
+CREATE INDEX sessions_tenant_closed_at ON sessions (restaurant_id, closed_at);
+CREATE INDEX order_item_status_history_tenant_time ON order_item_status_history (restaurant_id, occurred_at);
+CREATE INDEX payments_tenant_reconciliation ON payments (restaurant_id, reconciliation);
+CREATE INDEX sepay_transactions_tenant_qr ON sepay_transactions (restaurant_id, payment_qr_id);
+CREATE INDEX sepay_transactions_tenant_status_received ON sepay_transactions (restaurant_id, status, received_at);
+CREATE INDEX sepay_transactions_tenant_received ON sepay_transactions (restaurant_id, received_at);
+CREATE INDEX cashier_shifts_tenant_opened_at ON cashier_shifts (restaurant_id, opened_at DESC, id DESC);
+CREATE INDEX cashier_shifts_tenant_status_opened_at ON cashier_shifts (restaurant_id, status, opened_at DESC, id DESC);
+```
+
+Database `seatly_db` đã có dữ liệu và e2e M1–M5 chạy trên đó. Chưa chạy `EXPLAIN`/benchmark query sâu; benchmark API nhẹ M5 đo end-to-end tuần tự (xem [m5-hardening](../../../tasks/done/m5-hardening/m5-hardening.md)). Index `menu_options_item_active` dùng `sort_order`, cột đã được bổ sung khi materialize.
 
 ## Liên kết
 

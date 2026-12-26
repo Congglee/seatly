@@ -2,15 +2,15 @@
 title: Các luồng nghiệp vụ tại quán ăn
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Các luồng nghiệp vụ tại quán ăn
 
 > Theo dõi một bàn từ lúc khách quét QR đến khi chủ quán kiểm tra số tiền đã thu. `UC-04` mô tả cách thu thủ công. `UC-09` mô tả luồng đối soát tự động qua SePay đã có trong mã nguồn, mặc định tắt, đã deploy và kiểm chứng bằng giao dịch thật ở local cùng staging; production đã xác nhận webhook và xử lý ngoại lệ.
 
-Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md), `D-*` dẫn đến [nhật ký quyết định](decisions-business-log.md). Đối chiếu [màn hình thực tế](../reference-frontend-pages.md) và [bằng chứng kiểm thử](../roadmap-implementation.md) trước khi dùng từng luồng để trình diễn.
+Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md), `D-*` dẫn đến [nhật ký quyết định](decisions-business-log.md). Đối chiếu [màn hình thực tế](../product/reference-frontend-pages.md) và [bằng chứng kiểm thử](../product/roadmap-implementation.md) trước khi dùng từng luồng để trình diễn.
 
 ## UC-01 — Khách vào bàn và gọi món
 
@@ -62,7 +62,7 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 
 ## UC-05 — Quản lý thực đơn, bàn và nhân viên
 
-**Đã có với món và bàn.** `Owner` hoặc `Employee` mở trang quản lý, chọn thêm, sửa hoặc kích hoạt mục. Hệ thống kiểm tra quyền và hạn mức, lưu thay đổi và ghi nhật ký theo `BR-080`–`BR-086`.
+**Đã có với món, bàn và tài khoản.** `Owner` hoặc `Employee` mở trang quản lý, chọn thêm, sửa hoặc kích hoạt mục. Hệ thống kiểm tra quyền và hạn mức, lưu thay đổi và ghi nhật ký theo `BR-080`–`BR-086`.
 
 - Nhân viên có thể sửa món và bàn; chỉ chủ quán được ẩn món hoặc ngưng bàn. Không xóa cứng món hoặc bàn. Khi vượt hạn mức, từ chối thao tác và thông báo giới hạn cụ thể.
 - Chỉ chủ quán cấu hình nhận tiền và xem hạn mức. Chủ quán không tự sửa hạn mức trên giao diện.

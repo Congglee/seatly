@@ -2,14 +2,15 @@
 title: Schema nhóm thực đơn và bàn
 type: knowledge
 status: active
-updated: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema nhóm thực đơn và bàn
 
 > TL;DR: Bốn bảng quản lý bàn, danh mục, món và tuỳ chọn. Món và bàn không bị xoá cứng; món có ba trạng thái `ACTIVE`, `SOLD_OUT`, `HIDDEN`; tuỳ chọn là danh sách phẳng gắn trực tiếp vào món và không đổi giá. Danh mục và tuỳ chọn chỉ xoá được khi chưa có dữ liệu tham chiếu.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` (và bản PlantUML fallback) đã đồng bộ schema ngày 2026-12-26. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `dining_tables`
 
@@ -143,7 +144,7 @@ Tuỳ chọn phẳng của món, ví dụ "Ít cay", "Không hành". Không có 
 - `menu_categories`: có `DELETE` khi danh mục rỗng; trả `409` nếu còn món. `menu_options`: có `DELETE` khi chưa dùng trong `order_item_options`; trả `409` nếu đã dùng, hoặc tắt `isActive` thay thế.
 - Trên web: xoá danh mục nằm trong nút `Danh mục` ở `/manage/dishes`; xoá/tắt tuỳ chọn nằm trong sheet `Chỉnh sửa món`; món và bàn chỉ có hành động trạng thái, không có nút xoá cứng.
 - QR bàn là token tĩnh gắn bàn, không có xoá/rotation ở M2; phiên phục vụ đóng theo luồng thanh toán ở M4, không xoá.
-- Tổng hợp hành vi xoá trên API và giao diện: [Quy ước xoá dữ liệu và CRUD trong Seatly](../../reference-delete-behavior.md).
+- Tổng hợp hành vi xoá trên API và giao diện: [Quy ước xoá dữ liệu và CRUD trong Seatly](../../product/reference-delete-behavior.md).
 
 ## Tổng hợp khoảng trống của nhóm
 

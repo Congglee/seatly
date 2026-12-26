@@ -12,11 +12,11 @@ risk: high
 
 ## Mục tiêu
 
-Hoàn tất M4 theo [roadmap](../../../knowledge/roadmap-implementation.md): khách gọi nhân viên/yêu cầu bill; nhân viên lập bill, thu tiền mặt hoặc VietQR thủ công và đóng phiên; Owner xem báo cáo doanh thu mỏng theo số thực nhận; bổ sung audit tối thiểu và quota cơ bản. Điều kiện thoát là một lượt phục vụ chạy trọn từ QR → gọi món → bếp → yêu cầu dịch vụ → thanh toán/đóng phiên → xem doanh thu, có test cho các invariant trọng yếu.
+Hoàn tất M4 theo [roadmap](../../../knowledge/product/roadmap-implementation.md): khách gọi nhân viên/yêu cầu bill; nhân viên lập bill, thu tiền mặt hoặc VietQR thủ công và đóng phiên; Owner xem báo cáo doanh thu mỏng theo số thực nhận; bổ sung audit tối thiểu và quota cơ bản. Điều kiện thoát là một lượt phục vụ chạy trọn từ QR → gọi món → bếp → yêu cầu dịch vụ → thanh toán/đóng phiên → xem doanh thu, có test cho các invariant trọng yếu.
 
 ## Căn cứ và hiện trạng
 
-- **Authoritative:** [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md) (BR-055..059, BR-065..073, BR-080..086, BR-095..100, BR-103), [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md) (UC-03, UC-04, UC-05, UC-07), [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md) (D-019, D-021, D-029, D-031, D-035), [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md) (M4).
+- **Authoritative:** [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md) (BR-055..059, BR-065..073, BR-080..086, BR-095..100, BR-103), [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md) (UC-03, UC-04, UC-05, UC-07), [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md) (D-019, D-021, D-029, D-031, D-035), [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md) (M4).
 - **Observed (2026-12-20, `dev` tại `05bb72c`):** schema đã có `service_requests`, `payments`, `payment_qrs`, `audit_logs`, `restaurant_settings`, `restaurant_payment_accounts`, `restaurant_limits`; `sessions.payment_reference` đã sinh đúng format `^SL[0-9A-F]{12}$` khi mở phiên; migration init đã có partial unique `service_requests_one_open_per_type` và `payment_qrs_one_active` nhưng Prisma schema không khai báo partial unique.
 - **Khoảng trống:** chưa có API/UI service request, bill/checkout, payment, báo cáo thật, audit, quota, cấu hình tài khoản nhận tiền; `/guest/orders` chưa có gọi nhân viên/yêu cầu bill; dashboard còn mock và đang cho cả `OWNER`/`EMPLOYEE` vào; `/manage/accounts` chỉ là mock, chưa có API; `payment_qrs` chưa có cột lưu thời điểm khách báo đã chuyển khoản.
 
@@ -112,7 +112,7 @@ Mỗi đợt đi theo thứ tự: chốt chi tiết UI/API nếu còn mơ hồ �
 - **Review PR #25, arbiter & merge (2026-12-20):** đã chạy `/review-change` và dùng `$ai-review-arbiter` đánh giá finding; xử lý F-001..F-013 trong các commit `6b7d141`, `397ecff`, `d7049ec`, `fb31d9f` (QR invalidated khi đổi tài khoản, giữ đối soát báo chuyển, bill snapshot `billVersion`, chặn overflow tiền, đồng bộ realtime checkout từ `/manage/tables`, xử lý token terminal Guest, khóa `FOR NO KEY UPDATE`). PR #25 merge vào `dev` tại merge commit `b7fba2c`; CI và Vercel xanh.
   - Kiểm chứng cuối M4: shared build, API/web lint, typecheck, unit test pass (API 1/1, web 7/7); full e2e `pnpm --filter @seatly/api test:e2e --runInBand` pass **53/53** (9 suites); `pnpm --filter @seatly/web build` pass **39** route/static outputs; Prettier pass trên toàn bộ file thay đổi; UI live Chrome DevTools pass các luồng thanh toán/đóng phiên/QR/báo cáo/audit/hạn mức; fixture thử nghiệm đã dọn.
 - **Follow-up ngoài M4:** quản lý tài khoản nhân viên và quota nhân viên (`P`), cấu hình ngưỡng nghiệp vụ/capacity, báo cáo nâng cao, webhook/đối soát tự động/hoàn tiền. Không có handoff riêng.
-- **Cập nhật sau M4 (2026-12-20):** M5 đã xong 3 đầu việc đầu tiên (e2e demo, reset demo, realtime/lỗi phổ biến, benchmark API nhẹ); `dev` cũng đã merge PR #24 upload ảnh món (UploadThing) và #26 `EmailService` (Resend) + template OTP; xem [m5-hardening](../../active/m5-hardening/m5-hardening.md) và [roadmap](../../../knowledge/roadmap-implementation.md).
+- **Cập nhật sau M4 (2026-12-20):** M5 đã xong 3 đầu việc đầu tiên (e2e demo, reset demo, realtime/lỗi phổ biến, benchmark API nhẹ); `dev` cũng đã merge PR #24 upload ảnh món (UploadThing) và #26 `EmailService` (Resend) + template OTP; xem [m5-hardening](../m5-hardening/m5-hardening.md) và [roadmap](../../../knowledge/product/roadmap-implementation.md).
 - **Kế hoạch kiểm chứng mỗi đợt:** `pnpm --filter @seatly/shared build` (khi sửa shared), `pnpm --filter @seatly/api lint`, `typecheck`, `test`, e2e đúng file/target của đợt; `pnpm --filter @seatly/web lint`, `typecheck`; UI live Chrome DevTools cho luồng Guest/Staff/Owner liên quan; dọn fixture sau khi chạy.
 - **Kế hoạch kiểm chứng cuối M4:** full e2e `pnpm --filter @seatly/api test:e2e --runInBand` (baseline 26/26), `pnpm --filter @seatly/web build` (baseline 32 static pages), Prettier; cập nhật roadmap, task dossier và `TASKS.md`.
 
@@ -122,9 +122,9 @@ Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiế
 
 | File                                                                                                        | Loại      | Ngày       | Ghi chú                                                    |
 | ----------------------------------------------------------------------------------------------------------- | --------- | ---------- | ---------------------------------------------------------- |
-| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)                                   | knowledge | 2026-12-20 | Phạm vi và điều kiện thoát M4                              |
-| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)                             | knowledge | 2026-12-20 | Mức ưu tiên `M`/`P`/`S` cho M4                             |
-| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)                               | knowledge | 2026-12-20 | Hiện trạng và khoảng trống page M4                         |
+| [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)                           | knowledge | 2026-12-20 | Phạm vi và điều kiện thoát M4                              |
+| [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md)                     | knowledge | 2026-12-20 | Mức ưu tiên `M`/`P`/`S` cho M4                             |
+| [reference-frontend-pages.md](../../../knowledge/product/reference-frontend-pages.md)                       | knowledge | 2026-12-20 | Hiện trạng và khoảng trống page M4                         |
 | [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md)                                | knowledge | 2026-12-20 | BR-055..059, BR-065..073, BR-080..086, BR-095..100, BR-103 |
 | [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md)                                | knowledge | 2026-12-20 | UC-03, UC-04, UC-05, UC-07                                 |
 | [decisions-business-log.md](../../../knowledge/domain/decisions-business-log.md)                            | knowledge | 2026-12-20 | D-019, D-021, D-029, D-031, D-035                          |
@@ -135,7 +135,7 @@ Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiế
 
 ## Liên kết
 
-- Kiến thức (`knowledge/`): [Roadmap](../../../knowledge/roadmap-implementation.md), [Feature catalog](../../../knowledge/reference-feature-catalog.md), [Frontend pages](../../../knowledge/reference-frontend-pages.md), [Business rules](../../../knowledge/domain/rules-business-rules.md), [Use cases](../../../knowledge/domain/use-cases-core-flows.md), [Schema service/payment/audit](../../../knowledge/architecture/database/schema-service-payment-audit.md)
+- Kiến thức (`knowledge/`): [Roadmap](../../../knowledge/product/roadmap-implementation.md), [Feature catalog](../../../knowledge/product/reference-feature-catalog.md), [Frontend pages](../../../knowledge/product/reference-frontend-pages.md), [Business rules](../../../knowledge/domain/rules-business-rules.md), [Use cases](../../../knowledge/domain/use-cases-core-flows.md), [Schema service/payment/audit](../../../knowledge/architecture/database/schema-service-payment-audit.md)
 - Nghiên cứu (`research/`): không
 - Tài nguyên dùng chung (`shared/`): không
 
