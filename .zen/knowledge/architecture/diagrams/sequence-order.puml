@@ -33,8 +33,8 @@ DB --> API : menu
 API --> Web : menu
 Guest -> Web : Chọn món + tuỳ chọn + ghi chú
 Web -> API : POST /guest/sessions/{id}/orders\n(idempotencyKey, items)
-API -> DB : BEGIN; lock phiên; kiểm tra OPEN,\nmón ACTIVE, option hợp lệ;\ninsert batch + items + history;\nvô hiệu QR đang hiệu lực
-note over API, DB : UNIQUE (session_id, idempotency_key)\nRetry cùng key trả lại batch cũ
+API -> DB : BEGIN; lock phiên; kiểm tra OPEN,\norderingPaused (SePay chờ giao/review),\nmón ACTIVE, option hợp lệ;\ninsert batch + items + history;\nvô hiệu QR đang hiệu lực nếu tạo mới
+note over API, DB : UNIQUE (session_id, idempotency_key)\nRetry cùng key trả lại batch cũ;\nphiên bị khóa trả 409 ORDERING_PAUSED
 DB --> API : batch
 API -> RT : emit order.batch.created\n(nếu batch mới)
 API -> RT : emit payment.qr.changed\n(change=invalidated, nếu batch mới)
@@ -51,9 +51,10 @@ RT --> Guest : trạng thái mới
 RT --> Staff : trạng thái mới
 RT --> Kitchen : trạng thái mới
 Staff -> API : PATCH /orders/items/{id}/status\n(SERVED/CANCELLED, note?)
-API -> DB : Kiểm tra state; update status + history
-DB --> API : item
+API -> DB : Kiểm tra state; update status + history;\nnếu SERVED món cuối: kiểm tra lại SepayTransaction chờ
+DB --> API : item (và payment nếu tự hoàn tất)
 API -> RT : emit order.item.status_changed
-RT --> Guest : SERVED / trạng thái cuối
+API -> RT : emit payment.confirmed + session.closed\n(nếu SePay tự hoàn tất)
+RT --> Guest : SERVED / trạng thái cuối / đã thanh toán
 
 @enduml

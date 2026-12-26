@@ -1,6 +1,6 @@
-// Seatly — ERD core (12 bảng chính, cột trọng tâm)
+// Seatly — ERD core (14 bảng chính, cột trọng tâm)
 // Nguồn hiện tại: apps/api/prisma/schema.prisma + migration SQL; xem erd-full.dbml cho đầy đủ cột
-// Cập nhật: 2026-12-20 (M0–M5)
+// Cập nhật: 2026-12-26 (M0–M5 + SePay, đối soát, ca thu ngân, avatar)
 
 Enum RestaurantStatus {
   ACTIVE
@@ -73,11 +73,34 @@ Enum ReconciliationStatus {
   OVERPAID
 }
 
+Enum PaymentConfirmationSource {
+  MANUAL
+  SEPAY
+}
+
+Enum SessionCloseSource {
+  MANUAL
+  SEPAY
+}
+
+Enum SepayTransactionStatus {
+  WAITING_SERVICE
+  REVIEW
+  APPLIED
+  DISMISSED
+}
+
+Enum CashierShiftStatus {
+  OPEN
+  CLOSED
+}
+
 Table users {
   id uuid [pk]
   email varchar(254) [unique, not null]
   password_hash varchar(255) [not null]
   display_name varchar(100) [not null]
+  avatar_url text
 }
 
 Table restaurants {
@@ -134,6 +157,7 @@ Table sessions {
   opened_by_membership_id uuid
   closed_at timestamptz(3)
   close_reason SessionCloseReason
+  close_source SessionCloseSource
   closed_by_membership_id uuid
 }
 
@@ -188,7 +212,9 @@ Table payments {
   reconciliation ReconciliationStatus [not null]
   reconciliation_note varchar(200)
   confirmed_at timestamptz(3) [not null]
-  confirmed_by_membership_id uuid [not null]
+  confirmed_by_membership_id uuid
+  confirmation_source PaymentConfirmationSource [not null]
+  sepay_transaction_id uuid [unique]
 }
 
 Table payment_qrs {
@@ -200,10 +226,56 @@ Table payment_qrs {
   created_at timestamptz(3) [not null]
   invalidated_at timestamptz(3)
   transfer_reported_at timestamptz(3)
+  transfer_code varchar(14) [unique]
+  bill_fingerprint varchar(64)
 
   indexes {
     (session_id, version) [unique]
+    (restaurant_id, id) [unique]
   }
+}
+
+Table sepay_transactions {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  provider_transaction_id bigint [unique, not null]
+  amount_vnd bigint [not null]
+  occurred_at timestamptz(3) [not null]
+  received_at timestamptz(3) [not null]
+  gateway text [not null]
+  account_last4 varchar(4) [not null]
+  account_matched boolean [not null]
+  transfer_code varchar(14)
+  payment_qr_id uuid
+  status SepayTransactionStatus [not null]
+  reason_code text
+  waiting_started_at timestamptz(3)
+  resolved_at timestamptz(3)
+  resolved_by_membership_id uuid
+  resolution_note varchar(200)
+
+  indexes {
+    (restaurant_id, id) [unique]
+  }
+}
+
+Table cashier_shifts {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  status CashierShiftStatus [not null]
+  opening_cash_vnd integer [not null]
+  cash_revenue_vnd integer [not null]
+  transfer_revenue_vnd integer [not null]
+  total_revenue_vnd integer [not null]
+  expected_cash_vnd integer [not null]
+  counted_cash_vnd integer
+  cash_difference_vnd integer
+  difference_reason varchar(200)
+  payment_count integer [not null]
+  opened_at timestamptz(3) [not null]
+  opened_by_membership_id uuid [not null]
+  closed_at timestamptz(3)
+  closed_by_membership_id uuid
 }
 
 Ref: memberships.user_id - users.id
@@ -227,6 +299,13 @@ Ref: service_requests.restaurant_id > restaurants.id
 Ref: service_requests.session_id > sessions.id
 Ref: payments.restaurant_id > restaurants.id
 Ref: payments.session_id - sessions.id
-Ref: payments.confirmed_by_membership_id > memberships.id
+Ref: payments.confirmed_by_membership_id >? memberships.id
+Ref: payments.(restaurant_id, sepay_transaction_id) >? sepay_transactions.(restaurant_id, id)
 Ref: payment_qrs.restaurant_id > restaurants.id
 Ref: payment_qrs.session_id > sessions.id
+Ref: sepay_transactions.restaurant_id > restaurants.id
+Ref: sepay_transactions.resolved_by_membership_id >? memberships.id
+Ref: sepay_transactions.(restaurant_id, payment_qr_id) >? payment_qrs.(restaurant_id, id)
+Ref: cashier_shifts.restaurant_id > restaurants.id
+Ref: cashier_shifts.opened_by_membership_id > memberships.id
+Ref: cashier_shifts.closed_by_membership_id >? memberships.id

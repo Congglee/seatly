@@ -2,15 +2,15 @@
 title: Schema phiên phục vụ
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema phiên phục vụ
 
-> TL;DR: Hai bảng cho phiên và lịch sử chuyển bàn. Mỗi bàn có tối đa một phiên `OPEN`; phiên chỉ đóng bởi Owner/Employee; chuyển bàn giữ nguyên phiên, món và lịch sử.
+> TL;DR: Hai bảng cho phiên và lịch sử chuyển bàn. Mỗi bàn có tối đa một phiên `OPEN`; phiên đóng thủ công bởi Owner/Employee hoặc tự động qua luồng SePay khi đủ điều kiện; chuyển bàn giữ nguyên phiên, món và lịch sử.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` (và bản PlantUML fallback) đã đồng bộ schema ngày 2026-12-26. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `sessions`
 
@@ -27,9 +27,10 @@ Phiên phục vụ của một bàn.
 | `opened_at`               | `timestamptz(3)`     | Không | `now()`                       | thời điểm mở phiên                                 |
 | `opened_by_type`          | `varchar(20)`        | Không | —                             | `GUEST`/`OWNER`/`EMPLOYEE`, kèm CHECK pairing      |
 | `opened_by_membership_id` | `uuid`               | Có    | `NULL`                        | FK `memberships.id`                                |
-| `closed_at`               | `timestamptz`        | Có    | `NULL`                        | Thời điểm đóng                                     |
+| `closed_at`               | `timestamptz(3)`     | Có    | `NULL`                        | Thời điểm đóng                                     |
 | `close_reason`            | `SessionCloseReason` | Có    | `NULL`                        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED`  |
-| `closed_by_membership_id` | `uuid`               | Có    | `NULL`                        | FK `memberships.id`                                |
+| `close_source`            | `SessionCloseSource` | Có    | `NULL`                        | `MANUAL`/`SEPAY`; bắt buộc khi `CLOSED`            |
+| `closed_by_membership_id` | `uuid`               | Có    | `NULL`                        | FK `memberships.id`; bắt buộc khi nguồn `MANUAL`   |
 | `close_note`              | `varchar(200)`       | Có    | `NULL`                        | bắt buộc với `VOIDED`                              |
 | `updated_at`              | `timestamptz(3)`     | Không | `now()`                       | thời điểm cập nhật                                 |
 
@@ -37,14 +38,13 @@ Phiên phục vụ của một bàn.
 
 - PK `id`; unique `payment_reference`; FK `restaurant_id`, `table_id`.
 - Partial unique: `UNIQUE (table_id) WHERE status = 'OPEN'` (BR-001).
-- Đề xuất index `(restaurant_id, status)` và `(table_id, status)`.
-- Đề xuất index `(restaurant_id, closed_at)` nếu báo cáo phiên theo ngày.
+- Đã có index `(restaurant_id, status)`, `(table_id, status)` và `(restaurant_id, closed_at)`.
 
 **Quy tắc và khoảng trống**
 
 - Phiên mở khi khách quét QR hợp lệ trên bàn trống, hoặc Owner/Employee mở (BR-002).
 - Khách quét QR khi bàn đang mở thì vào phiên đó, không tạo phiên mới (BR-003).
-- Hiện Owner/Employee đóng phiên khi thu tiền hoặc ghi nhận khách bỏ về (`BR-004`). Không tự đóng theo thời gian (`BR-005`).
+- Owner/Employee đóng phiên khi thu tiền thủ công hoặc ghi nhận khách bỏ về (`BR-004`); luồng SePay có thể tự ghi thu và đóng phiên (`close_source = SEPAY`) khi mọi món tính tiền đã `SERVED` và giao dịch khớp (`BR-104`–`BR-110`, `D-038`–`D-042`). Không tự đóng theo thời gian (`BR-005`).
 - Đóng phiên đưa bàn về trạng thái trống (BR-006). Bàn trống suy ra từ không có phiên `OPEN`; `dining_tables.status` chỉ là `ACTIVE`/`INACTIVE`.
 - Cảnh báo phiên dùng `restaurant_settings.session_warning_minutes`, mặc định 90 phút (BR-007).
 - Tên hiển thị mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không (BR-008, D-015).
@@ -92,8 +92,8 @@ Lịch sử chuyển bàn trong một phiên.
 
 ## Tổng hợp khoảng trống của nhóm
 
-- Đã xử lý khi materialize: `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`; CHECK actor/trạng thái đóng; `session_table_moves.moved_by_membership_id`.
-- Còn lại: các FK đơn cột không chặn chéo tenant; service phải kiểm tra. Chuyển bàn (workflow) chưa làm.
+- Đã xử lý khi materialize: `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`; CHECK actor/trạng thái đóng; `session_table_moves.moved_by_membership_id`. Migration SePay bổ sung `sessions.close_source`.
+- Còn lại: các FK đơn cột không chặn chéo tenant; service phải kiểm tra. Chuyển bàn đã triển khai qua `PATCH /sessions/:id/table`, ghi `session_table_moves` và phát `session.table_moved` (PR #29).
 
 ## Liên kết
 

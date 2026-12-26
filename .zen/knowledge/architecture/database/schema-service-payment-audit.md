@@ -2,15 +2,15 @@
 title: Schema nhóm dịch vụ, thanh toán và audit
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema nhóm dịch vụ, thanh toán và audit
 
-> TL;DR: Bốn bảng cho yêu cầu từ khách, khoản thanh toán của phiên, QR VietQR có version và nhật ký thay đổi. Mỗi phiên có tối đa một khoản thanh toán; mỗi loại yêu cầu có tối đa một bản ghi mở; QR cũ bị vô hiệu khi bill đổi.
+> TL;DR: Sáu bảng cho yêu cầu từ khách, khoản thanh toán của phiên, QR VietQR có version, giao dịch SePay, ca thu ngân và nhật ký thay đổi. Mỗi phiên có tối đa một khoản thanh toán; mỗi loại yêu cầu có tối đa một bản ghi mở; mỗi quán có tối đa một ca thu ngân mở; QR cũ bị vô hiệu khi bill đổi.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại (mục 1–5). Mục 5 đã được triển khai bằng migration `20261221000000_sepay_reconciliation`.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại (mục 1–6). Mục 5 đã triển khai bằng migration `20261221000000_sepay_reconciliation`; mục 6 triển khai bằng `20261221010000_add_cashier_shifts`.
 
 ## 1. `service_requests`
 
@@ -52,74 +52,76 @@ Yêu cầu gọi nhân viên hoặc yêu cầu thanh toán của khách trong m�
 
 Khoản thanh toán duy nhất của một phiên.
 
-| Cột                          | Kiểu                   | Null  | Default                       | Ghi chú                              |
-| ---------------------------- | ---------------------- | ----- | ----------------------------- | ------------------------------------ |
-| `id`                         | `uuid`                 | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                           |
-| `restaurant_id`              | `uuid`                 | Không | —                             | FK `restaurants.id`                  |
-| `session_id`                 | `uuid`                 | Không | —                             | Unique; FK `sessions.id`             |
-| `method`                     | `PaymentMethod`        | Không | —                             | `CASH`, `VIETQR`                     |
-| `amount_due_vnd`             | `integer`              | Không | —                             | Số phải thu                          |
-| `amount_received_vnd`        | `integer`              | Không | —                             | Số thực nhận                         |
-| `reconciliation`             | `ReconciliationStatus` | Không | —                             | `EXACT`, `UNDERPAID`, `OVERPAID`     |
-| `reconciliation_note`        | `varchar(200)`         | Có    | `NULL`                        | bắt buộc khi thiếu/thừa, null khi đủ |
-| `confirmed_at`               | `timestamptz`          | Không | `now()` (đề xuất)             | Thời điểm xác nhận                   |
-| `confirmed_by_membership_id` | `uuid`                 | Không | —                             | FK `memberships.id`, ai xác nhận     |
+| Cột                          | Kiểu                        | Null  | Default                       | Ghi chú                                                            |
+| ---------------------------- | --------------------------- | ----- | ----------------------------- | ------------------------------------------------------------------ |
+| `id`                         | `uuid`                      | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                                         |
+| `restaurant_id`              | `uuid`                      | Không | —                             | FK `restaurants.id`                                                |
+| `session_id`                 | `uuid`                      | Không | —                             | Unique; FK `sessions.id`                                           |
+| `method`                     | `PaymentMethod`             | Không | —                             | `CASH`, `VIETQR`                                                   |
+| `amount_due_vnd`             | `integer`                   | Không | —                             | Số phải thu                                                        |
+| `amount_received_vnd`        | `integer`                   | Không | —                             | Số thực nhận                                                       |
+| `reconciliation`             | `ReconciliationStatus`      | Không | —                             | `EXACT`, `UNDERPAID`, `OVERPAID`                                   |
+| `reconciliation_note`        | `varchar(200)`              | Có    | `NULL`                        | bắt buộc khi thiếu/thừa, null khi đủ                               |
+| `confirmed_at`               | `timestamptz(3)`            | Không | `now()`                       | Thời điểm xác nhận                                                 |
+| `confirmed_by_membership_id` | `uuid`                      | Có    | `NULL`                        | FK `memberships.id`; bắt buộc khi nguồn `MANUAL`, null khi `SEPAY` |
+| `confirmation_source`        | `PaymentConfirmationSource` | Không | `MANUAL`                      | `MANUAL`/`SEPAY` (migration `20261221000000_sepay_reconciliation`) |
+| `sepay_transaction_id`       | `uuid`                      | Có    | `NULL`                        | Unique; FK ghép quán tới `sepay_transactions(restaurant_id, id)`   |
 
 **Khóa và index**
 
-- PK `id`; unique `session_id`; FK `restaurant_id`, `session_id`, `confirmed_by_membership_id`.
+- PK `id`; unique `session_id`; unique `sepay_transaction_id`; FK `restaurant_id`, `session_id`, `confirmed_by_membership_id`; composite FK `(restaurant_id, sepay_transaction_id)` → `sepay_transactions(restaurant_id, id)`.
 - Đã có index `(restaurant_id, confirmed_at)` cho báo cáo doanh thu theo ngày.
 - Đã có index `(restaurant_id, reconciliation)` nếu báo cáo tách thiếu/thừa.
 
-**Check đề xuất**
+**Check đã triển khai**
 
-- `amount_due_vnd >= 0`
-- `amount_received_vnd >= 0`
-- `reconciliation` phải khớp quan hệ giữa hai số tiền; nên kiểm tra ở service hoặc bằng trigger/CHECK phức hợp.
+- `payments_amounts`: `amount_due_vnd >= 0 AND amount_received_vnd >= 0`.
+- `payments_reconciliation_check`: `EXACT` ⇔ hai số tiền bằng nhau; `UNDERPAID` ⇔ nhỏ hơn; `OVERPAID` ⇔ lớn hơn.
+- `payments_reconciliation_note_check`: `EXACT` phải `NULL`; thiếu/thừa phải non-blank.
+- `payments_confirmation_source_check` (SePay migration): nhánh `MANUAL` yêu cầu `confirmed_by_membership_id`, tiền mặt không gắn giao dịch; nhánh `SEPAY` yêu cầu `sepay_transaction_id`, `VIETQR`, `EXACT`, `amount_due_vnd > 0`, `amount_received_vnd = amount_due_vnd` và không có người xác nhận.
 
 **Quy tắc và khoảng trống**
 
 - Mỗi phiên có tối đa một khoản thanh toán (BR-067); unique `session_id` là ràng buộc cuối cùng.
-- Chỉ Owner/Employee xác nhận thủ công; Kitchen không có quyền (BR-068).
+- Chỉ Owner/Employee xác nhận thủ công; Kitchen không có quyền (BR-068). Nguồn tự động `SEPAY` tạo payment với `confirmed_by_membership_id = null` theo `BR-104`–`BR-112`.
 - Nhân viên nhập số thực nhận; thiếu phải có lý do và gắn `UNDERPAID`; thừa gắn `OVERPAID`; không có luồng hoàn tiền (BR-069).
-- Xác nhận thanh toán đóng phiên; sau đó không nhận thêm món (BR-070, D-021).
+- Xác nhận thanh toán đóng phiên; sau đó không nhận thêm món (BR-070, D-021). Khi `Owner` chọn `APPLY` giao dịch `REVIEW`, khoản thu lưu nguồn `MANUAL` và liên kết đúng giao dịch đã đối chiếu.
 - Khách bỏ về: đóng phiên với lý do không thanh toán; bill vẫn ghi đủ món; báo cáo tách khoản này (BR-071).
-- Doanh thu ghi nhận tại `confirmed_at`, theo số thực nhận; ngày tính theo `Asia/Ho_Chi_Minh` (BR-073, D-019).
+- Doanh thu ghi nhận tại `confirmed_at`, theo số thực nhận; ngày tính theo `Asia/Ho_Chi_Minh` (BR-073, D-019). Khoản đang chờ `WAITING_SERVICE`/`REVIEW` chưa phải doanh thu.
 - Đã dùng một cột `reconciliation_note` (D-029): bắt buộc non-blank khi `UNDERPAID`/`OVERPAID`, `NULL` khi `EXACT`; đã có CHECK và API/UI M4.
-- Đã bổ sung `confirmed_by_membership_id` (FK `memberships.id`) khi materialize; API trả `confirmedByName`.
-- `amount_due_vnd` là snapshot của bill tại thời điểm đóng; service/billVersion đảm bảo không tính lại từ `menu_items` sau này.
+- `amount_due_vnd` là snapshot của bill tại thời điểm đóng; service/billVersion và `bill_fingerprint` đảm bảo không tính lại từ `menu_items` sau này.
 
 ## 3. `payment_qrs`
 
 QR VietQR sinh cho một phiên, có version và thời điểm vô hiệu.
 
-| Cột                    | Kiểu          | Null  | Default                       | Ghi chú                                                   |
-| ---------------------- | ------------- | ----- | ----------------------------- | --------------------------------------------------------- |
-| `id`                   | `uuid`        | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                                |
-| `restaurant_id`        | `uuid`        | Không | —                             | FK `restaurants.id`                                       |
-| `session_id`           | `uuid`        | Không | —                             | FK `sessions.id`                                          |
-| `version`              | `integer`     | Không | `1` (đề xuất)                 | Tăng khi sinh lại QR                                      |
-| `amount_vnd`           | `integer`     | Không | —                             | Số tiền trên QR                                           |
-| `payload`              | `text`        | Không | —                             | Chuỗi QR đã sinh                                          |
-| `created_at`           | `timestamptz` | Không | `now()` (đề xuất)             | Thời điểm sinh                                            |
-| `invalidated_at`       | `timestamptz` | Có    | `NULL`                        | Có giá trị là QR cũ                                       |
-| `transfer_reported_at` | `timestamptz` | Có    | `NULL`                        | migration 2026-12-20 lưu thời điểm khách báo chuyển khoản |
+| Cột                    | Kiểu             | Null  | Default                       | Ghi chú                                                    |
+| ---------------------- | ---------------- | ----- | ----------------------------- | ---------------------------------------------------------- |
+| `id`                   | `uuid`           | Không | `gen_random_uuid()` (đề xuất) | Khóa chính                                                 |
+| `restaurant_id`        | `uuid`           | Không | —                             | FK `restaurants.id`                                        |
+| `session_id`           | `uuid`           | Không | —                             | FK `sessions.id`                                           |
+| `version`              | `integer`        | Không | `1` (đề xuất)                 | Tăng khi sinh lại QR                                       |
+| `amount_vnd`           | `integer`        | Không | —                             | Số tiền trên QR                                            |
+| `payload`              | `text`           | Không | —                             | Chuỗi QR đã sinh                                           |
+| `created_at`           | `timestamptz(3)` | Không | `now()` (đề xuất)             | Thời điểm sinh                                             |
+| `invalidated_at`       | `timestamptz(3)` | Có    | `NULL`                        | Có giá trị là QR cũ                                        |
+| `transfer_reported_at` | `timestamptz(3)` | Có    | `NULL`                        | migration 2026-12-20 lưu thời điểm khách báo chuyển khoản  |
+| `transfer_code`        | `varchar(14)`    | Có    | `NULL`                        | Mã `^SQ[0-9A-F]{12}$` unique theo từng QR; migration SePay |
+| `bill_fingerprint`     | `varchar(64)`    | Có    | `NULL`                        | SHA-256 nội dung tiền của bill dùng đối soát tự động       |
 
 **Khóa và index**
 
-- PK `id`; FK `restaurant_id`, `session_id`.
-- Đã có unique `(session_id, version)` trong Prisma/migration.
+- PK `id`; FK `restaurant_id`, `session_id`; unique `transfer_code`; unique `(session_id, version)`; unique `(restaurant_id, id)` làm đích composite FK cho `sepay_transactions`.
 - Đã có partial unique `(session_id) WHERE invalidated_at IS NULL` để mỗi phiên chỉ có một QR còn hiệu lực.
-- Đã có index `(session_id, version)`.
+- CHECK `payment_qrs_version_positive`: `version >= 1 AND amount_vnd > 0`; CHECK `payment_qrs_transfer_identity_check`: `transfer_code` và `bill_fingerprint` cùng null hoặc cùng có giá trị đúng format.
 
 **Quy tắc và khoảng trống**
 
-- Hiện VietQR dùng tài khoản của quán, số phải thu và mã phiên; khách báo đã chuyển, nhân viên kiểm tra tiền về rồi xác nhận (`BR-072`).
-- Nhân viên cấp QR, khách xem tại màn hình đơn. Khi hóa đơn đổi, QR cũ mất hiệu lực. Nếu khách đã báo chuyển, giữ thông báo để đối chiếu trước khi cấp lại (`OQ-11`).
+- VietQR dùng tài khoản của quán, số phải thu và mã phiên; khách báo đã chuyển, nhân viên kiểm tra tiền về rồi xác nhận (`BR-072`). Khi SePay được bật, mỗi QR mới có `transfer_code` `SQ` riêng và `bill_fingerprint` để đối chiếu tự động; QR cũ để trống cặp cột này.
+- Nhân viên cấp QR, khách xem tại màn hình đơn. Khi hóa đơn đổi, QR cũ mất hiệu lực. Nếu khách đã báo chuyển hoặc có giao dịch SePay đang chờ, giữ thông báo/giao dịch để đối chiếu trước khi cấp lại (`OQ-11`, `BR-105`–`BR-109`).
 - `payload` là snapshot; không cần join `restaurant_payment_accounts` khi hiển thị lại QR cũ.
-- DBML hiện tại đã khai báo composite unique `(session_id, version)`; partial unique QR còn hiệu lực nằm trong migration SQL.
 - Chưa có `expires_at`; QR chỉ dựa vào `invalidated_at` và versioning (chưa làm TTL QR).
-- Format memo ngân hàng/VietQR đã chốt `^SL[0-9A-F]{12}$` (`OQ-DB-09`) và có CHECK trong migration; khách báo chuyển lưu `transfer_reported_at` (idempotent).
+- `sessions.payment_reference` vẫn theo `^SL[0-9A-F]{12}$` (`OQ-DB-09`); `payment_qrs.transfer_code` theo `^SQ[0-9A-F]{12}$`. Khách báo chuyển lưu `transfer_reported_at` (idempotent).
 
 ## 4. `audit_logs`
 
@@ -148,8 +150,7 @@ Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn, nhân viên và t�
 
 - Mọi thay đổi món và bàn ghi ai, lúc nào, giá trị trước và sau (BR-082).
 - Phạm vi enum hiện tại: settings, payment account, membership, bàn, danh mục, món, tuỳ chọn.
-- Đã materialize `old_values`/`new_values` JSONB trong Prisma schema và migration init (`audit_logs_tenant_time`, `audit_logs_entity_time`); đợt 5 M4 ghi audit cho món/tuỳ chọn/bàn trong cùng transaction và API/UI chỉ Owner xem. Các thay đổi phiên/đơn/thanh toán vẫn ngoài phạm vi audit tối thiểu.
-- Chưa audit thay đổi tài khoản nhân viên/API quản lý tài khoản (trang `/manage/accounts` còn mock).
+- Đã materialize `old_values`/`new_values` JSONB trong Prisma schema và migration init (`audit_logs_tenant_time`, `audit_logs_entity_time`); đợt 5 M4 ghi audit cho món/tuỳ chọn/bàn trong cùng transaction và API/UI chỉ Owner xem. PR #32 ghi audit `MEMBERSHIP` khi tạo/sửa vai trò, trạng thái, mật khẩu hoặc avatar nhân viên. Các thay đổi phiên/đơn/thanh toán vẫn ngoài phạm vi audit tối thiểu.
 - **Thiếu audit cho phiên/đơn/thanh toán** trong enum; nếu muốn truy vết các thay đổi đó, mở rộng enum hoặc dùng bảng lịch sử riêng.
 - `actor_membership_id` not null nghĩa là không ghi được thao tác của Guest hoặc system; nếu cần, thêm `actor_type` hoặc cho phép null.
 - `action` chưa có `DELETE` vì không xoá cứng; nếu có ngoại lệ, bổ sung.
@@ -186,7 +187,7 @@ Mỗi dòng là một giao dịch tiền vào đã xác thực. Các cột bắt
 - `status` nhận `WAITING_SERVICE`, `REVIEW`, `APPLIED` hoặc `DISMISSED`; `reason_code text` ghi nguyên nhân chờ hoặc ngoại lệ. `WAITING_SERVICE` bắt buộc có QR khớp. `REVIEW` giữ được cả giao dịch chưa biết bàn. `DISMISSED` chỉ kết thúc kiểm tra, không ghi thu.
 - `waiting_started_at timestamptz(3)` trống nếu chưa từng vào `WAITING_SERVICE`. Giữ mốc này khi chuyển sang `REVIEW` và khi có thêm giao dịch thứ hai trong lúc bàn đang chờ giao. Phiên tạm khóa gọi thêm khi có giao dịch đã vào trạng thái chờ giao và vẫn còn `WAITING_SERVICE` hoặc `REVIEW`. Máy chủ suy ra `orderingPaused` từ dữ liệu này.
 - `resolved_at timestamptz(3)`, `resolved_by_membership_id uuid`, `resolution_note varchar(200)` trống khi đang chờ. Khi tự ghi thu, chỉ điền thời điểm. Khi giải quyết ngoại lệ, bắt buộc đủ cả ba trường, lý do có nội dung và người xử lý là `Owner` cùng quán (`D-041`). Giữ nguyên bằng chứng ban đầu.
-- Tra cứu theo QR bằng `(restaurant_id, payment_qr_id)` và lấy danh sách chờ theo `(restaurant_id, received_at DESC, id DESC)` với điều kiện `status IN ('WAITING_SERVICE','REVIEW')`. Đối chiếu kế hoạch truy vấn trên dữ liệu thử trước khi giữ các chỉ mục.
+- Tra cứu theo QR bằng `(restaurant_id, payment_qr_id)` và hàng đợi `REVIEW` bằng partial index `sepay_transactions_review_queue` theo `(restaurant_id, received_at DESC, id DESC) WHERE status = 'REVIEW'`; các truy vấn theo trạng thái/thời gian dùng `sepay_transactions_tenant_status_received` và `sepay_transactions_tenant_received`. Đối chiếu kế hoạch truy vấn trên dữ liệu thử trước khi giữ các chỉ mục.
 
 ### Bảo vệ khoản thu và lịch sử
 
@@ -203,10 +204,48 @@ Trong cùng giao dịch cơ sở dữ liệu, kiểm tra đúng quán, phiên, Q
 2. Cập nhật các nơi đọc tên người xác nhận và hợp đồng API trước khi cho phép thiếu người xác nhận. Kiểm tra khóa, `CHECK` và dữ liệu cũ rồi mới bật nhận thông báo trong môi trường thử riêng.
 3. Khi cần dừng, tắt `SEPAY_ENABLED` để ngừng nhận tự động, giữ dữ liệu để đối soát và duy trì thu thủ công có kiểm tra khoản chờ. Không khôi phục bản đọc luôn yêu cầu nhân viên sau khi đã có bản ghi tự động. Xem [hợp đồng và xử lý đồng thời](../../domain/use-cases-core-flows.md#hợp-đồng-uc-09).
 
+## 6. `cashier_shifts` (đã triển khai)
+
+Ca thu ngân chung cho cả quán, lưu snapshot doanh thu và tiền mặt khi chốt ca (migration `20261221010000_add_cashier_shifts`). Không hỗ trợ thu/chi tiền mặt giữa ca.
+
+| Cột                       | Kiểu                 | Null  | Default             | Ghi chú                                      |
+| ------------------------- | -------------------- | ----- | ------------------- | -------------------------------------------- |
+| `id`                      | `uuid`               | Không | `gen_random_uuid()` | Khóa chính                                   |
+| `restaurant_id`           | `uuid`               | Không | —                   | FK `restaurants.id`                          |
+| `status`                  | `CashierShiftStatus` | Không | `OPEN`              | `OPEN`, `CLOSED`                             |
+| `opening_cash_vnd`        | `integer`            | Không | —                   | Tiền mặt đầu ca, CHECK `>= 0`                |
+| `cash_revenue_vnd`        | `integer`            | Không | `0`                 | Tổng `Payment` tiền mặt đã xác nhận trong ca |
+| `transfer_revenue_vnd`    | `integer`            | Không | `0`                 | Tổng `Payment` `VIETQR` đã xác nhận trong ca |
+| `total_revenue_vnd`       | `integer`            | Không | `0`                 | `cash_revenue_vnd + transfer_revenue_vnd`    |
+| `expected_cash_vnd`       | `integer`            | Không | —                   | `opening_cash_vnd + cash_revenue_vnd`        |
+| `counted_cash_vnd`        | `integer`            | Có    | `NULL`              | Tiền mặt kiểm đếm khi chốt ca                |
+| `cash_difference_vnd`     | `integer`            | Có    | `NULL`              | `counted_cash_vnd - expected_cash_vnd`       |
+| `difference_reason`       | `varchar(200)`       | Có    | `NULL`              | Bắt buộc non-blank khi chênh lệch khác 0     |
+| `payment_count`           | `integer`            | Không | `0`                 | Số `Payment` đã xác nhận trong ca            |
+| `opened_at`               | `timestamptz(3)`     | Không | `now()`             | Thời điểm mở                                 |
+| `opened_by_membership_id` | `uuid`               | Không | —                   | FK `memberships.id`                          |
+| `closed_at`               | `timestamptz(3)`     | Có    | `NULL`              | Thời điểm chốt                               |
+| `closed_by_membership_id` | `uuid`               | Có    | `NULL`              | FK `memberships.id`; người mở hoặc Owner     |
+| `updated_at`              | `timestamptz(3)`     | Không | `now()`             | Thời điểm cập nhật                           |
+
+**Khóa, index và CHECK**
+
+- PK `id`; FK `restaurant_id`, `opened_by_membership_id`, `closed_by_membership_id`.
+- Partial unique `cashier_shifts_one_open_per_restaurant` trên `(restaurant_id) WHERE status = 'OPEN'` (BR-114).
+- Index `(restaurant_id, opened_at DESC, id DESC)` và `(restaurant_id, status, opened_at DESC, id DESC)`.
+- CHECK `opening_cash_nonnegative`, `counted_cash_nonnegative`, `totals_nonnegative`, `totals_match` (`total_revenue = cash + transfer`, `expected_cash = opening + cash`), `state_check` (OPEN chưa có số chốt; CLOSED bắt buộc đủ mốc, người chốt, tiền kiểm đếm, chênh lệch và lý do khi lệch).
+
+**Quy tắc**
+
+- `Owner`/`Employee` mở ca; người mở hoặc `Owner` chốt ca; `Owner` xem toàn bộ lịch sử, `Employee` chỉ thấy ca mình mở (`D-044`).
+- Tổng ca lấy từ `Payment.confirmedAt` trong `[openedAt, closedAt]` theo `amountReceivedVnd`; giao dịch SePay `WAITING_SERVICE`/`REVIEW` nhận trong ca chưa tính vào doanh thu, hiển thị riêng qua API `pendingSepay` (`BR-115`).
+- Ca `OPEN` quá hạn khi sang ngày khác theo `Asia/Ho_Chi_Minh` hoặc mở từ 16 giờ: `elapsedMinutes`/`isOverdue` chỉ cảnh báo, không tự đóng; lịch sử ca kéo dài qua từ hai ngày trả `dailyBreakdown` (`D-045`, `BR-116`, `BR-117`).
+
 ## Tổng hợp khoảng trống của nhóm
 
 - Đã xử lý khi materialize/M4: `payments` có `reconciliation_note` + `confirmed_by_membership_id`; `payment_qrs` có unique version, partial unique QR còn hiệu lực và `transfer_reported_at`; `audit_logs` có `old_values`/`new_values` và ghi cho món/tuỳ chọn/bàn; `service_requests` có người nhận/đóng và `updated_at`.
-- Còn lại: `audit_logs` chưa phủ phiên/đơn/thanh toán; `service_requests` không có lý do huỷ (D-033); `payment_qrs` không có TTL; FK đơn cột không chặn chéo tenant nên service phải kiểm tra.
+- Đã bổ sung qua migration SePay/cashier shifts/avatar: `sepay_transactions`, `payments.confirmation_source`/`sepay_transaction_id`, `sessions.close_source`, `payment_qrs.transfer_code`/`bill_fingerprint`, `cashier_shifts`, `users.avatar_url` và composite FK ghép quán cho SePay.
+- Còn lại: `audit_logs` chưa phủ phiên/đơn/thanh toán; `service_requests` không có lý do huỷ (D-033); `payment_qrs` không có TTL; FK đơn cột ở các bảng cũ không chặn chéo tenant nên service phải kiểm tra.
 
 ## Liên kết
 

@@ -1,5 +1,5 @@
 @startuml
-' Fallback source. Canonical ERD: erd-full.dbml (dbdiagram.io), đồng bộ schema 2026-12-20.
+' Fallback source. Canonical ERD: erd-full.dbml (dbdiagram.io), đồng bộ schema 2026-12-26 (23 bảng, 18 enum, 52 FK).
 hide circle
 skinparam linetype ortho
 skinparam shadowing false
@@ -14,6 +14,7 @@ entity "users" as users #E8F0FE {
   email : varchar(254) <<unique>>
   password_hash : varchar(255)
   display_name : varchar(100)
+  avatar_url : text
   created_at : timestamptz(3)
   updated_at : timestamptz(3)
 }
@@ -137,6 +138,7 @@ entity "sessions" as sessions #FCE8E6 {
   opened_by_membership_id : uuid <<FK>>
   closed_at : timestamptz(3)
   close_reason : SessionCloseReason
+  close_source : SessionCloseSource
   closed_by_membership_id : uuid <<FK>>
   close_note : varchar(200)
   updated_at : timestamptz(3)
@@ -227,6 +229,8 @@ entity "payments" as payments #F3E8FD {
   reconciliation_note : varchar(200)
   confirmed_at : timestamptz(3)
   confirmed_by_membership_id : uuid <<FK>>
+  confirmation_source : PaymentConfirmationSource
+  sepay_transaction_id : uuid <<FK,unique>>
 }
 entity "payment_qrs" as payment_qrs #F3E8FD {
   * id : uuid <<PK>>
@@ -239,6 +243,48 @@ entity "payment_qrs" as payment_qrs #F3E8FD {
   created_at : timestamptz(3)
   invalidated_at : timestamptz(3)
   transfer_reported_at : timestamptz(3)
+  transfer_code : varchar(14) <<unique>>
+  bill_fingerprint : varchar(64)
+}
+entity "sepay_transactions" as sepay_transactions #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  provider_transaction_id : bigint <<unique>>
+  amount_vnd : bigint
+  occurred_at : timestamptz(3)
+  received_at : timestamptz(3)
+  gateway : text
+  account_last4 : varchar(4)
+  account_matched : boolean
+  transfer_code : varchar(14)
+  payment_qr_id : uuid <<FK>>
+  status : SepayTransactionStatus
+  reason_code : text
+  waiting_started_at : timestamptz(3)
+  resolved_at : timestamptz(3)
+  resolved_by_membership_id : uuid <<FK>>
+  resolution_note : varchar(200)
+}
+entity "cashier_shifts" as cashier_shifts #F3E8FD {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  status : CashierShiftStatus
+  opening_cash_vnd : integer
+  cash_revenue_vnd : integer
+  transfer_revenue_vnd : integer
+  total_revenue_vnd : integer
+  expected_cash_vnd : integer
+  counted_cash_vnd : integer
+  cash_difference_vnd : integer
+  difference_reason : varchar(200)
+  payment_count : integer
+  opened_at : timestamptz(3)
+  opened_by_membership_id : uuid <<FK>>
+  closed_at : timestamptz(3)
+  closed_by_membership_id : uuid <<FK>>
+  updated_at : timestamptz(3)
 }
 
 entity "audit_logs" as audit_logs #F1F3F4 {
@@ -295,6 +341,12 @@ sessions ||--o| payments : "thanh toán"
 memberships ||--o{ payments : "xác nhận"
 restaurants ||--o{ payment_qrs : "có"
 sessions ||--o{ payment_qrs : "sinh QR"
+restaurants ||--o{ sepay_transactions : "có"
+payment_qrs ||--o{ sepay_transactions : "đối chiếu"
+sepay_transactions ||--o| payments : "nguồn thu"
+memberships ||--o{ sepay_transactions : "xử lý ngoại lệ"
+restaurants ||--o{ cashier_shifts : "có"
+memberships ||--o{ cashier_shifts : "mở ca"
 restaurants ||--o{ audit_logs : "có"
 memberships ||--o{ audit_logs : "thực hiện"
 

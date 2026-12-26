@@ -8,8 +8,8 @@ skinparam activityDiamondBackgroundColor #FFF4E5
 skinparam activityDiamondBorderColor #5F6368
 
 start
-:Hiển thị hàng đợi theo dueAt;
-note right: dueAt = submittedAt + prepMinutes + buffer\n(buffer cấu hình theo quán, mặc định 5 phút);\ncờ gấp (is_rushed) chưa triển khai
+:Hiển thị hàng đợi theo dueAt,\ngom món giống nhau theo món/tuỳ chọn/ghi chú;
+note right: dueAt = submittedAt + prepMinutes + buffer\n(buffer cấu hình theo quán, mặc định 5 phút);\ncảnh báo "Quán đang đông" khi ≥20 phần chưa xong\nhoặc món chờ lâu nhất >15 phút (UI dùng hằng số mặc định);\ncờ gấp (is_rushed) chưa triển khai
 :Chọn món PENDING;
 if (Nhận món?) then (Có)
   :ACCEPTED;
@@ -17,7 +17,7 @@ if (Nhận món?) then (Có)
     :PREPARING;
     if (Món đạt?) then (Có)
       :READY;
-      :Nhân viên giao SERVED;
+      :Nhân viên giao SERVED;\n(nếu tiền SePay đã khớp và đủ món,\nAPI tự kiểm tra lại và hoàn tất);
     else (Không)
       :Owner/Employee huỷ\nkèm lý do;
     endif

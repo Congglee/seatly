@@ -2,17 +2,17 @@
 title: Quy tắc nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Quy tắc nghiệp vụ Seatly
 
-> Một quán, nhiều bàn, tối đa một phiên mở trên mỗi bàn. Cả phiên dùng chung một hóa đơn. Hiện người có quyền xác nhận thu tiền; `BR-104`–`BR-115` đã có trong mã nguồn và mặc định tắt cho tới khi cấu hình SePay hợp lệ.
+> Một quán, nhiều bàn, tối đa một phiên mở trên mỗi bàn. Cả phiên dùng chung một hóa đơn. Người có quyền xác nhận thu tiền thủ công; `BR-104`–`BR-117` đã có trong mã nguồn và luồng SePay mặc định tắt cho tới khi cấu hình hợp lệ.
 
 ## Phạm vi và cách đọc
 
-Các quy tắc áp dụng cho một chủ quán tại một địa điểm theo `D-036`–`D-041` trong [nhật ký quyết định](./decisions-business-log.md). Quyền của nhân viên gắn với quán và vai trò. Khách chỉ thao tác trong phiên của bàn đã vào. Giữ kiểm thử cách ly bằng nhiều quán mẫu. Xem [lộ trình](../roadmap-implementation.md) để phân biệt yêu cầu và phần đã kiểm chứng.
+Các quy tắc áp dụng cho một chủ quán tại một địa điểm theo `D-036`–`D-045` trong [nhật ký quyết định](./decisions-business-log.md). Quyền của nhân viên gắn với quán và vai trò. Khách chỉ thao tác trong phiên của bàn đã vào. Giữ kiểm thử cách ly bằng nhiều quán mẫu. Xem [lộ trình](../product/roadmap-implementation.md) để phân biệt yêu cầu và phần đã kiểm chứng.
 
 Cách đọc: mã `BR-xxx` dùng cố định trong code, test và báo cáo. Khi một quy tắc thay đổi, thêm quyết định mới vào nhật ký và sửa quy tắc tại đây; không tái sử dụng mã cũ cho nghĩa khác.
 
@@ -37,18 +37,18 @@ Các bước dưới đây áp dụng khi phiên còn mở. `Owner` có thể th
 
 ## Phiên phục vụ
 
-| ID     | Quy tắc                                                                                                                                                                        |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| BR-001 | Một bàn có tối đa một phiên mở tại một thời điểm.                                                                                                                              |
-| BR-002 | Phiên mở khi khách đầu tiên quét QR hợp lệ trên bàn không có phiên mở, hoặc khi Owner/Employee mở.                                                                             |
-| BR-003 | Khách quét QR khi bàn đang có phiên mở thì vào phiên đó; không tạo phiên mới.                                                                                                  |
-| BR-004 | Hiện Owner/Employee đóng phiên khi thu tiền hoặc ghi nhận khách bỏ về. Tự đóng chỉ thuộc luồng dự kiến BR-104–BR-112. `VOIDED` có lý do chưa có luồng riêng.                   |
-| BR-005 | Không tự động đóng phiên theo thời gian.                                                                                                                                       |
-| BR-006 | Đóng phiên đưa bàn về trạng thái trống.                                                                                                                                        |
-| BR-007 | Khách vào phiên đang mở thấy thời lượng phiên và món chưa thanh toán; nhân viên nhận cảnh báo nếu phiên vượt ngưỡng, mặc định 90 phút và cấu hình trong `restaurant_settings`. |
-| BR-008 | Tên hiển thị của phiên là tuỳ chọn, mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không.                                                                        |
-| BR-009 | Chuyển bàn: chỉ Owner/Employee; bàn đích phải trống; giữ nguyên món và lịch sử; ghi log.                                                                                       |
-| BR-010 | Gộp bàn không thuộc phạm vi phiên bản này.                                                                                                                                     |
+| ID     | Quy tắc                                                                                                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BR-001 | Một bàn có tối đa một phiên mở tại một thời điểm.                                                                                                                                                         |
+| BR-002 | Phiên mở khi khách đầu tiên quét QR hợp lệ trên bàn không có phiên mở, hoặc khi Owner/Employee mở.                                                                                                        |
+| BR-003 | Khách quét QR khi bàn đang có phiên mở thì vào phiên đó; không tạo phiên mới.                                                                                                                             |
+| BR-004 | Owner/Employee đóng phiên khi thu tiền thủ công hoặc ghi nhận khách bỏ về; luồng SePay (BR-104–BR-110) có thể tự ghi thu và đóng phiên với `close_source = SEPAY`. `VOIDED` có lý do chưa có luồng riêng. |
+| BR-005 | Không tự động đóng phiên theo thời gian.                                                                                                                                                                  |
+| BR-006 | Đóng phiên đưa bàn về trạng thái trống.                                                                                                                                                                   |
+| BR-007 | Khách vào phiên đang mở thấy thời lượng phiên và món chưa thanh toán; nhân viên nhận cảnh báo nếu phiên vượt ngưỡng, mặc định 90 phút và cấu hình trong `restaurant_settings`.                            |
+| BR-008 | Tên hiển thị của phiên là tuỳ chọn, mặc định "Bàn X"; người mở đặt, nhân viên sửa, người vào sau không.                                                                                                   |
+| BR-009 | Chuyển bàn: chỉ Owner/Employee; bàn đích phải hoạt động và trống; giữ nguyên món, QR thanh toán và lịch sử; ghi `session_table_moves` và phát sự kiện realtime.                                           |
+| BR-010 | Gộp bàn không thuộc phạm vi phiên bản này.                                                                                                                                                                |
 
 ## Đơn và món
 
@@ -71,16 +71,16 @@ Các bước dưới đây áp dụng khi phiên còn mở. `Owner` có thể th
 
 ## Hàng đợi bếp
 
-| ID     | Quy tắc                                                                                                                                       |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-040 | Hạn chót nội bộ `dueAt = submittedAt + prepMinutes + buffer`, buffer mặc định 5 phút.                                                         |
-| BR-041 | Hàng đợi sắp theo `dueAt` tăng dần; cùng `dueAt` thì món gửi sớm hơn đứng trước.                                                              |
-| BR-042 | "Đông" = từ 20 món chưa xong hoặc món chờ lâu nhất quá 15 phút; ngưỡng cấu hình theo quán.                                                    |
-| BR-043 | Nhãn "sắp trễ" khi còn 5 phút tới `dueAt`; "trễ" khi đã quá `dueAt`.                                                                          |
-| BR-044 | Cờ "gấp" do Owner/Employee đặt, có lý do; giảm `dueAt` 5 phút; Kitchen thấy nhưng không đặt.                                                  |
-| BR-045 | Khách thấy khoảng 5 phút quanh ước lượng, đổi khi trạng thái hoặc mức tải đổi; không hiện countdown.                                          |
-| BR-046 | Ước lượng dùng capacity (số món làm song song), mặc định 2, cấu hình nâng cao theo quán; nếu vượt `dueAt`, khách thấy "đang lâu hơn dự kiến". |
-| BR-047 | Kitchen chỉ thấy hàng đợi đang hoạt động và món vừa xong trong ca; không thấy báo cáo doanh thu.                                              |
+| ID     | Quy tắc                                                                                                                                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BR-040 | Hạn chót nội bộ `dueAt = submittedAt + prepMinutes + buffer`, buffer mặc định 5 phút.                                                                                                |
+| BR-041 | Hàng đợi sắp theo `dueAt` tăng dần; cùng `dueAt` thì món gửi sớm hơn đứng trước.                                                                                                     |
+| BR-042 | "Đông" = từ 20 phần món chưa xong hoặc món chờ lâu nhất quá 15 phút. Ngưỡng mặc định lưu trong `restaurant_settings`; UI hiện dùng hằng số mặc định, chưa có màn hình cấu hình động. |
+| BR-043 | Nhãn "sắp trễ" khi còn 5 phút tới `dueAt`; "trễ" khi đã quá `dueAt`.                                                                                                                 |
+| BR-044 | Cờ "gấp" do Owner/Employee đặt, có lý do; giảm `dueAt` 5 phút; Kitchen thấy nhưng không đặt.                                                                                         |
+| BR-045 | Khách thấy khoảng 5 phút quanh ước lượng, đổi khi trạng thái hoặc mức tải đổi; không hiện countdown.                                                                                 |
+| BR-046 | Ước lượng dùng capacity (số món làm song song), mặc định 2, cấu hình nâng cao theo quán; nếu vượt `dueAt`, khách thấy "đang lâu hơn dự kiến".                                        |
+| BR-047 | Kitchen chỉ thấy hàng đợi đang hoạt động và món vừa xong trong ca; không thấy báo cáo doanh thu.                                                                                     |
 
 ## Yêu cầu từ khách
 
@@ -145,14 +145,14 @@ Quản lý tài khoản nhân viên đã áp dụng hạn mức nhân viên khi 
 
 ## Realtime và yêu cầu phi chức năng
 
-| ID     | Quy tắc                                                                                                                    |
-| ------ | -------------------------------------------------------------------------------------------------------------------------- |
-| BR-095 | Socket.IO đẩy sự kiện; REST là nguồn sự thật; refetch khi nối lại; không polling dự phòng.                                 |
-| BR-096 | Room `restaurant:{id}:staff`, `restaurant:{id}:kitchen`, `session:{id}`; khách chỉ vào phiên của mình.                     |
-| BR-097 | Sự kiện: phiên mở/đóng/chuyển bàn, batch mới, món đổi trạng thái, yêu cầu, thanh toán, món đổi trạng thái bán.             |
-| BR-098 | Mục tiêu cho một quán: 100 khách và 10 nhân viên đồng thời; p95 sự kiện dưới 2 giây, API đọc dưới 300 ms, ghi dưới 500 ms. |
-| BR-099 | Màn hình bếp cảnh báo mất kết nối trong 5 giây; refetch trước khi cho thao tác tiếp.                                       |
-| BR-100 | Đăng nhập giới hạn 5 lần/phút theo email và IP; QR token tối thiểu 128 bit; không rò dữ liệu giữa các quán.                |
+| ID     | Quy tắc                                                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BR-095 | Socket.IO đẩy sự kiện; REST là nguồn sự thật; refetch khi nối lại; không polling dự phòng.                                                                                  |
+| BR-096 | Room `restaurant:{id}:staff`, `restaurant:{id}:kitchen`, `session:{id}`; khách chỉ vào phiên của mình.                                                                      |
+| BR-097 | Sự kiện: phiên mở/đóng/chuyển bàn, batch mới, món đổi trạng thái, yêu cầu, thanh toán, QR thanh toán, trạng thái settlement, review của chủ quán và trạng thái bán của món. |
+| BR-098 | Mục tiêu cho một quán: 100 khách và 10 nhân viên đồng thời; p95 sự kiện dưới 2 giây, API đọc dưới 300 ms, ghi dưới 500 ms.                                                  |
+| BR-099 | Màn hình bếp cảnh báo mất kết nối trong 5 giây; refetch trước khi cho thao tác tiếp.                                                                                        |
+| BR-100 | Đăng nhập giới hạn 5 lần/phút theo email và IP; QR token tối thiểu 128 bit; không rò dữ liệu giữa các quán.                                                                 |
 
 ## Các tình huống phải kiểm tra
 
@@ -164,8 +164,8 @@ Quản lý tài khoản nhân viên đã áp dụng hạn mức nhân viên khi 
 
 ## Giới hạn kiểm chứng
 
-- Phần lớn quy tắc lõi đã có code và bằng chứng e2e; chuyển bàn (BR-009), điều phối bếp nâng cao (BR-042, BR-047) và chốt ca thu ngân (BR-114, BR-115) đã triển khai. Các mục `P`/`S` còn là ý định: cấu hình nâng cao ngưỡng/ETA (BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
-- Các ngưỡng 20 món, 15 phút, buffer 5 phút và capacity 2 vẫn là default khởi điểm, chưa hiệu chỉnh từ dữ liệu demo.
+- Phần lớn quy tắc lõi đã có code và bằng chứng e2e; quản lý tài khoản nhân viên, chuyển bàn (BR-009), điều phối bếp nâng cao (BR-042, BR-047), chốt ca thu ngân (BR-114–BR-117) và đối soát giao dịch (BR-113) đã triển khai. Các mục `P`/`S` còn là ý định: cấu hình nâng cao ngưỡng/ETA (BR-045, BR-046), cờ gấp (BR-044), Employee tạo đơn hộ (BR-101) và báo cáo nâng cao.
+- Các ngưỡng 20 phần, 15 phút, buffer 5 phút và capacity 2 vẫn là default khởi điểm, chưa hiệu chỉnh từ dữ liệu demo; UI bếp hiện dùng hằng số 20/15, chưa đọc cấu hình động từ `restaurant_settings`.
 - Chống gửi trùng đơn (D-034) và sinh lại/vô hiệu QR khi bill đổi (D-035) đã triển khai và có test; các câu hỏi còn mở khác xem [câu hỏi mở](./open-questions-business.md). Mục tiêu hiệu năng BR-098 mới có benchmark tuần tự nhẹ ở M5, chưa phải load test/đạt cam kết production.
 
 ## Tài liệu nghiệp vụ

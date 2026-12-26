@@ -2,7 +2,7 @@
 
 Seatly supports QR ordering and real-time table service at one family restaurant in one location. A group can order over several rounds and pay one bill. Additional sample restaurants help test data isolation.
 
-The [business context](knowledge/domain/context-seatly-business.md) describes the current cash and manual VietQR flows plus configurable SePay reconciliation, implemented and disabled by default. When reading older material, use [decisions D-036 through D-041](knowledge/domain/decisions-business-log.md#quyết-định-ngày-21122026) for the current scope, automatic settlement, ordering restrictions, and exception handling.
+The [business context](knowledge/domain/context-seatly-business.md) describes the current scope: one family restaurant, QR table service, kitchen coordination, cash and manual VietQR, optional SePay reconciliation, owner reconciliation ledger, cashier shifts, staff accounts, table moves, and kitchen dispatch. When reading older material, use [decisions D-036 through D-046](knowledge/domain/decisions-business-log.md) for the current scope, automatic settlement, ordering restrictions, exception handling, reconciliation, shift rules, and the M5 closure scope. Verified baseline: 2026-12-26; M5 is closed, and the deployed `dev`, `staging`, and `main` branches share the same tree at this snapshot.
 
 `.zen` is the project-local knowledge base for humans and agents. It stores durable knowledge, dated research, task dossiers, shared resources, raw evidence, and archived material.
 

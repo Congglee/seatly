@@ -2,8 +2,8 @@
 title: Bảng chú giải thuật ngữ Seatly
 type: knowledge
 status: active
-updated: 2026-12-21
-last_verified: 2026-12-21
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Bảng chú giải thuật ngữ Seatly
@@ -33,7 +33,7 @@ last_verified: 2026-12-21
 
 ### 3.1. Vai trò và phạm vi quán
 
-Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tài khoản nhân viên đã nối API thật; hồ sơ và mật khẩu tự phục vụ trên trang cài đặt vẫn là giao diện cục bộ. Hạn mức mặc định 30 bàn, 60 món, 8 nhân viên là giới hạn kỹ thuật; chủ quán chỉ được xem.
+Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tài khoản nhân viên đã nối API thật; `Owner`/`Employee` tự cập nhật tên hiển thị và ảnh đại diện qua `PATCH /auth/me`; đổi mật khẩu tự phục vụ mới chỉ hiển thị hướng dẫn (dùng đặt lại mật khẩu ở `/manage/accounts`). Hạn mức mặc định 30 bàn, 60 món, 8 nhân viên là giới hạn kỹ thuật; chủ quán chỉ được xem.
 
 | Thuật ngữ         | Nghĩa và ngữ cảnh trong Seatly                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -52,20 +52,20 @@ Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tà
 
 ### 3.2. Phiên, bàn và thực đơn
 
-| Thuật ngữ                            | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Phiên phục vụ / session**          | Một lượt khách tại bàn, tối đa một phiên mở mỗi bàn. Khách mở qua QR hoặc nhân viên mở hộ. Hiện nhân viên đóng phiên; điều kiện tự đóng dự kiến ở `D-038`. Phân biệt với phiên đăng nhập.        |
-| **Phiên dùng chung**                 | Nhiều thiết bị có QR cùng thao tác trong một phiên; không có token thiết bị. Rủi ro đã chấp nhận trong D-024.                                                                                    |
-| **QR bàn / QR tĩnh**                 | Mã cố định trên bàn để xác định quán, bàn và mở phiên. QR có thể bị quét từ xa; chưa có cơ chế chống lạm dụng (OQ-02).                                                                           |
-| **Bàn / dining table**               | Bàn vật lý trong quán, có trạng thái `ACTIVE` hoặc `INACTIVE`. QR bàn gắn với bàn.                                                                                                               |
-| **Chuyển bàn / table move**          | Chuyển phiên sang bàn trống, giữ nguyên món và lịch sử, có ghi log. Gộp bàn ngoài phạm vi (BR-009, BR-010).                                                                                      |
-| **Tên hiển thị / display name**      | Tên tuỳ chọn của phiên, mặc định "Bàn X". Người mở đặt, nhân viên sửa, người vào sau không (BR-008).                                                                                             |
-| **Session warning minutes**          | Ngưỡng cảnh báo phiên mở quá lâu, mặc định 90 phút, lưu trong `restaurant_settings` (BR-007).                                                                                                    |
-| **Món / menu item**                  | Một mục trong thực đơn, có giá, thời gian chuẩn bị và trạng thái bán.                                                                                                                            |
-| **Tuỳ chọn phẳng / menu option**     | Danh sách tuỳ chọn gắn trực tiếp vào món, chọn nhiều, không nhóm, không min/max và không đổi giá (D-014, D-023).                                                                                 |
-| **`ACTIVE` / `SOLD_OUT` / `HIDDEN`** | Trạng thái món. `ACTIVE` đang bán; `SOLD_OUT` tạm hết; `HIDDEN` ẩn dài hạn. Owner/Employee/Kitchen bật/tắt `SOLD_OUT`; chỉ Owner đặt `HIDDEN`; hạn mức tính `ACTIVE + SOLD_OUT` (D-027, BR-102). |
-| **No-hard-delete**                   | Không xoá cứng món và bàn; chỉ ngưng hoặc ẩn (`INACTIVE`, `HIDDEN`) để giữ lịch sử đơn và báo cáo (BR-030).                                                                                      |
-| **Bill / hóa đơn**                   | Tổng giá trị các đợt gọi trong phiên sau khi loại món `CANCELLED` và `REJECTED`. Cả bàn thanh toán chung (`BR-065`, `D-008`).                                                                    |
+| Thuật ngữ                            | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phiên phục vụ / session**          | Một lượt khách tại bàn, tối đa một phiên mở mỗi bàn. Khách mở qua QR hoặc nhân viên mở hộ. Nhân viên đóng thủ công khi thu tiền/bỏ về; luồng SePay có thể tự ghi thu và đóng phiên khi đủ điều kiện (`D-038`–`D-042`), ghi `close_source = SEPAY`. Phân biệt với phiên đăng nhập. |
+| **Phiên dùng chung**                 | Nhiều thiết bị có QR cùng thao tác trong một phiên; không có token thiết bị. Rủi ro đã chấp nhận trong D-024.                                                                                                                                                                     |
+| **QR bàn / QR tĩnh**                 | Mã cố định trên bàn để xác định quán, bàn và mở phiên. QR có thể bị quét từ xa; chưa có cơ chế chống lạm dụng (OQ-02).                                                                                                                                                            |
+| **Bàn / dining table**               | Bàn vật lý trong quán, có trạng thái `ACTIVE` hoặc `INACTIVE`. QR bàn gắn với bàn.                                                                                                                                                                                                |
+| **Chuyển bàn / table move**          | Chuyển phiên sang bàn trống, giữ nguyên món và lịch sử, có ghi log. Gộp bàn ngoài phạm vi (BR-009, BR-010).                                                                                                                                                                       |
+| **Tên hiển thị / display name**      | Tên tuỳ chọn của phiên, mặc định "Bàn X". Người mở đặt, nhân viên sửa, người vào sau không (BR-008).                                                                                                                                                                              |
+| **Session warning minutes**          | Ngưỡng cảnh báo phiên mở quá lâu, mặc định 90 phút, lưu trong `restaurant_settings` (BR-007).                                                                                                                                                                                     |
+| **Món / menu item**                  | Một mục trong thực đơn, có giá, thời gian chuẩn bị và trạng thái bán.                                                                                                                                                                                                             |
+| **Tuỳ chọn phẳng / menu option**     | Danh sách tuỳ chọn gắn trực tiếp vào món, chọn nhiều, không nhóm, không min/max và không đổi giá (D-014, D-023).                                                                                                                                                                  |
+| **`ACTIVE` / `SOLD_OUT` / `HIDDEN`** | Trạng thái món. `ACTIVE` đang bán; `SOLD_OUT` tạm hết; `HIDDEN` ẩn dài hạn. Owner/Employee/Kitchen bật/tắt `SOLD_OUT`; chỉ Owner đặt `HIDDEN`; hạn mức tính `ACTIVE + SOLD_OUT` (D-027, BR-102).                                                                                  |
+| **No-hard-delete**                   | Không xoá cứng món và bàn; chỉ ngưng hoặc ẩn (`INACTIVE`, `HIDDEN`) để giữ lịch sử đơn và báo cáo (BR-030).                                                                                                                                                                       |
+| **Bill / hóa đơn**                   | Tổng giá trị các đợt gọi trong phiên sau khi loại món `CANCELLED` và `REJECTED`. Cả bàn thanh toán chung (`BR-065`, `D-008`).                                                                                                                                                     |
 
 ### 3.3. Đơn, bếp và giao món
 
@@ -93,22 +93,22 @@ Các vai trò dưới đây mô tả quyền nghiệp vụ. Trang quản lý tà
 
 Quán dùng hóa đơn để xác định số phải thu, còn báo cáo dùng số đã xác nhận thực nhận. Các thuật ngữ sau mô tả luồng đang có.
 
-| Thuật ngữ                              | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Service request / yêu cầu từ khách** | Yêu cầu `CALL_STAFF` hoặc `REQUEST_BILL` gắn với phiên. Trạng thái `PENDING → ACKNOWLEDGED → DONE`, có thể `CANCELLED`; tối đa một yêu cầu mở mỗi loại trong phiên (BR-055..BR-059). |
-| **Payment / khoản thanh toán**         | Tối đa một khoản đã xác nhận cho mỗi phiên, bằng `CASH` hoặc `VIETQR`. Ghi theo số thực nhận, có thể chênh lệch với hóa đơn (`BR-067`–`BR-073`).                                     |
-| **VietQR**                             | Mã QR chứa thông tin chuyển khoản ngân hàng. Hiện nhân viên kiểm tra tiền về và xác nhận thủ công (`BR-072`).                                                                        |
-| **QR thanh toán**                      | VietQR có số tiền, nội dung chuyển khoản và phiên bản được Seatly quản lý. Khi hóa đơn thay đổi hoặc phiên đóng, QR cũ mất hiệu lực (`D-035`).                                       |
-| **Báo đã chuyển**                      | Khách thông báo đã chuyển khoản. `transfer_reported_at` ghi lúc khách báo, chưa xác nhận quán nhận tiền.                                                                             |
-| **Payment reference**                  | Nội dung chuyển khoản gắn với phiên, format `^SL[0-9A-F]{12}$` (14 ký tự), unique, sinh một lần khi mở phiên (OQ-DB-09).                                                             |
-| **Đối soát / reconciliation**          | So sánh số phải thu và số thực nhận: `EXACT`, `UNDERPAID`, `OVERPAID`. Đã enforce ở service và CHECK constraint trong migration.                                                     |
-| **Underpaid / Overpaid**               | Thiếu tiền / thừa tiền so với bill. Thiếu/thừa bắt buộc `payments.reconciliation_note` non-blank; `EXACT` phải null (BR-069, D-029).                                                 |
-| **Abandoned unpaid**                   | Phiên đóng vì khách bỏ về không thanh toán (`ABANDONED_UNPAID`). Bill vẫn ghi đủ món; báo cáo tách khoản này (BR-071).                                                               |
-| **Voided**                             | Phiên bị huỷ có lý do (`close_note` bắt buộc), phân biệt với `ABANDONED_UNPAID` theo D-031/OQ-DB-14; enum có sẵn nhưng workflow UI huỷ phiên `VOIDED` chưa làm.                      |
-| **Audit log**                          | Nhật ký thay đổi cấu hình, món, bàn, tuỳ chọn: ai, lúc nào, giá trị trước/sau (`old_values`/`new_values`) (BR-082); đã ghi cho món/tuỳ chọn/bàn ở M4.                                |
-| **Idempotency key**                    | Khóa chống tạo trùng khi khách bấm gửi hai lần hoặc mạng retry. `order_batches(session_id, idempotency_key)` đã unique trong Prisma/migration (OQ-10, D-034).                        |
-| **VND**                                | Đồng Việt Nam. Tiền lưu kiểu `integer`, tên cột kết thúc bằng `_vnd`.                                                                                                                |
-| **Asia/Ho_Chi_Minh**                   | Múi giờ dùng để tính ngày doanh thu và báo cáo (BR-073).                                                                                                                             |
+| Thuật ngữ                              | Nghĩa và ngữ cảnh trong Seatly                                                                                                                                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Service request / yêu cầu từ khách** | Yêu cầu `CALL_STAFF` hoặc `REQUEST_BILL` gắn với phiên. Trạng thái `PENDING → ACKNOWLEDGED → DONE`, có thể `CANCELLED`; tối đa một yêu cầu mở mỗi loại trong phiên (BR-055..BR-059).                                                           |
+| **Payment / khoản thanh toán**         | Tối đa một khoản đã xác nhận cho mỗi phiên, bằng `CASH` hoặc `VIETQR`. Ghi theo số thực nhận, có thể chênh lệch với hóa đơn (`BR-067`–`BR-073`).                                                                                               |
+| **VietQR**                             | Mã QR chứa thông tin chuyển khoản ngân hàng. Nhân viên kiểm tra tiền về và xác nhận thủ công (`BR-072`); khi bật SePay, webhook có thể tự xác nhận theo `BR-104`–`BR-110`.                                                                     |
+| **QR thanh toán**                      | VietQR có số tiền, nội dung chuyển khoản và phiên bản được Seatly quản lý. Khi hóa đơn thay đổi hoặc phiên đóng, QR cũ mất hiệu lực (`D-035`).                                                                                                 |
+| **Báo đã chuyển**                      | Khách thông báo đã chuyển khoản. `transfer_reported_at` ghi lúc khách báo, chưa xác nhận quán nhận tiền.                                                                                                                                       |
+| **Payment reference**                  | Nội dung chuyển khoản gắn với phiên, format `^SL[0-9A-F]{12}$` (14 ký tự), unique, sinh một lần khi mở phiên (OQ-DB-09).                                                                                                                       |
+| **Đối soát / reconciliation**          | So sánh số phải thu và số thực nhận: `EXACT`, `UNDERPAID`, `OVERPAID`. Đã enforce ở service và CHECK constraint trong migration.                                                                                                               |
+| **Underpaid / Overpaid**               | Thiếu tiền / thừa tiền so với bill. Thiếu/thừa bắt buộc `payments.reconciliation_note` non-blank; `EXACT` phải null (BR-069, D-029).                                                                                                           |
+| **Abandoned unpaid**                   | Phiên đóng vì khách bỏ về không thanh toán (`ABANDONED_UNPAID`). Bill vẫn ghi đủ món; báo cáo tách khoản này (BR-071).                                                                                                                         |
+| **Voided**                             | Phiên bị huỷ có lý do (`close_note` bắt buộc), phân biệt với `ABANDONED_UNPAID` theo D-031/OQ-DB-14; enum có sẵn nhưng workflow UI huỷ phiên `VOIDED` chưa làm.                                                                                |
+| **Audit log**                          | Nhật ký thay đổi cấu hình, tài khoản nhận tiền, tài khoản nhân viên (`MEMBERSHIP`), món, bàn, tuỳ chọn: ai, lúc nào, giá trị trước/sau (`old_values`/`new_values`) (BR-082); đã ghi cho món/tuỳ chọn/bàn ở M4 và tài khoản nhân viên ở PR #32. |
+| **Idempotency key**                    | Khóa chống tạo trùng khi khách bấm gửi hai lần hoặc mạng retry. `order_batches(session_id, idempotency_key)` đã unique trong Prisma/migration (OQ-10, D-034).                                                                                  |
+| **VND**                                | Đồng Việt Nam. Tiền lưu kiểu `integer`, tên cột kết thúc bằng `_vnd`.                                                                                                                                                                          |
+| **Asia/Ho_Chi_Minh**                   | Múi giờ dùng để tính ngày doanh thu và báo cáo (BR-073).                                                                                                                                                                                       |
 
 ### 3.5. Đối soát tự động và chốt ca
 
@@ -126,16 +126,16 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 
 ## 5. Mã tham chiếu và cách đọc tài liệu
 
-| Mã / khái niệm   | Nghĩa                                                                                                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`D-*`**        | Quyết định nghiệp vụ đã được chấp nhận, ví dụ `D-012`. Nhật ký chỉ thêm; không sửa quyết định cũ.                                                                     |
-| **`BR-*`**       | Quy tắc nghiệp vụ kiểm chứng được, ví dụ `BR-040`. Dùng cố định trong code, test và báo cáo.                                                                          |
-| **`UC-*`**       | Use case lõi, ví dụ `UC-01`.                                                                                                                                          |
-| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`–`OQ-19` và `OQ-21` đã giải quyết; `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; production đã xác nhận webhook.        |
-| **`OQ-DB-*`**    | Câu hỏi mở ở tầng schema, ví dụ `OQ-DB-14`.                                                                                                                           |
-| **Brief rev2**   | Báo cáo thiết kế schema của `data-architect` ngày 2026-12-02. Là input thiết kế, không phải file trong repo.                                                          |
-| **1A / 2A / 3A** | Nhãn phương án đã chốt: 1A tuỳ chọn phẳng, 2A phiên dùng chung, 3A cô lập tenant bằng service và integration test.                                                    |
-| **A/B/C, A1/A2** | Nhãn phương án được cân nhắc trong nhật ký quyết định, không phải trạng thái hệ thống. Ví dụ "Hồ sơ B" là hồ sơ quán mục tiêu, "Phiên A1" là phương án phiên một bàn. |
+| Mã / khái niệm   | Nghĩa                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`D-*`**        | Quyết định nghiệp vụ đã được chấp nhận, ví dụ `D-012`. Nhật ký chỉ thêm; không sửa quyết định cũ.                                                                                                                                                                                                                                                                                         |
+| **`BR-*`**       | Quy tắc nghiệp vụ kiểm chứng được, ví dụ `BR-040`. Dùng cố định trong code, test và báo cáo.                                                                                                                                                                                                                                                                                              |
+| **`UC-*`**       | Use case lõi, ví dụ `UC-01`.                                                                                                                                                                                                                                                                                                                                                              |
+| **`OQ-*`**       | Mã câu hỏi nghiệp vụ. `OQ-17`–`OQ-19` và `OQ-21` đã giải quyết; `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; production đã xác nhận webhook. `OQ-16` được ghi nhận giảng viên duyệt dự án ngày 21/12/2026 (theo trao đổi, chưa có biên bản trong repo); `OQ-15` đã chốt ngày 26/12/2026 là giả định mô hình quán tham chiếu, không tuyên bố khảo sát thực địa (`D-046`). |
+| **`OQ-DB-*`**    | Câu hỏi mở ở tầng schema, ví dụ `OQ-DB-14`.                                                                                                                                                                                                                                                                                                                                               |
+| **Brief rev2**   | Báo cáo thiết kế schema của `data-architect` ngày 2026-12-02. Là input thiết kế, không phải file trong repo.                                                                                                                                                                                                                                                                              |
+| **1A / 2A / 3A** | Nhãn phương án đã chốt: 1A tuỳ chọn phẳng, 2A phiên dùng chung, 3A cô lập tenant bằng service và integration test.                                                                                                                                                                                                                                                                        |
+| **A/B/C, A1/A2** | Nhãn phương án được cân nhắc trong nhật ký quyết định, không phải trạng thái hệ thống. Ví dụ "Hồ sơ B" là hồ sơ quán mục tiêu, "Phiên A1" là phương án phiên một bàn.                                                                                                                                                                                                                     |
 
 ### 5.1. Cách phân loại tuyên bố
 
@@ -147,7 +147,7 @@ Các thuật ngữ schema, database, sơ đồ, realtime, stack và Git nằm tr
 | **Decision required** | Chưa có nguồn có thẩm quyền; cần hỏi câu nhỏ nhất.                                 |
 | **Unknown**           | Repository không xác lập được câu trả lời.                                         |
 
-Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
+Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](../product/reference-feature-catalog.md) độc lập với trạng thái triển khai. SePay đã có trong mã nguồn nhưng mặc định tắt; chốt ca thu ngân đã triển khai theo `D-044` và `D-045`.
 
 ## 6. Viết tắt
 
@@ -185,20 +185,20 @@ Mức ưu tiên `M`/`P`/`S`/`F` trong [danh mục tính năng](reference-feature
 
 Nội dung được tổng hợp từ:
 
-- [Bối cảnh và phạm vi nghiệp vụ](domain/context-seatly-business.md)
-- [Nhật ký quyết định](domain/decisions-business-log.md)
-- [Quy tắc nghiệp vụ](domain/rules-business-rules.md)
-- [Use case lõi](domain/use-cases-core-flows.md)
-- [Ràng buộc dữ liệu](domain/data-constraints.md)
-- [Câu hỏi mở nghiệp vụ](domain/open-questions-business.md)
-- [Tổng quan schema](architecture/database/schema-overview.md)
-- [Câu hỏi mở schema](architecture/database/schema-open-questions.md)
-- [PlantUML toolchain](../shared/plantuml-toolchain.md)
-- [Handoff 2026-12-02](../archive/handoffs/handoff-20261202-0532-tai-cau-truc-du-an-seatly.md)
+- [Bối cảnh và phạm vi nghiệp vụ](../domain/context-seatly-business.md)
+- [Nhật ký quyết định](../domain/decisions-business-log.md)
+- [Quy tắc nghiệp vụ](../domain/rules-business-rules.md)
+- [Use case lõi](../domain/use-cases-core-flows.md)
+- [Ràng buộc dữ liệu](../domain/data-constraints.md)
+- [Câu hỏi mở nghiệp vụ](../domain/open-questions-business.md)
+- [Tổng quan schema](../architecture/database/schema-overview.md)
+- [Câu hỏi mở schema](../architecture/database/schema-open-questions.md)
+- [PlantUML toolchain](../../shared/plantuml-toolchain.md)
+- [Handoff 2026-12-02](../../archive/handoffs/handoff-20261202-0532-tai-cau-truc-du-an-seatly.md)
 
 Giới hạn:
 
-- Các định nghĩa cho nghiệp vụ dự kiến như ETA, cờ gấp hoặc nhập món hộ chỉ mô tả thiết kế. Luồng SePay đã có mã nguồn và kiểm thử mô phỏng, nhưng chưa có bằng chứng giao dịch thật/Test mode. Đối chiếu mã nguồn và kiểm thử khi xác định hành vi hiện tại.
+- Các định nghĩa cho nghiệp vụ dự kiến như ETA, cờ gấp hoặc nhập món hộ chỉ mô tả thiết kế. Luồng SePay đã có mã nguồn, kiểm thử webhook ký mô phỏng và bằng chứng giao dịch chuyển khoản thật ở local/staging (5.000 đ, tự ghi thu và đóng phiên); production đã xác nhận webhook và xử lý ngoại lệ `REVIEW`, chưa có giao dịch thật khớp phiên nào trên production. Đối chiếu mã nguồn và kiểm thử khi xác định hành vi hiện tại.
 - Các mục **Đề xuất** hoặc **Mở** không phải quyết định đã chốt; xem `OQ-*` và `OQ-DB-*`.
 - Khi glossary khác `D-*`, `BR-*`, `data-constraints` hoặc schema đã materialize, nguồn có thẩm quyền thắng.
 - Nếu gặp thuật ngữ chưa có trong đây, bổ sung vào đúng nhóm thay vì tự đoán nghĩa.

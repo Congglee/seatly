@@ -2,8 +2,8 @@
 title: Bản đồ workspace gốc Seatly
 type: knowledge
 status: active
-updated: 2026-12-20
-last_verified: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Bản đồ workspace gốc Seatly
@@ -19,7 +19,7 @@ seatly/
 │   │   ├── prisma/   # schema.prisma, migrations/, seed.ts, seed.ts --reset
 │   │   ├── scripts/  # benchmark-api.ts
 │   │   ├── src/      # app module, routes/, shared/, generated/ (ignored)
-│   │   └── test/     # 10 suite HTTP/realtime E2E
+│   │   └── test/     # 10 suite HTTP/realtime E2E (69 test khai báo)
 │   └── web/          # Next.js App Router, cổng 3000, BFF Route Handlers
 │       ├── src/      # app/, apis/, components/, constants/, hooks/, lib/, providers/, queries/, schemas/
 │       └── tests/    # unit test Node cho realtime connection
@@ -31,7 +31,7 @@ seatly/
 ├── .agents/          # Project-local agent skills
 ├── AGENTS.md         # Entrypoint cho agent
 ├── PRODUCT.md        # Product contract cho UI/agent
-├── README.md         # Placeholder mới có tiêu đề; nội dung chạy/demo thuộc M5 còn lại
+├── README.md         # Hướng dẫn chạy, seed, tài khoản demo, luồng trình diễn và SePay thật
 ├── package.json
 ├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
@@ -47,14 +47,14 @@ seatly/
 
 ### App và package
 
-| Mục                | Vai trò                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`            | Chứa các app deploy độc lập; hiện có `api` và `web`.                                                                                                                                                                                                                                                                                                                                     |
-| `apps/api/`        | NestJS 11 API, cổng 8080; CORS, Swagger tại `/docs`, `GET /health`; các module `auth`, `menu`, `tables`, `sessions`, `realtime`, `orders`, `service-requests`, `checkout`, `reports`, `audit`, `limits`, `uploads`; Prisma 7.10.1 + Neon adapter; Socket.IO; UploadThing; `EmailService` dùng Resend + React Email. Có unit test, E2E test, `db:seed`, `db:reset-demo`, `benchmark:api`. |
-| `apps/web/`        | Next.js 15.5.29 App Router (React 19.3.1), cổng 3000; Tailwind 4 + shadcn/ui; BFF Route Handlers dưới `/api/*` cho auth và nghiệp vụ (gồm `uploads/images`), Socket.IO client, UploadThing upload component ở form món; các page guest (`/t/[token]`, `/guest/menu`, `/guest/orders`) và staff (`/manage/*`).                                                                            |
-| `packages/`        | Chứa thư viện dùng chung giữa các app.                                                                                                                                                                                                                                                                                                                                                   |
-| `packages/shared/` | Zod schema, type, enum và hằng số cho health, auth, menu, tables, sessions, orders, realtime, service-requests, checkout, reports, audit, limits, uploads; build ra `dist/`; API và web dùng qua `workspace:*`.                                                                                                                                                                          |
-| `eslint-rules/`    | Ba custom rule: `multiline-object`, `no-blank-lines-in-object`, `no-vietnamese-comments`; API dùng trong ESLint config.                                                                                                                                                                                                                                                                  |
+| Mục                | Vai trò                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/`            | Chứa các app deploy độc lập; hiện có `api` và `web`.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `apps/api/`        | NestJS 11 API, cổng 8080; CORS, Swagger tại `/docs`, `GET /health`; các module `auth`, `accounts`, `menu`, `tables`, `sessions`, `realtime`, `orders`, `service-requests`, `checkout`, `cashier-shifts`, `reconciliation`, `sepay`, `reports`, `audit`, `limits`, `uploads`; Prisma 7.10.1 + Neon adapter; Socket.IO; UploadThing; `EmailService` dùng Resend + React Email. Có unit test, E2E test, `db:seed`, `db:reset-demo`, `benchmark:api`.              |
+| `apps/web/`        | Next.js 15.5.29 App Router (React 19.3.1), cổng 3000; Tailwind 4 + shadcn/ui + Phosphor Icons; 16 `page.tsx` gồm guest (`/t/[token]`, `/guest/menu`, `/guest/orders`) và staff (`/manage/{dashboard,orders,kitchen,tables,cashier-shifts,dishes,payment-reviews,accounts,settings}`); BFF Route Handlers dưới `/api/*` cho auth, nghiệp vụ, `uploads/images`, payment-result và thanh toán; Socket.IO client; UploadThing upload component cho ảnh món/avatar. |
+| `packages/`        | Chứa thư viện dùng chung giữa các app.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `packages/shared/` | Zod schema, type, enum và hằng số cho health, auth, accounts, menu, tables, sessions, orders, realtime, service-requests, checkout, cashier-shifts, reconciliation, reports, audit, limits, uploads; build ra `dist/`; API và web dùng qua `workspace:*`.                                                                                                                                                                                                      |
+| `eslint-rules/`    | Ba custom rule: `multiline-object`, `no-blank-lines-in-object`, `no-vietnamese-comments`; API dùng trong ESLint config.                                                                                                                                                                                                                                                                                                                                        |
 
 ### Knowledge base, tài liệu và CI
 
@@ -63,7 +63,7 @@ seatly/
 | `.zen/`      | Project knowledge base; đọc `.zen/AGENTS.md` và `.zen/INDEX.md` trước. Chứa knowledge, research, tasks, shared, evidence, archive.                                                                                  |
 | `AGENTS.md`  | Entrypoint cho agent; chỉ dẫn đọc `.zen/AGENTS.md`.                                                                                                                                                                 |
 | `PRODUCT.md` | Product/design contract cho UI và agent.                                                                                                                                                                            |
-| `README.md`  | Hiện chỉ có tiêu đề `# Seatly`; README đầy đủ (lệnh chạy, seed, tài khoản demo, demo script) là đầu việc còn lại của M5.                                                                                            |
+| `README.md`  | Hướng dẫn chạy local, seed/reset demo, tài khoản theo vai trò, luồng trình diễn, thanh toán thủ công và cấu hình SePay thật; đồng bộ với trạng thái tính năng hiện tại.                                             |
 | `.github/`   | GitHub Actions; `workflows/ci.yml` chạy install, generate Prisma client, lint, typecheck, test, build trên Node 24.19.0 + pnpm 11.5.0 cho push lên `dev`, `staging`, `main` và pull request. E2E chưa nằm trong CI. |
 
 ### Cấu hình gốc
@@ -92,10 +92,10 @@ seatly/
 
 ## Ghi chú
 
-- Đây là ảnh chụp cấu trúc root ngày 2026-12-20, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
+- Đây là ảnh chụp cấu trúc root ngày 2026-12-26, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
 - Định hướng tổ chức và tiêu chí tách package mới: [Tổ chức packages trong monorepo Seatly](architecture-monorepo-packages.md).
-- Root `README.md` mới có tiêu đề; `LICENSE` chưa có; nội dung README/demo và đóng gói repo còn thuộc M5.
-- Khi thêm hoặc bớt mục ở root, cập nhật tài liệu này.
+- `LICENSE` chưa có. Bộ ảnh minh họa đã lưu tại `.zen/shared/assets/screenshots/` và lệnh chạy local ở `scripts/local-demo.mjs`; repo GitHub đang public và giữ nguyên hiện trạng, không tạo release/tag mới (`D-046`).
+- Khi thêm hoặc bớt mục ở root hoặc thêm module/page/route đáng kể, cập nhật tài liệu này.
 
 ## Authority
 

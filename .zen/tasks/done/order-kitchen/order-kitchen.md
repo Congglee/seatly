@@ -12,7 +12,7 @@ risk: high
 
 ## Mục tiêu
 
-Hoàn tất M3 theo [roadmap](../../../knowledge/roadmap-implementation.md): khách gửi món nhiều đợt dạng `OrderBatch`/`OrderItem` với snapshot và idempotency; Kitchen xử lý hàng đợi theo `dueAt` với nhãn sắp trễ/trễ; trạng thái món cập nhật realtime tới guest và staff. Điều kiện thoát là một đơn chạy hết luồng khách → bếp → trạng thái realtime, kèm test cho hai Kitchen cùng nhận một món, huỷ sai quyền, batch trùng idempotency và realtime room theo tenant.
+Hoàn tất M3 theo [roadmap](../../../knowledge/product/roadmap-implementation.md): khách gửi món nhiều đợt dạng `OrderBatch`/`OrderItem` với snapshot và idempotency; Kitchen xử lý hàng đợi theo `dueAt` với nhãn sắp trễ/trễ; trạng thái món cập nhật realtime tới guest và staff. Điều kiện thoát là một đơn chạy hết luồng khách → bếp → trạng thái realtime, kèm test cho hai Kitchen cùng nhận một món, huỷ sai quyền, batch trùng idempotency và realtime room theo tenant.
 
 ## Phạm vi
 
@@ -66,15 +66,15 @@ Ngoài phạm vi:
 
 Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiến thức được task tham chiếu.
 
-| File                                                                                   | Loại      | Ngày       | Ghi chú                                           |
-| -------------------------------------------------------------------------------------- | --------- | ---------- | ------------------------------------------------- |
-| [roadmap-implementation.md](../../../knowledge/roadmap-implementation.md)              | knowledge | 2026-12-20 | Phạm vi và điều kiện thoát M3                     |
-| [reference-feature-catalog.md](../../../knowledge/reference-feature-catalog.md)        | knowledge | 2026-12-19 | Mức ưu tiên `M`/`P`/`S` cho order/kitchen         |
-| [reference-frontend-pages.md](../../../knowledge/reference-frontend-pages.md)          | knowledge | 2026-12-20 | Hiện trạng và khoảng trống các page M3            |
-| [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md)           | knowledge | 2026-12-19 | BR-020..047, BR-095..099                          |
-| [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md)           | knowledge | 2026-12-19 | UC-01, UC-02, UC-08                               |
-| [schema-orders.md](../../../knowledge/architecture/database/schema-orders.md)          | knowledge | 2026-12-19 | Schema order; đối chiếu `schema.prisma` làm chuẩn |
-| [pattern-nestjs-websockets.md](../../../knowledge/nestjs/pattern-nestjs-websockets.md) | knowledge | 2026-12-19 | Pattern gateway, room, auth Socket.IO             |
+| File                                                                                    | Loại      | Ngày       | Ghi chú                                           |
+| --------------------------------------------------------------------------------------- | --------- | ---------- | ------------------------------------------------- |
+| [roadmap-implementation.md](../../../knowledge/product/roadmap-implementation.md)       | knowledge | 2026-12-20 | Phạm vi và điều kiện thoát M3                     |
+| [reference-feature-catalog.md](../../../knowledge/product/reference-feature-catalog.md) | knowledge | 2026-12-19 | Mức ưu tiên `M`/`P`/`S` cho order/kitchen         |
+| [reference-frontend-pages.md](../../../knowledge/product/reference-frontend-pages.md)   | knowledge | 2026-12-20 | Hiện trạng và khoảng trống các page M3            |
+| [rules-business-rules.md](../../../knowledge/domain/rules-business-rules.md)            | knowledge | 2026-12-19 | BR-020..047, BR-095..099                          |
+| [use-cases-core-flows.md](../../../knowledge/domain/use-cases-core-flows.md)            | knowledge | 2026-12-19 | UC-01, UC-02, UC-08                               |
+| [schema-orders.md](../../../knowledge/architecture/database/schema-orders.md)           | knowledge | 2026-12-19 | Schema order; đối chiếu `schema.prisma` làm chuẩn |
+| [pattern-nestjs-websockets.md](../../../knowledge/nestjs/pattern-nestjs-websockets.md)  | knowledge | 2026-12-19 | Pattern gateway, room, auth Socket.IO             |
 
 ## Kiểm chứng và bằng chứng
 
@@ -94,7 +94,7 @@ Chưa có task artifact riêng; các tài liệu dưới đây là nguồn kiế
 
 ## Liên kết
 
-- Kiến thức (`knowledge/`): [Roadmap](../../../knowledge/roadmap-implementation.md), [Feature catalog](../../../knowledge/reference-feature-catalog.md), [Frontend pages](../../../knowledge/reference-frontend-pages.md), [Business rules](../../../knowledge/domain/rules-business-rules.md), [Use cases](../../../knowledge/domain/use-cases-core-flows.md), [Schema order](../../../knowledge/architecture/database/schema-orders.md), [NestJS WebSockets](../../../knowledge/nestjs/pattern-nestjs-websockets.md)
+- Kiến thức (`knowledge/`): [Roadmap](../../../knowledge/product/roadmap-implementation.md), [Feature catalog](../../../knowledge/product/reference-feature-catalog.md), [Frontend pages](../../../knowledge/product/reference-frontend-pages.md), [Business rules](../../../knowledge/domain/rules-business-rules.md), [Use cases](../../../knowledge/domain/use-cases-core-flows.md), [Schema order](../../../knowledge/architecture/database/schema-orders.md), [NestJS WebSockets](../../../knowledge/nestjs/pattern-nestjs-websockets.md)
 - Nghiên cứu (`research/`): không
 - Tài nguyên dùng chung (`shared/`): không
 

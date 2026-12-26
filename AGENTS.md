@@ -42,8 +42,6 @@ Cashier shift reconciliation, table transfers, ordering on behalf of diners, and
 
 Out of scope: public restaurant registration, platform administration, subscriptions, internal wallets, multiple branches, refunds, disputes, inventory, recipes, cost accounting, reservations, delivery, loyalty or marketing, ERP/accounting/HR, POS or kitchen printer integrations, custom domains, advanced analytics/AI, table merging, split bills, and options that change prices.
 
-Accepted product rules and decisions live in `.zen/knowledge/domain/`; business terms are defined in `.zen/knowledge/glossary-seatly.md`.
-
 ## Repository conventions
 
 - Do not commit, push, amend, rebase, or rewrite history unless the user explicitly asks.

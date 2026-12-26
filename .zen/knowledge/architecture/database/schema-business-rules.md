@@ -2,7 +2,8 @@
 title: Quy tắc nghiệp vụ gắn với schema
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Quy tắc nghiệp vụ gắn với schema
@@ -23,21 +24,21 @@ updated: 2026-12-20
 ```mermaid
 stateDiagram-v2
     [*] --> OPEN
-    OPEN --> CLOSED: PAYMENT_CONFIRMED
+    OPEN --> CLOSED: PAYMENT_CONFIRMED (MANUAL/SEPAY)
     OPEN --> CLOSED: ABANDONED_UNPAID
     OPEN --> CLOSED: VOIDED
     CLOSED --> [*]
 ```
 
-- Chỉ Owner/Employee đóng; không auto-close (BR-004, BR-005).
+- Owner/Employee đóng thủ công; luồng SePay tự động ghi thu và đóng với `close_source = SEPAY` khi đủ điều kiện `BR-104`–`BR-110`; không auto-close theo thời gian (BR-004, BR-005).
 - Đóng phiên đưa bàn về trống (BR-006).
-- `VOIDED` và `ABANDONED_UNPAID` đã phân biệt theo D-031/OQ-DB-14: khách bỏ về vs nhân viên huỷ phiên lỗi; đóng phiên lưu `closed_by_membership_id` và `close_note`.
+- `VOIDED` và `ABANDONED_UNPAID` đã phân biệt theo D-031/OQ-DB-14: khách bỏ về vs nhân viên huỷ phiên lỗi; đóng thủ công lưu `closed_by_membership_id` và `close_note`, đóng tự động để trống người đóng.
 
 ### 2.2. Món
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING: Guest hoặc nhân viên tạo hộ
+    [*] --> PENDING: Guest gửi món (tạo hộ chưa triển khai)
     PENDING --> ACCEPTED: Kitchen nhận
     PENDING --> REJECTED: Kitchen từ chối
     PENDING --> CANCELLED: Guest/Employee/Owner huỷ
@@ -78,32 +79,37 @@ stateDiagram-v2
 
 ## 3. Invariant cấp schema
 
-| Invariant                      | Bảng/cột                                                                                 | Tầng enforce                | Proof                              |
-| ------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------- | ---------------------------------- |
-| Một phiên mở mỗi bàn           | `sessions(table_id) WHERE status = 'OPEN'`                                               | DB partial unique + service | Mở phiên thứ hai bị từ chối        |
-| Một khoản thanh toán mỗi phiên | `payments.session_id` unique                                                             | DB + service                | Xác nhận lần hai bị từ chối        |
-| Một yêu cầu mở mỗi loại        | `service_requests(session_id, type) WHERE status mở`                                     | DB partial unique + service | Bấm lại không tạo bản ghi mới      |
-| Idempotency gửi món            | `order_batches(session_id, idempotency_key)`                                             | DB unique + service         | Retry không tạo batch mới          |
-| Không xoá cứng món/bàn         | `menu_items.status`, `dining_tables.status`                                              | API + DB                    | Không có endpoint xoá              |
-| Snapshot món                   | `order_items.name_snapshot`, `unit_price_vnd`, `order_item_options.option_name_snapshot` | Service                     | Bill không đổi khi giá món đổi     |
-| Cô lập tenant                  | `restaurant_id` trên bảng nghiệp vụ                                                      | Service + integration test  | A không đọc/ghi dữ liệu B          |
-| Quota đang hoạt động           | `restaurant_limits`, trạng thái bảng/món/membership                                      | Service transaction         | Tạo vượt trần bị chặn              |
-| QR còn hiệu lực                | `payment_qrs.invalidated_at`                                                             | Service + partial unique    | Bill đổi thì QR cũ không dùng được |
+| Invariant                             | Bảng/cột                                                                                 | Tầng enforce                | Proof                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------- |
+| Một phiên mở mỗi bàn                  | `sessions(table_id) WHERE status = 'OPEN'`                                               | DB partial unique + service | Mở phiên thứ hai bị từ chối             |
+| Một khoản thanh toán mỗi phiên        | `payments.session_id` unique                                                             | DB + service                | Xác nhận lần hai bị từ chối             |
+| Một yêu cầu mở mỗi loại               | `service_requests(session_id, type) WHERE status mở`                                     | DB partial unique + service | Bấm lại không tạo bản ghi mới           |
+| Idempotency gửi món                   | `order_batches(session_id, idempotency_key)`                                             | DB unique + service         | Retry không tạo batch mới               |
+| Không xoá cứng món/bàn                | `menu_items.status`, `dining_tables.status`                                              | API + DB                    | Không có endpoint xoá                   |
+| Snapshot món                          | `order_items.name_snapshot`, `unit_price_vnd`, `order_item_options.option_name_snapshot` | Service                     | Bill không đổi khi giá món đổi          |
+| Cô lập tenant                         | `restaurant_id` trên bảng nghiệp vụ                                                      | Service + integration test  | A không đọc/ghi dữ liệu B               |
+| Quota đang hoạt động                  | `restaurant_limits`, trạng thái bảng/món/membership                                      | Service transaction         | Tạo vượt trần bị chặn                   |
+| QR còn hiệu lực                       | `payment_qrs.invalidated_at`                                                             | Service + partial unique    | Bill đổi thì QR cũ không dùng được      |
+| Mã QR duy nhất theo phiên bản         | `payment_qrs.transfer_code`, `bill_fingerprint`                                          | DB unique + service         | Không ghép nhầm QR cũ cùng số tiền      |
+| Một khoản thu cho một giao dịch SePay | `payments.sepay_transaction_id` unique + CHECK nguồn                                     | DB + service                | Gửi lại webhook không ghi thu lần hai   |
+| Chống trùng giao dịch ngân hàng       | `sepay_transactions.provider_transaction_id` unique                                      | DB + service                | Cùng `id` SePay không tạo giao dịch mới |
+| Một ca thu ngân mở mỗi quán           | `cashier_shifts(restaurant_id) WHERE status = 'OPEN'`                                    | DB partial unique + service | Mở ca thứ hai bị từ chối                |
+| Tài khoản/trạng thái ca khớp          | `cashier_shifts_totals_match`, `cashier_shifts_state_check`                              | DB CHECK + service          | Chốt ca thiếu số/lý do bị từ chối       |
 
 ## 4. Ánh xạ rule → schema
 
 ### 4.1. Phiên
 
-| Rule           | Bảng/cột                                       | Ghi chú                                                                                      |
-| -------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| BR-001         | `sessions.table_id`, `status`                  | Partial unique `OPEN`                                                                        |
-| BR-002, BR-003 | `sessions.status`, `dining_tables.qr_token`    | Service mở/tìm phiên                                                                         |
-| BR-004, BR-005 | `sessions.status`, `closed_at`, `close_reason` | Chỉ Owner/Employee; không auto-close                                                         |
-| BR-006         | `sessions.status`                              | Bàn trống suy ra từ không có phiên `OPEN`; `dining_tables.status` chỉ là `ACTIVE`/`INACTIVE` |
-| BR-007         | `restaurant_settings.session_warning_minutes`  | Cảnh báo khi vượt ngưỡng                                                                     |
-| BR-008         | `sessions.guest_display_name`                  | Mặc định "Bàn X"; người mở đặt                                                               |
-| BR-009         | `session_table_moves`                          | Giữ nguyên phiên/món/lịch sử                                                                 |
-| BR-010         | —                                              | Gộp bàn ngoài phạm vi                                                                        |
+| Rule           | Bảng/cột                                                       | Ghi chú                                                                                                   |
+| -------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| BR-001         | `sessions.table_id`, `status`                                  | Partial unique `OPEN`                                                                                     |
+| BR-002, BR-003 | `sessions.status`, `dining_tables.qr_token`                    | Service mở/tìm phiên                                                                                      |
+| BR-004, BR-005 | `sessions.status`, `closed_at`, `close_reason`, `close_source` | Đóng thủ công bởi Owner/Employee hoặc tự động bởi SePay khi đủ điều kiện; không auto-close theo thời gian |
+| BR-006         | `sessions.status`                                              | Bàn trống suy ra từ không có phiên `OPEN`; `dining_tables.status` chỉ là `ACTIVE`/`INACTIVE`              |
+| BR-007         | `restaurant_settings.session_warning_minutes`                  | Cảnh báo khi vượt ngưỡng                                                                                  |
+| BR-008         | `sessions.guest_display_name`                                  | Mặc định "Bàn X"; người mở đặt                                                                            |
+| BR-009         | `session_table_moves`                                          | Giữ nguyên phiên/món/lịch sử                                                                              |
+| BR-010         | —                                                              | Gộp bàn ngoài phạm vi                                                                                     |
 
 ### 4.2. Đơn và món
 
@@ -139,42 +145,49 @@ stateDiagram-v2
 
 ### 4.4. Yêu cầu, thanh toán, quyền
 
-| Rule           | Bảng/cột                                                                | Ghi chú                                            |
-| -------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
-| BR-055..BR-059 | `service_requests`                                                      | Loại, trạng thái, timestamp, partial unique        |
-| BR-065         | `order_items.status`                                                    | Bill gồm món chưa `CANCELLED`/`REJECTED`           |
-| BR-066         | `order_item_status_history`                                             | Đóng phiên liệt kê món chưa `SERVED`; huỷ có lý do |
-| BR-067, BR-068 | `payments`                                                              | Một khoản/phiên; Owner/Employee xác nhận           |
-| BR-069         | `payments.amount_received_vnd`, `reconciliation`, `reconciliation_note` | Thiếu/thừa; lý do bắt buộc                         |
-| BR-070         | `sessions.status`, `payments.confirmed_at`                              | Thanh toán đóng phiên                              |
-| BR-071         | `sessions.close_reason`, `payments`                                     | Khách bỏ về; báo cáo tách                          |
-| BR-072         | `payment_qrs`, `restaurant_payment_accounts`                            | QR theo số tiền và memo                            |
-| BR-073         | `payments.confirmed_at`, `amount_received_vnd`                          | Doanh thu tại xác nhận                             |
-| BR-080..BR-086 | `memberships`, `restaurant_limits`                                      | Quyền và hạn mức                                   |
-| BR-103         | `order_item_status_history`                                             | Hao hụt suy ra từ lịch sử                          |
+| Rule           | Bảng/cột                                                                | Ghi chú                                                                                                        |
+| -------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| BR-055..BR-059 | `service_requests`                                                      | Loại, trạng thái, timestamp, partial unique                                                                    |
+| BR-065         | `order_items.status`                                                    | Bill gồm món chưa `CANCELLED`/`REJECTED`                                                                       |
+| BR-066         | `order_item_status_history`                                             | Đóng phiên liệt kê món chưa `SERVED`; huỷ có lý do                                                             |
+| BR-067, BR-068 | `payments`                                                              | Một khoản/phiên; Owner/Employee xác nhận                                                                       |
+| BR-069         | `payments.amount_received_vnd`, `reconciliation`, `reconciliation_note` | Thiếu/thừa; lý do bắt buộc                                                                                     |
+| BR-070         | `sessions.status`, `payments.confirmed_at`                              | Thanh toán đóng phiên                                                                                          |
+| BR-071         | `sessions.close_reason`, `payments`                                     | Khách bỏ về; báo cáo tách                                                                                      |
+| BR-072         | `payment_qrs`, `restaurant_payment_accounts`                            | QR theo số tiền và memo                                                                                        |
+| BR-073         | `payments.confirmed_at`, `amount_received_vnd`                          | Doanh thu tại xác nhận                                                                                         |
+| BR-080..BR-086 | `memberships`, `restaurant_limits`                                      | Quyền và hạn mức                                                                                               |
+| BR-103         | `order_item_status_history`                                             | Hao hụt suy ra từ lịch sử                                                                                      |
+| BR-104..BR-112 | `sepay_transactions`, `payment_qrs`, `payments`, `sessions`             | Xác thực webhook, chống trùng, chờ giao, tự hoàn tất, khóa gọi thêm, quyền owner; CHECK nguồn `MANUAL`/`SEPAY` |
+| BR-113         | `payments`, `payment_qrs`, `sepay_transactions`                         | Sổ đối soát chỉ đọc cho Owner                                                                                  |
+| BR-114..BR-117 | `cashier_shifts`, `payments.confirmed_at`                               | Ca chung, snapshot doanh thu, cảnh báo SePay chờ, quá hạn và breakdown ngày                                    |
 
 ## 5. Ma trận quyền
 
-| Hành động                         | Owner | Employee | Kitchen       | Guest             |
-| --------------------------------- | ----- | -------- | ------------- | ----------------- |
-| Quản lý món, giá, tuỳ chọn        | Có    | Có       | Không         | Không             |
-| Bật/tắt `SOLD_OUT`                | Có    | Có       | Có            | Không             |
-| Đặt `HIDDEN`                      | Có    | Không    | Không         | Không             |
-| Quản lý bàn/QR                    | Có    | Có       | Không         | Không             |
-| Ngưng bàn/món                     | Có    | Không    | Không         | Không             |
-| Mở phiên (QR bàn trống/nhân viên) | Có    | Có       | Không         | Có (QR bàn trống) |
-| Đóng phiên                        | Có    | Có       | Không         | Không             |
-| Chuyển bàn                        | Có    | Có       | Không         | Không             |
-| Tạo đơn thay khách                | Có    | Có       | Không         | Không             |
-| Nhận/từ chối/chế biến món         | Có    | Không    | Có            | Không             |
-| Đánh `SERVED`                     | Có    | Có       | Không         | Không             |
-| Huỷ món sau `PENDING`             | Có    | Có       | Không         | Không             |
-| Nhận/đóng yêu cầu                 | Có    | Có       | Không         | Không             |
-| Xác nhận thanh toán               | Có    | Có       | Không         | Không             |
-| Cấu hình tài khoản nhận tiền      | Có    | Không    | Không         | Không             |
-| Xem hạn mức                       | Có    | Không    | Không         | Không             |
-| Xem báo cáo doanh thu             | Có    | Không    | Không         | Không             |
-| Thao tác trong phiên              | Có    | Có       | Theo hàng đợi | Phiên mình        |
+| Hành động                           | Owner           | Employee        | Kitchen       | Guest             |
+| ----------------------------------- | --------------- | --------------- | ------------- | ----------------- |
+| Quản lý món, giá, tuỳ chọn          | Có              | Có              | Không         | Không             |
+| Bật/tắt `SOLD_OUT`                  | Có              | Có              | Có            | Không             |
+| Đặt `HIDDEN`                        | Có              | Không           | Không         | Không             |
+| Quản lý bàn/QR                      | Có              | Có              | Không         | Không             |
+| Ngưng bàn/món                       | Có              | Không           | Không         | Không             |
+| Mở phiên (QR bàn trống/nhân viên)   | Có              | Có              | Không         | Có (QR bàn trống) |
+| Đóng phiên                          | Có              | Có              | Không         | Không             |
+| Chuyển bàn                          | Có              | Có              | Không         | Không             |
+| Tạo đơn thay khách                  | Chưa triển khai | Chưa triển khai | Không         | Không             |
+| Nhận/từ chối/chế biến món           | Có              | Không           | Có            | Không             |
+| Đánh `SERVED`                       | Có              | Có              | Không         | Không             |
+| Huỷ món sau `PENDING`               | Có              | Có              | Không         | Không             |
+| Nhận/đóng yêu cầu                   | Có              | Có              | Không         | Không             |
+| Xác nhận thanh toán thủ công        | Có              | Có              | Không         | Không             |
+| Xử lý ngoại lệ SePay / xem đối soát | Có              | Không           | Không         | Không             |
+| Mở ca thu ngân                      | Có              | Có              | Không         | Không             |
+| Chốt ca thu ngân                    | Có              | Ca mình mở      | Không         | Không             |
+| Quản lý tài khoản nhân viên         | Có              | Không           | Không         | Không             |
+| Cấu hình tài khoản nhận tiền        | Có              | Không           | Không         | Không             |
+| Xem hạn mức                         | Có              | Không           | Không         | Không             |
+| Xem báo cáo doanh thu               | Có              | Không           | Không         | Không             |
+| Thao tác trong phiên                | Có              | Có              | Theo hàng đợi | Phiên mình        |
 
 Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm tra quyền phải chạy sau khi xác định tenant từ membership, không tin `restaurant_id` do client gửi.
 
@@ -190,19 +203,19 @@ Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm 
 ## 7. Audit
 
 - Phạm vi: cấu hình quán, tài khoản nhận tiền, membership, bàn, danh mục, món, tuỳ chọn (BR-082).
-- Mỗi bản ghi cần ai, lúc nào, giá trị trước và sau; đã có `old_values`/`new_values` JSONB và ghi cho món/tuỳ chọn/bàn ở M4 (xem `schema-service-payment-audit.md`).
+- Mỗi bản ghi cần ai, lúc nào, giá trị trước và sau; đã có `old_values`/`new_values` JSONB và ghi cho món/tuỳ chọn/bàn ở M4, membership/tài khoản nhân viên ở PR #32 (xem `schema-service-payment-audit.md`).
 - Audit là append-only; không update/delete.
 - Thay đổi trạng thái món có lịch sử riêng ở `order_item_status_history`; không thay thế audit cấu hình.
 
-## 8. Khoảng trống đã xử lý trong schema Prisma (2026-12-16, cập nhật 2026-12-20)
+## 8. Khoảng trống đã xử lý trong schema Prisma (cập nhật 2026-12-26)
 
 - Đã thêm `order_item_status_history.note`/`actor_membership_id`; CHECK lý do đã nằm trong migration init SQL.
-- Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`; CHECK `reconciliation`/lý do đã có trong migration.
-- Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after cho món/tuỳ chọn/bàn đã làm ở M4, audit mở rộng phiên/đơn/thanh toán vẫn là mục `S` sau MVP.
-- Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`.
+- Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`; CHECK `reconciliation`/lý do đã có trong migration. Migration SePay bổ sung `confirmation_source`/`sepay_transaction_id`, cho phép `confirmed_by_membership_id` null với nguồn `SEPAY`.
+- Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after cho món/tuỳ chọn/bàn đã làm ở M4, membership/tài khoản nhân viên ở PR #32, audit mở rộng phiên/đơn/thanh toán vẫn là mục `S` sau MVP.
+- Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`; migration SePay bổ sung `close_source`.
 - Đã thêm `order_items.created_at`/`updated_at`; partial index hàng đợi đã nằm trong migration SQL.
-- Đã thêm unique `order_batches(session_id, idempotency_key)`, unique `payment_qrs(session_id, version)`, partial unique QR còn hiệu lực và partial unique tên bàn active.
-- Đã chạy migration init, migration `20261220000000_add_payment_qr_transfer_reported_at`, seed, reset demo và e2e M1–M5. Còn lại: audit mở rộng phiên/đơn/thanh toán, kiểm thử âm từng CHECK vật lý đầy đủ và các mục `P`/`S` chưa làm.
+- Đã thêm unique `order_batches(session_id, idempotency_key)`, unique `payment_qrs(session_id, version)`, `payment_qrs.transfer_code`, partial unique QR còn hiệu lực và partial unique tên bàn active; migration bổ sung `sepay_transactions`, `cashier_shifts`, `users.avatar_url`, composite FK và partial unique ca `OPEN`.
+- Đã chạy migration init, `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar`, seed, reset demo và các bộ e2e liên quan. Còn lại: audit mở rộng phiên/đơn/thanh toán, kiểm thử âm từng CHECK vật lý đầy đủ, TTL QR và các mục `P`/`S` chưa làm.
 
 ## Liên kết
 

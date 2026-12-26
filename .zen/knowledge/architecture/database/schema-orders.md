@@ -2,14 +2,15 @@
 title: Schema đơn và món
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Schema đơn và món
 
 > TL;DR: Bốn bảng cho batch gửi món, dòng món, tuỳ chọn snapshot và lịch sử trạng thái. Mỗi batch là một lần gửi, mỗi dòng món giữ snapshot tên/giá/tuỳ chọn, và mọi lần chuyển trạng thái đều ghi lịch sử.
 
-`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` đã đồng bộ schema ngày 2026-12-20. Các bảng dưới đây mô tả schema hiện tại.
+`apps/api/prisma/schema.prisma` và migration SQL là nguồn cấu trúc hiện tại; `erd-full.dbml`/`erd-core.dbml` (và bản PlantUML fallback) đã đồng bộ schema ngày 2026-12-26. Các bảng dưới đây mô tả schema hiện tại.
 
 ## 1. `order_batches`
 
@@ -33,7 +34,7 @@ Nhóm món của một lần gửi. Batch chỉ để hiển thị, không có t
 **Quy tắc và khoảng trống**
 
 - Mỗi lần gửi món tạo một batch; batch không có trạng thái (BR-020).
-- Employee được tạo batch thay khách trong phiên mở; batch ghi `created_by_membership_id`; khách trong phiên thấy batch (BR-101, D-028).
+- Thiết kế cho phép Employee/Owner tạo batch thay khách với `created_by_membership_id` (BR-101, D-028); hiện luồng tạo đơn hộ chưa triển khai, mới có mở phiên hộ. Batch do khách tạo để trống cột này.
 - Idempotency key dùng để chống bấm hai lần hoặc retry mạng (`OQ-10`); unique theo phiên đã có trong Prisma/migration và DBML hiện tại, có test e2e M3.
 - `created_at` là mốc `submittedAt` cho công thức `due_at` của các dòng món.
 - Không lưu trạng thái batch; trạng thái nằm trên từng `order_items`.
@@ -86,7 +87,7 @@ Dòng món trong một batch, giữ snapshot và hạn chót bếp.
 - Không có trạng thái `PAID` trên món; thanh toán thuộc phiên (BR-029).
 - Gộp hiển thị chỉ khi cùng món + cùng tập tuỳ chọn + cùng ghi chú; dữ liệu vẫn lưu theo batch và item (BR-031).
 - `due_at = submittedAt + prep_minutes + buffer`; buffer mặc định 5 phút (BR-040, D-012).
-- "Đông" khi từ 20 món chưa xong hoặc món chờ lâu nhất quá 15 phút (BR-042).
+- "Đông" khi từ 20 phần món chưa xong hoặc món chờ lâu nhất quá 15 phút (BR-042); UI bếp hiện tính theo tổng `quantity` và dùng hằng số mặc định, chưa đọc cấu hình động từ `restaurant_settings`.
 - ETA của khách không lưu thành cột; service tính từ `due_at`, trạng thái và `restaurant_settings.kitchen_capacity`, trả khoảng 5 phút (BR-045, BR-046).
 - Cờ gấp giảm `due_at` 5 phút; Owner/Employee đặt, có lý do; Kitchen thấy nhưng không đặt (BR-044).
 - Đã bổ sung `created_at`/`updated_at` trên `order_items` khi materialize; index hàng đợi dùng `created_at`.

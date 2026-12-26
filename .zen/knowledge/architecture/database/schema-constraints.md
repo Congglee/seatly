@@ -2,12 +2,13 @@
 title: Check, unique đề xuất và FK
 type: knowledge
 status: active
-updated: 2026-12-20
+updated: 2026-12-26
+last_verified: 2026-12-26
 ---
 
 # Check, unique đề xuất và FK
 
-> TL;DR: Các check constraint, unique và partial unique dưới đây đã được chốt ngày 2026-12-16, đưa vào migration SQL đầu tiên và apply thành công trên Neon database `seatly_db`. Prisma schema validate pass; đã xác nhận 23 CHECK constraint và 6 partial index tồn tại trong database.
+> TL;DR: Các check constraint, unique và partial unique dưới đây đã được chốt ngày 2026-12-16 và bổ sung qua các migration SePay, cashier shifts; hiện có 33 CHECK constraint đang có (23 nền + 6 định nghĩa SePay thay thế/bổ sung + 5 cashier shifts), 52 FK và 8 partial index theo migration SQL. Prisma schema validate pass; các migration đã apply trên Neon `seatly_db` theo tài liệu triển khai.
 
 ## 1. Check constraints
 
@@ -63,7 +64,7 @@ CHECK (amount_due_vnd >= 0 AND amount_received_vnd >= 0);
 
 ALTER TABLE payment_qrs
 ADD CONSTRAINT payment_qrs_version_positive
-CHECK (version >= 1 AND amount_vnd >= 0);
+CHECK (version >= 1 AND amount_vnd > 0);
 ```
 
 Các check này đã được chốt ngày 2026-12-16 và đã nằm trong migration SQL đầu tiên (Prisma schema không biểu diễn CHECK). Bổ sung thêm các check đã chốt:
@@ -81,9 +82,13 @@ ALTER TABLE sessions ADD CONSTRAINT sessions_opened_actor_check CHECK (
   (opened_by_type = 'GUEST' AND opened_by_membership_id IS NULL)
   OR (opened_by_type IN ('OWNER', 'EMPLOYEE') AND opened_by_membership_id IS NOT NULL)
 );
+-- Định nghĩa mới thay thế bản init trong migration SePay:
 ALTER TABLE sessions ADD CONSTRAINT sessions_closed_state_check CHECK (
-  (status = 'OPEN' AND closed_at IS NULL AND close_reason IS NULL AND closed_by_membership_id IS NULL)
-  OR (status = 'CLOSED' AND closed_at IS NOT NULL AND close_reason IS NOT NULL AND closed_by_membership_id IS NOT NULL)
+  (status = 'OPEN' AND closed_at IS NULL AND close_reason IS NULL AND close_source IS NULL AND closed_by_membership_id IS NULL)
+  OR (status = 'CLOSED' AND closed_at IS NOT NULL AND close_reason IS NOT NULL AND (
+    (close_source = 'MANUAL' AND closed_by_membership_id IS NOT NULL)
+    OR (close_source = 'SEPAY' AND closed_by_membership_id IS NULL AND close_reason = 'PAYMENT_CONFIRMED')
+  ))
 );
 ALTER TABLE sessions ADD CONSTRAINT sessions_voided_note_check CHECK (
   close_reason IS DISTINCT FROM 'VOIDED' OR (close_note IS NOT NULL AND btrim(close_note) <> '')
@@ -118,6 +123,67 @@ ALTER TABLE refresh_tokens ADD CONSTRAINT refresh_tokens_replacement_check CHECK
 );
 ```
 
+### 1.2.1. Check bổ sung cho SePay, ca thu ngân và avatar
+
+```sql
+-- payment_qrs: transfer_code và bill_fingerprint đi cùng cặp, đúng format
+ALTER TABLE payment_qrs ADD CONSTRAINT payment_qrs_transfer_identity_check CHECK (
+  (transfer_code IS NULL AND bill_fingerprint IS NULL)
+  OR (transfer_code IS NOT NULL AND bill_fingerprint IS NOT NULL
+      AND transfer_code ~ '^SQ[0-9A-F]{12}$' AND bill_fingerprint ~ '^[0-9a-f]{64}$')
+);
+
+-- payments: nguồn xác nhận thủ công/tự động nhất quán
+ALTER TABLE payments ADD CONSTRAINT payments_confirmation_source_check CHECK (
+  (confirmation_source = 'MANUAL' AND confirmed_by_membership_id IS NOT NULL
+    AND (method <> 'CASH' OR sepay_transaction_id IS NULL))
+  OR (confirmation_source = 'SEPAY' AND confirmed_by_membership_id IS NULL
+    AND sepay_transaction_id IS NOT NULL AND method = 'VIETQR'
+    AND reconciliation = 'EXACT' AND amount_due_vnd > 0
+    AND amount_received_vnd = amount_due_vnd)
+);
+
+-- sepay_transactions
+ALTER TABLE sepay_transactions ADD CONSTRAINT sepay_transactions_amount_positive CHECK (amount_vnd > 0);
+ALTER TABLE sepay_transactions ADD CONSTRAINT sepay_transactions_transfer_code_format CHECK (
+  transfer_code IS NULL OR transfer_code ~ '^SQ[0-9A-F]{12}$'
+);
+ALTER TABLE sepay_transactions ADD CONSTRAINT sepay_transactions_state_check CHECK (
+  (status = 'WAITING_SERVICE' AND payment_qr_id IS NOT NULL AND waiting_started_at IS NOT NULL
+    AND resolved_at IS NULL AND resolved_by_membership_id IS NULL AND resolution_note IS NULL)
+  OR (status = 'REVIEW' AND resolved_at IS NULL AND resolved_by_membership_id IS NULL AND resolution_note IS NULL)
+  OR (status = 'APPLIED' AND payment_qr_id IS NOT NULL AND resolved_at IS NOT NULL AND (
+    (resolved_by_membership_id IS NULL AND resolution_note IS NULL)
+    OR (resolved_by_membership_id IS NOT NULL AND resolution_note IS NOT NULL AND btrim(resolution_note) <> '')
+  ))
+  OR (status = 'DISMISSED' AND resolved_at IS NOT NULL AND resolved_by_membership_id IS NOT NULL
+    AND resolution_note IS NOT NULL AND btrim(resolution_note) <> '')
+);
+
+-- cashier_shifts
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_opening_cash_nonnegative CHECK (opening_cash_vnd >= 0);
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_counted_cash_nonnegative CHECK (
+  counted_cash_vnd IS NULL OR counted_cash_vnd >= 0
+);
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_totals_nonnegative CHECK (
+  cash_revenue_vnd >= 0 AND transfer_revenue_vnd >= 0 AND total_revenue_vnd >= 0
+  AND expected_cash_vnd >= 0 AND payment_count >= 0
+);
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_totals_match CHECK (
+  total_revenue_vnd = cash_revenue_vnd + transfer_revenue_vnd
+  AND expected_cash_vnd = opening_cash_vnd + cash_revenue_vnd
+);
+ALTER TABLE cashier_shifts ADD CONSTRAINT cashier_shifts_state_check CHECK (
+  (status = 'OPEN' AND closed_at IS NULL AND closed_by_membership_id IS NULL
+    AND counted_cash_vnd IS NULL AND cash_difference_vnd IS NULL AND difference_reason IS NULL)
+  OR (status = 'CLOSED' AND closed_at IS NOT NULL AND closed_by_membership_id IS NOT NULL
+    AND counted_cash_vnd IS NOT NULL AND cash_difference_vnd IS NOT NULL
+    AND cash_difference_vnd = counted_cash_vnd - expected_cash_vnd
+    AND ((cash_difference_vnd = 0 AND difference_reason IS NULL)
+      OR (cash_difference_vnd <> 0 AND difference_reason IS NOT NULL AND btrim(difference_reason) <> '')))
+);
+```
+
 ### 1.3. Check lịch sử trạng thái
 
 Brief rev2 nói "giữ history CHECK" nhưng chưa nêu biểu thức. Đã đưa vào migration SQL:
@@ -132,31 +198,38 @@ Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng 
 
 ### 1.4. Check nhất quán phiên và thanh toán
 
-Cập nhật 2026-12-20: các check tương ứng đã có trong migration; `payments.amount_due_vnd` khớp bill do service/transaction đảm bảo:
+Cập nhật 2026-12-26: các check tương ứng đã có trong migration; `payments.amount_due_vnd` khớp bill do service/transaction đảm bảo:
 
-- `sessions.status = 'CLOSED'` thì `closed_at` và `close_reason` phải có giá trị.
-- `sessions.status = 'OPEN'` thì `closed_at` và `close_reason` phải null.
+- `sessions.status = 'CLOSED'` thì `closed_at`, `close_reason`, `close_source` phải có giá trị; nguồn `MANUAL` cần `closed_by_membership_id`, nguồn `SEPAY` để trống người đóng và chỉ áp dụng cho `PAYMENT_CONFIRMED`.
+- `sessions.status = 'OPEN'` thì các cột đóng đều null.
 - `payments.reconciliation = 'EXACT'` khi `amount_received_vnd = amount_due_vnd`; `UNDERPAID` khi nhỏ hơn; `OVERPAID` khi lớn hơn.
+- `payments.confirmation_source = 'SEPAY'` buộc `VIETQR`, `EXACT`, `sepay_transaction_id` có giá trị, `confirmed_by_membership_id` null.
 - `payments.amount_due_vnd` phải khớp bill tại thời điểm đóng; không tính lại sau.
 
 ## 2. Unique đã chốt ngày 2026-12-16
 
-| Ràng buộc                                                                   | Lý do                               | Cách enforce                       |
-| --------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------- |
-| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`     | Một Owner active một quán           | Partial unique trong SQL migration |
-| `dining_tables(restaurant_id, lower(btrim(name))) WHERE status = 'ACTIVE'`  | Tránh trùng tên bàn đang hoạt động  | Partial unique trong SQL migration |
-| `payment_qrs(session_id) WHERE invalidated_at IS NULL`                      | Mỗi phiên một QR còn hiệu lực       | Partial unique trong SQL migration |
-| `order_item_options(order_item_id, option_id)`                              | Tránh trùng tuỳ chọn trong một dòng | Unique trong Prisma schema         |
-| `payment_qrs(session_id, version)`                                          | Version QR không trùng              | Unique trong Prisma schema         |
-| `order_batches(session_id, idempotency_key)`                                | Chống gửi trùng                     | Unique trong Prisma schema         |
-| Tên danh mục/món/tuỳ chọn không unique ở DB; service kiểm tra trùng nếu cần | Tránh vướng bản ghi ẩn/ngừng        | Quyết định chủ động defer          |
+| Ràng buộc                                                                   | Lý do                                   | Cách enforce                           |
+| --------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------- |
+| `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`     | Một Owner active một quán               | Partial unique trong SQL migration     |
+| `dining_tables(restaurant_id, lower(btrim(name))) WHERE status = 'ACTIVE'`  | Tránh trùng tên bàn đang hoạt động      | Partial unique trong SQL migration     |
+| `payment_qrs(session_id) WHERE invalidated_at IS NULL`                      | Mỗi phiên một QR còn hiệu lực           | Partial unique trong SQL migration     |
+| `order_item_options(order_item_id, option_id)`                              | Tránh trùng tuỳ chọn trong một dòng     | Unique trong Prisma schema             |
+| `payment_qrs(session_id, version)`                                          | Version QR không trùng                  | Unique trong Prisma schema             |
+| `payment_qrs.transfer_code`                                                 | Mã `SQ` không trùng giữa các QR         | Unique trong Prisma/migration          |
+| `payment_qrs(restaurant_id, id)`                                            | Đích composite FK cùng quán             | Unique trong Prisma/migration          |
+| `payments.sepay_transaction_id`                                             | Một giao dịch sinh tối đa một khoản thu | Unique nullable trong Prisma/migration |
+| `sepay_transactions.provider_transaction_id`                                | Chống trùng webhook theo `id` SePay     | Unique trong Prisma/migration          |
+| `sepay_transactions(restaurant_id, id)`                                     | Đích composite FK cùng quán             | Unique trong Prisma/migration          |
+| `cashier_shifts(restaurant_id) WHERE status = 'OPEN'`                       | Một ca mở mỗi quán                      | Partial unique trong SQL migration     |
+| `order_batches(session_id, idempotency_key)`                                | Chống gửi trùng                         | Unique trong Prisma schema             |
+| Tên danh mục/món/tuỳ chọn không unique ở DB; service kiểm tra trùng nếu cần | Tránh vướng bản ghi ẩn/ngừng            | Quyết định chủ động defer              |
 
 ## 3. FK và on delete
 
 - Brief rev2 chọn `RESTRICT`; DDL đã materialize trong migration init với FK `onDelete: Restrict`, `onUpdate: Restrict`.
 - Không dùng `CASCADE` cho dữ liệu lịch sử (`order_item_options`, `order_item_status_history`, `audit_logs`).
 - Các bảng one-to-one dùng PK = FK; xoá quán sẽ bị chặn bởi `RESTRICT`.
-- Composite FK `(restaurant_id, id)` là hardening, chưa dùng ở v1 (D-025).
+- Đã dùng composite FK `(restaurant_id, id)` cho `sepay_transactions` → `payment_qrs` và `payments` → `sepay_transactions`; các quan hệ còn lại vẫn dùng single-column FK + service scoping (D-025, D-042).
 
 ## 4. Khoảng trống đã xử lý khi materialize
 
@@ -171,7 +244,7 @@ Cập nhật 2026-12-20: các check tương ứng đã có trong migration; `pay
 9. [x] Chốt default cho `id`, `created_at`, `updated_at`, `status`, settings/limits.
 10. [x] Chốt các unique/partial unique ở mục 2; phần `CHECK` đã nằm trong SQL migration.
 
-Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Cập nhật 2026-12-20: các flow M1–M4 và M5 đã có e2e kiểm chứng state machine, idempotency, thanh toán/QR, quota, audit và concurrency ở các điểm chính; kiểm thử âm từng CHECK constraint vật lý đầy đủ vẫn chưa chạy.
+Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Cập nhật 2026-12-26: các flow M1–M5, SePay reconciliation, đối soát, ca thu ngân và các thay đổi tài khoản nhân viên đã có code/e2e kiểm chứng ở các điểm chính; migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar` đã bổ sung các CHECK/unique/FK nêu trên. Kiểm thử âm từng CHECK constraint vật lý đầy đủ vẫn chưa chạy.
 
 ## Liên kết
 

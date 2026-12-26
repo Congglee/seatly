@@ -9,6 +9,8 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "local:setup": "node scripts/local-demo.mjs setup",
+    "local:start": "node scripts/local-demo.mjs start",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
