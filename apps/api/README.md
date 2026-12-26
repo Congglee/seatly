@@ -1,250 +1,214 @@
 # Seatly API
 
-`@seatly/api` is the NestJS 11 backend for Seatly. It exposes the REST API and Socket.IO gateway, owns the Prisma/PostgreSQL data model, and implements staff authentication, restaurant-scoped operations, table sessions and ordering, kitchen flow, checkout, cashier shifts, reporting, and optional SePay webhook reconciliation.
+`@seatly/api` is the backend for Seatly, built with NestJS 11, Prisma, and PostgreSQL. It provides the data and live updates used by the web app, handles staff accounts and restaurant data, and runs the table, ordering, kitchen, payment, and reporting rules.
 
 For the product overview, local setup, demo data, and screenshots, see the root [README](../../README.md). For frontend details, see [apps/web/README.md](../web/README.md).
 
-## Capabilities
+## What the API handles
 
-- **Staff authentication and access control:** email/password login with rate limiting, JWT access and refresh tokens, token rotation and logout, current profile read/update, role-based access for `Owner`, `Employee`, and `Kitchen`, and restaurant-scoped data access derived from the authenticated membership.
-- **Restaurant operations:** staff accounts (create, edit, role, password reset, activate/deactivate), audit logs, restaurant limits (defaults: 30 tables, 60 menu items, 8 staff), menu categories/items/options and availability states, tables and static QR tokens, sessions and table moves, guest entry/join, order batches and items with status history, kitchen queue and performance stats, and service requests.
-- **Checkout and reconciliation:** session bills, VietQR EMV QR generation and versioning, manual cash/VietQR confirmation, abandoning a session without payment, guest transfer reports, receiving bank account settings, cashier shifts, owner reconciliation summary and ledger, owner payment reviews, and reports overview.
-- **Optional SePay integration:** signed webhook endpoint, transaction storage, duplicate protection, exact-match reconciliation, delivery-based auto-settlement, ordering pause on early payment, and owner-only exception resolution.
-- **Realtime:** JWT-authenticated Socket.IO gateway with rooms for staff, kitchen, owners, and guest table sessions.
-- **Supporting services:** UploadThing image uploads, optional Resend email configuration, Pino request logging, Swagger documentation, and a public health endpoint.
+- **Staff accounts and access:** email and password sign-in, roles (`Owner`, `Employee`, `Kitchen`), account creation and updates, password resets, restaurant limits, and keeping each restaurant's data separate.
+- **Menu and tables:** categories, dishes, options, availability, dish photos, tables, and static QR codes.
+- **Table visits and ordering:** guest entry from a table QR code, order rounds, dish status and history, kitchen queue and performance, service requests, and moving a visit between tables.
+- **Checkout and payments:** bills, cash and VietQR confirmation, guest transfer reports, payment QR codes, cashier shifts, payment reconciliation, and owner reports.
+- **Optional SePay matching:** checks incoming bank transfers, matches them to the right table and bill, settles delivered visits automatically, pauses new orders when money arrives early, and saves exceptions for owner review.
+- **Supporting features:** live updates, image uploads, optional email setup, request logging, interactive API documentation, and a health check.
 
-Staff login is the only authentication flow; self-registration, email verification, and password-reset-by-email endpoints are not implemented. Staff accounts are created by an owner or seeded from sample data.
+Staff sign-in is the only sign-in flow; public registration, email verification, and email password reset are not implemented. Staff accounts come from the sample data or are created by an owner.
 
-## Architecture
+## How the code is organized
 
-Feature modules live under `src/routes/<domain>/`. Each module keeps routes and decorators in a controller, business rules in a service, Prisma access in a repository, Zod DTOs and models in feature files, and domain errors in an error file. Shared infrastructure lives in `src/shared`: validated environment config, guards and decorators, the Zod validation pipe, serializers and interceptors, exception filters, Prisma/hash/token/email services, and payment helpers.
+Each feature lives in its own folder under `src/routes`, with separate parts for HTTP endpoints, business logic, and database access. Shared code under `src/shared` handles configuration, access checks, request validation, logging, email, and payment helpers.
 
 ```mermaid
 flowchart LR
-  Client["Web BFF / API client"] --> Controller["Controller<br/>routes, guards, Zod DTOs"]
-  Controller --> Service["Service<br/>business rules"]
-  Service --> Repo["Repository<br/>Prisma queries"]
-  Repo --> DB[("PostgreSQL<br/>Neon adapter")]
-  Service --> Gateway["RealtimeGateway<br/>Socket.IO rooms"]
-  Gateway --> Sockets["Staff, kitchen, owner, and guest sockets"]
-  SePay["SePay webhook"] --> Controller
+  Client["Web app"] --> Route["API endpoint"]
+  Route --> Logic["Feature logic"]
+  Logic --> DB[("PostgreSQL")]
+  Logic -.->|Live updates| Client
+  SePay["SePay notification<br/>optional"] --> Route
 ```
 
-### Request pipeline
+### Access and security
 
-- `main.ts` creates the NestJS app with raw-body support (needed for webhook signatures), Helmet, CORS enabled (`origin: true`), and `trust proxy` set to `loopback`. It mounts Swagger at `/docs` with Bearer auth and starts the server on `PORT`.
-- `src/app.module.ts` registers the global `CustomZodValidationPipe`, `ZodSerializerInterceptor`, `JsonSerializeInterceptor`, `HttpExceptionFilter`, and rate-limiting guard. Global limits are 60 requests per minute and 200 requests per 2 minutes; login also uses `LoginRateLimitGuard`.
-- `AuthenticationGuard` and `RolesGuard` are registered as global guards. `@IsPublic()` marks unauthenticated routes, `@Roles(...)` enforces staff roles, and `@UseGuards(GuestSessionGuard)` protects guest session routes.
-- Responses are serialized through Zod schemas; validation and domain failures use standard NestJS HTTP exceptions (`401`, `403`, `404`, `409`, `422`, `429`).
-- Pino logs request metadata and responses to `logs/app.log`, and is silent when `NODE_ENV=test`.
-- Swagger UI at `/docs` documents request and response schemas with Bearer authorization.
+Staff sign in with email and password and receive a short-lived access token plus a refresh token. Each account belongs to one restaurant and has one role; every staff request is limited to that restaurant's data. Guests do not sign in; they get access only to their table visit through a session token tied to that visit.
 
-### Staff and guest credentials
+Requests are validated before reaching business logic, and protected routes check the caller's role or table access. Requests are also rate-limited. Backend logs are written to `logs/app.log`. Never commit `.env` or secrets.
 
-- **Staff:** `POST /auth/login` returns an access token and a refresh token. Protected routes expect `Authorization: Bearer <accessToken>`; the token payload carries the user, membership, restaurant, and role. Refresh tokens are stored hashed, rotated on `POST /auth/refresh-token`, and revoked on logout. Deactivated memberships and suspended restaurants are rejected on login, refresh, and profile reads.
-- **Guest:** the guest entry flow calls `GET /guest/tables/:qrToken` and `POST /guest/sessions` to open or join the table's open session. The response includes a guest session token bound to the session ID. Protected guest routes expect `Authorization: Bearer <guestSessionToken>` and verify that the token's session ID matches the `:sessionId` parameter.
-- All staff queries are scoped by the `restaurantId` from the authenticated membership; guest queries are scoped by the session's restaurant and session ID.
+### Live updates
 
-### Realtime
+Open screens receive live changes for orders, kitchen updates, service requests, tables, payments, and payment reviews through a Socket.IO connection. Staff connections receive updates for their restaurant and role; guest connections receive updates for their table visit only.
 
-The Socket.IO gateway runs on the same HTTP server. Connections authenticate with a short-lived JWT in the handshake `auth.token`; tokens expire with a server-side timer.
+## Database
 
-- Staff obtain a token from `POST /realtime/token`; guests obtain one from `POST /guest/sessions/:sessionId/realtime-token`.
-- Rooms: `restaurant:<restaurantId>:staff` (Owner and Employee), `restaurant:<restaurantId>:kitchen` (Owner and Kitchen), `restaurant:<restaurantId>:owner` (Owner), and `session:<sessionId>` (guests in that session).
-- Event names and payload schemas are defined in `packages/shared/src/realtime.ts`: `order.batch.created`, `order.item.status_changed`, `service_request.created`, `service_request.updated`, `session.closed`, `session.table_moved`, `payment.confirmed`, `payment.qr.changed`, `payment.settlement.changed`, and `payment.review.changed`.
+The API uses PostgreSQL through Prisma. The schema is in `prisma/schema.prisma`, database changes are in `prisma/migrations`, and sample data is created by `prisma/seed.ts`. The generated Prisma client in `src/generated/prisma` should not be edited by hand.
 
-## Database and Prisma
-
-Prisma 7 uses the Neon serverless adapter (`@prisma/adapter-neon`). The generated client is written to `src/generated/prisma`.
-
-- `DATABASE_URL` is the pooled connection used at runtime.
-- `DIRECT_URL` is the direct connection used by `prisma.config.ts` for Prisma CLI and migrations. If `DIRECT_URL` is empty, the Prisma config falls back to `DATABASE_URL`.
-- `prisma/schema.prisma` defines the database schema and enums; `prisma/migrations/` holds SQL migrations; `prisma/seed.ts` seeds sample data.
-
-Schema domains:
-
-| Domain                    | Models                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| Identity and tenancy      | `User`, `RefreshToken`, `Restaurant`, `Membership`, `RestaurantSetting`, `RestaurantLimit`, `RestaurantPaymentAccount` |
-| Menu and tables           | `DiningTable`, `MenuCategory`, `MenuItem`, `MenuOption`                                  |
-| Sessions and orders       | `Session`, `SessionTableMove`, `OrderBatch`, `OrderItem`, `OrderItemOption`, `OrderItemStatusHistory` |
-| Service                   | `ServiceRequest`                                                                         |
-| Payments and shifts       | `Payment`, `PaymentQr`, `SepayTransaction`, `CashierShift`                               |
-| Audit                     | `AuditLog`                                                                               |
+| Area                    | What it stores                                                               |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| Restaurants and staff   | Restaurants, staff accounts, roles, settings, limits, and receiving accounts |
+| Menu and tables         | Menu categories, dishes, options, tables, and QR codes                       |
+| Table visits and orders | Table visits, order rounds, dishes, options, status history, and table moves |
+| Service requests        | Calls for staff and bill requests from guests                                |
+| Payments and shifts     | Confirmed payments, payment QR codes, SePay transfers, and cashier shifts    |
+| Audit log               | History of important changes                                                 |
 
 ### Database commands
 
 Run from the repository root:
 
-| Command                                              | Purpose                                                                 |
-| ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| `pnpm --filter @seatly/api db:validate`              | Validate the Prisma schema.                                             |
-| `pnpm --filter @seatly/api db:format`                | Format the Prisma schema.                                               |
-| `pnpm --filter @seatly/api db:generate`              | Generate the Prisma client into `src/generated/prisma`.                 |
-| `pnpm --filter @seatly/api db:migrate`               | Create and apply a migration in development.                            |
-| `pnpm --filter @seatly/api db:migrate:deploy`        | Apply pending migrations.                                               |
-| `pnpm --filter @seatly/api db:seed`                  | Seed sample restaurants, staff accounts, menus, and tables.             |
-| `pnpm --filter @seatly/api db:reset-demo`            | Reset and reseed only the sample tenants A, B, and C; use with care.    |
+| Command                                       | Purpose                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm --filter @seatly/api db:validate`       | Check the schema file.                                               |
+| `pnpm --filter @seatly/api db:format`         | Format the schema file.                                              |
+| `pnpm --filter @seatly/api db:generate`       | Regenerate the database client.                                      |
+| `pnpm --filter @seatly/api db:migrate`        | Create and apply a database change in development.                   |
+| `pnpm --filter @seatly/api db:migrate:deploy` | Apply pending database changes.                                      |
+| `pnpm --filter @seatly/api db:seed`           | Load sample restaurants, staff, menu, and tables.                    |
+| `pnpm --filter @seatly/api db:reset-demo`     | Reset and reload only sample restaurants A, B, and C; use with care. |
 
 ### Sample data
 
-The seed creates three restaurants with deterministic accounts:
+The seed creates three restaurants:
 
-| Restaurant      | Tables | Purpose                                         |
-| --------------- | ------ | ----------------------------------------------- |
-| Quán A - Quota  | 30     | Limit and quota checks                          |
-| Quán B - Demo   | 10     | Main single-restaurant demo                     |
-| Quán C - Tenant | 30     | Restaurant-scoped data isolation checks         |
+| Restaurant      | Tables | Used for               |
+| --------------- | ------ | ---------------------- |
+| Quán A - Quota  | 30     | Limit checks           |
+| Quán B - Demo   | 10     | Main demo              |
+| Quán C - Tenant | 30     | Data separation checks |
 
-Each restaurant receives three staff accounts: `owner.<a|b|c>@seatly.local`, `employee.<a|b|c>@seatly.local`, and `kitchen.<a|b|c>@seatly.local`. Their password is the value of `SEED_STAFF_PASSWORD`. The seed also creates menu categories, dishes with images and options, and static table QR tokens.
+Each restaurant has three staff accounts: `owner.b@seatly.local`, `employee.b@seatly.local`, and `kitchen.b@seatly.local`. Replace `b` with `a` or `c` for the other sample restaurants. The password is the value of `SEED_STAFF_PASSWORD`. The seed also creates menu categories, dishes with photos and options, and table QR codes.
 
-`pnpm local:setup` at the repository root builds `@seatly/shared`, runs `db:generate`, applies migrations with `db:migrate:deploy`, and runs `db:seed`.
+`pnpm local:setup` at the repository root builds the shared package, regenerates the database client, applies database changes, and loads the sample data.
 
 ## Environment variables
 
-Create `apps/api/.env` from `apps/api/.env.example`. The runtime config loader reads `.env` from the API working directory and validates it with Zod; values already present in `process.env` take precedence. Never commit `.env` or secrets.
+Copy `apps/api/.env.example` to `apps/api/.env` and fill the values. The app checks required settings at startup. Never commit `.env` or secrets.
 
-| Variable               | Required                   | Notes                                                                                                                  |
-| ---------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`             | No                         | `development`, `test`, `production`, or `staging`; default `development`.                                              |
-| `PORT`                 | No                         | HTTP port; default `8080`.                                                                                             |
-| `DATABASE_URL`         | Yes                        | Pooled PostgreSQL connection string used at runtime.                                                                    |
-| `DIRECT_URL`           | Yes for migrations and CLI | Direct PostgreSQL connection used by Prisma CLI; the local setup script requires it.                                    |
-| `ACCESS_TOKEN_SECRET`  | Yes                        | JWT signing secret; minimum 32 characters.                                                                              |
-| `SEED_STAFF_PASSWORD`  | Required for seeding       | Staff account password used by the seed; minimum 6 characters. Not read by the runtime config schema.                   |
-| `UPLOADTHING_TOKEN`    | Optional                   | Needed for image upload through `POST /uploads/images`.                                                                 |
-| `RESEND_API_KEY`       | Optional                   | Resend API key for the shared email service.                                                                            |
-| `MAIL_FROM`            | Optional                   | Verified sender for the shared email service, for example `Seatly <onboarding@resend.dev>`.                            |
-| `SEPAY_ENABLED`        | Optional                   | Disabled unless set to `true` or `1`.                                                                                   |
-| `SEPAY_RESTAURANT_ID`  | When SePay is enabled      | UUID of the single restaurant that owns the configured webhook.                                                         |
-| `SEPAY_BANK_BIN`       | When SePay is enabled      | 6-digit bank BIN matching the receiving account saved in Seatly settings.                                               |
-| `SEPAY_GATEWAY`        | When SePay is enabled      | Exact SePay `gateway` value, for example `Vietcombank`. Legacy alias: `SEPAY_EXPECTED_GATEWAY`.                         |
-| `SEPAY_WEBHOOK_SECRET` | One auth method required   | HMAC-SHA256 secret, minimum 16 characters.                                                                              |
-| `SEPAY_API_KEY`        | One auth method required   | API key alternative to HMAC. Legacy alias: `PAYMENT_API_KEY`.                                                          |
+| Variable               | Required                   | Notes                                                                                                 |
+| ---------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`             | No                         | `development`, `test`, `production`, or `staging`; default `development`.                             |
+| `PORT`                 | No                         | Server port; default `8080`.                                                                          |
+| `DATABASE_URL`         | Yes                        | PostgreSQL connection string used by the app.                                                         |
+| `DIRECT_URL`           | Yes for migrations and CLI | Direct PostgreSQL connection for migrations and database scripts; the local setup script requires it. |
+| `ACCESS_TOKEN_SECRET`  | Yes                        | Secret used to sign staff sign-in tokens; at least 32 characters.                                     |
+| `SEED_STAFF_PASSWORD`  | For seeding                | Password for sample staff accounts; at least 6 characters. Only used by the seed script.              |
+| `UPLOADTHING_TOKEN`    | Optional                   | Needed for image uploads.                                                                             |
+| `RESEND_API_KEY`       | Optional                   | Email service key; current sign-in flow does not send email.                                          |
+| `MAIL_FROM`            | Optional                   | Sender address for email, for example `Seatly <onboarding@resend.dev>`.                               |
+| `SEPAY_ENABLED`        | Optional                   | Off unless set to `true` or `1`.                                                                      |
+| `SEPAY_RESTAURANT_ID`  | When SePay is enabled      | Restaurant ID (UUID) that receives the SePay notifications.                                           |
+| `SEPAY_BANK_BIN`       | When SePay is enabled      | 6-digit bank code matching the receiving account in Seatly settings.                                  |
+| `SEPAY_GATEWAY`        | When SePay is enabled      | Exact bank gateway name SePay sends, for example `Vietcombank`; `SEPAY_EXPECTED_GATEWAY` also works.  |
+| `SEPAY_WEBHOOK_SECRET` | One auth method required   | Shared secret for SePay signatures; at least 16 characters.                                           |
+| `SEPAY_API_KEY`        | One auth method required   | API key alternative to the shared secret; `PAYMENT_API_KEY` also works.                               |
 
-If both `SEPAY_WEBHOOK_SECRET` and `SEPAY_API_KEY` are set, either authentication method is accepted. The shared email service is configured through Resend, but current authentication endpoints do not send email.
+If both `SEPAY_WEBHOOK_SECRET` and `SEPAY_API_KEY` are set, either method is accepted. The shared email service is set up through Resend, but current sign-in endpoints do not send email.
 
 ## API overview
 
-Local base URL: `http://localhost:8080`. Swagger at `/docs` is the complete reference for request and response shapes.
+Local API address: `http://localhost:8080`. Interactive API documentation is at `http://localhost:8080/docs`, with full request and response details.
 
-- `GET /health` returns `{ "status": "ok", "service": "seatly-api", "timestamp": "<ISO date>" }` without authentication.
-- Staff routes use `Authorization: Bearer <accessToken>`.
-- Guest routes marked "Guest token" use `Authorization: Bearer <guestSessionToken>` with the matching session ID in the path.
-- SePay webhook routes are public but require HMAC or API key authentication; disabled or misconfigured webhooks are rejected.
+| Area                          | Route prefix                                      | Who can use it                                                 |
+| ----------------------------- | ------------------------------------------------- | -------------------------------------------------------------- |
+| Health check                  | `/health`                                         | Anyone                                                         |
+| Sign-in and profile           | `/auth`                                           | Public sign-in and refresh; staff for the rest                 |
+| Staff accounts, limits, audit | `/accounts`, `/settings`, `/audit-logs`           | Owner                                                          |
+| Menu and tables               | `/menu`, `/tables`                                | Staff by role                                                  |
+| Guest entry                   | `/guest`                                          | Guests with a table QR code                                    |
+| Orders, kitchen, service      | `/orders`, `/kitchen`, `/service-requests`        | Guests for their visit; staff by role                          |
+| Checkout and shifts           | `/sessions`, `/cashier-shifts`                    | Owner and Employee; guests for payment QR and transfer reports |
+| Payments and reports          | `/payment-reviews`, `/reconciliation`, `/reports` | Owner                                                          |
+| Image uploads                 | `/uploads/images`                                 | Owner and Employee; JPEG, PNG, or WebP up to 4 MB              |
+| Live updates                  | `/realtime/token`                                 | Staff                                                          |
+| SePay notifications           | `/webhooks/sepay` (plus legacy paths)             | SePay, checked by signature or API key                         |
 
-| Group                 | Representative endpoints                                                                                             | Access                                          |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Health                | `GET /health`                                                                                                        | Public                                          |
-| Auth                  | `POST /auth/login`, `POST /auth/refresh-token`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/me`               | Public login/refresh; staff bearer for the rest; `PATCH /auth/me` for Owner/Employee |
-| Accounts              | `GET /accounts`, `POST /accounts`, `PATCH /accounts/:id`                                                             | Owner                                           |
-| Audit                 | `GET /audit-logs`                                                                                                    | Owner                                           |
-| Settings              | `GET /settings/limits`, `GET /settings/payment-account`, `PUT /settings/payment-account`                             | Owner                                           |
-| Menu                  | `/menu/categories`, `/menu/items`, `/menu/items/:id/status`, `/menu/items/:id/options`, `/menu/options/:id`          | Staff reads; Owner/Employee writes; Kitchen may update item status |
-| Tables                | `GET /tables`, `GET /tables/:id`, `POST /tables`, `PATCH /tables/:id`                                               | Owner, Employee                                 |
-| Sessions              | `POST /sessions`, `GET /sessions/:id`, `PATCH /sessions/:id/display-name`, `PATCH /sessions/:id/table`              | Owner, Employee                                 |
-| Guest entry           | `GET /guest/tables/:qrToken`, `POST /guest/sessions`, `GET /guest/sessions/:sessionId`, `GET /guest/sessions/:sessionId/menu`, `GET /guest/sessions/:sessionId/payment-result`, `POST /guest/sessions/:sessionId/realtime-token` | Public entry; Guest token for session routes |
-| Orders and kitchen    | `POST/GET /guest/sessions/:sessionId/orders`, `POST /guest/sessions/:sessionId/order-items/:itemId/cancel`, `GET /orders`, `PATCH /orders/items/:id/status`, `GET /kitchen/queue`, `GET /kitchen/stats`, `PATCH /kitchen/items/:id/status` | Guest token; Owner/Employee for orders; Owner/Kitchen for kitchen |
-| Service requests      | `POST/GET /guest/sessions/:sessionId/service-requests`, `POST /guest/sessions/:sessionId/service-requests/:requestId/cancel`, `GET /service-requests`, `PATCH /service-requests/:id/status` | Guest token; Owner/Employee for staff routes |
-| Checkout              | `GET /sessions/:id/bill`, `GET/POST /sessions/:id/payment-qr`, `POST /sessions/:id/payment`, `POST /sessions/:id/abandon`, `GET /guest/sessions/:sessionId/payment-qr`, `POST /guest/sessions/:sessionId/payment-qr/:qrId/report-transfer` | Owner/Employee; Guest token for guest routes |
-| Cashier shifts        | `GET /cashier-shifts/current`, `POST /cashier-shifts/open`, `POST /cashier-shifts/:id/close`, `GET /cashier-shifts` | Owner, Employee                                |
-| Payment reviews       | `GET /payment-reviews`, `POST /payment-reviews/:id/resolve`                                                          | Owner                                           |
-| Reconciliation        | `GET /reconciliation/summary`, `GET /reconciliation/ledger`                                                          | Owner                                           |
-| Reports               | `GET /reports/overview`                                                                                              | Owner                                           |
-| Uploads               | `POST /uploads/images` (JPEG, PNG, or WebP, up to 4 MB)                                                              | Owner, Employee                                 |
-| Realtime token        | `POST /realtime/token`                                                                                               | Staff                                           |
-| SePay webhooks        | `POST /webhooks/sepay`, `POST /sepay/webhook`, `POST /payments/sepay/webhook`                                        | Public, signature or API key verified           |
+Staff routes use a staff sign-in token. Guest routes for a table visit use the guest's visit token and only work for that visit. SePay notification paths accept signed requests using the shared secret or an API key; exact headers and payloads are covered in the API code and tests.
 
 ## Payments and SePay reconciliation
 
 ### Manual cash and VietQR
 
-- The bill includes only billable items; `CANCELLED` and `REJECTED` items are excluded. Checkout warns about items that are not yet `SERVED`.
-- Only `Owner` or `Employee` can confirm payment. A guest's transfer report only informs staff and never settles the bill.
+- The bill includes only chargeable dishes; canceled and rejected dishes are left out. Checkout warns when some dishes have not been delivered yet.
+- Only an `Owner` or `Employee` can confirm payment. A guest's report that they transferred money only notifies staff and never settles the bill by itself.
 - The amount received is stored separately from the amount due. Any shortfall or overpayment requires a reason.
-- A session can have at most one confirmed payment. Confirmation closes the session, frees the table, and records the received amount on the confirmation date in `Asia/Ho_Chi_Minh`.
-- Abandoning an unpaid session closes it as `ABANDONED_UNPAID`; the bill is retained but the amount is not counted as revenue.
-- A session with an unresolved SePay transaction cannot be manually settled or abandoned until the owner resolves the exception.
-- VietQR payloads follow the EMV format. QR codes do not expire on a timer yet; "Hết hiệu lực" reflects `invalidatedAt`.
+- A table visit can have at most one confirmed payment. Confirming it closes the visit, frees the table, and records the amount on that date in Vietnam time.
+- Leaving without paying closes the visit as unpaid. The bill is kept, but the amount does not count as revenue.
+- A visit with an unresolved SePay transfer cannot be settled or closed as unpaid manually until the owner resolves the issue.
+- Payment QR codes do not expire by time yet; they become invalid when replaced or when the visit closes.
 
 ### Cashier shifts
 
-- Each restaurant has at most one open cashier shift. `Owner` or `Employee` can open a shift; the opener or any `Owner` can close it.
-- Shift totals count confirmed payments by `confirmedAt`: cash revenue, expected cash in the drawer, transfer revenue, total revenue, counted cash, and the difference with a required reason when counts do not match.
-- Pending SePay transfers received during the current shift are shown separately and are not included in a closed shift snapshot; the shift screen warns that they will count toward the shift that is open when payment is confirmed.
-- An open shift that crosses a Vietnam calendar day or stays open for 16 hours is marked overdue and warns staff in the shift card and close dialog. It is never closed automatically and still blocks opening another shift until the opener or an `Owner` closes it.
-- Closed shifts spanning two or more Vietnam calendar days include a per-day revenue breakdown.
+- Each restaurant has at most one open cashier shift. `Owner` or `Employee` can open one; the person who opened it or any `Owner` can close it.
+- Shift totals count confirmed payments by confirmation time: cash revenue, cash expected in the drawer, transfer revenue, total revenue, counted cash, and the difference with a required reason when the count does not match.
+- Pending SePay transfers received during the current shift are shown separately and are not included in a closed shift. The shift screen explains that they count toward whichever shift is open when payment is confirmed.
+- An open shift that crosses a Vietnam calendar day or stays open for 16 hours shows an overdue warning in the shift card and close dialog. It is never closed automatically and blocks opening another shift until it is closed.
+- Closed shifts spanning two or more Vietnam calendar days show revenue for each day.
 
-### SePay webhook setup
+### SePay setup
 
-SePay reconciliation is disabled by default. To connect a real bank account and SePay webhook:
+SePay matching is off by default. To connect a bank account:
 
-1. In Seatly as `Owner`, open **Cài đặt → Nhận tiền** and save the receiving bank account: 6-digit `bankBin`, `accountNumber`, `accountHolderName`, and enable it. The account must be the bank account linked to the SePay configuration and must match `SEPAY_BANK_BIN` and `SEPAY_GATEWAY`.
-2. Add the SePay values to `apps/api/.env` (never commit them): `SEPAY_ENABLED=true`, `SEPAY_RESTAURANT_ID`, `SEPAY_BANK_BIN`, `SEPAY_GATEWAY`, and either `SEPAY_WEBHOOK_SECRET` or `SEPAY_API_KEY`. For sample data, use Quán B's restaurant UUID from the database or seed for `SEPAY_RESTAURANT_ID`.
-3. In SePay's webhook dashboard, create a **money in** webhook pointing to your public HTTPS API at `https://<public-api-host>/webhooks/sepay` (legacy-compatible paths `/sepay/webhook` and `/payments/sepay/webhook` are also accepted):
-   - Authentication: HMAC-SHA256 with the same `SEPAY_WEBHOOK_SECRET`, or API Key with the same key.
-   - JSON payload.
-   - Payment-code recognition with prefix `SQ` and 12 hexadecimal suffix characters. If SePay leaves `code` empty because its configured pattern uses a different prefix, Seatly accepts a single unique valid `SQ` code found in `content`.
-   - Link the receiving bank account and confirm it supports webhooks; accounts using only static NAPAS QR do not receive SePay webhooks.
-4. Local `localhost` cannot receive SePay webhooks directly. Use a public HTTPS tunnel for development or deploy the API behind HTTPS.
-5. Send a SePay test notification or make a small real transfer.
+1. In Seatly as `Owner`, open **Settings → Receiving money** and save the receiving bank account: 6-digit bank code, account number, account holder name, and enable it. This account must match the SePay bank code and gateway settings.
+2. Add the SePay values to `apps/api/.env` (never commit them): `SEPAY_ENABLED=true`, `SEPAY_RESTAURANT_ID`, `SEPAY_BANK_BIN`, `SEPAY_GATEWAY`, and either `SEPAY_WEBHOOK_SECRET` or `SEPAY_API_KEY`. For the demo restaurant, use Quán B's restaurant ID from the database or sample data.
+3. In SePay's dashboard, create a **money in** notification (webhook) pointing to your public HTTPS API at `https://<public-api-host>/webhooks/sepay` (`/sepay/webhook` and `/payments/sepay/webhook` also work):
+   - Use the same shared secret to sign notifications, or use API key authentication.
+   - Use JSON payloads.
+   - Set payment code recognition to the `SQ` prefix plus 12 hexadecimal characters. If SePay leaves the code field empty because it uses a different pattern, Seatly accepts a single valid `SQ` code found in the transfer description.
+   - Link the receiving bank account and confirm it supports notifications; accounts using only static NAPAS QR do not receive SePay notifications.
+4. Local `localhost` cannot receive SePay notifications directly. Use a public HTTPS tunnel for development or deploy the API with HTTPS.
+5. Send a SePay test notification or a small real transfer.
 
-Legacy environment mappings: `SEPAY_BANK_ACCOUNT` corresponds to the receiving account saved in Seatly settings, `SEPAY_BANK_CODE` is represented by the 6-digit `SEPAY_BANK_BIN`, `SEPAY_EXPECTED_GATEWAY` is accepted for `SEPAY_GATEWAY`, and `PAYMENT_API_KEY` is accepted for `SEPAY_API_KEY`.
+Legacy setting names are still accepted: `SEPAY_EXPECTED_GATEWAY` for `SEPAY_GATEWAY` and `PAYMENT_API_KEY` for `SEPAY_API_KEY`. Older setups that used `SEPAY_BANK_ACCOUNT` and `SEPAY_BANK_CODE` map to the receiving account saved in Seatly and the 6-digit `SEPAY_BANK_BIN`.
 
-### Webhook authentication and matching
+### How matching works
 
-- **HMAC-SHA256:** send `X-SePay-Signature: sha256=<hex>` and `X-SePay-Timestamp: <unix seconds>`. The signature is computed over `${timestamp}.${rawBody}` using `SEPAY_WEBHOOK_SECRET`; timestamps more than 300 seconds away from server time are rejected.
-- **API key:** send `Authorization: Apikey <key>` (a `Bearer <key>` header is also accepted) using `SEPAY_API_KEY` or legacy `PAYMENT_API_KEY`.
-- Config is valid only when `SEPAY_ENABLED` is `true` or `1`, `SEPAY_RESTAURANT_ID` is a UUID, `SEPAY_BANK_BIN` is 6 digits, `SEPAY_GATEWAY` is non-empty, and either a valid secret (minimum 16 characters) or API key is configured.
-- SePay test payloads are acknowledged without settlement; outgoing transfers are ignored.
-- A verified incoming transfer is stored and matched against the single configured restaurant, the configured gateway and bank BIN, the receiving account, an active payment QR version, the open session, the current bill, the exact amount, and delivery state.
-- Duplicate notifications are idempotent and never add revenue twice. A second actual transfer or another mismatch is stored for review.
-- **When all billable items are already `SERVED` and everything matches:** the transfer settles the session once, closes it, and frees the table.
-- **When funds arrive before delivery is complete:** the transaction is retained, the session stays open, new orders are paused across all devices, and staff are notified. Guests can still track dishes and call staff. When the server marks the final billable dish `SERVED`, Seatly rechecks the match and settles once if everything still matches; if the bill changed or another transfer arrived, staff see a warning and the owner reviews the exception.
-- Only `Owner` can list and resolve payment exceptions, with a reason, through `GET /payment-reviews` and `POST /payment-reviews/:id/resolve`. The owner page at `/manage/payment-reviews` (title **Đối soát giao dịch**) combines confirmed payments, unsettled bank transactions, and payment QR states with date-range summaries, type/status filters, search by QR/payment reference, table, guest, or bank transaction ID, and cursor pagination.
+- A notification is accepted only after its source is verified. Test payloads are acknowledged without settlement, outgoing transfers are ignored, and duplicate notifications never add revenue twice.
+- An incoming transfer is matched to the configured restaurant, bank code and gateway, receiving account, current payment QR code, open table visit, current bill, exact amount, and delivery status.
+- When every chargeable dish has been delivered and everything matches, the transfer settles the visit once, closes it, and frees the table.
+- When money arrives before delivery is complete, the transfer is kept, the visit stays open, new orders pause on all devices, and staff are notified. Guests can still follow dishes and call staff. When the last chargeable dish is delivered, Seatly checks again and settles once if everything still matches. If the bill changed or another transfer arrived, staff see a warning and the owner reviews the exception.
+- A second transfer or any mismatch is saved for review. Only the `Owner` can list and resolve payment issues, with a reason, on the payment reconciliation screen (title **Đối soát giao dịch**). The screen combines confirmed payments, unsettled bank transfers, and payment QR states, with date filters, type and status filters, search, and paged results.
 
 ### Verification status
 
-Automated tests use signed synthetic webhooks. The integration has also been verified with real SePay webhooks and 5,000 VND transfers in local development and staging. Production received a real webhook retry that was stored as a review exception and handled by the owner; no matched production transfer has been verified yet. Live SePay Test mode and production auto-settlement remain unverified until a matched production transfer is observed.
+Automated tests use signed test notifications. The flow has also been checked with real SePay notifications and 5,000 VND transfers in local development and staging. Production received a real notification retry that was saved as a review exception and handled by the owner; no matched production transfer has been verified yet. Live SePay test mode and production auto-settlement are not yet verified against a real production transfer.
 
 ## Scripts
 
 Run from the repository root:
 
-| Command                                          | Description                                                                       |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `pnpm --filter @seatly/api build`                | Compile the NestJS app into `dist/`.                                              |
-| `pnpm --filter @seatly/api dev`                  | Start the API in watch mode.                                                      |
-| `pnpm --filter @seatly/api start`                | Start the compiled app with `nest start`.                                         |
-| `pnpm --filter @seatly/api start:dev`            | Alias for watch mode.                                                             |
-| `pnpm --filter @seatly/api start:debug`          | Start watch mode with the Node inspector.                                         |
-| `pnpm --filter @seatly/api start:prod`           | Run `node dist/main`.                                                             |
-| `pnpm --filter @seatly/api lint`                 | Run ESLint with zero allowed warnings.                                            |
-| `pnpm --filter @seatly/api lint:fix`             | Auto-fix lint issues.                                                             |
-| `pnpm --filter @seatly/api format`               | Format source, scripts, and tests with Prettier.                                  |
-| `pnpm --filter @seatly/api format:check`         | Check formatting without writing.                                                 |
-| `pnpm --filter @seatly/api typecheck`            | Run `tsc --noEmit`.                                                               |
-| `pnpm --filter @seatly/api test`                 | Run Jest unit tests with `--runInBand`.                                           |
-| `pnpm --filter @seatly/api test:watch`           | Run Jest in watch mode.                                                           |
-| `pnpm --filter @seatly/api test:cov`             | Run Jest with coverage output.                                                    |
-| `pnpm --filter @seatly/api test:e2e`             | Run E2E specs with `test/jest-e2e.json`.                                          |
-| `pnpm --filter @seatly/api verify`               | Run format check, lint check, typecheck, unit tests, and build.                   |
-| `pnpm --filter @seatly/api benchmark:api`        | Run the API benchmark script.                                                     |
+| Command                                   | Description                                               |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `pnpm --filter @seatly/api build`         | Build the API for production.                             |
+| `pnpm --filter @seatly/api dev`           | Start the API in watch mode.                              |
+| `pnpm --filter @seatly/api start`         | Start the API from the source.                            |
+| `pnpm --filter @seatly/api start:dev`     | Same as watch mode.                                       |
+| `pnpm --filter @seatly/api start:debug`   | Start watch mode with the debugger attached.              |
+| `pnpm --filter @seatly/api start:prod`    | Run the built app from `dist/`.                           |
+| `pnpm --filter @seatly/api lint`          | Check the code with ESLint; warnings fail the check.      |
+| `pnpm --filter @seatly/api lint:fix`      | Fix lint issues automatically.                            |
+| `pnpm --filter @seatly/api format`        | Format source, scripts, and tests with Prettier.          |
+| `pnpm --filter @seatly/api format:check`  | Check formatting without changing files.                  |
+| `pnpm --filter @seatly/api typecheck`     | Check TypeScript types.                                   |
+| `pnpm --filter @seatly/api test`          | Run unit tests.                                           |
+| `pnpm --filter @seatly/api test:watch`    | Run unit tests in watch mode.                             |
+| `pnpm --filter @seatly/api test:cov`      | Run unit tests with coverage.                             |
+| `pnpm --filter @seatly/api test:e2e`      | Run end-to-end tests.                                     |
+| `pnpm --filter @seatly/api verify`        | Run formatting, lint, type checks, unit tests, and build. |
+| `pnpm --filter @seatly/api benchmark:api` | Run the API benchmark script.                             |
 
-Before running the API on its own, build `@seatly/shared` and generate the Prisma client. The root `pnpm local:setup` does both, applies migrations, and seeds the sample data; `pnpm local:start` starts the API and web app together.
+Before running the API on its own, build the shared package with `pnpm --filter @seatly/shared build` and generate the database client with `pnpm --filter @seatly/api db:generate`. The root `pnpm local:setup` does both, applies database changes, and loads sample data; `pnpm local:start` starts the API and web app together.
 
 ## Testing
 
-- **Unit tests:** Jest specs matching `src/**/*.spec.ts`, run with `pnpm --filter @seatly/api test`.
-- **E2E tests:** specs in `test/*.e2e-spec.ts`: `app`, `auth`, `demo-flow`, `checkout`, `guardrails`, `menu-tables`, `order-kitchen`, `reports`, `service-requests`, and `tenant-isolation`. They require a migrated `DATABASE_URL` and `SEED_STAFF_PASSWORD`, create isolated fixtures, and remove them afterward.
+- **Unit tests:** Jest files matching `src/**/*.spec.ts`, run with `pnpm --filter @seatly/api test`.
+- **End-to-end tests:** files in `test/*.e2e-spec.ts`. They cover sign-in, the full demo flow, checkout and SePay, guardrails, menu and tables, orders and kitchen, reports, service requests, and restaurant isolation. They need a migrated `DATABASE_URL` and `SEED_STAFF_PASSWORD`, create their own test data, and remove it afterward.
 
-Run one E2E spec at a time:
+Run one end-to-end file at a time:
 
 ```bash
 pnpm --filter @seatly/api test:e2e --runTestsByPath test/checkout.e2e-spec.ts --runInBand
 ```
 
-CI runs `db:generate`, `lint`, `typecheck`, `test`, and `build`; it does not run migrations or E2E tests because no PostgreSQL service is provisioned.
+GitHub Actions runs database client generation, lint, type checks, unit tests, and build. It does not run migrations or end-to-end tests because there is no PostgreSQL service in CI.
 
 ## Project structure
 
@@ -252,18 +216,18 @@ CI runs `db:generate`, `lint`, `typecheck`, `test`, and `build`; it does not run
 apps/api/
 ├─ prisma/
 │  ├─ schema.prisma       Database schema and enums
-│  ├─ migrations/         SQL migrations
-│  └─ seed.ts             Sample tenants, staff, menu, and tables
+│  ├─ migrations/         Database change scripts
+│  └─ seed.ts             Sample restaurants, staff, menu, and tables
 ├─ scripts/
 │  └─ benchmark-api.ts    API benchmark script
 ├─ src/
-│  ├─ routes/             Feature modules (controller, service, repo, DTO, model, error)
-│  ├─ shared/             Config, guards, decorators, pipes, filters, payment helpers, services
-│  ├─ generated/prisma/   Generated Prisma client (not edited by hand)
-│  ├─ app.module.ts       Root module and global providers
-│  ├─ main.ts             Bootstrap, Helmet/CORS, Swagger, port
-│  └─ app.controller.ts   Health endpoint
-├─ test/                  E2E specs and Jest E2E config
+│  ├─ routes/             Feature folders: endpoints, rules, data access, validation
+│  ├─ shared/             Shared settings, access checks, logging, email, payment helpers
+│  ├─ generated/prisma/   Generated database client (do not edit by hand)
+│  ├─ app.module.ts       Connects feature modules and shared request handling
+│  ├─ main.ts             Starts the server; sets security and API docs
+│  └─ app.controller.ts   Health check endpoint
+├─ test/                  End-to-end tests
 ├─ prisma.config.ts
 ├─ nest-cli.json
 └─ package.json
@@ -271,11 +235,11 @@ apps/api/
 
 ## Troubleshooting
 
-- **Boot fails with "Invalid environment configuration":** check `DATABASE_URL` and that `ACCESS_TOKEN_SECRET` is at least 32 characters; `NODE_ENV` must be one of the allowed values.
-- **Prisma migration or connection errors:** verify `DIRECT_URL` and `DATABASE_URL`, confirm migrations were applied with `db:migrate:deploy`, and make sure the database is reachable.
-- **Seed fails:** set `SEED_STAFF_PASSWORD` to at least 6 characters and apply migrations first.
-- **`401` or `403` responses:** check whether the route expects a staff access token, a guest session token bound to the session ID, or a role that the account does not have.
-- **`429` responses:** global throttling allows 60 requests per minute and 200 requests per 2 minutes; login has its own rate limit.
-- **SePay webhook rejected or ignored:** check `SEPAY_ENABLED`, all required SePay variables, that the receiving account's bank BIN and gateway match the configuration, the signature or API key header, the endpoint path, and that the transfer content contains exactly one valid `SQ` code. For local development, use an HTTPS tunnel; check `logs/app.log` for details.
+- **Server exits with `Invalid environment configuration`:** check `DATABASE_URL`, make sure `ACCESS_TOKEN_SECRET` is at least 32 characters, and use an allowed `NODE_ENV` value.
+- **Database migration or connection errors:** check both database connection values, apply pending migrations, and confirm the database is reachable.
+- **Seed fails:** use a `SEED_STAFF_PASSWORD` of at least 6 characters and apply migrations first.
+- **`401` or `403` responses:** the route needs a valid staff or guest token, or the account's role is not allowed.
+- **`429` responses:** built-in rate limits allow 60 requests per minute and 200 requests per 2 minutes; sign-in has its own limit.
+- **SePay notification rejected or ignored:** check `SEPAY_ENABLED` and the other SePay settings, make sure the receiving account's bank code and gateway match, check the shared secret or API key, and confirm the transfer description contains one valid `SQ` code. Connect through an HTTPS tunnel during local development; check `logs/app.log` for details.
 - **Image upload fails:** set `UPLOADTHING_TOKEN`; only JPEG, PNG, and WebP files up to 4 MB are accepted.
-- **API cannot find `@seatly/shared` or Prisma client:** run `pnpm --filter @seatly/shared build` and `pnpm --filter @seatly/api db:generate`.
+- **Shared code or database client missing:** run `pnpm --filter @seatly/shared build` and `pnpm --filter @seatly/api db:generate`.
