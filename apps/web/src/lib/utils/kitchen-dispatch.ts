@@ -31,6 +31,7 @@ export interface KitchenItemGroup {
   lineCount: number
   totalQuantity: number
   pendingQuantity: number
+  acceptedQuantity: number
   preparingQuantity: number
   tables: KitchenItemGroupTable[]
 }
@@ -43,6 +44,7 @@ interface KitchenItemGroupDraft {
   lineCount: number
   totalQuantity: number
   pendingQuantity: number
+  acceptedQuantity: number
   preparingQuantity: number
   earliestDueAtMs: number
   tableQuantities: Map<string, KitchenItemGroupTable>
@@ -198,6 +200,7 @@ export const groupKitchenQueueItems = (items: KitchenTabQueueItemType[]): Kitche
         lineCount: 0,
         totalQuantity: 0,
         pendingQuantity: 0,
+        acceptedQuantity: 0,
         preparingQuantity: 0,
         earliestDueAtMs: new Date(item.dueAt).getTime(),
         tableQuantities: new Map(),
@@ -210,7 +213,9 @@ export const groupKitchenQueueItems = (items: KitchenTabQueueItemType[]): Kitche
 
     if (item.status === 'PENDING') {
       group.pendingQuantity += item.quantity
-    } else if (item.status === 'ACCEPTED' || item.status === 'PREPARING') {
+    } else if (item.status === 'ACCEPTED') {
+      group.acceptedQuantity += item.quantity
+    } else if (item.status === 'PREPARING') {
       group.preparingQuantity += item.quantity
     }
 
@@ -244,6 +249,7 @@ export const groupKitchenQueueItems = (items: KitchenTabQueueItemType[]): Kitche
       lineCount: group.lineCount,
       totalQuantity: group.totalQuantity,
       pendingQuantity: group.pendingQuantity,
+      acceptedQuantity: group.acceptedQuantity,
       preparingQuantity: group.preparingQuantity,
       tables: Array.from(group.tableQuantities.values()).sort(
         (left, right) =>

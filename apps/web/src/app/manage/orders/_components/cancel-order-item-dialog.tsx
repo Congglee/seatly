@@ -7,7 +7,7 @@ import type { OrderItemType } from '@seatly/shared'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { useEffect, useRef, useState } from 'react'
 
-type CancelOrderItemTarget = Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
+export type CancelOrderItemTarget = Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'> & { contextLabel: string }
 
 interface CancelOrderItemFormProps {
   itemKey: string
@@ -105,39 +105,39 @@ interface CancelOrderItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   items: CancelOrderItemTarget[] | null
-  contextLabel: string
   onSubmit: (note: string) => Promise<void>
 }
 
-export default function CancelOrderItemDialog({
-  open,
-  onOpenChange,
-  items,
-  contextLabel,
-  onSubmit,
-}: CancelOrderItemDialogProps) {
+export default function CancelOrderItemDialog({ open, onOpenChange, items, onSubmit }: CancelOrderItemDialogProps) {
   if (!items || items.length === 0) return null
 
   const isBulk = items.length > 1
   const singleItem = items[0]
   const itemKey = items.map((item) => item.id).join(':')
-  const namesPreview = items
-    .slice(0, 3)
-    .map((item) => item.nameSnapshot)
-    .join(', ')
-  const nameSummary = items.length > 3 ? `${namesPreview} và ${items.length - 3} món khác` : namesPreview
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader className="text-left">
           <DialogTitle>{isBulk ? `Huỷ ${items.length} món đã chọn` : 'Huỷ món'}</DialogTitle>
           <DialogDescription>
             {isBulk
-              ? `${contextLabel ? `${contextLabel} · ` : ''}${nameSummary}. Nhập một lý do chung để ghi nhận huỷ các món này trong lịch sử.`
-              : `${contextLabel} · ${singleItem.nameSnapshot} ×${singleItem.quantity}. Món đã được bếp nhận sẽ ghi nhận huỷ có lý do trong lịch sử.`}
+              ? 'Kiểm tra bàn và nhóm trước khi nhập lý do huỷ chung.'
+              : `${singleItem.contextLabel} · ${singleItem.nameSnapshot} ×${singleItem.quantity}. Món đã được bếp nhận sẽ ghi nhận huỷ có lý do trong lịch sử.`}
           </DialogDescription>
         </DialogHeader>
+        {isBulk && (
+          <ul className="max-h-[32dvh] divide-y overflow-y-auto text-sm" aria-label="Món sẽ huỷ">
+            {items.map((item) => (
+              <li key={item.id} className="py-2 wrap-anywhere">
+                <p className="text-xs text-muted-foreground">{item.contextLabel}</p>
+                <p className="font-medium">
+                  {item.nameSnapshot} ×{item.quantity}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
         <CancelOrderItemForm
           itemKey={itemKey}
           submitLabel={isBulk ? `Huỷ ${items.length} món` : 'Huỷ món'}

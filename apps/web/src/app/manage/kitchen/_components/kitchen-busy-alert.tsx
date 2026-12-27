@@ -1,21 +1,23 @@
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning'
 
 interface KitchenBusyAlertProps {
+  lateCount: number
   activeQuantity: number
   longestWaitMinutes: number
 }
 
-export default function KitchenBusyAlert({ activeQuantity, longestWaitMinutes }: KitchenBusyAlertProps) {
+export default function KitchenBusyAlert({ activeQuantity, longestWaitMinutes, lateCount }: KitchenBusyAlertProps) {
+  const hours = Math.floor(longestWaitMinutes / 60)
+  const minutes = longestWaitMinutes % 60
+  const wait = [hours && `${hours} giờ`, minutes && `${minutes} phút`].filter(Boolean).join(' ')
   return (
     <Alert className="border-status-danger-border bg-status-danger-surface text-status-danger">
       <WarningIcon />
-      <AlertTitle>Quán đang đông</AlertTitle>
-      <AlertDescription className="text-status-danger/90">
-        Hiện có {activeQuantity} phần món chưa xong
-        {longestWaitMinutes > 0 ? `, món chờ lâu nhất ${longestWaitMinutes} phút` : ''}. Ưu tiên món sắp trễ hoặc đã quá
-        hạn và theo dõi thời gian chờ trong từng nhóm bàn.
-      </AlertDescription>
+      <AlertTitle className="line-clamp-none">
+        {lateCount ? `${lateCount} món quá hạn` : `${activeQuantity} phần chưa xong`}
+        {wait && `. Chờ lâu nhất ${wait}.`}
+      </AlertTitle>
     </Alert>
   )
 }

@@ -17,6 +17,7 @@ export default async function Orders() {
       heading="Đơn hàng"
       description="Theo dõi đơn đang phục vụ, xử lý yêu cầu từ khách và giao món"
       hasManageFilters={false}
+      compactMobile
     >
       <OrdersView />
     </ManageContentLayout>

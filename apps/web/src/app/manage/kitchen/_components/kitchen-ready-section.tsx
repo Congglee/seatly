@@ -46,12 +46,12 @@ export default function KitchenReadySection({ items }: KitchenReadySectionProps)
                           ×{item.quantity}
                         </span>
                         {item.options.length > 0 ? (
-                          <span className="ml-2 text-xs text-muted-foreground">
+                          <span className="block text-sm font-medium wrap-anywhere text-primary-ink">
                             {item.options.map((option) => option.optionNameSnapshot).join(', ')}
                           </span>
                         ) : null}
                         {item.note ? (
-                          <span className="block text-xs leading-relaxed text-status-warning">
+                          <span className="block text-sm leading-relaxed font-medium wrap-anywhere text-primary-ink">
                             Ghi chú: {item.note}
                           </span>
                         ) : null}

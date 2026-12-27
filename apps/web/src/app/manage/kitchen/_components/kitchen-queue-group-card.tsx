@@ -49,7 +49,8 @@ export default function KitchenQueueGroupCard({
   const groupDueState = urgentItem ? getDueState(urgentItem.dueAt, now) : 'normal'
   const groupDueLabel = urgentItem ? getDueLabel(urgentItem.dueAt, now) : ''
   const pendingCount = group.items.filter((item) => item.status === 'PENDING').length
-  const preparingCount = group.items.filter((item) => item.status === 'ACCEPTED' || item.status === 'PREPARING').length
+  const acceptedCount = group.items.filter((item) => item.status === 'ACCEPTED').length
+  const preparingCount = group.items.filter((item) => item.status === 'PREPARING').length
   const isBusy = pendingItemId !== null || pendingBulkKey !== null || actionsDisabled
   const selectedCount = group.items.filter((item) => selectedItemIds.has(item.id)).length
   const allSelected = group.items.length > 0 && selectedCount === group.items.length
@@ -77,18 +78,20 @@ export default function KitchenQueueGroupCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/60 bg-muted/20 px-4 py-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <Checkbox
-            checked={allSelected ? true : someSelected ? 'indeterminate' : false}
-            disabled={isBusy}
-            onCheckedChange={(checked) =>
-              onToggleItems(
-                group.items.map((item) => item.id),
-                checked === true,
-              )
-            }
-            aria-label={`Chọn tất cả món trong ${contextLabel}`}
-            className="mt-1 size-5"
-          />
+          {group.items.length > 1 && (
+            <Checkbox
+              checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+              disabled={isBusy}
+              onCheckedChange={(checked) =>
+                onToggleItems(
+                  group.items.map((item) => item.id),
+                  checked === true,
+                )
+              }
+              aria-label={`Chọn tất cả món trong ${contextLabel}`}
+              className="mt-1 size-5"
+            />
+          )}
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base leading-snug font-semibold wrap-anywhere text-foreground">{contextLabel}</h3>
@@ -97,6 +100,7 @@ export default function KitchenQueueGroupCard({
             <p className="text-xs text-muted-foreground tabular-nums">
               {group.items.length} món
               {pendingCount > 0 ? ` · ${pendingCount} chờ nhận` : ''}
+              {acceptedCount > 0 ? ` · ${acceptedCount} đã nhận` : ''}
               {preparingCount > 0 ? ` · ${preparingCount} đang làm` : ''}
             </p>
           </div>
@@ -105,7 +109,7 @@ export default function KitchenQueueGroupCard({
           variant={groupDueState === 'late' ? 'danger' : groupDueState === 'soon' ? 'warning' : 'neutral'}
           className="shrink-0 text-sm font-semibold tabular-nums"
         >
-          {groupDueLabel}
+          {group.items.length > 1 ? `Hạn gần nhất: ${groupDueLabel}` : groupDueLabel}
         </Badge>
       </div>
 
@@ -156,6 +160,7 @@ export default function KitchenQueueGroupCard({
               className={cn(
                 'flex flex-col gap-2.5 py-3 pr-4 pl-7 sm:flex-row sm:items-start sm:justify-between sm:pl-8',
                 isPending && 'bg-primary/5',
+                selectedItemIds.has(item.id) && 'bg-primary/20',
               )}
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -176,14 +181,14 @@ export default function KitchenQueueGroupCard({
                     </h4>
                     <OrderStatusBadge status={item.status} />
                     {item.isRushed ? <Badge variant="danger">Gấp</Badge> : null}
-                    {showLongWait ? (
+                    {showLongWait && dueState === 'normal' ? (
                       <Badge variant="warning" className="font-medium">
                         Chờ lâu
                       </Badge>
                     ) : null}
                   </div>
                   {item.options.length > 0 ? (
-                    <p className="text-xs leading-relaxed font-medium text-foreground">
+                    <p className="text-base leading-snug font-medium wrap-anywhere text-primary-ink">
                       {item.options.map((option) => option.optionNameSnapshot).join(', ')}
                     </p>
                   ) : null}
@@ -192,17 +197,19 @@ export default function KitchenQueueGroupCard({
                       Ghi chú: {item.note}
                     </p>
                   ) : null}
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    Gửi {formatDateTimeToTimeString(item.createdAt)} · {waitLabel} · ~{item.prepMinutes} phút ·{' '}
-                    <span
+                  <details className="text-xs text-muted-foreground tabular-nums">
+                    <summary
                       className={cn(
-                        dueState === 'late' && 'font-medium text-status-danger',
-                        dueState === 'soon' && 'font-medium text-status-warning',
+                        'cursor-pointer py-1',
+                        group.items.length > 1 && dueState === 'late' && 'font-medium text-status-danger',
+                        group.items.length > 1 && dueState === 'soon' && 'font-medium text-status-warning',
                       )}
                     >
-                      {dueLabel}
-                    </span>
-                  </p>
+                      {group.items.length > 1 ? dueLabel : waitLabel}
+                    </summary>
+                    Gửi {formatDateTimeToTimeString(item.createdAt)} · Dự kiến {item.prepMinutes} phút
+                    {group.items.length > 1 && ` · ${waitLabel}`}
+                  </details>
                 </div>
               </div>
 

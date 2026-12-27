@@ -7,17 +7,22 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useSessionTabManagement } from '@/hooks/use-session-tab-management'
-import { getGuestDisplayLabel, LIVE_ORDER_ITEM_STATUSES } from '@/lib/utils/order'
+import { getGuestDisplayLabel, countStaffOrderItemsByStatus } from '@/lib/utils/order'
+import { cn } from '@/lib/utils'
 import { useStaffSessionQuery } from '@/queries/use-tables'
 import type { BillTabSummaryType, StaffTabOrderBatchType, TabOrderItemType } from '@seatly/shared'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { useId, type FormEvent } from 'react'
 
 interface OrderTableBoardProps {
   sessionId: string
   sessionBatches: StaffTabOrderBatchType[]
   mode: 'active' | 'history'
+  filtered?: boolean
+  collapsed?: ReadonlySet<string>
+  onToggleCollapsed?: (id: string) => void
   selectedItemIds: ReadonlySet<string>
   pendingItemId: string | null
   bulkPending: boolean
@@ -45,6 +50,9 @@ export default function OrderTableBoard({
   sessionId,
   sessionBatches,
   mode,
+  filtered = false,
+  collapsed,
+  onToggleCollapsed,
   selectedItemIds,
   pendingItemId,
   bulkPending,
@@ -119,40 +127,75 @@ export default function OrderTableBoard({
   const guestLabel = getGuestDisplayLabel(session.tableName, session.guestDisplayName)
   const isOpenSession = session.status === 'OPEN'
   const canManage = !isHistory && isOpenSession
-  const activeItemCount = sessionBatches.reduce(
-    (total, batch) =>
-      total +
-      batch.orderItems.filter((item) => item.tab.status === 'OPEN' && LIVE_ORDER_ITEM_STATUSES.includes(item.status))
-        .length,
+  const counts = countStaffOrderItemsByStatus(sessionBatches)
+  const selectedCount = sessionBatches.reduce(
+    (sum, batch) => sum + batch.orderItems.filter((item) => selectedItemIds.has(item.id)).length,
     0,
   )
+  const isCollapsed = !!onToggleCollapsed && collapsed?.has(sessionId) && !adding && !editingTabId
+  const summary = [
+    `${tabs.length} nhóm`,
+    counts.PENDING && `${counts.PENDING} chờ nhận`,
+    counts.ACCEPTED && `${counts.ACCEPTED} đã nhận`,
+    counts.PREPARING && `${counts.PREPARING} đang làm`,
+    counts.SERVED && `${counts.SERVED} đã giao`,
+    counts.CANCELLED + counts.REJECTED && `${counts.CANCELLED + counts.REJECTED} huỷ/từ chối`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const totalItemCount = sessionBatches.reduce((total, batch) => total + batch.orderItems.length, 0)
 
-  const groups = tabs.map((tab) => {
-    const batches: OrderGroupBatch[] = sessionBatches
-      .map((batch) => ({
-        batch,
-        items: batch.orderItems.filter((item) => item.tabId === tab.id && (isHistory || item.tab.status === 'OPEN')),
-      }))
-      .filter(({ items }) => items.length > 0)
+  const groups = tabs
+    .filter((tab) => !filtered || derivedTabs.has(tab.id))
+    .map((tab) => {
+      const batches: OrderGroupBatch[] = sessionBatches
+        .map((batch) => ({
+          batch,
+          items: batch.orderItems.filter((item) => item.tabId === tab.id && (isHistory || item.tab.status === 'OPEN')),
+        }))
+        .filter(({ items }) => items.length > 0)
 
-    return { tab, batches }
-  })
+      const hasReady = batches.some(({ items }) => items.some((item) => item.status === 'READY'))
+      return { tab, batches, hasReady }
+    })
+  if (!isHistory) groups.sort((a, b) => Number(b.hasReady) - Number(a.hasReady))
 
   const handleAddSubmit = (event: FormEvent<HTMLFormElement>) => {
     void handleCreate(event)
   }
 
   return (
-    <Card className="overflow-hidden shadow-none">
-      <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h2 className="text-lg leading-tight font-semibold wrap-anywhere tabular-nums">{session.tableName}</h2>
+    <Card className="overflow-clip shadow-none">
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2 bg-card px-4 py-1.5 sm:gap-3 sm:py-2',
+          !isCollapsed && 'sticky top-14 z-[5] border-b border-border/60',
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <h2 className="text-lg leading-tight font-semibold wrap-anywhere tabular-nums">
+            {onToggleCollapsed ? (
+              <button
+                type="button"
+                disabled={adding || !!editingTabId}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                aria-expanded={!isCollapsed}
+                onClick={() => onToggleCollapsed(sessionId)}
+              >
+                <CaretDownIcon className={cn('size-4 shrink-0', isCollapsed && '-rotate-90')} />
+                {session.tableName}
+              </button>
+            ) : (
+              session.tableName
+            )}
+          </h2>
           {guestLabel ? <span className="truncate text-sm font-medium text-foreground">{guestLabel}</span> : null}
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {isHistory
-              ? `Phiên đã đóng · ${totalItemCount} món`
-              : `${tabs.length} nhóm đang mở · ${activeItemCount} món`}
+          {!isHistory && counts.READY > 0 && (
+            <span className="text-sm font-semibold text-status-success tabular-nums">{counts.READY} chờ giao</span>
+          )}
+          {selectedCount > 0 && <span className="text-xs font-semibold text-primary-ink">{selectedCount} đã chọn</span>}
+          <span className="text-xs text-muted-foreground tabular-nums max-sm:w-full">
+            {isHistory ? `Phiên đã đóng · ${totalItemCount} món` : filtered ? `${totalItemCount} món phù hợp` : summary}
           </span>
         </div>
 
@@ -161,13 +204,14 @@ export default function OrderTableBoard({
             type="button"
             variant="outline"
             size="sm"
-            className="h-11 shrink-0 gap-1.5"
+            className="h-11 shrink-0 gap-1.5 max-sm:w-11 max-sm:p-0"
+            title="Thêm nhóm"
             disabled={isBusy || adding}
             aria-label={`Thêm nhóm cho ${session.tableName}`}
             onClick={openAddForm}
           >
             <PlusIcon className="size-4" />
-            Thêm nhóm
+            <span className="hidden sm:inline">Thêm nhóm</span>
           </Button>
         ) : null}
       </div>
@@ -222,7 +266,7 @@ export default function OrderTableBoard({
         </div>
       ) : null}
 
-      {groups.length > 0 ? (
+      {isCollapsed ? null : groups.length > 0 ? (
         <div className="divide-y divide-border/60">
           {groups.map(({ tab, batches }) => (
             <OrderGroupSection
@@ -231,6 +275,9 @@ export default function OrderTableBoard({
               tab={tab}
               batches={batches}
               mode={mode}
+              filtered={filtered}
+              collapsed={!!onToggleCollapsed && !!collapsed?.has(tab.id)}
+              onToggleCollapsed={onToggleCollapsed}
               selectedItemIds={selectedItemIds}
               pendingItemId={pendingItemId}
               bulkPending={bulkPending}

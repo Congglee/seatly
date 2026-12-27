@@ -7,7 +7,7 @@ import KitchenPrepGroups from '@/app/manage/kitchen/_components/kitchen-prep-gro
 import KitchenQueueSection from '@/app/manage/kitchen/_components/kitchen-queue-section'
 import KitchenQueueSkeleton from '@/app/manage/kitchen/_components/kitchen-queue-skeleton'
 import KitchenReadySection from '@/app/manage/kitchen/_components/kitchen-ready-section'
-import KitchenStats from '@/app/manage/kitchen/_components/kitchen-stats'
+import KitchenStats, { kitchenFilters, type KitchenFilter } from '@/app/manage/kitchen/_components/kitchen-stats'
 import KitchenToolbar from '@/app/manage/kitchen/_components/kitchen-toolbar'
 import RejectOrderItemDialog from '@/app/manage/kitchen/_components/reject-order-item-dialog'
 import { useNow } from '@/app/manage/kitchen/hooks/use-now'
@@ -28,6 +28,7 @@ import type { KitchenTabQueueItemType, KitchenUpdateOrderItemStatusBodyType } fr
 import { useQueryClient } from '@tanstack/react-query'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 
 type KitchenAdvanceStatus = Exclude<KitchenUpdateOrderItemStatusBodyType['status'], 'REJECTED'>
@@ -56,6 +57,8 @@ export default function KitchenContent() {
   const [rejectItem, setRejectItem] = useState<KitchenTabQueueItemType | null>(null)
   const [isSyncing, setIsSyncing] = useState(true)
   const now = useNow()
+  const searchParams = useSearchParams()
+  const filter = kitchenFilters.find((value) => value === searchParams.get('status')) ?? 'ALL'
   const syncAfterConnect = async () => {
     setIsSyncing(true)
 
@@ -94,15 +97,24 @@ export default function KitchenContent() {
   const activeItems = useMemo(() => queue?.active ?? [], [queue?.active])
   const readyItems = queue?.ready ?? []
   const recentlyDone = queue?.recentlyDone ?? []
+  const visibleItems = useMemo(
+    () =>
+      filter === 'ALL'
+        ? activeItems
+        : activeItems.filter((item) =>
+            filter === 'ATTENTION' ? getDueState(item.dueAt, now) !== 'normal' : item.status === filter,
+          ),
+    [activeItems, filter, now],
+  )
   const selectedItems = useMemo(
-    () => activeItems.filter((item) => selectedItemIds.has(item.id)),
-    [activeItems, selectedItemIds],
+    () => visibleItems.filter((item) => selectedItemIds.has(item.id)),
+    [visibleItems, selectedItemIds],
   )
   const selectionBusy = pendingItemId !== null || pendingBulkKey !== null || actionsLocked
 
   useEffect(() => {
     setSelectedItemIds((previous) => {
-      const activeIds = new Set(activeItems.map((item) => item.id))
+      const activeIds = new Set(visibleItems.map((item) => item.id))
       let changed = false
       const next = new Set<string>()
 
@@ -116,12 +128,23 @@ export default function KitchenContent() {
 
       return changed ? next : previous
     })
-  }, [activeItems])
+  }, [visibleItems])
   const pendingCount = activeItems.filter((item) => item.status === 'PENDING').length
-  const inProgressCount = activeItems.filter((item) => item.status === 'ACCEPTED' || item.status === 'PREPARING').length
+  const acceptedCount = activeItems.filter((item) => item.status === 'ACCEPTED').length
+  const inProgressCount = activeItems.filter((item) => item.status === 'PREPARING').length
   const attentionCount = activeItems.filter((item) => getDueState(item.dueAt, now) !== 'normal').length
+  const lateCount = activeItems.filter((item) => getDueState(item.dueAt, now) === 'late').length
   const dispatchSummary = getKitchenDispatchSummary(activeItems, now)
-  const prepGroups = groupKitchenQueueItems(activeItems).filter((group) => group.lineCount > 1)
+  const prepGroups = groupKitchenQueueItems(visibleItems).filter((group) => group.lineCount > 1)
+  const emptyFilter = filter !== 'ALL' && (filter === 'READY' ? readyItems.length === 0 : visibleItems.length === 0)
+  const changeFilter = (next: KitchenFilter) => {
+    if (filter === next) return
+    clearSelection()
+    const url = new URL(window.location.href)
+    if (next === 'ALL') url.searchParams.delete('status')
+    else url.searchParams.set('status', next)
+    window.history.replaceState(null, '', url)
+  }
 
   const handleAdvance = async (item: KitchenTabQueueItemType) => {
     const action = KITCHEN_PRIMARY_ACTIONS[item.status]
@@ -254,7 +277,10 @@ export default function KitchenContent() {
       <div className="flex flex-col-reverse gap-2 xl:flex-row xl:items-center xl:justify-between">
         {!queueQuery.isError && (
           <KitchenStats
+            filter={filter}
+            onFilter={changeFilter}
             pendingCount={pendingCount}
+            acceptedCount={acceptedCount}
             inProgressCount={inProgressCount}
             readyCount={readyItems.length}
             attentionCount={attentionCount}
@@ -273,8 +299,9 @@ export default function KitchenContent() {
 
       {realtimeStatus === 'disconnected' ? <KitchenConnectionAlert /> : null}
 
-      {dispatchSummary.isBusy ? (
+      {dispatchSummary.isBusy && filter === 'ALL' && !queueQuery.isError ? (
         <KitchenBusyAlert
+          lateCount={lateCount}
           activeQuantity={dispatchSummary.activeQuantity}
           longestWaitMinutes={dispatchSummary.longestWaitMinutes}
         />
@@ -286,21 +313,34 @@ export default function KitchenContent() {
         <KitchenErrorState message={getApiErrorMessage(queueQuery.error)} onRetry={() => void queueQuery.refetch()} />
       ) : (
         <>
-          <KitchenQueueSection
-            items={activeItems}
-            now={now}
-            selectedItemIds={selectedItemIds}
-            pendingItemId={pendingItemId}
-            pendingBulkKey={pendingBulkKey}
-            actionsDisabled={actionsLocked}
-            onToggleItems={toggleItems}
-            onAdvance={(item) => void handleAdvance(item)}
-            onBulkAdvance={(items, nextStatus) => void handleBulkAdvance(items, nextStatus)}
-            onReject={setRejectItem}
-          />
-          {readyItems.length > 0 ? <KitchenReadySection items={readyItems} /> : null}
+          {emptyFilter ? (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              Không có món phù hợp với bộ lọc.
+              <Button type="button" variant="outline" className="h-11" onClick={() => changeFilter('ALL')}>
+                Xem tất cả
+              </Button>
+            </div>
+          ) : (
+            filter !== 'READY' && (
+              <KitchenQueueSection
+                items={visibleItems}
+                now={now}
+                selectedItemIds={selectedItemIds}
+                pendingItemId={pendingItemId}
+                pendingBulkKey={pendingBulkKey}
+                actionsDisabled={actionsLocked}
+                onToggleItems={toggleItems}
+                onAdvance={(item) => void handleAdvance(item)}
+                onBulkAdvance={(items, nextStatus) => void handleBulkAdvance(items, nextStatus)}
+                onReject={setRejectItem}
+              />
+            )
+          )}
+          {(filter === 'ALL' || filter === 'READY') && readyItems.length > 0 ? (
+            <KitchenReadySection items={readyItems} />
+          ) : null}
           <KitchenPrepGroups groups={prepGroups} />
-          {recentlyDone.length > 0 ? <KitchenHistorySection items={recentlyDone} /> : null}
+          {filter === 'ALL' && recentlyDone.length > 0 ? <KitchenHistorySection items={recentlyDone} /> : null}
         </>
       )}
 

@@ -36,6 +36,9 @@ interface OrderGroupSectionProps {
   tab: OrderBoardTab
   batches: OrderGroupBatch[]
   mode: 'active' | 'history'
+  filtered: boolean
+  collapsed: boolean
+  onToggleCollapsed?: (id: string) => void
   selectedItemIds: ReadonlySet<string>
   pendingItemId: string | null
   bulkPending: boolean
@@ -65,6 +68,9 @@ export default function OrderGroupSection({
   tab,
   batches,
   mode,
+  filtered,
+  collapsed,
+  onToggleCollapsed,
   selectedItemIds,
   pendingItemId,
   bulkPending,
@@ -164,9 +170,9 @@ export default function OrderGroupSection({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5 bg-muted/10 px-4 py-3">
+        <div className="flex flex-col gap-2.5 bg-muted/10 px-4 py-1.5 sm:py-3">
           <div className="flex flex-wrap items-center gap-2">
-            {!isHistory && selectableItems.length > 0 ? (
+            {!isHistory && selectableItems.length > 1 ? (
               <Checkbox
                 checked={allSelected ? true : someSelected ? 'indeterminate' : false}
                 disabled={actionsDisabled}
@@ -180,19 +186,43 @@ export default function OrderGroupSection({
                 className="size-5"
               />
             ) : null}
-            <h3 className="text-sm font-semibold wrap-anywhere text-foreground">{tab.label}</h3>
-            {!isHistory ? <TabStatusBadge tab={tab} /> : null}
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {isHistory
-                ? `${totalDisplayItems} món`
-                : tab.unpaidItemCount > 0
-                  ? `${tab.unpaidItemCount} món chưa thanh toán`
-                  : 'Chưa có món'}
-            </span>
+            <div className="flex min-w-32 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h3 className="text-sm font-semibold wrap-anywhere text-foreground">
+                {onToggleCollapsed && totalDisplayItems > 0 ? (
+                  <button
+                    type="button"
+                    className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-expanded={!collapsed}
+                    aria-label={contextLabel}
+                    onClick={() => onToggleCollapsed(tab.id)}
+                  >
+                    <CaretDownIcon className={collapsed ? 'size-3.5 shrink-0 -rotate-90' : 'size-3.5 shrink-0'} />
+                    {tab.label}
+                  </button>
+                ) : (
+                  tab.label
+                )}
+              </h3>
+              {!isHistory ? <TabStatusBadge tab={tab} /> : null}
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {collapsed && readyItems.length > 0 ? (
+                  <span className="font-semibold text-status-success">{readyItems.length} chờ giao</span>
+                ) : isHistory ? (
+                  `${totalDisplayItems} món`
+                ) : tab.unpaidItemCount > 0 ? (
+                  `${tab.unpaidItemCount} món chưa thanh toán`
+                ) : (
+                  'Chưa có món'
+                )}
+              </span>
+              {collapsed && selectedCount > 0 && (
+                <span className="text-xs font-semibold text-primary-ink">{selectedCount} đã chọn</span>
+              )}
+            </div>
 
             {!isHistory ? (
-              <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                {readyItems.length > 1 ? (
+              <div className="ml-auto flex flex-wrap items-center gap-1.5 max-sm:gap-0">
+                {!collapsed && readyItems.length > 1 ? (
                   <Button
                     type="button"
                     size="sm"
@@ -241,7 +271,7 @@ export default function OrderGroupSection({
         </div>
       )}
 
-      {isHistory ? (
+      {collapsed ? null : isHistory ? (
         batches.map(({ batch, items }) => (
           <div key={batch.id} className="border-t border-border/50">
             <div className="py-1.5 pr-4 pl-7 text-xs text-muted-foreground tabular-nums sm:pl-8">
@@ -254,48 +284,55 @@ export default function OrderGroupSection({
         ))
       ) : (
         <>
-          {batches.map(({ batch, items }) => {
-            const liveItems = items.filter((item) => LIVE_ORDER_ITEM_STATUSES.includes(item.status))
-            if (liveItems.length === 0) return null
+          {batches
+            .map(({ batch, items }) => ({
+              batch,
+              liveItems: items
+                .filter((item) => LIVE_ORDER_ITEM_STATUSES.includes(item.status))
+                .sort((a, b) => Number(b.status === 'READY') - Number(a.status === 'READY')),
+            }))
+            .sort((a, b) => Number(b.liveItems[0]?.status === 'READY') - Number(a.liveItems[0]?.status === 'READY'))
+            .map(({ batch, liveItems }) => {
+              if (liveItems.length === 0) return null
 
-            const movableBatchItems = batch.orderItems.filter((item) => !CLOSED_ITEM_STATUSES.includes(item.status))
-            const canMoveBatch =
-              !isHistory &&
-              isTabOpen &&
-              movableBatchItems.length > 0 &&
-              movableBatchItems.every((item) => item.tabId === tab.id)
-            const showBatchHeader = liveItems.length > 1 && canMoveBatch
+              const movableBatchItems = batch.orderItems.filter((item) => !CLOSED_ITEM_STATUSES.includes(item.status))
+              const canMoveBatch =
+                !isHistory &&
+                isTabOpen &&
+                movableBatchItems.length > 0 &&
+                movableBatchItems.every((item) => item.tabId === tab.id)
+              const showBatchHeader = liveItems.length > 1 && canMoveBatch
 
-            return (
-              <div key={batch.id} className="border-t border-border/50">
-                {showBatchHeader ? (
-                  <div className="flex min-h-11 items-center justify-between gap-2 pr-4 pl-7 text-xs text-muted-foreground sm:pl-8">
-                    <span className="tabular-nums">
-                      Đợt {formatDateTimeToTimeString(batch.createdAt)} · {batch.createdByName ?? 'Khách'}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-11 gap-1.5 px-2 text-xs font-medium"
-                      disabled={actionsDisabled}
-                      aria-label={`Chuyển cả đợt món của ${contextLabel} sang nhóm khác`}
-                      onClick={() => onMoveBatch(batch, tab)}
-                    >
-                      <ArrowsLeftRightIcon className="size-3.5" />
-                      Chuyển cả đợt
-                    </Button>
+              return (
+                <div key={batch.id} className="border-t border-border/50">
+                  {showBatchHeader ? (
+                    <div className="flex min-h-11 items-center justify-between gap-2 pr-4 pl-7 text-xs text-muted-foreground sm:pl-8">
+                      <span className="tabular-nums">
+                        Đợt {formatDateTimeToTimeString(batch.createdAt)} · {batch.createdByName ?? 'Khách'}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-11 gap-1.5 px-2 text-xs font-medium"
+                        disabled={actionsDisabled}
+                        aria-label={`Chuyển cả đợt món của ${contextLabel} sang nhóm khác`}
+                        onClick={() => onMoveBatch(batch, tab)}
+                      >
+                        <ArrowsLeftRightIcon className="size-3.5" />
+                        Chuyển cả đợt
+                      </Button>
+                    </div>
+                  ) : null}
+                  <div className="divide-y divide-border/50">
+                    {liveItems.map((item) => renderItemRow({ batch, item, allowActions: true }))}
                   </div>
-                ) : null}
-                <div className="divide-y divide-border/50">
-                  {liveItems.map((item) => renderItemRow({ batch, item, allowActions: true }))}
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
 
           {handledEntries.length > 0 ? (
-            activeEntries.length > 0 ? (
+            !filtered ? (
               <Collapsible open={showHandled} onOpenChange={setShowHandled} className="border-t border-border/50">
                 <CollapsibleTrigger asChild>
                   <Button

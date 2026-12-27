@@ -17,6 +17,7 @@ interface ManageContentLayoutProps {
   heading?: string
   description?: string
   hasManageFilters?: boolean
+  compactMobile?: boolean
 }
 
 export default function ManageContentLayout({
@@ -25,11 +26,12 @@ export default function ManageContentLayout({
   heading,
   description,
   hasManageFilters = true,
+  compactMobile = false,
 }: ManageContentLayoutProps) {
   return (
-    <div className="px-4 py-8 sm:px-8">
+    <div className={compactMobile ? 'px-4 pt-3 pb-8 sm:px-8 sm:pt-8' : 'px-4 py-8 sm:px-8'}>
       {breadcrumbs.length > 0 ? (
-        <Breadcrumb>
+        <Breadcrumb className={compactMobile ? 'hidden sm:block' : undefined}>
           <BreadcrumbList>
             {breadcrumbs.map((breadcrumb, index) => {
               const isLastBreadcrumb = index === breadcrumbs.length - 1
@@ -53,7 +55,7 @@ export default function ManageContentLayout({
       ) : null}
 
       <div className="space-y-4">
-        <ManageHeading heading={heading} description={description} />
+        <ManageHeading heading={heading} description={description} compactMobile={compactMobile} />
         {hasManageFilters && <ManageFilters />}
       </div>
 

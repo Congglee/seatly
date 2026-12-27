@@ -66,7 +66,7 @@ export default function OrderItemRow({
     <div
       className={cn(
         'flex flex-col gap-2.5 py-3 pr-4 pl-7 transition-colors sm:flex-row sm:items-start sm:justify-between sm:pl-8',
-        selected && 'bg-primary/5',
+        selected && 'bg-primary/20',
         isClosed && 'bg-muted/10',
       )}
     >
@@ -108,9 +108,13 @@ export default function OrderItemRow({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-medium tabular-nums">{formatCurrency(itemTotal)}</span>
             {item.options.length > 0 ? (
-              <span>{item.options.map((option) => option.optionNameSnapshot).join(', ')}</span>
+              <span className="text-sm font-medium wrap-anywhere text-foreground">
+                {item.options.map((option) => option.optionNameSnapshot).join(', ')}
+              </span>
             ) : null}
-            {item.note ? <span className="font-medium text-status-warning">Ghi chú: {item.note}</span> : null}
+            {item.note ? (
+              <span className="text-sm font-medium wrap-anywhere text-primary-ink">Ghi chú: {item.note}</span>
+            ) : null}
             {isClosed && statusNote ? <span>Lý do: {statusNote}</span> : null}
           </div>
         </div>

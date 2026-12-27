@@ -1,6 +1,8 @@
 'use client'
 
-import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-item-dialog'
+import CancelOrderItemDialog, {
+  type CancelOrderItemTarget,
+} from '@/app/manage/orders/_components/cancel-order-item-dialog'
 import CheckoutSessionDialog from '@/app/manage/orders/_components/checkout-session-dialog'
 import MoveOrderItemsDialog, {
   type MoveOrderItemsTarget,
@@ -13,6 +15,7 @@ import ServiceRequestQueue from '@/app/manage/orders/_components/service-request
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -50,8 +53,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight'
 import { BowlSteamIcon } from '@phosphor-icons/react/dist/csr/BowlSteam'
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
+import { DotsThreeVerticalIcon } from '@phosphor-icons/react/dist/csr/DotsThreeVertical'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
@@ -61,7 +66,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 type OrdersViewMode = 'active' | 'history'
-type CancelItemTarget = Pick<TabOrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
 
 const EMPTY_SELECTED_IDS: ReadonlySet<string> = new Set()
 
@@ -100,13 +104,22 @@ export default function OrdersView() {
   const fromDate = useMemo(() => parseDateKey(fromKey, false), [fromKey])
   const toDate = useMemo(() => parseDateKey(toKey, true), [toKey])
   const [searchQuery, setSearchQuery] = useState('')
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const filtered = statusFilter !== 'ALL' || searchQuery.trim().length > 0
+  const toggleCollapsed = (id: string) => {
+    setCollapsed((previous) => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
   const [isBulkPending, setIsBulkPending] = useState(false)
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
   const [detailItem, setDetailItem] = useState<TabOrderItemType | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{
-    items: CancelItemTarget[]
-    contextLabel: string
+    items: CancelOrderItemTarget[]
   } | null>(null)
   const [checkoutTabId, setCheckoutTabId] = useState<string | null>(null)
   const [moveTarget, setMoveTarget] = useState<MoveOrderItemsTarget | null>(null)
@@ -325,8 +338,11 @@ export default function OrdersView() {
   )
   const groupedSessions = useMemo(() => {
     const groups = new Map<string, StaffTabOrderBatchType[]>()
+    const readySessions = new Set<string>()
 
     for (const batch of filteredBatches) {
+      if (view === 'active' && batch.orderItems.some((item) => item.status === 'READY'))
+        readySessions.add(batch.session.id)
       const existing = groups.get(batch.session.id)
 
       if (existing) {
@@ -336,8 +352,13 @@ export default function OrdersView() {
       }
     }
 
-    return Array.from(groups.values())
-  }, [filteredBatches])
+    const sessions = Array.from(groups.values())
+    if (view === 'history') return sessions
+    return sessions.sort(
+      (a, b) => Number(readySessions.has(b[0].session.id)) - Number(readySessions.has(a[0].session.id)),
+    )
+  }, [filteredBatches, view])
+  const allTablesCollapsed = groupedSessions.every(([batch]) => collapsed.has(batch.session.id))
 
   const selectableIds = useMemo(() => {
     if (view !== 'active') return new Set<string>()
@@ -398,6 +419,7 @@ export default function OrdersView() {
         item.tab.status === 'OPEN',
     )
   const selectionBusy = isBulkPending || pendingItemId !== null
+  const selectedTableCount = new Set(selectedEntries.map(({ batch }) => batch.session.id)).size
 
   const filterCounts = {
     ALL: Object.values(statusCounts).reduce((total, count) => total + count, 0),
@@ -533,25 +555,20 @@ export default function OrdersView() {
 
   const handleOpenCancelItem = (item: TabOrderItemType, contextLabel: string) => {
     setCancelTarget({
-      items: [{ id: item.id, nameSnapshot: item.nameSnapshot, quantity: item.quantity }],
-      contextLabel,
+      items: [{ id: item.id, nameSnapshot: item.nameSnapshot, quantity: item.quantity, contextLabel }],
     })
   }
 
   const handleOpenBulkCancel = () => {
     if (selectedEntries.length === 0) return
 
-    const contexts = new Set(
-      selectedEntries.map(({ batch, item }) => getTableTabLabel(batch.session.tableName, item.tab.label)),
-    )
-
     setCancelTarget({
-      items: selectedEntries.map(({ item }) => ({
+      items: selectedEntries.map(({ item, batch }) => ({
         id: item.id,
         nameSnapshot: item.nameSnapshot,
         quantity: item.quantity,
+        contextLabel: getTableTabLabel(batch.session.tableName, item.tab.label),
       })),
-      contextLabel: contexts.size === 1 ? Array.from(contexts)[0] : 'Nhiều nhóm',
     })
   }
 
@@ -604,8 +621,13 @@ export default function OrdersView() {
         : 'Mất kết nối · đang thử lại'
 
   return (
-    <div className={cn('mt-4 space-y-4', view === 'active' && selectedEntries.length > 0 && 'pb-24')}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div
+      className={cn(
+        'mt-2 space-y-2 sm:mt-4 sm:space-y-4',
+        view === 'active' && selectedEntries.length > 0 && 'pb-[calc(8rem+env(safe-area-inset-bottom))] lg:pb-24',
+      )}
+    >
+      <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <Tabs value={view} onValueChange={handleViewChange}>
             <TabsList className="h-auto" aria-label="Phạm vi đơn hàng">
@@ -661,35 +683,71 @@ export default function OrdersView() {
 
       {view === 'active' && <ServiceRequestQueue />}
 
-      <ToggleGroup
-        type="single"
-        value={statusFilter}
-        variant="outline"
-        size="sm"
-        aria-label="Lọc món theo trạng thái"
-        className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap"
-        onValueChange={handleStatusFilterChange}
-      >
-        {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
-          <ToggleGroupItem
-            key={option.value}
-            value={option.value}
-            className="h-auto min-h-11 justify-between gap-2 px-3 text-xs whitespace-normal sm:text-sm"
-          >
-            {option.label}
-            {ordersQuery.isSuccess && (
-              <span
-                className={cn(
-                  'font-semibold tabular-nums',
-                  option.value === 'READY' && filterCounts.READY > 0 && 'rounded-md bg-emerald-800 px-1.5 text-white',
-                )}
-              >
-                {filterCounts[option.value]}
+      <div className="flex gap-2 sm:block">
+        <ToggleGroup
+          type="single"
+          value={statusFilter}
+          variant="outline"
+          size="sm"
+          aria-label="Lọc món theo trạng thái"
+          className="flex gap-2 sm:w-full sm:flex-wrap"
+          onValueChange={handleStatusFilterChange}
+        >
+          {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              className={cn(
+                'h-auto min-h-11 justify-between gap-2 px-2 text-xs whitespace-normal sm:px-3 sm:text-sm',
+                option.value !== 'ALL' && option.value !== 'READY' && 'max-sm:hidden',
+              )}
+            >
+              {option.label}
+              {ordersQuery.isSuccess && (
+                <span
+                  className={cn(
+                    'font-semibold tabular-nums',
+                    option.value === 'READY' && filterCounts.READY > 0 && 'rounded-md bg-emerald-800 px-1.5 text-white',
+                  )}
+                >
+                  {filterCounts[option.value]}
+                </span>
+              )}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              className="h-11 min-w-0 flex-1 gap-1 px-2 text-xs sm:hidden"
+              aria-label="Lọc theo trạng thái khác"
+            >
+              <span className="truncate">
+                {statusFilter === 'ALL' || statusFilter === 'READY'
+                  ? 'Lọc thêm'
+                  : STAFF_ORDER_FILTER_OPTIONS.find((option) => option.value === statusFilter)?.label}
               </span>
-            )}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+              <DotsThreeVerticalIcon className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {STAFF_ORDER_FILTER_OPTIONS.map((option) => (
+              <DropdownMenuItem
+                key={option.value}
+                className={cn(
+                  'min-h-11 justify-between gap-4',
+                  statusFilter === option.value && 'bg-muted font-semibold',
+                )}
+                onSelect={() => handleStatusFilterChange(option.value)}
+              >
+                {option.label}{' '}
+                {ordersQuery.isSuccess && <span className="tabular-nums">{filterCounts[option.value]}</span>}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {ordersQuery.isLoading ? (
         <div className="flex flex-col gap-4" role="status" aria-live="polite" aria-busy="true">
@@ -777,6 +835,25 @@ export default function OrdersView() {
         </Empty>
       ) : (
         <div className="space-y-4">
+          {view === 'active' && !filtered && groupedSessions.length > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium tabular-nums">{groupedSessions.length} bàn đang phục vụ</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-11 gap-1.5"
+                onClick={() =>
+                  setCollapsed(
+                    allTablesCollapsed ? new Set() : new Set(groupedSessions.map(([batch]) => batch.session.id)),
+                  )
+                }
+              >
+                <CaretDownIcon className={cn('size-4', !allTablesCollapsed && 'rotate-180')} />
+                {allTablesCollapsed ? 'Mở rộng tất cả' : 'Thu gọn tất cả'}
+              </Button>
+            </div>
+          )}
           {groupedSessions.map((sessionBatches) => {
             const session = sessionBatches[0].session
 
@@ -786,6 +863,9 @@ export default function OrdersView() {
                 sessionId={session.id}
                 sessionBatches={sessionBatches}
                 mode="active"
+                filtered={filtered}
+                collapsed={collapsed}
+                onToggleCollapsed={filtered ? undefined : toggleCollapsed}
                 selectedItemIds={selectedItemIds}
                 pendingItemId={pendingItemId}
                 bulkPending={isBulkPending}
@@ -824,14 +904,17 @@ export default function OrdersView() {
         <div
           role="region"
           aria-label="Thao tác món đã chọn"
-          className="fixed bottom-4 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-popover p-2.5 shadow-lg"
+          className="fixed bottom-[calc(0.5rem+env(safe-area-inset-bottom))] left-1/2 z-30 grid w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 grid-cols-[1fr_auto] items-center gap-x-2 rounded-lg border bg-popover px-2 pb-2 shadow-lg sm:bottom-4 sm:flex sm:flex-wrap sm:gap-2 sm:p-2.5"
         >
-          <span className="mr-auto px-1 text-sm font-medium tabular-nums">Đã chọn {selectedEntries.length} món</span>
+          <span className="mr-auto px-1 text-sm font-medium tabular-nums" role="status">
+            Đã chọn {selectedEntries.length} món
+            {selectedTableCount > 1 && ` ở ${selectedTableCount} bàn`}
+          </span>
           {selectedReadyItems.length > 0 ? (
             <Button
               type="button"
               size="sm"
-              className="h-11 gap-1.5"
+              className="h-11 gap-1.5 max-sm:row-start-2"
               disabled={selectionBusy}
               onClick={() => void handleBulkServe(selectedReadyItems)}
             >
@@ -840,14 +923,14 @@ export default function OrdersView() {
               ) : (
                 <BowlSteamIcon className="size-4" />
               )}
-              Giao món xong ({selectedReadyItems.length})
+              Xác nhận đã giao ({selectedReadyItems.length})
             </Button>
           ) : null}
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-11 gap-1.5"
+            className={cn('h-11 gap-1.5', (selectedReadyItems.length > 0 || !selectedSameTab) && 'max-sm:hidden')}
             disabled={selectionBusy || !selectedSameTab}
             title={!selectedSameTab ? 'Chỉ chuyển được các món trong cùng một nhóm' : undefined}
             onClick={handleBulkMove}
@@ -859,7 +942,11 @@ export default function OrdersView() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-11 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className={cn(
+              'h-11 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive',
+              selectedReadyItems.length > 0 && 'max-sm:hidden',
+              !selectedSameTab && 'max-sm:col-span-2',
+            )}
             disabled={selectionBusy}
             onClick={handleOpenBulkCancel}
           >
@@ -870,12 +957,36 @@ export default function OrdersView() {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-11"
+            className="h-11 max-sm:col-start-2 max-sm:row-start-1"
             disabled={selectionBusy}
             onClick={clearSelection}
           >
             Bỏ chọn
           </Button>
+          {selectedReadyItems.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="h-11 sm:hidden"
+                  disabled={selectionBusy}
+                  aria-label="Thao tác khác với món đã chọn"
+                >
+                  <DotsThreeVerticalIcon className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {selectedSameTab && (
+                  <DropdownMenuItem className="min-h-11" onSelect={handleBulkMove}>
+                    Chuyển nhóm ({selectedEntries.length})
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem className="min-h-11 text-destructive" onSelect={handleOpenBulkCancel}>
+                  Huỷ {selectedEntries.length} món
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       ) : null}
 
@@ -885,7 +996,6 @@ export default function OrdersView() {
           if (!open) setCancelTarget(null)
         }}
         items={cancelTarget?.items ?? null}
-        contextLabel={cancelTarget?.contextLabel ?? ''}
         onSubmit={handleCancelSubmit}
       />
       <OrderItemDetailSheet

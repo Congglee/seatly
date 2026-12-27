@@ -68,9 +68,13 @@ export default function KitchenPrepGroups({ groups }: KitchenPrepGroupsProps) {
                 </div>
 
                 <p className="text-xs text-muted-foreground tabular-nums">
-                  {group.pendingQuantity > 0 ? `${group.pendingQuantity} phần chờ nhận` : null}
-                  {group.pendingQuantity > 0 && group.preparingQuantity > 0 ? ' · ' : null}
-                  {group.preparingQuantity > 0 ? `${group.preparingQuantity} phần đang làm` : null}
+                  {[
+                    group.pendingQuantity > 0 && `${group.pendingQuantity} phần chờ nhận`,
+                    group.acceptedQuantity > 0 && `${group.acceptedQuantity} phần đã nhận`,
+                    group.preparingQuantity > 0 && `${group.preparingQuantity} phần đang làm`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
             ))}
