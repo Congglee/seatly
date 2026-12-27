@@ -51,6 +51,8 @@ interface LedgerRow {
   qr_created_at: Date | null
   qr_invalidated_at: Date | null
   session_id: string | null
+  tab_id: string | null
+  tab_label: string | null
   table_name: string | null
   guest_display_name: string | null
   session_status: 'OPEN' | 'CLOSED' | null
@@ -142,13 +144,15 @@ export class ReconciliationRepository {
         COUNT(*)::int AS count,
         COALESCE(SUM(q.amount_vnd), 0)::bigint AS amount
       FROM payment_qrs q
+      JOIN bill_tabs bt ON bt.id = q.tab_id AND bt.restaurant_id = q.restaurant_id
       JOIN sessions s ON s.id = q.session_id AND s.restaurant_id = q.restaurant_id
       WHERE q.restaurant_id = ${restaurantId}::uuid
         AND q.invalidated_at IS NULL
+        AND bt.status = 'OPEN'
         AND s.status = 'OPEN'
         AND NOT EXISTS (
           SELECT 1 FROM payments p
-          WHERE p.restaurant_id = q.restaurant_id AND p.session_id = q.session_id
+          WHERE p.restaurant_id = q.restaurant_id AND p.tab_id = q.tab_id
         )
         AND NOT EXISTS (
           SELECT 1 FROM sepay_transactions t
@@ -199,6 +203,7 @@ export class ReconciliationRepository {
         OR COALESCE(l.payment_reference, '') ILIKE ${pattern}
         OR COALESCE(l.table_name, '') ILIKE ${pattern}
         OR COALESCE(l.guest_display_name, '') ILIKE ${pattern}
+        OR COALESCE(l.tab_label, '') ILIKE ${pattern}
         OR COALESCE(l.provider_transaction_id, '') ILIKE ${pattern}
       )`)
     }
@@ -268,6 +273,8 @@ export class ReconciliationRepository {
       qrVersion: row.qr_version,
       qrInvalidatedAt: toIso(row.qr_invalidated_at),
       sessionId: row.session_id,
+      tabId: row.tab_id,
+      tabLabel: row.tab_label,
       tableName: row.table_name,
       guestDisplayName: row.guest_display_name,
       sessionStatus: row.session_status,
@@ -292,7 +299,7 @@ export class ReconciliationRepository {
           mu.display_name::text AS confirmed_by_name,
           p.confirmed_at AS confirmed_at,
           t.transfer_code AS transfer_code,
-          s.payment_reference AS payment_reference,
+          bt.payment_reference AS payment_reference,
           t.gateway AS gateway,
           t.account_last4 AS account_last4,
           t.account_matched AS account_matched,
@@ -308,11 +315,14 @@ export class ReconciliationRepository {
           q.created_at AS qr_created_at,
           q.invalidated_at AS qr_invalidated_at,
           s.id AS session_id,
+          bt.id AS tab_id,
+          bt.label AS tab_label,
           dt.name AS table_name,
           s.guest_display_name AS guest_display_name,
           s.status::text AS session_status
         FROM payments p
         JOIN sessions s ON s.id = p.session_id AND s.restaurant_id = p.restaurant_id
+        JOIN bill_tabs bt ON bt.id = p.tab_id AND bt.restaurant_id = p.restaurant_id
         JOIN dining_tables dt ON dt.id = s.table_id AND dt.restaurant_id = s.restaurant_id
         LEFT JOIN sepay_transactions t ON t.id = p.sepay_transaction_id AND t.restaurant_id = p.restaurant_id
         LEFT JOIN payment_qrs q ON q.id = t.payment_qr_id AND q.restaurant_id = p.restaurant_id
@@ -339,7 +349,7 @@ export class ReconciliationRepository {
           NULL::text AS confirmed_by_name,
           NULL::timestamptz AS confirmed_at,
           t.transfer_code AS transfer_code,
-          s.payment_reference AS payment_reference,
+          bt.payment_reference AS payment_reference,
           t.gateway AS gateway,
           t.account_last4 AS account_last4,
           t.account_matched AS account_matched,
@@ -355,11 +365,14 @@ export class ReconciliationRepository {
           q.created_at AS qr_created_at,
           q.invalidated_at AS qr_invalidated_at,
           s.id AS session_id,
+          bt.id AS tab_id,
+          bt.label AS tab_label,
           dt.name AS table_name,
           s.guest_display_name AS guest_display_name,
           s.status::text AS session_status
         FROM sepay_transactions t
         LEFT JOIN payment_qrs q ON q.id = t.payment_qr_id AND q.restaurant_id = t.restaurant_id
+        LEFT JOIN bill_tabs bt ON bt.id = q.tab_id AND bt.restaurant_id = t.restaurant_id
         LEFT JOIN sessions s ON s.id = q.session_id AND s.restaurant_id = t.restaurant_id
         LEFT JOIN dining_tables dt ON dt.id = s.table_id AND dt.restaurant_id = s.restaurant_id
         LEFT JOIN memberships rmbr ON rmbr.id = t.resolved_by_membership_id AND rmbr.restaurant_id = t.restaurant_id
@@ -376,7 +389,7 @@ export class ReconciliationRepository {
           'QR'::text AS kind,
           q.id AS id,
           q.created_at AS event_at,
-          CASE WHEN s.status = 'OPEN' AND q.invalidated_at IS NULL THEN 'PENDING' ELSE 'INVALIDATED' END AS status,
+          CASE WHEN s.status = 'OPEN' AND bt.status = 'OPEN' AND q.invalidated_at IS NULL THEN 'PENDING' ELSE 'INVALIDATED' END AS status,
           q.amount_vnd::bigint AS amount_vnd,
           NULL::integer AS amount_due_vnd,
           NULL::integer AS amount_received_vnd,
@@ -387,7 +400,7 @@ export class ReconciliationRepository {
           NULL::text AS confirmed_by_name,
           NULL::timestamptz AS confirmed_at,
           q.transfer_code AS transfer_code,
-          s.payment_reference AS payment_reference,
+          bt.payment_reference AS payment_reference,
           NULL::text AS gateway,
           NULL::varchar AS account_last4,
           NULL::boolean AS account_matched,
@@ -403,16 +416,19 @@ export class ReconciliationRepository {
           q.created_at AS qr_created_at,
           q.invalidated_at AS qr_invalidated_at,
           s.id AS session_id,
+          bt.id AS tab_id,
+          bt.label AS tab_label,
           dt.name AS table_name,
           s.guest_display_name AS guest_display_name,
           s.status::text AS session_status
         FROM payment_qrs q
+        JOIN bill_tabs bt ON bt.id = q.tab_id AND bt.restaurant_id = q.restaurant_id
         JOIN sessions s ON s.id = q.session_id AND s.restaurant_id = q.restaurant_id
         JOIN dining_tables dt ON dt.id = s.table_id AND dt.restaurant_id = s.restaurant_id
         WHERE q.restaurant_id = ${restaurantId}::uuid
           AND NOT EXISTS (
             SELECT 1 FROM payments p
-            WHERE p.restaurant_id = q.restaurant_id AND p.session_id = q.session_id
+            WHERE p.restaurant_id = q.restaurant_id AND p.tab_id = q.tab_id
           )
           AND NOT EXISTS (
             SELECT 1 FROM sepay_transactions t

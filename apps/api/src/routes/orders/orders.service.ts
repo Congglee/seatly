@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common'
-import type { FinalDeliveryOutcome, SessionSettlementState } from '../../shared/payment/settlement'
+import { ForbiddenException, Injectable } from '@nestjs/common'
+import type { FinalDeliveryOutcome, TabSettlementState } from '../../shared/payment/settlement'
+import { StaffRole } from '../../shared/constants/role.constant'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import { RealtimeGateway } from '../realtime/realtime.gateway'
 import {
@@ -13,26 +14,31 @@ import {
   OrderDomainError,
   OrderItemNotFoundException,
   OrderAmountLimitExceededException,
+  OrderItemNotMovableException,
   OrderItemReasonRequiredException,
   OrderItemStatusConflictException,
   OrderingPausedException,
+  OrderSameTabException,
+  OrderTabClosedException,
+  OrderTabNotFoundException,
 } from './orders.error'
 import type {
   CreateOrderBatchBodyType,
-  GuestOrdersResType,
-  KitchenQueueItemType,
-  KitchenQueueResType,
   KitchenStatsType,
+  KitchenTabQueueItemType,
+  KitchenTabQueueResType,
   KitchenUpdateOrderItemStatusBodyType,
+  MoveOrderItemsBodyType,
+  MoveOrderItemsResType,
   OrderActorType,
-  OrderBatchType,
-  OrderItemStatus,
-  OrderItemType,
   OrderSessionContextType,
-  StaffOrderBatchType,
+  OrderTabContextType,
   StaffOrdersQueryType,
-  StaffOrdersResType,
+  StaffTabOrderBatchType,
+  StaffTabOrdersResType,
   StaffUpdateOrderItemStatusBodyType,
+  TabOrderBatchType,
+  TabOrderItemType,
 } from './orders.model'
 import {
   OrdersRepository,
@@ -44,7 +50,7 @@ import {
 
 const kitchenAllowedFrom: Record<
   KitchenUpdateOrderItemStatusBodyType['status'],
-  { allowedFrom: OrderItemStatus[]; requiresNote: boolean }
+  { allowedFrom: TabOrderItemType['status'][]; requiresNote: boolean }
 > = {
   ACCEPTED: {
     allowedFrom: ['PENDING'],
@@ -66,10 +72,19 @@ const kitchenAllowedFrom: Record<
 
 const normalizeNote = (note: string | null | undefined) => note?.trim() || null
 
-const toOrderItem = (item: OrderItemRecord): OrderItemType => ({
+const toOrderTabContext = (item: OrderItemRecord): OrderTabContextType => ({
+  id: item.tab.id,
+  number: item.tab.number,
+  label: item.tab.label,
+  status: item.tab.status,
+})
+
+const toTabOrderItem = (item: OrderItemRecord): TabOrderItemType => ({
   id: item.id,
   sessionId: item.sessionId,
   batchId: item.batchId,
+  tabId: item.tabId,
+  tab: toOrderTabContext(item),
   menuItemId: item.menuItemId,
   nameSnapshot: item.nameSnapshot,
   unitPriceVnd: item.unitPriceVnd,
@@ -99,13 +114,13 @@ const toOrderItem = (item: OrderItemRecord): OrderItemType => ({
   })),
 })
 
-const toOrderBatch = (batch: OrderBatchRecord): OrderBatchType => ({
+const toTabOrderBatch = (batch: OrderBatchRecord): TabOrderBatchType => ({
   id: batch.id,
   sessionId: batch.sessionId,
   createdAt: batch.createdAt.toISOString(),
   createdByMembershipId: batch.createdByMembershipId,
   createdByName: batch.createdByMembership?.user.displayName ?? null,
-  orderItems: batch.orderItems.map(toOrderItem),
+  orderItems: batch.orderItems.map(toTabOrderItem),
 })
 
 const toSessionContext = (session: {
@@ -124,21 +139,22 @@ const toSessionContext = (session: {
   status: session.status,
 })
 
-const toStaffOrderBatch = (batch: StaffOrderBatchRecord): StaffOrderBatchType => ({
-  ...toOrderBatch(batch),
+const toStaffTabOrderBatch = (batch: StaffOrderBatchRecord): StaffTabOrderBatchType => ({
+  ...toTabOrderBatch(batch),
   session: toSessionContext(batch.session),
 })
 
-const toKitchenQueueItem = (item: KitchenItemRecord): KitchenQueueItemType => ({
-  ...toOrderItem(item),
+const toKitchenTabQueueItem = (item: KitchenItemRecord): KitchenTabQueueItemType => ({
+  ...toTabOrderItem(item),
   session: toSessionContext(item.session),
 })
 
 interface SettlementEventResult {
   sessionId: string
+  tabId: string
   reviewIds: string[]
   deliveryOutcome: FinalDeliveryOutcome | null
-  settlementState: SessionSettlementState | null
+  settlementState: TabSettlementState | null
 }
 
 @Injectable()
@@ -148,16 +164,17 @@ export class OrdersService {
     private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
-  async createGuestOrderBatch(sessionId: string, body: CreateOrderBatchBodyType) {
+  async createGuestOrderBatch(tabId: string, body: CreateOrderBatchBodyType) {
     try {
-      const result = await this.ordersRepository.createGuestBatch(sessionId, body)
-      const batch = toOrderBatch(result.batch)
+      const result = await this.ordersRepository.createGuestBatch(tabId, body)
+      const batch = toTabOrderBatch(result.batch)
 
       if (result.created) {
         this.realtimeGateway.emitBatchCreated({
           restaurantId: result.batch.restaurantId,
           payload: {
             sessionId: batch.sessionId,
+            tabId: result.tabId,
             batchId: batch.id,
             createdAt: batch.createdAt,
           },
@@ -165,7 +182,8 @@ export class OrdersService {
         this.realtimeGateway.emitPaymentQrChanged({
           restaurantId: result.batch.restaurantId,
           payload: {
-            sessionId: batch.sessionId,
+            sessionId: result.sessionId,
+            tabId: result.tabId,
             qrId: null,
             change: 'invalidated',
           },
@@ -178,36 +196,39 @@ export class OrdersService {
     }
   }
 
-  async listGuestOrders(sessionId: string): Promise<GuestOrdersResType> {
-    await this.findOpenSession(sessionId)
-    const batches = await this.ordersRepository.findGuestBatches(sessionId)
+  async listGuestOrders(tabId: string): Promise<{ sessionId: string; tabId: string; batches: TabOrderBatchType[] }> {
+    const tab = await this.findOpenTab(tabId)
+    const batches = await this.ordersRepository.findGuestBatches(tab.id)
 
     return {
-      sessionId,
-      batches: batches.map(toOrderBatch),
+      sessionId: tab.sessionId,
+      tabId: tab.id,
+      batches: batches.map(toTabOrderBatch),
     }
   }
 
-  async cancelGuestOrderItem(sessionId: string, itemId: string) {
-    const session = await this.findOpenSession(sessionId)
+  async cancelGuestOrderItem(tabId: string, itemId: string) {
+    const tab = await this.findOpenTab(tabId)
 
     try {
       const result = await this.ordersRepository.transitionItem({
-        restaurantId: session.restaurantId,
+        restaurantId: tab.restaurantId,
         itemId,
-        expectedSessionId: sessionId,
+        expectedSessionId: tab.sessionId,
+        expectedTabId: tab.id,
         allowedFrom: ['PENDING'],
         toStatus: 'CANCELLED',
         actorType: 'GUEST',
         actorMembershipId: null,
         note: null,
       })
-      const item = toOrderItem(result.item)
+      const item = toTabOrderItem(result.item)
 
       this.realtimeGateway.emitItemStatusChanged({
-        restaurantId: session.restaurantId,
+        restaurantId: tab.restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           batchId: result.batchId,
           itemId: item.id,
           fromStatus: result.fromStatus,
@@ -218,16 +239,17 @@ export class OrdersService {
 
       if (result.billChanged) {
         this.realtimeGateway.emitPaymentQrChanged({
-          restaurantId: session.restaurantId,
+          restaurantId: tab.restaurantId,
           payload: {
             sessionId: result.sessionId,
+            tabId: result.tabId,
             qrId: null,
             change: 'invalidated',
           },
         })
       }
 
-      this.emitSettlementEvents(session.restaurantId, result)
+      this.emitSettlementEvents(tab.restaurantId, result)
 
       return item
     } catch (error) {
@@ -235,13 +257,13 @@ export class OrdersService {
     }
   }
 
-  async getKitchenQueue(restaurantId: string): Promise<KitchenQueueResType> {
+  async getKitchenQueue(restaurantId: string): Promise<KitchenTabQueueResType> {
     const queue = await this.ordersRepository.findKitchenQueue(restaurantId)
 
     return {
-      active: queue.active.map(toKitchenQueueItem),
-      ready: queue.ready.map(toKitchenQueueItem),
-      recentlyDone: queue.recentlyDone.map(toKitchenQueueItem),
+      active: queue.active.map(toKitchenTabQueueItem),
+      ready: queue.ready.map(toKitchenTabQueueItem),
+      recentlyDone: queue.recentlyDone.map(toKitchenTabQueueItem),
     }
   }
 
@@ -267,12 +289,13 @@ export class OrdersService {
         actorMembershipId: user.membershipId,
         note,
       })
-      const item = toOrderItem(result.item)
+      const item = toTabOrderItem(result.item)
 
       this.realtimeGateway.emitItemStatusChanged({
         restaurantId: user.restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           batchId: result.batchId,
           itemId: item.id,
           fromStatus: result.fromStatus,
@@ -286,6 +309,7 @@ export class OrdersService {
           restaurantId: user.restaurantId,
           payload: {
             sessionId: result.sessionId,
+            tabId: result.tabId,
             qrId: null,
             change: 'invalidated',
           },
@@ -300,17 +324,17 @@ export class OrdersService {
     }
   }
 
-  async listStaffOrders(restaurantId: string, query: StaffOrdersQueryType): Promise<StaffOrdersResType> {
+  async listStaffOrders(restaurantId: string, query: StaffOrdersQueryType): Promise<StaffTabOrdersResType> {
     const batches = await this.ordersRepository.findStaffOrders(restaurantId, query)
 
     return {
-      batches: batches.map(toStaffOrderBatch),
+      batches: batches.map(toStaffTabOrderBatch),
     }
   }
 
   async updateStaffItemStatus(user: AccessTokenPayload, itemId: string, body: StaffUpdateOrderItemStatusBodyType) {
     const note = normalizeNote(body.note)
-    const allowedFrom: OrderItemStatus[] =
+    const allowedFrom: TabOrderItemType['status'][] =
       body.status === 'SERVED' ? ['READY'] : ['PENDING', 'ACCEPTED', 'PREPARING', 'READY']
 
     if (body.status === 'CANCELLED' && !note) {
@@ -327,12 +351,13 @@ export class OrdersService {
         actorMembershipId: user.membershipId,
         note,
       })
-      const item = toOrderItem(result.item)
+      const item = toTabOrderItem(result.item)
 
       this.realtimeGateway.emitItemStatusChanged({
         restaurantId: user.restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           batchId: result.batchId,
           itemId: item.id,
           fromStatus: result.fromStatus,
@@ -346,6 +371,7 @@ export class OrdersService {
           restaurantId: user.restaurantId,
           payload: {
             sessionId: result.sessionId,
+            tabId: result.tabId,
             qrId: null,
             change: 'invalidated',
           },
@@ -355,6 +381,88 @@ export class OrdersService {
       this.emitSettlementEvents(user.restaurantId, result)
 
       return item
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+  }
+
+  async moveStaffItems(user: AccessTokenPayload, sourceTabId: string, body: MoveOrderItemsBodyType) {
+    if (user.role !== StaffRole.OWNER && user.role !== StaffRole.EMPLOYEE) {
+      throw new ForbiddenException('Error.Forbidden')
+    }
+
+    try {
+      const result = await this.ordersRepository.moveStaffItems({
+        restaurantId: user.restaurantId,
+        sourceTabId,
+        targetTabId: body.targetTabId,
+        membershipId: user.membershipId,
+        itemIds: body.itemIds,
+        batchId: body.batchId,
+      })
+
+      this.realtimeGateway.emitItemsMoved({
+        restaurantId: user.restaurantId,
+        payload: {
+          sessionId: result.sessionId,
+          sourceTabId: result.sourceTabId,
+          targetTabId: result.targetTabId,
+          itemIds: result.movedItemIds,
+          movedAt: result.movedAt.toISOString(),
+        },
+      })
+
+      for (const tabId of [result.sourceTabId, result.targetTabId]) {
+        if (
+          (tabId === result.sourceTabId && result.sourceQrInvalidated) ||
+          (tabId === result.targetTabId && result.targetQrInvalidated)
+        ) {
+          this.realtimeGateway.emitPaymentQrChanged({
+            restaurantId: user.restaurantId,
+            payload: {
+              sessionId: result.sessionId,
+              tabId,
+              qrId: null,
+              change: 'invalidated',
+            },
+          })
+        }
+      }
+
+      const updatedAt = result.movedAt.toISOString()
+
+      for (const [tabId, state] of [
+        [result.sourceTabId, result.sourceState],
+        [result.targetTabId, result.targetState],
+      ] as const) {
+        this.realtimeGateway.emitPaymentSettlementChanged({
+          restaurantId: user.restaurantId,
+          payload: {
+            sessionId: result.sessionId,
+            tabId,
+            settlementStatus: state.settlementStatus,
+            orderingPaused: state.orderingPaused,
+            updatedAt,
+          },
+        })
+      }
+
+      for (const reviewId of result.reviewIds) {
+        this.realtimeGateway.emitPaymentReviewChanged({
+          restaurantId: user.restaurantId,
+          payload: { reviewId },
+        })
+      }
+
+      const response: MoveOrderItemsResType = {
+        sessionId: result.sessionId,
+        sourceTabId: result.sourceTabId,
+        targetTabId: result.targetTabId,
+        movedCount: result.movedCount,
+        movedItemIds: result.movedItemIds,
+      }
+
+      return response
     } catch (error) {
       this.rethrowDomainError(error)
     }
@@ -370,6 +478,7 @@ export class OrdersService {
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           paymentId: outcome.payment.id,
           method: outcome.payment.method,
           amountDueVnd: outcome.payment.amountDueVnd,
@@ -385,6 +494,7 @@ export class OrdersService {
         restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           qrId: null,
           change: 'invalidated',
         },
@@ -404,6 +514,7 @@ export class OrdersService {
         restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           settlementStatus: state.settlementStatus,
           orderingPaused: state.orderingPaused,
           updatedAt,
@@ -412,14 +523,26 @@ export class OrdersService {
     }
 
     if (outcome?.action === 'APPLIED') {
-      this.realtimeGateway.emitSessionClosed({
+      this.realtimeGateway.emitBillTabClosed({
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           closeReason: 'PAYMENT_CONFIRMED',
           closedAt: outcome.closedAt.toISOString(),
         },
       })
+
+      if (outcome.sessionClosed) {
+        this.realtimeGateway.emitSessionClosed({
+          restaurantId,
+          payload: {
+            sessionId: outcome.sessionId,
+            closeReason: 'PAYMENT_CONFIRMED',
+            closedAt: outcome.closedAt.toISOString(),
+          },
+        })
+      }
     }
 
     const reviewIds = new Set(result.reviewIds)
@@ -444,22 +567,26 @@ export class OrdersService {
     }
   }
 
-  private async findOpenSession(sessionId: string) {
-    const session = await this.ordersRepository.findSessionForOrder(sessionId)
+  private async findOpenTab(tabId: string) {
+    const tab = await this.ordersRepository.findTabForOrder(tabId)
 
-    if (!session) {
-      throw SessionNotFoundException
+    if (!tab) {
+      throw OrderTabNotFoundException
     }
 
-    if (session.restaurant.status !== 'ACTIVE') {
+    if (tab.session.restaurant.status !== 'ACTIVE') {
       throw SessionRestaurantSuspendedException
     }
 
-    if (session.status !== 'OPEN') {
+    if (tab.session.status !== 'OPEN') {
       throw SessionClosedException
     }
 
-    return session
+    if (tab.status !== 'OPEN') {
+      throw OrderTabClosedException
+    }
+
+    return tab
   }
 
   private rethrowDomainError(error: unknown): never {
@@ -485,6 +612,14 @@ export class OrdersService {
           throw OrderAmountLimitExceededException
         case 'ORDERING_PAUSED':
           throw OrderingPausedException
+        case 'TAB_NOT_FOUND':
+          throw OrderTabNotFoundException
+        case 'TAB_CLOSED':
+          throw OrderTabClosedException
+        case 'SAME_TAB':
+          throw OrderSameTabException
+        case 'ITEM_NOT_MOVABLE':
+          throw OrderItemNotMovableException
       }
     }
 

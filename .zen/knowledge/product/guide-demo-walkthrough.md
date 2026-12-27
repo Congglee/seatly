@@ -71,7 +71,7 @@ Thực hiện lần lượt:
    ![Chọn món khác và mở giỏ](../../shared/assets/screenshots/guide/stage-2-02-second-round-menu.png)
    ![Bấm Gửi món để tạo đợt 2](../../shared/assets/screenshots/guide/stage-2-03-second-round-send.png)
 
-- **Nói:** "Quét sau vào chung phiên đang mở, không tạo phiên mới. Cả bàn dùng chung một hóa đơn."
+- **Nói:** "Quét sau vẫn vào phiên đang mở của bàn; khách tự chọn tab/nhóm của mình hoặc tạo nhóm mới, mỗi nhóm có hóa đơn riêng. Phiên chỉ đóng khi mọi nhóm đã thanh toán hoặc ghi nhận bỏ về."
 - **Thấy:** cả 2 điện thoại đều thấy 2 đợt trong **Đơn của bạn**; bên **Bếp** có đủ 2 đợt.
 
 ## Chặng 3 — Bếp xử lý món (F05)

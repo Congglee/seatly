@@ -109,7 +109,7 @@ export default function ReconciliationLedger({
                 id="reconciliation-search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Mã QR/hóa đơn, tên bàn, khách, mã giao dịch..."
+                placeholder="Mã QR/hóa đơn, tên bàn, nhóm, khách, mã giao dịch..."
                 className="h-11 pl-9"
                 maxLength={100}
               />
@@ -168,7 +168,7 @@ export default function ReconciliationLedger({
         </div>
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
           Sổ gồm khoản thanh toán đã xác nhận, giao dịch ngân hàng và QR thanh toán; sắp theo thời gian ghi nhận gần
-          nhất. QR chuyển sang “Hết hiệu lực” khi hóa đơn thay đổi hoặc phiên đóng, chưa tự hết hạn theo thời gian.
+          nhất. QR chuyển sang “Hết hiệu lực” khi hóa đơn thay đổi hoặc nhóm/phiên đóng, chưa tự hết hạn theo thời gian.
         </p>
       </div>
 

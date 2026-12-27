@@ -2,14 +2,14 @@ import OrderItemCard from '@/app/guest/orders/_components/order-item-card'
 import OrdersEmptyState from '@/app/guest/orders/_components/orders-empty-state'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToShortLocaleString } from '@/lib/utils/date'
-import type { OrderBatchType, OrderItemType } from '@seatly/shared'
+import type { TabOrderBatchType, TabOrderItemType } from '@seatly/shared'
 import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
 
 interface OrdersBatchListProps {
-  batches: OrderBatchType[]
+  batches: TabOrderBatchType[]
   hasSummary: boolean
   cancellingItemId: string | null
-  onCancel: (item: OrderItemType) => void
+  onCancel: (item: TabOrderItemType) => void
   reserveFooterSpace?: boolean
 }
 

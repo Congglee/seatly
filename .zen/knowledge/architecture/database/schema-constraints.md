@@ -2,13 +2,13 @@
 title: Check, unique đề xuất và FK
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Check, unique đề xuất và FK
 
-> TL;DR: Các check constraint, unique và partial unique dưới đây đã được chốt ngày 2026-12-16 và bổ sung qua các migration SePay, cashier shifts; hiện có 33 CHECK constraint đang có (23 nền + 6 định nghĩa SePay thay thế/bổ sung + 5 cashier shifts), 52 FK và 8 partial index theo migration SQL. Prisma schema validate pass; các migration đã apply trên Neon `seatly_db` theo tài liệu triển khai.
+> TL;DR: Các check constraint, unique và partial unique dưới đây đã được chốt và bổ sung qua các migration SePay, cashier shifts, avatar và `20261227000000_add_bill_tabs`. `payment_reference` chuyển từ `sessions` sang `bill_tabs`; `order_items`/`payments`/`payment_qrs`/`service_requests` có `tab_id` với composite FK cùng phiên, CHECK và partial unique theo tab. Prisma schema validate pass; toàn bộ migration đã apply trên Neon `seatly_db`.
 
 ## 1. Check constraints
 
@@ -19,8 +19,8 @@ ALTER TABLE restaurant_settings
 ADD CONSTRAINT restaurant_settings_session_warning_range
 CHECK (session_warning_minutes BETWEEN 1 AND 1440);
 
-ALTER TABLE sessions
-ADD CONSTRAINT sessions_payment_reference_length
+ALTER TABLE bill_tabs
+ADD CONSTRAINT bill_tabs_payment_reference_length
 CHECK (char_length(payment_reference) BETWEEN 6 AND 20);
 ```
 
@@ -76,8 +76,26 @@ ALTER TABLE users ADD CONSTRAINT users_email_normalized CHECK (email = lower(btr
 -- dining_tables: capacity nullable nhưng nếu có phải dương
 ALTER TABLE dining_tables ADD CONSTRAINT dining_tables_capacity_positive CHECK (capacity IS NULL OR capacity > 0);
 
--- sessions: payment_reference format; actor/trạng thái đóng nhất quán
-ALTER TABLE sessions ADD CONSTRAINT sessions_payment_reference_format CHECK (payment_reference ~ '^SL[0-9A-F]{12}$');
+-- bill_tabs: payment_reference format, số thứ tự, nhãn và actor/trạng thái đóng
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_payment_reference_format CHECK (payment_reference ~ '^SL[0-9A-F]{12}$');
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_number_positive CHECK (number > 0);
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_label_check CHECK (char_length(btrim(label)) BETWEEN 1 AND 50);
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_opened_actor_check CHECK (
+  (opened_by_type = 'GUEST' AND opened_by_membership_id IS NULL)
+  OR (opened_by_type IN ('OWNER', 'EMPLOYEE') AND opened_by_membership_id IS NOT NULL)
+);
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_closed_state_check CHECK (
+  (status = 'OPEN' AND closed_at IS NULL AND close_reason IS NULL AND close_source IS NULL AND closed_by_membership_id IS NULL)
+  OR (status = 'CLOSED' AND closed_at IS NOT NULL AND close_reason IS NOT NULL AND (
+    (close_source = 'MANUAL' AND closed_by_membership_id IS NOT NULL)
+    OR (close_source = 'SEPAY' AND closed_by_membership_id IS NULL AND close_reason = 'PAYMENT_CONFIRMED')
+  ))
+);
+ALTER TABLE bill_tabs ADD CONSTRAINT bill_tabs_voided_note_check CHECK (
+  close_reason IS DISTINCT FROM 'VOIDED' OR (close_note IS NOT NULL AND btrim(close_note) <> '')
+);
+
+-- sessions: actor/trạng thái đóng nhất quán (payment_reference đã bỏ)
 ALTER TABLE sessions ADD CONSTRAINT sessions_opened_actor_check CHECK (
   (opened_by_type = 'GUEST' AND opened_by_membership_id IS NULL)
   OR (opened_by_type IN ('OWNER', 'EMPLOYEE') AND opened_by_membership_id IS NOT NULL)
@@ -94,8 +112,15 @@ ALTER TABLE sessions ADD CONSTRAINT sessions_voided_note_check CHECK (
   close_reason IS DISTINCT FROM 'VOIDED' OR (close_note IS NOT NULL AND btrim(close_note) <> '')
 );
 
--- session_table_moves: chuyển sang bàn khác
+-- session_table_moves và order_item_tab_moves: chuyển sang đích khác
 ALTER TABLE session_table_moves ADD CONSTRAINT session_table_moves_distinct_tables CHECK (from_table_id <> to_table_id);
+ALTER TABLE order_item_tab_moves ADD CONSTRAINT order_item_tab_moves_distinct_tabs CHECK (from_tab_id <> to_tab_id);
+
+-- service_requests: CALL_STAFF không gắn tab; REQUEST_BILL bắt buộc gắn tab
+ALTER TABLE service_requests ADD CONSTRAINT service_requests_tab_scope_check CHECK (
+  (type = 'CALL_STAFF' AND tab_id IS NULL)
+  OR (type = 'REQUEST_BILL' AND tab_id IS NOT NULL)
+);
 
 -- order_item_status_history: actor hợp lệ, có lý do khi staff/kitchen reject/cancel
 ALTER TABLE order_item_status_history ADD CONSTRAINT order_item_status_history_actor_check CHECK (

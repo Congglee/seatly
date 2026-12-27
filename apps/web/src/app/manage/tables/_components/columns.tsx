@@ -84,6 +84,7 @@ export const createTableColumns = ({
             <Badge variant="warning" className="whitespace-nowrap px-2 py-0.5 font-medium">
               Có khách · {session.elapsedMinutes} phút
             </Badge>
+            <p className="text-xs text-muted-foreground tabular-nums">{session.openTabCount} nhóm thanh toán đang mở</p>
             {session.isLongSession ? (
               <p className="flex items-center gap-1 text-xs font-medium text-status-warning">
                 <WarningIcon className="size-3.5" aria-hidden="true" />

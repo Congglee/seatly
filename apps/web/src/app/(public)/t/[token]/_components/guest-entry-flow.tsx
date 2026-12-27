@@ -5,14 +5,23 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import SubmitButton from '@/components/submit-button'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { guestQueryKeys, useGuestTablePreviewQuery, useOpenGuestSessionMutation } from '@/queries/use-guest'
+import {
+  guestQueryKeys,
+  useCreateGuestTabMutation,
+  useGuestTablePreviewQuery,
+  useJoinGuestTabMutation,
+} from '@/queries/use-guest'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { ForkKnifeIcon } from '@phosphor-icons/react/dist/csr/ForkKnife'
 import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
+import type { GuestTablePreviewTabType } from '@seatly/shared'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -25,29 +34,54 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const previewQuery = useGuestTablePreviewQuery(token)
-  const openSessionMutation = useOpenGuestSessionMutation()
-  const [guestName, setGuestName] = useState('')
+  const createTabMutation = useCreateGuestTabMutation()
+  const joinTabMutation = useJoinGuestTabMutation()
+  const [tabLabel, setTabLabel] = useState('')
+  const [joiningTabId, setJoiningTabId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const isSubmitting = createTabMutation.isPending || joinTabMutation.isPending
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const completeEntry = (entry: Awaited<ReturnType<typeof createTabMutation.mutateAsync>>) => {
+    queryClient.removeQueries({ queryKey: ['guest'] })
+    queryClient.removeQueries({ queryKey: paymentQrQueryKeys.guest })
+    queryClient.setQueryData(guestQueryKeys.tab, entry)
+    toast.success(`Chào mừng đến ${entry.session.table.name} · ${entry.tab.label}`)
+    router.replace('/guest/menu')
+  }
+
+  const handleJoinTab = async (tab: GuestTablePreviewTabType) => {
+    if (isSubmitting) return
+
+    setSubmitError(null)
+    setJoiningTabId(tab.id)
+
+    try {
+      const entry = await joinTabMutation.mutateAsync({ token, tabId: tab.id })
+      completeEntry(entry)
+    } catch (error) {
+      setSubmitError(getApiErrorMessage(error))
+      void previewQuery.refetch()
+    } finally {
+      setJoiningTabId(null)
+    }
+  }
+
+  const handleCreateTab = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (openSessionMutation.isPending) return
+    if (isSubmitting) return
 
     setSubmitError(null)
 
     try {
-      const session = await openSessionMutation.mutateAsync({
-        qrToken: token,
-        guestDisplayName: guestName.trim() || undefined,
+      const entry = await createTabMutation.mutateAsync({
+        token,
+        label: tabLabel.trim() || undefined,
       })
-
-      queryClient.removeQueries({ queryKey: ['guest'] })
-      queryClient.setQueryData(guestQueryKeys.session, session)
-      toast.success(`Chào mừng đến ${session.table.name}`)
-      router.replace('/guest/menu')
+      completeEntry(entry)
     } catch (error) {
       setSubmitError(getApiErrorMessage(error))
+      void previewQuery.refetch()
     }
   }
 
@@ -82,6 +116,9 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
   }
 
   const { table, openSession } = previewQuery.data
+  const openTabs = openSession?.tabs ?? []
+  const defaultNextLabel = openSession ? 'Nhóm tiếp theo' : 'Nhóm 1'
+  const hasOpenTabs = Boolean(openSession && openTabs.length > 0)
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
@@ -97,10 +134,12 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
       </div>
       <div className="space-y-1.5 text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Chào mừng đến {table.name}</h1>
-        <p className="mx-auto max-w-[280px] text-sm leading-relaxed text-muted-foreground">
-          {openSession
-            ? `Bàn đang có phiên "${openSession.guestDisplayName || table.name}". Bạn sẽ tham gia phiên này để xem thực đơn.`
-            : 'Xem thực đơn của quán và bắt đầu phiên phục vụ cho bàn này.'}
+        <p className="mx-auto max-w-[300px] text-sm leading-relaxed text-muted-foreground">
+          {hasOpenTabs
+            ? 'Bàn đang có nhiều nhóm cùng dùng chung. Chọn đúng nhóm của bạn hoặc tạo nhóm mới để có hóa đơn riêng.'
+            : openSession
+              ? 'Bàn đang có phiên phục vụ mở. Hãy tạo nhóm thanh toán để bắt đầu gọi món.'
+              : 'Bàn đang trống. Xem thực đơn và mở nhóm thanh toán đầu tiên cho bàn này.'}
         </p>
       </div>
       {table.capacity ? (
@@ -109,37 +148,72 @@ export default function GuestEntryFlow({ token }: GuestEntryFlowProps) {
           <span>Sức chứa tối đa {table.capacity} khách</span>
         </div>
       ) : null}
-      <form onSubmit={handleSubmit} className="w-full space-y-4 pt-1">
-        {!openSession ? (
-          <div className="grid gap-2">
-            <Label htmlFor="guest-display-name" className="text-sm font-medium text-foreground">
-              Tên hiển thị của bàn (tuỳ chọn)
-            </Label>
-            <Input
-              id="guest-display-name"
-              type="text"
-              placeholder={`Mặc định: ${table.name}`}
-              maxLength={50}
-              value={guestName}
-              onChange={(event) => setGuestName(event.target.value)}
-              className="h-12 px-3.5 text-base md:text-base"
-            />
-            <p className="text-xs text-muted-foreground">
-              Người mở phiên có thể đặt tên hiển thị; người vào sau không thay đổi được tên này.
+      {hasOpenTabs ? (
+        <>
+          <div className="w-full space-y-2">
+            <p className="text-sm font-medium text-foreground">Chọn nhóm của bạn</p>
+            <div className="space-y-2">
+              {openTabs.map((tab) => (
+                <Button
+                  key={tab.id}
+                  type="button"
+                  variant="outline"
+                  className="h-auto w-full justify-between gap-3 rounded-xl px-3.5 py-3 text-left"
+                  disabled={isSubmitting}
+                  onClick={() => void handleJoinTab(tab)}
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{tab.label}</span>
+                  {joiningTabId === tab.id ? (
+                    <CircleNotchIcon className="size-4 animate-spin" />
+                  ) : (
+                    <ArrowRightIcon className="size-4" />
+                  )}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Mỗi nhóm có hóa đơn và mã thanh toán riêng. Ứng dụng không tự ghép bạn vào nhóm khác.
             </p>
           </div>
-        ) : null}
-        {submitError ? (
-          <p className="text-sm font-medium text-destructive" role="alert">
-            {submitError}
+          <div className="flex w-full items-center gap-3">
+            <Separator className="flex-1" />
+            <span className="text-xs text-muted-foreground">Hoặc tạo nhóm mới</span>
+            <Separator className="flex-1" />
+          </div>
+        </>
+      ) : null}
+      {submitError ? (
+        <p className="w-full text-sm font-medium text-destructive" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+      <form onSubmit={handleCreateTab} className="w-full space-y-4">
+        <div className="grid gap-2">
+          <Label htmlFor="guest-tab-label" className="text-sm font-medium text-foreground">
+            Tên nhóm (tuỳ chọn)
+          </Label>
+          <Input
+            id="guest-tab-label"
+            type="text"
+            placeholder={`Mặc định: ${defaultNextLabel}`}
+            maxLength={50}
+            value={tabLabel}
+            onChange={(event) => setTabLabel(event.target.value)}
+            className="h-12 px-3.5 text-base md:text-base"
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {openSession
+              ? 'Hệ thống tự đánh số nhóm tiếp theo nếu bạn để trống. Người vào sau không đổi được tên nhóm.'
+              : 'Mặc định là "Nhóm 1". Bạn có thể đặt tên khác để mọi người trong nhóm dễ nhận biết.'}
           </p>
-        ) : null}
+        </div>
         <SubmitButton
-          isLoading={openSessionMutation.isPending}
+          isLoading={createTabMutation.isPending}
+          disabled={isSubmitting}
           size="lg"
           className="h-12 w-full text-base font-semibold"
         >
-          {openSession ? 'Tham gia phiên' : 'Vào bàn'}
+          {hasOpenTabs ? 'Tạo nhóm mới' : 'Vào bàn'}
           <ArrowRightIcon className="size-4" />
         </SubmitButton>
       </form>

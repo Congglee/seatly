@@ -66,7 +66,7 @@ Browser (same-origin /api/...)
 - Helper chung như `forwardStaffRequest`/`forwardGuestSessionRequest` nên gom một chỗ: lấy cookie access token, gắn `Authorization: Bearer …`, gọi `fetchBackend`, trả payload/status.
 - Nếu thiếu hoặc hết hạn access token nhưng vẫn còn refresh cookie: trả `401` kèm header đánh dấu cần refresh (Seatly dùng `x-seatly-auth-refresh: 1`); nếu không còn refresh cookie thì trả `401` thường và xóa cookie. **Không** để từng Route Handler tự gọi refresh token: nhiều request đồng thời sẽ rotate trùng nhau.
 - Route auth đặc biệt (`/api/auth/login`, `/api/auth/refresh-token`, `/api/auth/logout`) xử lý cookie trực tiếp; xem [phiên đăng nhập và refresh token](./pattern-nextjs-auth-session-refresh.md).
-- Guest session có cookie riêng (`guestSessionToken`); BFF forward Bearer cho backend và **strip token khỏi response** trước khi trả browser.
+- Guest tab có cookie riêng (`guestTabId` + `guestTabToken`); BFF forward Bearer cho backend `/guest/tabs/:tabId/...` và **strip token khỏi response** trước khi trả browser. Cookie cũ bị xóa và khách quét lại QR.
 - Upload ảnh: nhận `FormData`, kiểm tra parse rồi forward nguyên form tới backend; không base64 hóa file.
 - Timeout: `fetchBackend` có thể nhận `timeoutMs` để gắn `AbortSignal.timeout(ms)`; Seatly dùng 15 giây (`AUTH_BACKEND_TIMEOUT_MS`) cho một số lời gọi auth (refresh/logout), còn refresh phía client có timeout 20 giây để tránh treo vô hạn. Khi timeout/mất mạng trả `503` hoặc `408` có thông điệp tiếng Việt rõ ràng, không trả stack trace.
 

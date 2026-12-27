@@ -34,8 +34,16 @@ export const paymentReviewRealtimeEvents = {
   changed: 'payment.review.changed',
 } as const
 
+export const billTabRealtimeEvents = {
+  created: 'bill_tab.created',
+  updated: 'bill_tab.updated',
+  closed: 'bill_tab.closed',
+  itemsMoved: 'order.items_moved',
+} as const
+
 export const orderBatchCreatedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
   batchId: z.string().uuid(),
   createdAt: z.iso.datetime(),
 })
@@ -44,6 +52,7 @@ export type OrderBatchCreatedEventType = z.infer<typeof orderBatchCreatedEventSc
 
 export const orderItemStatusChangedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
   batchId: z.string().uuid(),
   itemId: z.string().uuid(),
   fromStatus: orderItemStatusSchema,
@@ -53,8 +62,19 @@ export const orderItemStatusChangedEventSchema = z.object({
 
 export type OrderItemStatusChangedEventType = z.infer<typeof orderItemStatusChangedEventSchema>
 
+export const orderItemsMovedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  sourceTabId: z.string().uuid(),
+  targetTabId: z.string().uuid(),
+  itemIds: z.array(z.string().uuid()),
+  movedAt: z.iso.datetime(),
+})
+
+export type OrderItemsMovedEventType = z.infer<typeof orderItemsMovedEventSchema>
+
 export const serviceRequestCreatedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid().nullable(),
   requestId: z.string().uuid(),
   type: serviceRequestTypeSchema,
   createdAt: z.iso.datetime(),
@@ -64,6 +84,7 @@ export type ServiceRequestCreatedEventType = z.infer<typeof serviceRequestCreate
 
 export const serviceRequestUpdatedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid().nullable(),
   requestId: z.string().uuid(),
   type: serviceRequestTypeSchema,
   fromStatus: serviceRequestStatusSchema,
@@ -72,6 +93,34 @@ export const serviceRequestUpdatedEventSchema = z.object({
 })
 
 export type ServiceRequestUpdatedEventType = z.infer<typeof serviceRequestUpdatedEventSchema>
+
+export const billTabCreatedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
+  number: z.number().int().positive(),
+  label: z.string(),
+  openedAt: z.iso.datetime(),
+})
+
+export type BillTabCreatedEventType = z.infer<typeof billTabCreatedEventSchema>
+
+export const billTabUpdatedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
+  label: z.string(),
+  updatedAt: z.iso.datetime(),
+})
+
+export type BillTabUpdatedEventType = z.infer<typeof billTabUpdatedEventSchema>
+
+export const billTabClosedEventSchema = z.object({
+  sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
+  closeReason: z.enum(['PAYMENT_CONFIRMED', 'ABANDONED_UNPAID']),
+  closedAt: z.iso.datetime(),
+})
+
+export type BillTabClosedEventType = z.infer<typeof billTabClosedEventSchema>
 
 export const sessionClosedEventSchema = z.object({
   sessionId: z.string().uuid(),
@@ -94,6 +143,7 @@ export type SessionTableMovedEventType = z.infer<typeof sessionTableMovedEventSc
 
 export const paymentConfirmedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
   paymentId: z.string().uuid(),
   method: paymentMethodSchema,
   amountDueVnd: z.number().int(),
@@ -106,6 +156,7 @@ export type PaymentConfirmedEventType = z.infer<typeof paymentConfirmedEventSche
 
 export const paymentQrChangedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
   qrId: z.string().uuid().nullable(),
   change: z.enum(['created', 'invalidated', 'reported']),
 })
@@ -114,6 +165,7 @@ export type PaymentQrChangedEventType = z.infer<typeof paymentQrChangedEventSche
 
 export const paymentSettlementChangedEventSchema = z.object({
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
   settlementStatus: settlementStatusSchema,
   orderingPaused: z.boolean(),
   updatedAt: z.iso.datetime(),

@@ -18,6 +18,7 @@ export interface RealtimeTokenPayloadCreate {
   restaurantId: string
   membershipId?: string
   sessionId?: string
+  tabId?: string
 }
 
 export interface RealtimeTokenPayload extends RealtimeTokenPayloadCreate {
@@ -30,6 +31,7 @@ export interface RealtimeTokenPayload extends RealtimeTokenPayloadCreate {
 export interface GuestSessionTokenPayloadCreate {
   role: 'GUEST'
   sessionId: string
+  tabId: string
   restaurantId: string
 }
 

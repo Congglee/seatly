@@ -7,80 +7,80 @@ import { Roles } from '../../shared/decorators/roles.decorator'
 import { GuestSessionGuard } from '../../shared/guards/guest-session.guard'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
+  BillTabBillResDTO,
+  BillTabCloseResultDTO,
+  BillTabPaymentQrDTO,
+  BillTabPaymentQrResDTO,
   ConfirmPaymentBodyDTO,
   PaymentAccountResDTO,
-  PaymentQrDTO,
-  PaymentQrResDTO,
-  SessionBillResDTO,
-  SessionCloseResultDTO,
   UpdatePaymentAccountBodyDTO,
 } from './checkout.dto'
 import { CheckoutService } from './checkout.service'
 
-@Controller('sessions')
+@Controller('tabs')
 export class CheckoutController {
   constructor(private readonly checkoutService: CheckoutService) {}
 
-  @Get(':id/bill')
+  @Get(':tabId/bill')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(SessionBillResDTO)
-  getBill(@ActiveUser('restaurantId') restaurantId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.checkoutService.getBill(restaurantId, id)
+  @ZodSerializerDto(BillTabBillResDTO)
+  getTabBill(@ActiveUser('restaurantId') restaurantId: string, @Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.checkoutService.getTabBill(restaurantId, tabId)
   }
 
-  @Get(':id/payment-qr')
+  @Get(':tabId/payment-qr')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(PaymentQrResDTO)
-  getPaymentQr(@ActiveUser('restaurantId') restaurantId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.checkoutService.getStaffPaymentQr(restaurantId, id)
+  @ZodSerializerDto(BillTabPaymentQrResDTO)
+  getPaymentQr(@ActiveUser('restaurantId') restaurantId: string, @Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.checkoutService.getStaffPaymentQr(restaurantId, tabId)
   }
 
-  @Post(':id/payment-qr')
+  @Post(':tabId/payment-qr')
   @HttpCode(HttpStatus.OK)
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(PaymentQrResDTO)
-  ensurePaymentQr(@ActiveUser('restaurantId') restaurantId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.checkoutService.ensureStaffPaymentQr(restaurantId, id)
+  @ZodSerializerDto(BillTabPaymentQrResDTO)
+  ensurePaymentQr(@ActiveUser('restaurantId') restaurantId: string, @Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.checkoutService.ensureStaffPaymentQr(restaurantId, tabId)
   }
 
-  @Post(':id/payment')
+  @Post(':tabId/payment')
   @HttpCode(HttpStatus.OK)
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(SessionCloseResultDTO)
+  @ZodSerializerDto(BillTabCloseResultDTO)
   confirmPayment(
     @ActiveUser() user: AccessTokenPayload,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('tabId', ParseUUIDPipe) tabId: string,
     @Body() body: ConfirmPaymentBodyDTO,
   ) {
-    return this.checkoutService.confirmPayment(user, id, body)
+    return this.checkoutService.confirmPayment(user, tabId, body)
   }
 
-  @Post(':id/abandon')
+  @Post(':tabId/abandon')
   @HttpCode(HttpStatus.OK)
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(SessionCloseResultDTO)
-  abandonSession(@ActiveUser() user: AccessTokenPayload, @Param('id', ParseUUIDPipe) id: string) {
-    return this.checkoutService.abandonSession(user, id)
+  @ZodSerializerDto(BillTabCloseResultDTO)
+  abandonTab(@ActiveUser() user: AccessTokenPayload, @Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.checkoutService.abandonTab(user, tabId)
   }
 }
 
-@Controller('guest/sessions')
+@Controller('guest/tabs')
 @IsPublic()
 @UseGuards(GuestSessionGuard)
 export class GuestPaymentQrController {
   constructor(private readonly checkoutService: CheckoutService) {}
 
-  @Get(':sessionId/payment-qr')
-  @ZodSerializerDto(PaymentQrResDTO)
-  getActiveQr(@Param('sessionId', ParseUUIDPipe) sessionId: string) {
-    return this.checkoutService.getGuestPaymentQr(sessionId)
+  @Get(':tabId/payment-qr')
+  @ZodSerializerDto(BillTabPaymentQrResDTO)
+  getActiveQr(@Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.checkoutService.getGuestPaymentQr(tabId)
   }
 
-  @Post(':sessionId/payment-qr/:qrId/report-transfer')
+  @Post(':tabId/payment-qr/:qrId/report-transfer')
   @HttpCode(HttpStatus.OK)
-  @ZodSerializerDto(PaymentQrDTO)
-  reportTransfer(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Param('qrId', ParseUUIDPipe) qrId: string) {
-    return this.checkoutService.reportGuestPaymentQrTransfer(sessionId, qrId)
+  @ZodSerializerDto(BillTabPaymentQrDTO)
+  reportTransfer(@Param('tabId', ParseUUIDPipe) tabId: string, @Param('qrId', ParseUUIDPipe) qrId: string) {
+    return this.checkoutService.reportGuestPaymentQrTransfer(tabId, qrId)
   }
 }
 

@@ -80,7 +80,7 @@ export default function GuestPaymentQrPanel() {
       settlementStatus === 'PAID'
         ? {
             title: 'Đã nhận thanh toán',
-            description: 'Quán đã xác nhận thanh toán cho phiên của bạn.',
+            description: 'Quán đã xác nhận thanh toán cho nhóm của bạn.',
             icon: CheckCircleIcon,
             className: 'border-status-success-border bg-status-success-surface/50',
             iconClassName: 'text-status-success',
@@ -89,7 +89,7 @@ export default function GuestPaymentQrPanel() {
           ? {
               title: 'Đã nhận thanh toán, đang chờ giao đủ món',
               description:
-                'Quán đã ghi nhận khoản chuyển khoản. Bạn không cần chuyển thêm. Phiên sẽ tự đóng sau khi nhân viên giao đủ các món còn lại.',
+                'Quán đã ghi nhận khoản chuyển khoản cho nhóm này. Bạn không cần chuyển thêm. Nhóm sẽ tự đóng sau khi nhân viên giao đủ các món còn lại.',
               icon: ClockIcon,
               className: 'border-status-success-border bg-status-success-surface/50',
               iconClassName: 'text-status-success',
@@ -97,7 +97,7 @@ export default function GuestPaymentQrPanel() {
           : {
               title: 'Quán đang kiểm tra thanh toán',
               description:
-                'Có giao dịch chuyển khoản cần đối chiếu. Vui lòng không chuyển thêm — chủ quán sẽ kiểm tra và cập nhật kết quả.',
+                'Có giao dịch chuyển khoản cần đối chiếu cho nhóm này. Vui lòng không chuyển thêm — chủ quán sẽ kiểm tra và cập nhật kết quả.',
               icon: ShieldWarningIcon,
               className: 'border-status-warning-border bg-status-warning-surface/50',
               iconClassName: 'text-status-warning',
@@ -201,8 +201,8 @@ export default function GuestPaymentQrPanel() {
               </p>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Quán sẽ đối chiếu giao dịch và xác nhận thanh toán trước khi đóng phiên. Nếu còn món chưa giao, phiên sẽ
-              tiếp tục mở cho tới khi giao đủ.
+              Quán sẽ đối chiếu giao dịch và xác nhận thanh toán cho nhóm này. Nếu còn món chưa giao, nhóm sẽ tiếp tục
+              mở cho tới khi giao đủ.
             </p>
           </div>
 

@@ -9,6 +9,12 @@ const tableInclude = {
       id: true,
       guestDisplayName: true,
       openedAt: true,
+      billTabs: {
+        where: { status: 'OPEN' as const },
+        select: {
+          id: true,
+        },
+      },
     },
     orderBy: { openedAt: 'desc' as const },
     take: 1,

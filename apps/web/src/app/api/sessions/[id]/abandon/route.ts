@@ -1,14 +1,5 @@
-import { NextRequest } from 'next/server'
-import { forwardStaffRequest } from '@/lib/auth/backend-proxy'
+import { NextResponse } from 'next/server'
 
-interface RouteContext {
-  params: Promise<{ id: string }>
-}
-
-export const POST = async (request: NextRequest, { params }: RouteContext) => {
-  const { id } = await params
-
-  return forwardStaffRequest(request, `/sessions/${encodeURIComponent(id)}/abandon`, {
-    method: 'POST',
-  })
+export const POST = () => {
+  return NextResponse.json({ message: 'Endpoint chuyển sang /api/tabs/:tabId/abandon.' }, { status: 410 })
 }

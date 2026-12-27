@@ -123,6 +123,8 @@ export class SepayService {
         id: result.id,
         status: result.status,
         sessionId: result.sessionId,
+        tabId: result.tabId,
+        tabStatus: result.tabStatus,
         sessionStatus: result.sessionStatus,
         orderingPaused: result.orderingPaused,
         settlementStatus: result.settlementStatus,
@@ -141,6 +143,7 @@ export class SepayService {
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           paymentId: outcome.payment.id,
           method: outcome.payment.method,
           amountDueVnd: outcome.payment.amountDueVnd,
@@ -151,22 +154,24 @@ export class SepayService {
       })
     }
 
-    if (outcome.qrInvalidated && outcome.sessionId) {
+    if (outcome.qrInvalidated && outcome.sessionId && outcome.tabId) {
       this.realtimeGateway.emitPaymentQrChanged({
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           qrId: null,
           change: 'invalidated',
         },
       })
     }
 
-    if (outcome.sessionId && outcome.state) {
+    if (outcome.sessionId && outcome.tabId && outcome.state) {
       this.realtimeGateway.emitPaymentSettlementChanged({
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           settlementStatus: outcome.state.settlementStatus,
           orderingPaused: outcome.state.orderingPaused,
           updatedAt,
@@ -175,14 +180,26 @@ export class SepayService {
     }
 
     if (outcome.action === 'APPLIED') {
-      this.realtimeGateway.emitSessionClosed({
+      this.realtimeGateway.emitBillTabClosed({
         restaurantId,
         payload: {
           sessionId: outcome.sessionId,
+          tabId: outcome.tabId,
           closeReason: 'PAYMENT_CONFIRMED',
           closedAt: outcome.closedAt.toISOString(),
         },
       })
+
+      if (outcome.sessionClosed) {
+        this.realtimeGateway.emitSessionClosed({
+          restaurantId,
+          payload: {
+            sessionId: outcome.sessionId,
+            closeReason: 'PAYMENT_CONFIRMED',
+            closedAt: outcome.closedAt.toISOString(),
+          },
+        })
+      }
     }
 
     if (outcome.action === 'REVIEW') {
@@ -205,6 +222,7 @@ export class SepayService {
         restaurantId,
         payload: {
           sessionId: result.payment.sessionId,
+          tabId: result.payment.tabId,
           paymentId: result.payment.id,
           method: result.payment.method,
           amountDueVnd: result.payment.amountDueVnd,
@@ -215,11 +233,12 @@ export class SepayService {
       })
     }
 
-    if (result.sessionId && result.settlementStatus && result.orderingPaused !== null) {
+    if (result.sessionId && result.tabId && result.settlementStatus && result.orderingPaused !== null) {
       this.realtimeGateway.emitPaymentSettlementChanged({
         restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           settlementStatus: result.settlementStatus,
           orderingPaused: result.orderingPaused,
           updatedAt,
@@ -227,15 +246,27 @@ export class SepayService {
       })
     }
 
-    if (result.status === 'APPLIED' && result.sessionId && result.closedAt) {
-      this.realtimeGateway.emitSessionClosed({
+    if (result.status === 'APPLIED' && result.sessionId && result.tabId && result.closedAt) {
+      this.realtimeGateway.emitBillTabClosed({
         restaurantId,
         payload: {
           sessionId: result.sessionId,
+          tabId: result.tabId,
           closeReason: 'PAYMENT_CONFIRMED',
           closedAt: result.closedAt.toISOString(),
         },
       })
+
+      if (result.sessionClosed) {
+        this.realtimeGateway.emitSessionClosed({
+          restaurantId,
+          payload: {
+            sessionId: result.sessionId,
+            closeReason: 'PAYMENT_CONFIRMED',
+            closedAt: result.closedAt.toISOString(),
+          },
+        })
+      }
     }
 
     this.realtimeGateway.emitPaymentReviewChanged({

@@ -6,12 +6,12 @@ import { normalizeGateway, type SepayRuntimeConfig } from './sepay-config'
 
 type SettlementDb = Prisma.TransactionClient
 
-export interface SessionSettlementState {
+export interface TabSettlementState {
   settlementStatus: SettlementStatus
   orderingPaused: boolean
 }
 
-interface SessionUnresolvedRow {
+interface TabUnresolvedRow {
   id: string
   status: string
   waitingStartedAt: Date | null
@@ -20,29 +20,33 @@ interface SessionUnresolvedRow {
 export interface AutoSettlementReviewOutcome {
   action: 'REVIEW'
   sessionId: string | null
+  tabId: string | null
   transactionId: string
   reasonCode: string
   reviewIds: string[]
   qrInvalidated: boolean
-  state: SessionSettlementState | null
+  state: TabSettlementState | null
 }
 
 export interface AutoSettlementWaitingOutcome {
   action: 'WAITING_SERVICE'
   sessionId: string
+  tabId: string
   transactionId: string
   reviewIds: string[]
   qrInvalidated: false
-  state: SessionSettlementState
+  state: TabSettlementState
 }
 
 export interface AutoSettlementAppliedOutcome {
   action: 'APPLIED'
   sessionId: string
+  tabId: string
   transactionId: string
   payment: {
     id: string
     sessionId: string
+    tabId: string
     method: 'VIETQR'
     amountDueVnd: number
     amountReceivedVnd: number
@@ -50,9 +54,10 @@ export interface AutoSettlementAppliedOutcome {
     confirmedAt: Date
   }
   closedAt: Date
+  sessionClosed: boolean
   reviewIds: string[]
   qrInvalidated: boolean
-  state: SessionSettlementState
+  state: TabSettlementState
 }
 
 export type SepayReconcileOutcome =
@@ -62,35 +67,37 @@ export type FinalDeliveryOutcome =
   | {
       action: 'NONE'
       sessionId: string
-      state: SessionSettlementState
+      tabId: string
+      state: TabSettlementState
     }
   | {
       action: 'REVIEW'
       sessionId: string
+      tabId: string
       transactionId: string | null
       reviewIds: string[]
       qrInvalidated: boolean
-      state: SessionSettlementState
+      state: TabSettlementState
     }
   | AutoSettlementReviewOutcome
   | AutoSettlementWaitingOutcome
   | AutoSettlementAppliedOutcome
 
-const getUnresolvedRows = async (db: SettlementDb, sessionId: string) =>
-  db.$queryRaw<SessionUnresolvedRow[]>`
+const getUnresolvedRows = async (db: SettlementDb, tabId: string) =>
+  db.$queryRaw<TabUnresolvedRow[]>`
     SELECT t.id, t.status::text AS status, t.waiting_started_at AS "waitingStartedAt"
     FROM sepay_transactions t
     INNER JOIN payment_qrs q
       ON q.restaurant_id = t.restaurant_id AND q.id = t.payment_qr_id
-    WHERE q.session_id = ${sessionId}::uuid
+    WHERE q.tab_id = ${tabId}::uuid
       AND t.status IN ('WAITING_SERVICE', 'REVIEW')
     ORDER BY t.id
   `
 
-export const getSessionSettlement = async (db: SettlementDb, sessionId: string): Promise<SessionSettlementState> => {
+export const getTabSettlement = async (db: SettlementDb, tabId: string): Promise<TabSettlementState> => {
   const payment = await db.payment.findUnique({
     where: {
-      sessionId,
+      tabId,
     },
     select: {
       id: true,
@@ -104,7 +111,7 @@ export const getSessionSettlement = async (db: SettlementDb, sessionId: string):
     }
   }
 
-  const rows = await getUnresolvedRows(db, sessionId)
+  const rows = await getUnresolvedRows(db, tabId)
   const settlementStatus: SettlementStatus = rows.some((row) => row.status === 'REVIEW')
     ? 'REVIEW'
     : rows.some((row) => row.status === 'WAITING_SERVICE')
@@ -119,16 +126,16 @@ export const getSessionSettlement = async (db: SettlementDb, sessionId: string):
   }
 }
 
-export const hasUnresolvedSessionPayment = async (db: SettlementDb, sessionId: string) =>
-  (await getUnresolvedRows(db, sessionId)).length > 0
+export const hasUnresolvedTabPayment = async (db: SettlementDb, tabId: string) =>
+  (await getUnresolvedRows(db, tabId)).length > 0
 
-export const getSessionOrderingPaused = async (db: SettlementDb, sessionId: string) =>
-  (await getSessionSettlement(db, sessionId)).orderingPaused
+export const getTabOrderingPaused = async (db: SettlementDb, tabId: string) =>
+  (await getTabSettlement(db, tabId)).orderingPaused
 
-export const invalidateActiveSessionQrs = async (db: SettlementDb, sessionId: string, now: Date) => {
+export const invalidateActiveTabQrs = async (db: SettlementDb, tabId: string, now: Date) => {
   const result = await db.paymentQr.updateMany({
     where: {
-      sessionId,
+      tabId,
       invalidatedAt: null,
     },
     data: {
@@ -139,14 +146,14 @@ export const invalidateActiveSessionQrs = async (db: SettlementDb, sessionId: st
   return result.count > 0
 }
 
-export const downgradeWaitingTransactions = async (db: SettlementDb, sessionId: string, reasonCode: string) => {
+export const downgradeWaitingTransactionsForTab = async (db: SettlementDb, tabId: string, reasonCode: string) => {
   const updated = await db.$queryRaw<Array<{ id: string }>>`
     UPDATE sepay_transactions AS t
     SET status = 'REVIEW', reason_code = ${reasonCode}
     FROM payment_qrs AS q
     WHERE q.restaurant_id = t.restaurant_id
       AND q.id = t.payment_qr_id
-      AND q.session_id = ${sessionId}::uuid
+      AND q.tab_id = ${tabId}::uuid
       AND t.status = 'WAITING_SERVICE'
     RETURNING t.id
   `
@@ -154,15 +161,122 @@ export const downgradeWaitingTransactions = async (db: SettlementDb, sessionId: 
   return updated.map((row) => row.id)
 }
 
+export const finalizeBillTabClose = async (
+  db: SettlementDb,
+  params: {
+    restaurantId: string
+    sessionId: string
+    tabId: string
+    closeReason: 'PAYMENT_CONFIRMED' | 'ABANDONED_UNPAID' | 'VOIDED'
+    closeSource: 'MANUAL' | 'SEPAY'
+    closedByMembershipId: string | null
+    closedAt: Date
+    closeNote?: string | null
+  },
+) => {
+  const { restaurantId, sessionId, tabId, closeReason, closeSource, closedByMembershipId, closedAt } = params
+  const closeNote = params.closeNote ?? null
+  const manualClosedBy = closeSource === 'MANUAL' ? closedByMembershipId : null
+
+  await db.billTab.update({
+    where: {
+      id: tabId,
+    },
+    data: {
+      status: 'CLOSED',
+      closedAt,
+      closeReason,
+      closeSource,
+      closedByMembershipId: manualClosedBy,
+      closeNote,
+    },
+  })
+
+  await db.serviceRequest.updateMany({
+    where: {
+      restaurantId,
+      sessionId,
+      tabId,
+      status: {
+        in: ['PENDING', 'ACKNOWLEDGED'],
+      },
+    },
+    data: {
+      status: 'CANCELLED',
+      closedAt,
+      closedByMembershipId: manualClosedBy,
+      updatedAt: closedAt,
+    },
+  })
+
+  const openTabCount = await db.billTab.count({
+    where: {
+      restaurantId,
+      sessionId,
+      status: 'OPEN',
+    },
+  })
+
+  if (openTabCount > 0) {
+    return { sessionClosed: false }
+  }
+
+  const tabs = await db.billTab.findMany({
+    where: {
+      restaurantId,
+      sessionId,
+    },
+    select: {
+      closeReason: true,
+    },
+  })
+  const sessionCloseReason = tabs.some((tab) => tab.closeReason === 'PAYMENT_CONFIRMED')
+    ? 'PAYMENT_CONFIRMED'
+    : 'ABANDONED_UNPAID'
+
+  await db.session.update({
+    where: {
+      id: sessionId,
+    },
+    data: {
+      status: 'CLOSED',
+      closedAt,
+      closeReason: sessionCloseReason,
+      closeSource,
+      closedByMembershipId: manualClosedBy,
+      closeNote,
+    },
+  })
+
+  await db.serviceRequest.updateMany({
+    where: {
+      restaurantId,
+      sessionId,
+      status: {
+        in: ['PENDING', 'ACKNOWLEDGED'],
+      },
+    },
+    data: {
+      status: 'CANCELLED',
+      closedAt,
+      closedByMembershipId: manualClosedBy,
+      updatedAt: closedAt,
+    },
+  })
+
+  return { sessionClosed: true }
+}
+
 const markTransactionReview = async (params: {
   tx: SettlementDb
   transactionId: string
   sessionId: string | null
+  tabId: string | null
   reasonCode: string
   now: Date
   previousStatus: string
 }) => {
-  const { tx, transactionId, sessionId, reasonCode, now } = params
+  const { tx, transactionId, sessionId, tabId, reasonCode, now } = params
 
   await tx.sepayTransaction.update({
     where: {
@@ -177,12 +291,13 @@ const markTransactionReview = async (params: {
     },
   })
 
-  const qrInvalidated = sessionId ? await invalidateActiveSessionQrs(tx, sessionId, now) : false
-  const state = sessionId ? await getSessionSettlement(tx, sessionId) : null
+  const qrInvalidated = tabId ? await invalidateActiveTabQrs(tx, tabId, now) : false
+  const state = tabId ? await getTabSettlement(tx, tabId) : null
 
   return {
     action: 'REVIEW' as const,
     sessionId,
+    tabId,
     transactionId,
     reasonCode,
     reviewIds: params.previousStatus === 'REVIEW' ? [] : [transactionId],
@@ -220,17 +335,19 @@ export const reconcileSepayTransaction = async (params: {
       })
     : null
   const sessionId = qr?.sessionId ?? null
+  const tabId = qr?.tabId ?? null
   const review = (reasonCode: string) =>
     markTransactionReview({
       tx,
       transactionId,
       sessionId,
+      tabId,
       reasonCode,
       now,
       previousStatus: transaction.status,
     })
 
-  if (!qr || !sessionId) {
+  if (!qr || !sessionId || !tabId) {
     return review('QR_NOT_FOUND')
   }
 
@@ -238,15 +355,21 @@ export const reconcileSepayTransaction = async (params: {
     return review('SEPAY_CONFIG_UNAVAILABLE')
   }
 
-  const session = await tx.session.findFirst({
+  const tab = await tx.billTab.findFirst({
     where: {
-      id: sessionId,
+      id: tabId,
       restaurantId,
     },
     include: {
-      restaurant: {
+      session: {
         select: {
+          id: true,
           status: true,
+          restaurant: {
+            select: {
+              status: true,
+            },
+          },
         },
       },
       orderItems: {
@@ -270,19 +393,23 @@ export const reconcileSepayTransaction = async (params: {
     },
   })
 
-  if (!session) {
+  if (!tab || tab.session.id !== sessionId) {
     return review('SESSION_NOT_FOUND')
   }
 
-  if (session.restaurant.status !== 'ACTIVE') {
+  if (tab.session.restaurant.status !== 'ACTIVE') {
     return review('RESTAURANT_SUSPENDED')
   }
 
-  if (session.status !== 'OPEN') {
+  if (tab.status !== 'OPEN') {
+    return review('TAB_NOT_OPEN')
+  }
+
+  if (tab.session.status !== 'OPEN') {
     return review('SESSION_NOT_OPEN')
   }
 
-  if (session.payment) {
+  if (tab.payment) {
     return review('PAYMENT_ALREADY_EXISTS')
   }
 
@@ -298,8 +425,8 @@ export const reconcileSepayTransaction = async (params: {
     return review('CODE_MISMATCH')
   }
 
-  const billFingerprint = buildBillFingerprint(session.orderItems)
-  const amountDueVnd = session.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
+  const billFingerprint = buildBillFingerprint(tab.orderItems)
+  const amountDueVnd = tab.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
 
   if (amountDueVnd <= 0) {
     return review('PAYMENT_QR_AMOUNT_INVALID')
@@ -345,7 +472,7 @@ export const reconcileSepayTransaction = async (params: {
     return review('ACCOUNT_MISMATCH')
   }
 
-  const hasUnservedItems = session.orderItems.some((item) => item.status !== 'SERVED')
+  const hasUnservedItems = tab.orderItems.some((item) => item.status !== 'SERVED')
 
   if (hasUnservedItems) {
     await tx.sepayTransaction.update({
@@ -365,10 +492,11 @@ export const reconcileSepayTransaction = async (params: {
     return {
       action: 'WAITING_SERVICE',
       sessionId,
+      tabId,
       transactionId: transaction.id,
       reviewIds: [],
       qrInvalidated: false,
-      state: await getSessionSettlement(tx, sessionId),
+      state: await getTabSettlement(tx, tabId),
     }
   }
 
@@ -376,6 +504,7 @@ export const reconcileSepayTransaction = async (params: {
     data: {
       restaurantId,
       sessionId,
+      tabId,
       method: 'VIETQR',
       amountDueVnd,
       amountReceivedVnd: amountDueVnd,
@@ -389,6 +518,7 @@ export const reconcileSepayTransaction = async (params: {
     select: {
       id: true,
       sessionId: true,
+      tabId: true,
       method: true,
       amountDueVnd: true,
       amountReceivedVnd: true,
@@ -410,44 +540,26 @@ export const reconcileSepayTransaction = async (params: {
     },
   })
 
-  const qrInvalidated = await invalidateActiveSessionQrs(tx, sessionId, now)
-
-  await tx.session.update({
-    where: {
-      id: sessionId,
-    },
-    data: {
-      status: 'CLOSED',
-      closedAt: now,
-      closeReason: 'PAYMENT_CONFIRMED',
-      closeSource: 'SEPAY',
-      closedByMembershipId: null,
-      closeNote: null,
-    },
-  })
-
-  await tx.serviceRequest.updateMany({
-    where: {
-      sessionId,
-      status: {
-        in: ['PENDING', 'ACKNOWLEDGED'],
-      },
-    },
-    data: {
-      status: 'CANCELLED',
-      closedAt: now,
-      closedByMembershipId: null,
-      updatedAt: now,
-    },
+  const qrInvalidated = await invalidateActiveTabQrs(tx, tabId, now)
+  const { sessionClosed } = await finalizeBillTabClose(tx, {
+    restaurantId,
+    sessionId,
+    tabId,
+    closeReason: 'PAYMENT_CONFIRMED',
+    closeSource: 'SEPAY',
+    closedByMembershipId: null,
+    closedAt: now,
   })
 
   return {
     action: 'APPLIED',
     sessionId,
+    tabId,
     transactionId: transaction.id,
     payment: {
       id: payment.id,
       sessionId: payment.sessionId,
+      tabId: payment.tabId,
       method: 'VIETQR',
       amountDueVnd: payment.amountDueVnd,
       amountReceivedVnd: payment.amountReceivedVnd,
@@ -455,22 +567,24 @@ export const reconcileSepayTransaction = async (params: {
       confirmedAt: payment.confirmedAt,
     },
     closedAt: now,
+    sessionClosed,
     reviewIds: [],
     qrInvalidated,
-    state: await getSessionSettlement(tx, sessionId),
+    state: await getTabSettlement(tx, tabId),
   }
 }
 
 // Callers must lock the session row before invoking this helper. The helper locks
-// restaurant, QR, and transaction rows in the same order used by manual checkout.
+// the restaurant, QR, and transaction rows in the same order used by manual checkout.
 export const attemptSettlementOnFinalDelivery = async (params: {
   tx: SettlementDb
   restaurantId: string
   sessionId: string
+  tabId: string
   config: SepayRuntimeConfig | null
   now: Date
 }): Promise<FinalDeliveryOutcome> => {
-  const { tx, restaurantId, sessionId, config, now } = params
+  const { tx, restaurantId, sessionId, tabId, config, now } = params
 
   await tx.$queryRaw`
     SELECT id FROM restaurants
@@ -481,7 +595,7 @@ export const attemptSettlementOnFinalDelivery = async (params: {
   await tx.$queryRaw`
     SELECT id FROM payment_qrs
     WHERE restaurant_id = ${restaurantId}::uuid
-      AND session_id = ${sessionId}::uuid
+      AND tab_id = ${tabId}::uuid
     ORDER BY id
     FOR UPDATE
   `
@@ -494,7 +608,7 @@ export const attemptSettlementOnFinalDelivery = async (params: {
       AND t.payment_qr_id IN (
         SELECT q.id FROM payment_qrs q
         WHERE q.restaurant_id = ${restaurantId}::uuid
-          AND q.session_id = ${sessionId}::uuid
+          AND q.tab_id = ${tabId}::uuid
       )
     ORDER BY t.id
     FOR UPDATE
@@ -504,21 +618,23 @@ export const attemptSettlementOnFinalDelivery = async (params: {
     return {
       action: 'NONE',
       sessionId,
-      state: await getSessionSettlement(tx, sessionId),
+      tabId,
+      state: await getTabSettlement(tx, tabId),
     }
   }
 
   if (unresolved.length > 1 || unresolved.some((row) => row.status === 'REVIEW')) {
-    const downgradedIds = await downgradeWaitingTransactions(tx, sessionId, 'MULTIPLE_TRANSFERS')
-    const qrInvalidated = await invalidateActiveSessionQrs(tx, sessionId, now)
+    const downgradedIds = await downgradeWaitingTransactionsForTab(tx, tabId, 'MULTIPLE_TRANSFERS')
+    const qrInvalidated = await invalidateActiveTabQrs(tx, tabId, now)
 
     return {
       action: 'REVIEW',
       sessionId,
+      tabId,
       transactionId: downgradedIds[0] ?? null,
       reviewIds: [...new Set([...unresolved.map((row) => row.id), ...downgradedIds])],
       qrInvalidated,
-      state: await getSessionSettlement(tx, sessionId),
+      state: await getTabSettlement(tx, tabId),
     }
   }
 

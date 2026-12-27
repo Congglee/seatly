@@ -9,6 +9,8 @@ export const SessionAlreadyOpenException = new ConflictException('Error.SessionA
 export const SessionTableNotFoundException = new NotFoundException('Error.TableNotFound')
 export const TableOccupiedException = new ConflictException('Error.TableOccupied')
 export const SessionAlreadyAtTableException = new ConflictException('Error.SessionAlreadyAtTable')
+export const BillTabNotFoundException = new NotFoundException('Error.BillTabNotFound')
+export const BillTabClosedException = new ConflictException('Error.BillTabClosed')
 
 export type SessionDomainErrorCode =
   | 'INVALID_QR'
@@ -20,6 +22,8 @@ export type SessionDomainErrorCode =
   | 'SESSION_NOT_FOUND'
   | 'SESSION_CLOSED'
   | 'SAME_TABLE'
+  | 'TAB_NOT_FOUND'
+  | 'TAB_CLOSED'
 
 export class SessionDomainError extends Error {
   constructor(public readonly code: SessionDomainErrorCode) {

@@ -2,8 +2,8 @@
 title: Các luồng nghiệp vụ tại quán ăn
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Các luồng nghiệp vụ tại quán ăn
@@ -16,10 +16,11 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 
 **Đã có.** Khách quét QR hợp lệ của bàn đang hoạt động. Khách không cần tài khoản.
 
-1. Seatly xác định quán và bàn từ QR. Nếu chưa có phiên mở, khách mở phiên và có thể đặt tên hiển thị. Nếu đã có phiên, người quét sau xem thời lượng và món đã gọi trước khi tham gia (`BR-001`–`BR-008`).
-2. Khách chọn món, số lượng, tùy chọn và ghi chú. Món `HIDDEN` bị ẩn. Món `SOLD_OUT` hiển thị hết hàng và không thể gửi.
-3. Khi khách gửi, hệ thống kiểm tra lại phiên và tình trạng bán. Tạo một `OrderBatch`, lưu từng món `PENDING` cùng tên, giá, tùy chọn và ghi chú tại thời điểm đặt.
-4. Bếp nhận món. Khách ở các thiết bị cùng phiên thấy đợt vừa gửi. Gọi thêm tạo đợt mới trong cùng phiên.
+1. Seatly xác định quán và bàn từ QR. Nếu chưa có phiên mở, khách mở phiên kèm tab đầu tiên (mặc định `Nhóm 1`, có thể đặt nhãn). Nếu đã có phiên, khách thấy các tab đang mở (chỉ nhãn) và tự chọn tham gia hoặc tạo tab mới; ứng dụng không tự ghép vào tab đầu (`BR-001`–`BR-008`, `BR-118`–`BR-120`).
+2. Mỗi thiết bị gắn một tab qua token khách chứa `sessionId` + `tabId`. Khách chỉ thấy và thao tác món của tab mình; tự hủy được món `PENDING` của tab mình (`BR-119`, `BR-121`).
+3. Khách chọn món, số lượng, tùy chọn và ghi chú. Món `HIDDEN` bị ẩn. Món `SOLD_OUT` hiển thị hết hàng và không thể gửi.
+4. Khi khách gửi, hệ thống kiểm tra lại tab/phiên và tình trạng bán. Tạo một `OrderBatch` theo phiên, lưu từng món `PENDING` mang `tab_id` cùng tên, giá, tùy chọn và ghi chú tại thời điểm đặt.
+5. Bếp nhận món và hiển thị `Bàn · Nhóm`; khách cùng tab thấy đợt vừa gửi. Gọi thêm tạo đợt mới trong cùng tab/phiên.
 
 **Ngoại lệ:** QR sai hoặc quán, bàn ngưng hoạt động thì không mở phiên. Gửi lại cùng khóa trong phiên trả đợt đã tạo (`D-034`). Nếu phiên vừa đóng, từ chối đơn cũ; chỉ mở lượt mới khi khách vào lại bằng QR hợp lệ và bàn trống.
 
@@ -37,28 +38,28 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 
 ## UC-03 — Khách gọi nhân viên hoặc yêu cầu thanh toán
 
-**Đã có.** Khách trong phiên mở chọn gọi nhân viên (`CALL_STAFF`) hoặc tính tiền (`REQUEST_BILL`).
+**Đã có.** Khách trong tab/phiên mở chọn gọi nhân viên (`CALL_STAFF`) hoặc yêu cầu thanh toán cho tab của mình (`REQUEST_BILL`).
 
-1. Seatly tạo yêu cầu `PENDING`, hoặc trả yêu cầu cùng loại đang mở. Một bàn có thể đồng thời có một yêu cầu mỗi loại.
-2. `Employee` hoặc `Owner` nhận thông báo, tiếp nhận (`ACKNOWLEDGED`) và đánh dấu hoàn thành (`DONE`). Khách thấy trạng thái và hệ thống lưu thời điểm xử lý.
-3. Khi khách muốn thanh toán, nhân viên mở hóa đơn theo `UC-04`. Hoàn thành yêu cầu hỗ trợ không tự xác nhận đã thu tiền.
+1. `CALL_STAFF` thuộc phiên, tối đa một yêu cầu mở mỗi phiên; `REQUEST_BILL` thuộc tab, tối đa một yêu cầu mở mỗi tab. Seatly tạo yêu cầu `PENDING`, hoặc trả yêu cầu cùng loại đang mở.
+2. `Employee` hoặc `Owner` nhận thông báo, tiếp nhận (`ACKNOWLEDGED`) và đánh dấu hoàn thành (`DONE`). Khách của tab thấy `CALL_STAFF` của phiên và `REQUEST_BILL` của riêng tab mình; hệ thống lưu thời điểm xử lý.
+3. Khi khách muốn thanh toán, nhân viên mở hóa đơn của tab theo `UC-04`. Hoàn thành yêu cầu hỗ trợ không tự xác nhận đã thu tiền.
 
-**Ngoại lệ:** khách chỉ hủy khi còn `PENDING`. Sau khi tiếp nhận, nhân viên xử lý hoặc hủy. Phiên đóng không nhận yêu cầu mới (`BR-055`–`BR-059`).
+**Ngoại lệ:** khách chỉ hủy khi còn `PENDING`. Sau khi tiếp nhận, nhân viên xử lý hoặc hủy. Đóng tab hủy `REQUEST_BILL` còn mở của tab; đóng phiên hủy các yêu cầu còn mở của phiên; tab/phiên đóng không nhận yêu cầu mới (`BR-055`–`BR-059`, `BR-125`).
 
 ## UC-04 — Nhân viên đóng phiên và thu tiền
 
-**Đã có.** `Employee` hoặc `Owner` mở hóa đơn của một phiên đang phục vụ khi khách yêu cầu hoặc nhân viên chủ động tính tiền.
+**Đã có.** `Employee` hoặc `Owner` mở hóa đơn của một tab thanh toán đang mở khi khách yêu cầu hoặc nhân viên chủ động tính tiền.
 
-1. Tổng hợp các đợt gọi theo giá khi đặt, loại món `CANCELLED` và `REJECTED`. Nếu có món chưa `SERVED`, nhân viên xem từng món để hủy có lý do hoặc vẫn tính tiền theo `BR-066`.
-2. **Tiền mặt:** kiểm đếm số tiền quán thực nhận. **VietQR:** tạo QR từ số phải thu và tài khoản nhận tiền đã bật. Khách chuyển khoản và có thể báo đã chuyển. Nhân viên phải tự kiểm tra tiền về.
+1. Tổng hợp các đợt gọi của tab theo giá khi đặt, loại món `CANCELLED` và `REJECTED`. Nếu có món chưa `SERVED`, nhân viên xem từng món để hủy có lý do hoặc vẫn tính tiền theo `BR-066`.
+2. **Tiền mặt:** kiểm đếm số tiền quán thực nhận. **VietQR:** tạo QR từ số phải thu và tài khoản nhận tiền đã bật cho đúng tab. Khách chuyển khoản và có thể báo đã chuyển. Nhân viên phải tự kiểm tra tiền về.
 3. Nhập số thực nhận. Đủ tiền thì không ghi lý do; thiếu hoặc thừa đều phải ghi lý do (`D-029`).
-4. Khi nhân viên xác nhận, Seatly kiểm tra phiên và phiên bản hóa đơn, ghi khoản thu, vô hiệu QR, đóng yêu cầu còn mở và trả bàn. Chủ quán thấy doanh thu theo số thực nhận (`BR-067`–`BR-073`).
+4. Khi nhân viên xác nhận, Seatly kiểm tra tab/phiên và phiên bản hóa đơn của tab, ghi khoản thu gắn `tab_id`, vô hiệu QR của tab, đóng tab và hủy `REQUEST_BILL` còn mở của tab. Nếu là tab cuối, phiên đóng, bàn trống và các yêu cầu còn lại của phiên bị hủy. Chủ quán thấy doanh thu theo số thực nhận của từng `Payment` (`BR-067`–`BR-073`, `BR-123`, `BR-126`).
 
 **Ngoại lệ:**
 
-- `Kitchen` và `Guest` không có quyền xác nhận. Phiên đã đóng không nhận khoản thu thứ hai.
-- Hóa đơn thay đổi: từ chối bản cũ và tải lại. Nếu khách đã báo chuyển theo QR cũ, giữ thông tin để đối chiếu trước khi cấp mã khác hay đổi tài khoản nhận tiền.
-- Khách bỏ về: đóng theo `ABANDONED_UNPAID`, giữ chi tiết hóa đơn, không tạo khoản thanh toán. Không dùng luồng này để thay cho việc xử lý chênh lệch khi đã nhận tiền.
+- `Kitchen` và `Guest` không có quyền xác nhận. Tab/phiên đã đóng không nhận khoản thu thứ hai; thanh toán một tab không đóng bàn khi còn tab khác mở.
+- Hóa đơn tab thay đổi: từ chối bản cũ và tải lại. Nếu khách đã báo chuyển theo QR cũ của tab, giữ thông tin để đối chiếu trước khi cấp mã khác hay đổi tài khoản nhận tiền; tab khác không bị ảnh hưởng.
+- Khách bỏ về: đóng tab theo `ABANDONED_UNPAID`, giữ chi tiết hóa đơn tab, không tạo khoản thanh toán; báo cáo tổng hợp theo tab. Không dùng luồng này để thay cho việc xử lý chênh lệch khi đã nhận tiền.
 
 ## UC-05 — Quản lý thực đơn, bàn và nhân viên
 
@@ -74,12 +75,12 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 **Đã triển khai.** Khi nhóm khách muốn đổi chỗ, `Employee` hoặc `Owner` chọn phiên mở và bàn đích đang hoạt động, còn trống qua `PATCH /sessions/:id/table`.
 
 1. Kiểm tra lại bàn đích trong transaction có khóa phiên và hai bàn. Nếu đã có phiên mở thì từ chối; không gộp hai bàn (`BR-009`, `BR-010`).
-2. Chuyển phiên, giữ toàn bộ món, lịch sử, khách, QR thanh toán và ghi `session_table_moves`.
-3. Bàn cũ trống, bàn mới có khách. QR bàn mới dẫn đến phiên vừa chuyển; phát sự kiện `session.table_moved` cho nhân viên, bếp và phiên khách.
+2. Chuyển phiên, giữ toàn bộ tab thanh toán, món, lịch sử, khách, QR thanh toán và ghi `session_table_moves`.
+3. Bàn cũ trống, bàn mới có khách. QR bàn mới dẫn đến phiên vừa chuyển với danh sách tab hiện có; phát sự kiện `session.table_moved` cho nhân viên, bếp và phiên khách. Chưa hỗ trợ chuyển riêng một tab sang bàn trống khác.
 
 ## UC-07 — Chủ quán xem báo cáo
 
-**Đã có báo cáo cơ bản.** `Owner` chọn khoảng ngày theo `Asia/Ho_Chi_Minh`. Seatly tổng hợp các khoản đã xác nhận theo số thực nhận và tách các trường hợp đủ, thiếu, thừa, bỏ về. Chủ quán xem số phiên, món chờ bếp và món bán chạy.
+**Đã có báo cáo cơ bản.** `Owner` chọn khoảng ngày theo `Asia/Ho_Chi_Minh`. Seatly tổng hợp các khoản đã xác nhận theo số thực nhận và tách các trường hợp đủ, thiếu, thừa, bỏ về. Doanh thu và ca thu ngân cộng theo từng `Payment` (mỗi tab một khoản thu); `paidSessionCount` là số lượt thanh toán/tab, còn số phiên đóng/đang mở vẫn tính theo phiên bàn. Bỏ về tổng hợp theo tab; chủ quán xem thêm món chờ bếp và món bán chạy (`BR-126`).
 
 Ví dụ: hóa đơn 320.000 ₫, nhân viên xác nhận đã nhận 310.000 ₫ kèm lý do. Doanh thu tăng 310.000 ₫, khoản thu thuộc nhóm `UNDERPAID`. Một phiên khác có cùng giá trị nhưng khách bỏ về không làm tăng doanh thu.
 
@@ -137,8 +138,8 @@ sequenceDiagram
 
 - Thông báo không xác thực được: từ chối, giữ nguyên dữ liệu. Gửi lại cùng giao dịch: không tạo khoản thu khác.
 - Giao dịch hợp lệ nhưng QR cũ, sai số tiền, không ghép được hóa đơn hoặc đã có lần thu khác: lưu để đối soát, không tự đóng phiên hay cộng doanh thu lần hai (`BR-109`).
-- Tiền khớp trước món cuối: kể cả khi món đã `READY`, bàn vẫn bận. Tạm khóa gọi thêm trên mọi thiết bị. Khách vẫn xem đơn và gọi nhân viên. Khi giao món cuối, hệ thống tự kiểm tra và hoàn tất nếu vẫn khớp (`BR-110`, `BR-111`).
-- Hủy hoặc từ chối món làm thay đổi hóa đơn, kể cả khi không còn món nào cần giao. Giữ phiên mở, không tự ghi thu. Chỉ `Owner` được giải quyết ngoại lệ (`BR-112`).
+- Tiền khớp trước món cuối của một tab: kể cả khi món đã `READY`, tab đó vẫn bận và tạm khóa gọi thêm trên mọi thiết bị của tab; các tab khác vẫn gọi món bình thường. Khách vẫn xem đơn và gọi nhân viên. Khi giao món cuối của tab, hệ thống tự kiểm tra và hoàn tất tab nếu vẫn khớp (`BR-110`, `BR-111`, `BR-124`).
+- Hủy hoặc từ chối món làm thay đổi hóa đơn của tab, kể cả khi không còn món nào cần giao: chỉ vô hiệu QR và chuyển giao dịch chờ của tab đó sang `REVIEW`; giữ tab/phiên mở, không tự ghi thu. Chỉ `Owner` được giải quyết ngoại lệ (`BR-112`, `BR-122`).
 - Nhân viên thu tiền mặt đồng thời hoặc hóa đơn vừa thay đổi: không ghi đè lần xác nhận đã hoàn tất, không dùng kết quả khớp cũ.
 
 [OQ-18](open-questions-business.md#oq-18--nhận-diện-từng-qr-và-nguồn-xác-nhận-bằng-cách-nào) ghi kết quả kiểm chứng ở local và staging bằng giao dịch thật, cùng xác nhận webhook trên production. [Bối cảnh quán](context-seatly-business.md) xác định giới hạn của các luồng trên.
@@ -166,33 +167,33 @@ Phản hồi cho nhà cung cấp cho biết Seatly đã tiếp nhận đến đ�
 
 Mỗi lần nhận thông báo hoặc giao món cuối dùng một giao dịch PostgreSQL ngắn, không gọi dịch vụ ngoài trong lúc giữ khóa. Hai đường xử lý dùng chung điều kiện ghi thu. Nếu giao món trước, webhook đến sau sẽ thấy đủ món. Nếu tiền đến trước, thao tác giao món cuối sẽ thấy giao dịch chờ.
 
-1. Tra mã để tìm phiên dự kiến. Khi có phiên, khóa hàng `sessions` trước, tiếp theo `restaurants`, QR rồi giao dịch liên quan. Giữ thứ tự của `checkout.repo.ts`. Luồng đổi tài khoản chỉ khóa quán rồi QR, tránh quay lại khóa phiên. Khi không ghép được, lưu `REVIEW` theo quán, không gán bàn.
-2. Với thông báo mới, dùng khóa duy nhất trên `provider_transaction_id` và `INSERT ... ON CONFLICT DO NOTHING`. Gặp lại cùng `id` thì kiểm tra dữ liệu cốt lõi, không chạy lại quyết định thu. Nếu nội dung mâu thuẫn, cảnh báo và giữ bản gốc. Khi giao đủ món, chỉ xét giao dịch `WAITING_SERVICE` duy nhất của phiên. Nếu không có, chỉ lưu việc giao món. Không tự xử lý bản ghi `REVIEW`.
-3. Sau khi khóa, đọc lại quán, tài khoản, QR, phiên, các dòng tính tiền, khoản thu và giao dịch chờ. Chỉ xét quán đang hoạt động, phiên mở chưa thu, QR còn hiệu lực, đúng mã và `bill_fingerprint`, tài khoản khớp và số tiền bằng cả số trên QR lẫn tổng hiện tại trong giới hạn `MAX_VND_AMOUNT`. Khi kiểm tra lại khoản chờ, yêu cầu `account_matched` từ lần nhận và đối chiếu tài khoản đầy đủ trên QR gốc với cấu hình hiện tại. Không so bằng bốn số cuối. Nếu thiếu điều kiện, lưu `REVIEW`. Nếu phiên có khoản khác đang chờ giao hoặc chờ đối soát, đưa cả hai vào `REVIEW`. Không tự cộng dồn.
-4. Khi khớp đủ nhưng còn món chưa `SERVED`, lưu `WAITING_SERVICE` và tạm khóa gọi thêm. Với `PATCH /orders/items/:id/status`, sau khi ghi `READY → SERVED` và lịch sử trong cùng giao dịch, nếu vừa giao đủ thì kiểm tra lại khoản chờ theo bước 3. Nếu không còn khớp, lưu `REVIEW` cùng kết quả giao món. Hủy hoặc từ chối món làm đổi hóa đơn phải vô hiệu QR và chuyển khoản chờ sang `REVIEW` ngay, không chạy nhánh tự thu.
-5. Khi được phép tự thu, tạo duy nhất một `Payment` liên kết giao dịch, đánh dấu `APPLIED`, đóng phiên, vô hiệu QR và hủy yêu cầu còn mở. Cùng dùng một mốc cho `confirmedAt` và `closedAt`; mốc này được tính sau khi đã lấy khóa `restaurants` (webhook, xử lý ngoại lệ và giao món cuối) để giao dịch chờ chốt ca không rơi vào cửa sổ ca đã chốt mà thiếu trong snapshot (`BR-115`). Nếu lỗi giữa chừng, hủy toàn bộ lần ghi. Khi tranh chấp khóa duy nhất, đọc lại kết quả đã lưu trước khi phản hồi.
-6. Luồng `POST /sessions/:id/payment` và `POST /sessions/:id/abandon` phải kiểm tra dưới cùng khóa phiên. Nếu đã thu hoặc đang có tiền vào gắn với phiên chưa giải quyết, trả `409` kèm lý do và yêu cầu tải lại, tránh thu thêm. Nếu tiền mặt được ghi trước, giữ giao dịch chuyển đến sau để kiểm tra. Không chặn cả quán chỉ vì một giao dịch chưa biết bàn.
+1. Tra mã để tìm tab dự kiến (và phiên của tab). Khi có tab, khóa hàng `sessions` của tab trước, tiếp theo `restaurants`, QR rồi giao dịch liên quan. Giữ thứ tự của `checkout.repo.ts`. Luồng đổi tài khoản chỉ khóa quán rồi QR, tránh quay lại khóa phiên. Khi không ghép được, lưu `REVIEW` theo quán, không gán bàn/tab.
+2. Với thông báo mới, dùng khóa duy nhất trên `provider_transaction_id` và `INSERT ... ON CONFLICT DO NOTHING`. Gặp lại cùng `id` thì kiểm tra dữ liệu cốt lõi, không chạy lại quyết định thu. Nếu nội dung mâu thuẫn, cảnh báo và giữ bản gốc. Khi giao đủ món, chỉ xét giao dịch `WAITING_SERVICE` duy nhất của tab vừa giao món. Nếu không có, chỉ lưu việc giao món. Không tự xử lý bản ghi `REVIEW`.
+3. Sau khi khóa, đọc lại quán, tài khoản, QR, tab, phiên, các dòng tính tiền của tab, khoản thu và giao dịch chờ. Chỉ xét quán đang hoạt động, tab/phiên mở chưa thu, QR còn hiệu lực của tab, đúng mã và `bill_fingerprint`, tài khoản khớp và số tiền bằng cả số trên QR lẫn tổng hiện tại của tab trong giới hạn `MAX_VND_AMOUNT`. Khi kiểm tra lại khoản chờ, yêu cầu `account_matched` từ lần nhận và đối chiếu tài khoản đầy đủ trên QR gốc với cấu hình hiện tại. Không so bằng bốn số cuối. Nếu thiếu điều kiện, lưu `REVIEW`. Nếu tab có khoản khác đang chờ giao hoặc chờ đối soát, đưa cả hai vào `REVIEW`. Không tự cộng dồn; khoản của tab khác không ảnh hưởng tab này.
+4. Khi khớp đủ nhưng còn món chưa `SERVED` của tab, lưu `WAITING_SERVICE` và tạm khóa gọi thêm riêng tab đó; tab khác trong cùng bàn vẫn gọi món bình thường. Với `PATCH /orders/items/:id/status`, sau khi ghi `READY → SERVED` và lịch sử trong cùng giao dịch, nếu vừa giao đủ món của tab thì kiểm tra lại khoản chờ theo bước 3. Nếu không còn khớp, lưu `REVIEW` cùng kết quả giao món. Hủy hoặc từ chối món làm đổi hóa đơn phải vô hiệu QR của tab và chuyển khoản chờ của tab sang `REVIEW` ngay, không chạy nhánh tự thu.
+5. Khi được phép tự thu, tạo duy nhất một `Payment` gắn tab liên kết giao dịch, đánh dấu `APPLIED`, đóng tab, vô hiệu QR và hủy `REQUEST_BILL` còn mở của tab. Nếu là tab cuối, đóng phiên, hủy các yêu cầu còn mở của phiên và trả bàn. Cùng dùng một mốc cho `confirmedAt` và `closedAt`; mốc này được tính sau khi đã lấy khóa `restaurants` (webhook, xử lý ngoại lệ và giao món cuối) để giao dịch chờ chốt ca không rơi vào cửa sổ ca đã chốt mà thiếu trong snapshot (`BR-115`, `BR-124`). Nếu lỗi giữa chừng, hủy toàn bộ lần ghi. Khi tranh chấp khóa duy nhất, đọc lại kết quả đã lưu trước khi phản hồi.
+6. Luồng `POST /tabs/:tabId/payment` và `POST /tabs/:tabId/abandon` phải kiểm tra dưới cùng khóa phiên. Nếu tab đã thu hoặc đang có tiền vào gắn với tab chưa giải quyết, trả `409` kèm lý do và yêu cầu tải lại, tránh thu thêm. Nếu tiền mặt được ghi trước, giữ giao dịch chuyển đến sau để kiểm tra. Không chặn cả quán chỉ vì một giao dịch chưa biết bàn.
 
-`POST /guest/sessions/:sessionId/orders` kiểm tra dưới khóa phiên. Nếu khóa gửi trùng với đợt đã nhận, trả đợt cũ theo `D-034`. Nếu phiên đang khóa gọi thêm, từ chối đợt mới với `409 ORDERING_PAUSED`, không tạo món hoặc vô hiệu QR. Nếu đợt mới đã ghi trước khi tiền đến, đối soát theo hóa đơn mới và đưa giao dịch theo QR cũ vào `REVIEW`.
+`POST /guest/tabs/:tabId/orders` kiểm tra dưới khóa phiên. Nếu khóa gửi trùng với đợt đã nhận, trả đợt cũ theo `D-034`. Nếu tab đang khóa gọi thêm, từ chối đợt mới với `409 Error.OrderingPaused`, không tạo món hoặc vô hiệu QR. Nếu đợt mới đã ghi trước khi tiền đến, đối soát theo hóa đơn mới của tab và đưa giao dịch theo QR cũ vào `REVIEW`.
 
-Chặn cấp lại QR của phiên và đổi tài khoản nhận của quán khi còn tiền vào gắn với QR của phiên mở chưa xử lý. Kiểm tra cả khi khách chưa bấm báo chuyển. Nếu thay đổi tài khoản hoàn tất trước, QR bị vô hiệu và tiền đến theo mã cũ phải qua đối soát.
+Chặn cấp lại QR của tab và đổi tài khoản nhận của quán khi còn tiền vào gắn với QR của tab mở chưa xử lý. Kiểm tra cả khi khách chưa bấm báo chuyển. Nếu thay đổi tài khoản hoàn tất trước, QR bị vô hiệu và tiền đến theo mã cũ phải qua đối soát.
 
 #### Dữ liệu cho khách và nhân viên
 
-- Giữ `GET /sessions/:id/bill`, `GET` và `POST /sessions/:id/payment-qr`, `GET /guest/sessions/:sessionId/payment-qr`. Khi có QR, `paymentReference` ở cả cấp ngoài và trong `qr` phải trùng nội dung chuyển khoản trên mã. Khi `qr` trống, không hướng dẫn khách chuyển theo mã phiên. `pendingTransfer` và `report-transfer` vẫn chỉ biểu thị khách báo đã chuyển.
-- Sau khi phiên đóng, khách đọc kết quả qua `GET /guest/sessions/:sessionId/payment-result`; chỉ trả `PAID` khi phiên có `closeReason = PAYMENT_CONFIRMED` và bản ghi `Payment`, ngược lại trả `CLOSED` với `payment = null`; không trả mã giao dịch ngân hàng hay dữ liệu nội bộ.
-- `settlementStatus` nằm trong hóa đơn, phản hồi QR và chi tiết phiên. Nhân viên thấy `UNCONFIRMED`, `WAITING_SERVICE`, `REVIEW` hoặc `PAID`; khách chỉ thấy trạng thái của phiên mình. Ẩn QR và nhắc khách không chuyển thêm khi đã có tiền đang chờ. Không trả mã giao dịch ngân hàng, lý do nội bộ hoặc dữ liệu bàn khác cho khách và bếp.
-- Máy chủ trả `orderingPaused` khi đọc trạng thái phiên để mọi thiết bị cập nhật nút gửi món. Giữ khóa đã đặt nếu khoản chờ chuyển sang `REVIEW`, cho đến khi chủ quán xử lý xong tất cả khoản còn giữ khóa. Nếu phiên vẫn mở và không còn khoản giữ khóa, cho gọi thêm trở lại. Giao dịch chưa xác định bàn không kích hoạt khóa.
+- Giữ `GET /tabs/:tabId/bill`, `GET` và `POST /tabs/:tabId/payment-qr`, `GET /guest/tabs/:tabId/payment-qr`. Khi có QR, `paymentReference` ở cả cấp ngoài và trong `qr` phải trùng nội dung chuyển khoản trên mã của tab. Khi `qr` trống, không hướng dẫn khách chuyển theo mã tab. `pendingTransfer` và `report-transfer` vẫn chỉ biểu thị khách báo đã chuyển.
+- Sau khi tab đóng, khách đọc kết quả qua `GET /guest/tabs/:tabId/payment-result`; chỉ trả `PAID` khi tab có `closeReason = PAYMENT_CONFIRMED` và bản ghi `Payment`, ngược lại trả `CLOSED` với `payment = null`; không trả mã giao dịch ngân hàng hay dữ liệu nội bộ.
+- `settlementStatus` nằm trong hóa đơn, phản hồi QR và chi tiết tab. Nhân viên thấy `UNCONFIRMED`, `WAITING_SERVICE`, `REVIEW` hoặc `PAID` theo tab; khách chỉ thấy trạng thái của tab mình (`{ session, tab }`). Ẩn QR và nhắc khách không chuyển thêm khi tab đã có tiền đang chờ. Không trả mã giao dịch ngân hàng, lý do nội bộ hoặc dữ liệu tab/bàn khác cho khách và bếp.
+- Máy chủ trả `orderingPaused` theo tab khi đọc trạng thái tab để mọi thiết bị của tab cập nhật nút gửi món; tab khác không bị khóa. Giữ khóa đã đặt nếu khoản chờ của tab chuyển sang `REVIEW`, cho đến khi chủ quán xử lý xong tất cả khoản còn giữ khóa của tab. Nếu tab vẫn mở và không còn khoản giữ khóa, cho gọi thêm trở lại. Giao dịch chưa xác định bàn không kích hoạt khóa.
 - `confirmationSource` và `closeSource` do máy chủ cấp; `confirmedByName` và `closedByName` cho phép `null` khi tự động, giao diện hiển thị theo nguồn. Giữ nguyên số thực nhận, `billVersion` và lý do chênh lệch trong luồng thủ công.
-- Sau khi lưu, báo thay đổi trạng thái cho đúng phiên và nhân viên được phép. Chỉ phát `payment.confirmed` khi ghi thu; `session.closed` mang lý do đóng, kể cả `ABANDONED_UNPAID`. Khi nối lại, tải trạng thái từ máy chủ. Nếu phiên đã kết thúc, chỉ báo đã thanh toán khi có bằng chứng `PAYMENT_CONFIRMED`; không suy ra từ việc mất quyền vào phiên.
+- Sau khi lưu, báo thay đổi trạng thái cho đúng tab/phiên và nhân viên được phép. Chỉ phát `payment.confirmed` (kèm `tabId`) khi ghi thu; sự kiện đơn, QR, settlement và `bill_tab.closed` chỉ tới room tab liên quan; `session.closed` chỉ phát khi tab cuối đóng và mang lý do đóng, kể cả `ABANDONED_UNPAID`. Khi nối lại, tải trạng thái từ máy chủ. Nếu tab đã kết thúc, chỉ báo đã thanh toán khi có bằng chứng `PAYMENT_CONFIRMED` của tab; không suy ra từ việc mất quyền vào tab.
 
 #### Chỉ chủ quán xử lý ngoại lệ
 
 Theo `D-041`, cả hai API dưới đây đều yêu cầu `Owner` từ `Membership` đã xác thực và giới hạn theo quán. `Employee` chỉ thấy cảnh báo trên hóa đơn trong phạm vi quyền. Không cấp quyền đối soát qua giao diện thu tiền thông thường.
 
-`GET /payment-reviews?status=REVIEW&cursor=…` trả `items` và `nextCursor`, sắp theo thời điểm nhận và ID giảm dần. Mỗi mục gồm ID nội bộ, thời điểm, số tiền dạng chuỗi thập phân, tài khoản đã che, mã lý do, trạng thái và bàn nếu xác định được.
+`GET /payment-reviews?status=REVIEW&cursor=…` trả `items` và `nextCursor`, sắp theo thời điểm nhận và ID giảm dần. Mỗi mục gồm ID nội bộ, thời điểm, số tiền dạng chuỗi thập phân, tài khoản đã che, mã lý do, trạng thái, bàn và nhãn tab nếu xác định được.
 
-`POST /payment-reviews/:id/resolve` nhận `action`, `reason` có nội dung tối đa 200 ký tự và `billVersion` khi ghi thu. Khóa theo thứ tự trên và chỉ xử lý bản ghi còn `REVIEW`. `DISMISS` kết thúc kiểm tra, không thay đổi doanh thu và không hoàn tiền. `APPLY` chỉ dành cho giao dịch đã xác định đúng phiên mở và tài khoản, chưa ghi thu. Đọc tiền từ giao dịch, kiểm tra lại giới hạn tiền, hóa đơn và quyền như `UC-04`, lưu nguồn `MANUAL`. Nếu có chênh lệch, dùng lý do để đối soát; khi đủ tiền, giữ `reconciliationNote = null`. Không tự gán giao dịch thiếu mã cho một bàn.
+`POST /payment-reviews/:id/resolve` nhận `action`, `reason` có nội dung tối đa 200 ký tự và `billVersion` khi ghi thu. Khóa theo thứ tự trên và chỉ xử lý bản ghi còn `REVIEW`. `DISMISS` kết thúc kiểm tra, không thay đổi doanh thu và không hoàn tiền. `APPLY` chỉ dành cho giao dịch đã xác định đúng tab/phiên mở và tài khoản, chưa ghi thu. Đọc tiền từ giao dịch, kiểm tra lại giới hạn tiền, hóa đơn của tab và quyền như `UC-04`, lưu nguồn `MANUAL`. Nếu có chênh lệch, dùng lý do để đối soát; khi đủ tiền, giữ `reconciliationNote = null`. Không tự gán giao dịch thiếu mã cho một bàn/tab.
 
 Trả `200` với trạng thái và `paymentId` nếu có, `400` khi thiếu lý do, `403` khi thiếu quyền, `404` khi ngoài quán hoặc không tồn tại, `409` khi trạng thái hoặc hóa đơn đã thay đổi. Không cho giải quyết lần hai. Lưu người xử lý, thời điểm, lý do và kết quả trong cùng lần ghi.
 
@@ -204,4 +205,4 @@ Theo `D-043`, `Owner` xem trang `/manage/payment-reviews` (giữ đường dẫn
 
 `GET /cashier-shifts/current` trả ca đang mở (`shift`, có thể `null`) và `pendingSepay` gồm `count`/`amountVnd` của các giao dịch SePay `WAITING_SERVICE`/`REVIEW` có `receivedAt` trong khoảng từ lúc mở ca đến hiện tại. `shift` kèm `elapsedMinutes` và `isOverdue` (đã sang ngày khác theo `Asia/Ho_Chi_Minh` hoặc mở từ 16 giờ); cảnh báo không khóa thao tác và không có tự động đóng ca. Khoản đang chờ này chỉ để cảnh báo, không cộng vào doanh thu ca; xem `D-044`, `D-045`, `BR-114`–`BR-116`. `GET /cashier-shifts` trả kèm `dailyBreakdown` cho ca đã chốt kéo dài qua từ hai ngày theo `Asia/Ho_Chi_Minh`; ca một ngày có mảng rỗng (`BR-117`).
 
-`GET /reconciliation/ledger?from=&to=&kind=&status=&q=&cursor=&limit=` trả các dòng hợp nhất `PAYMENT`, `BANK_TRANSACTION`, `QR`, sắp theo thời gian ghi nhận và ID giảm dần. Khoản thu đã xác nhận từ giao dịch ngân hàng chỉ hiển thị một lần ở dạng `PAYMENT` kèm chứng từ ngân hàng; giao dịch ngân hàng chưa tạo khoản thu nằm ở `BANK_TRANSACTION`; QR chưa có giao dịch hoặc khoản thu nằm ở `QR` với trạng thái `PENDING` hoặc `INVALIDATED` dựa trên `invalidated_at` (chưa có TTL tự động). `q` tìm theo mã QR, mã hóa đơn, tên bàn, tên khách và mã giao dịch ngân hàng; phân trang bằng cursor. Tìm kiếm và lọc chỉ đọc dữ liệu, không thay đổi giao dịch.
+`GET /reconciliation/ledger?from=&to=&kind=&status=&q=&cursor=&limit=` trả các dòng hợp nhất `PAYMENT`, `BANK_TRANSACTION`, `QR`, sắp theo thời gian ghi nhận và ID giảm dần; mỗi dòng kèm bàn và nhãn tab nếu xác định được. Khoản thu đã xác nhận từ giao dịch ngân hàng chỉ hiển thị một lần ở dạng `PAYMENT` kèm chứng từ ngân hàng; giao dịch ngân hàng chưa tạo khoản thu nằm ở `BANK_TRANSACTION`; QR chưa có giao dịch hoặc khoản thu nằm ở `QR` với trạng thái `PENDING` hoặc `INVALIDATED` dựa trên `invalidated_at` (chưa có TTL tự động). `q` tìm theo mã QR, mã hóa đơn, tên bàn, nhãn tab, tên khách và mã giao dịch ngân hàng; phân trang bằng cursor. Tìm kiếm và lọc chỉ đọc dữ liệu, không thay đổi giao dịch.

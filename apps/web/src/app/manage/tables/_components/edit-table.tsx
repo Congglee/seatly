@@ -1,5 +1,6 @@
 'use client'
 
+import SessionTabsStrip from '@/app/manage/_components/session-tabs-strip'
 import CheckoutSessionPanel from '@/app/manage/orders/_components/checkout-session-panel'
 import MoveTableStep from '@/app/manage/tables/_components/move-table-dialog'
 import Combobox from '@/components/combobox'
@@ -34,7 +35,6 @@ import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRi
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy'
-import { MoneyIcon } from '@phosphor-icons/react/dist/csr/Money'
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer'
 import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
@@ -76,6 +76,7 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
   const [pendingDisable, setPendingDisable] = useState(false)
   const [openSessionName, setOpenSessionName] = useState('')
   const [displayNameDraft, setDisplayNameDraft] = useState('')
+  const [checkoutTabId, setCheckoutTabId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const loadedTableIdRef = useRef<string | null>(null)
@@ -95,9 +96,24 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
         event.type === 'payment.confirmed' ||
         event.type === 'session.closed' ||
         event.type === 'payment.settlement.changed' ||
-        event.type === 'session.table_moved'
+        event.type === 'session.table_moved' ||
+        event.type === 'bill_tab.created' ||
+        event.type === 'bill_tab.updated' ||
+        event.type === 'bill_tab.closed' ||
+        event.type === 'order.items_moved'
       ) {
         void queryClient.invalidateQueries({ queryKey: ['tables'] })
+        void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      }
+
+      if (
+        event.type === 'bill_tab.created' ||
+        event.type === 'bill_tab.updated' ||
+        event.type === 'bill_tab.closed' ||
+        event.type === 'order.items_moved' ||
+        event.type === 'item.status_changed'
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ['orders'] })
       }
 
       if (event.type === 'payment.qr.changed' && event.payload.change === 'reported') {
@@ -106,12 +122,12 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
 
       if (event.type === 'payment.settlement.changed') {
         if (event.payload.settlementStatus === 'WAITING_SERVICE') {
-          toast.info('Đã nhận đủ tiền thanh toán', {
-            description: 'Bàn đang tạm khóa gọi thêm và chờ giao đủ món.',
+          toast.info('Một nhóm đã nhận đủ tiền thanh toán', {
+            description: 'Nhóm đó đang tạm khóa gọi thêm và chờ giao đủ món.',
           })
         } else if (event.payload.settlementStatus === 'REVIEW') {
-          toast.warning('Bàn cần chủ quán đối soát thanh toán', {
-            description: 'Không thu thêm tiền hoặc đóng phiên cho tới khi xử lý xong.',
+          toast.warning('Một nhóm cần chủ quán đối soát thanh toán', {
+            description: 'Không thu thêm tiền hoặc đóng nhóm cho tới khi xử lý xong.',
           })
         }
       }
@@ -120,6 +136,8 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
       void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
       void queryClient.invalidateQueries({ queryKey: ['tables'] })
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
     onTerminalTokenError: (error) => {
       toast.error(getApiErrorMessage(error))
@@ -142,6 +160,7 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
     setPendingDisable(false)
     setFormError(null)
     setOpenSessionName('')
+    setCheckoutTabId(null)
   }, [currentTable, initialView, open])
 
   useEffect(() => {
@@ -157,6 +176,7 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
 
     loadedSessionKeyRef.current = sessionKey
     setDisplayNameDraft(sessionData.guestDisplayName ?? '')
+    setCheckoutTabId(null)
   }, [currentTable, open])
 
   const getSheetScrollContainer = () => document.querySelector<HTMLElement>('[data-slot="sheet-content"]')
@@ -235,7 +255,7 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
   <body>
     <div class="card">
       <h1>${safeName}</h1>
-      <p>Quét mã QR để xem thực đơn và gọi món</p>
+      <p>Quét mã QR để chọn nhóm, xem thực đơn và gọi món</p>
       <img src="${dataUrl}" alt="QR ${safeName}" />
       <code>${safeUrl}</code>
     </div>
@@ -363,9 +383,9 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
     mode === 'config'
       ? 'Thông tin bàn và mã QR gọi món'
       : mode === 'checkout'
-        ? 'Thanh toán & đóng phiên'
+        ? 'Thanh toán nhóm'
         : mode === 'move'
-          ? 'Chuyển phiên sang bàn khác'
+          ? 'Chuyển bàn cùng mọi nhóm'
           : session
             ? 'Chi tiết phục vụ'
             : 'Phục vụ bàn'
@@ -408,19 +428,17 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
                 {session.isLongSession ? (
                   <p className="flex items-start gap-1.5 rounded-lg bg-status-warning-surface px-3 py-2 text-xs font-medium text-status-warning">
                     <WarningIcon className="mt-0.5 size-3.5 shrink-0" />
-                    Phiên đã vượt ngưỡng cảnh báo, nên kiểm tra và chốt thanh toán cho bàn.
+                    Phiên đã vượt ngưỡng cảnh báo, nên kiểm tra và chốt thanh toán cho các nhóm.
                   </p>
                 ) : null}
                 <div className="space-y-3">
-                  <Button
-                    type="button"
-                    data-table-return-focus="checkout"
-                    className="h-11 w-full gap-1.5"
-                    onClick={() => switchMode('checkout')}
-                  >
-                    <MoneyIcon className="size-4" />
-                    Thanh toán &amp; đóng phiên
-                  </Button>
+                  <SessionTabsStrip
+                    sessionId={session.id}
+                    onCheckout={(tabId) => {
+                      setCheckoutTabId(tabId)
+                      switchMode('checkout')
+                    }}
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -629,7 +647,11 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
                         className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Sao chép URL gọi món"
                       >
-                        {copied ? <CheckIcon className="size-4 text-status-success" /> : <CopyIcon className="size-4" />}
+                        {copied ? (
+                          <CheckIcon className="size-4 text-status-success" />
+                        ) : (
+                          <CopyIcon className="size-4" />
+                        )}
                       </button>
                       <Link
                         href={qrUrl}
@@ -659,11 +681,17 @@ export default function EditTable({ open, onOpenChange, table, initialView = 'se
 
         {currentTable && mode === 'checkout' && session ? (
           <div className="pt-2">
-            <CheckoutSessionPanel
-              sessionId={session.id}
-              onClose={() => switchMode('service')}
-              closeLabel="Quay lại phục vụ"
-            />
+            {checkoutTabId ? (
+              <CheckoutSessionPanel
+                tabId={checkoutTabId}
+                onClose={() => switchMode('service')}
+                closeLabel="Quay lại phục vụ"
+              />
+            ) : (
+              <p className="rounded-lg border border-border/60 bg-muted/30 p-4 text-sm text-muted-foreground">
+                Hãy chọn một nhóm đang mở để thanh toán.
+              </p>
+            )}
           </div>
         ) : null}
 

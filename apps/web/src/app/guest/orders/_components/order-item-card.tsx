@@ -5,13 +5,13 @@ import { ORDER_ITEM_STATUS_CONFIG } from '@/constants/order-item-status'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/utils/currency'
 import { getLatestStatusNote } from '@/lib/utils/order'
-import type { OrderItemType } from '@seatly/shared'
+import type { TabOrderItemType } from '@seatly/shared'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 interface OrderItemCardProps {
-  item: OrderItemType
-  onCancel?: (item: OrderItemType) => void
+  item: TabOrderItemType
+  onCancel?: (item: TabOrderItemType) => void
   isCancelling?: boolean
 }
 

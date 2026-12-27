@@ -40,7 +40,7 @@ export default function RevenueCharts({ data }: RevenueChartsProps) {
   const chartSummary = data
     .map(
       (item) =>
-        `${formatDateKeyLabel(item.date)}: ${formatCurrency(item.revenue)}, ${item.paidSessionCount} phiên đã thanh toán`,
+        `${formatDateKeyLabel(item.date)}: ${formatCurrency(item.revenue)}, ${item.paidSessionCount} lượt thanh toán`,
     )
     .join('; ')
 

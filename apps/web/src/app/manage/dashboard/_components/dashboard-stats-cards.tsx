@@ -10,8 +10,8 @@ interface DashboardStatsCardsProps {
 export default function DashboardStatsCards({ summary, abandonedSessionCount }: DashboardStatsCardsProps) {
   const revenueHint =
     summary.paidSessionCount > 0
-      ? `Từ ${summary.paidSessionCount.toLocaleString('vi-VN')} phiên đã thanh toán · trung bình ${formatCurrency(summary.averageRevenuePerPaidSessionVnd)}/phiên`
-      : 'Chưa có phiên thanh toán trong kỳ'
+      ? `Từ ${summary.paidSessionCount.toLocaleString('vi-VN')} lượt thanh toán (nhóm) · trung bình ${formatCurrency(summary.averageRevenuePerPaidSessionVnd)}/lượt`
+      : 'Chưa có lượt thanh toán trong kỳ'
 
   return (
     <div className="grid gap-4 lg:grid-cols-5 xl:grid-cols-12">
@@ -33,20 +33,21 @@ export default function DashboardStatsCards({ summary, abandonedSessionCount }: 
                 </dd>
               </div>
               <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">Đã thanh toán</dt>
+                <dt className="text-xs font-medium text-muted-foreground">Lượt thanh toán</dt>
                 <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
                   {summary.paidSessionCount.toLocaleString('vi-VN')}
                 </dd>
               </div>
               <div className="min-w-0 space-y-1">
-                <dt className="text-xs font-medium text-muted-foreground">Bỏ về chưa thu</dt>
+                <dt className="text-xs font-medium text-muted-foreground">Nhóm bỏ về chưa thu</dt>
                 <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
                   {abandonedSessionCount.toLocaleString('vi-VN')}
                 </dd>
               </div>
             </dl>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Doanh thu chỉ tính khoản đã xác nhận thanh toán. Phiên bỏ về chưa thu được báo riêng.
+              Doanh thu chỉ tính khoản đã xác nhận thanh toán. Lượt thanh toán tính theo nhóm, không phải số phiên bàn.
+              Nhóm bỏ về chưa thu được báo riêng theo nhóm.
             </p>
           </div>
         </CardContent>

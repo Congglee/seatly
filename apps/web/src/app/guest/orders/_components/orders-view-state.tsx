@@ -6,7 +6,7 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockw
 import { QrCodeIcon } from '@phosphor-icons/react/dist/csr/QrCode'
 
 interface OrdersViewStateProps {
-  state: 'loading' | 'missing-session' | 'error'
+  state: 'loading' | 'missing-tab' | 'error'
   errorMessage?: string | null
   onRetry?: () => void
 }
@@ -22,7 +22,7 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
       >
         <span className="sr-only">Đang tải đơn hàng...</span>
         <div className="flex flex-col gap-2">
-          <h1 className="text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
+          <h1 className="text-lg font-semibold tracking-tight text-foreground">Đơn của nhóm</h1>
           <Skeleton className="h-4 w-44" />
         </div>
         <OrdersSkeleton />
@@ -30,18 +30,18 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
     )
   }
 
-  if (state === 'missing-session') {
+  if (state === 'missing-tab') {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16">
-        <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
+        <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của nhóm</h1>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon" className="size-12 rounded-xl">
               <QrCodeIcon weight="duotone" />
             </EmptyMedia>
-            <EmptyTitle>Phiên bàn đã kết thúc</EmptyTitle>
+            <EmptyTitle>Nhóm thanh toán đã kết thúc</EmptyTitle>
             <EmptyDescription>
-              Không tìm thấy phiên phục vụ đang mở. Vui lòng quét lại mã QR trên bàn để bắt đầu hoặc tham gia phiên mới.
+              Không tìm thấy nhóm thanh toán đang mở. Vui lòng quét lại mã QR trên bàn để chọn hoặc tạo nhóm mới.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -51,7 +51,7 @@ export default function OrdersViewState({ state, errorMessage, onRetry }: Orders
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-16">
-      <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
+      <h1 className="mb-4 self-start text-lg font-semibold tracking-tight text-foreground">Đơn của nhóm</h1>
       <Empty>
         <EmptyHeader>
           <EmptyTitle>Không thể tải đơn hàng</EmptyTitle>

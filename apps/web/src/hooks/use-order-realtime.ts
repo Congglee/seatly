@@ -1,8 +1,12 @@
 'use client'
 
 import type {
+  BillTabClosedEventType,
+  BillTabCreatedEventType,
+  BillTabUpdatedEventType,
   OrderBatchCreatedEventType,
   OrderItemStatusChangedEventType,
+  OrderItemsMovedEventType,
   PaymentConfirmedEventType,
   PaymentQrChangedEventType,
   PaymentReviewChangedEventType,
@@ -13,6 +17,7 @@ import type {
   SessionTableMovedEventType,
 } from '@seatly/shared'
 import {
+  billTabRealtimeEvents,
   orderRealtimeEvents,
   paymentQrRealtimeEvents,
   paymentRealtimeEvents,
@@ -42,6 +47,22 @@ export type OrderRealtimeEvent =
   | {
       type: 'item.status_changed'
       payload: OrderItemStatusChangedEventType
+    }
+  | {
+      type: 'bill_tab.created'
+      payload: BillTabCreatedEventType
+    }
+  | {
+      type: 'bill_tab.updated'
+      payload: BillTabUpdatedEventType
+    }
+  | {
+      type: 'bill_tab.closed'
+      payload: BillTabClosedEventType
+    }
+  | {
+      type: 'order.items_moved'
+      payload: OrderItemsMovedEventType
     }
   | {
       type: 'service_request.created'
@@ -153,6 +174,38 @@ export const useOrderRealtime = ({
           return
         }
 
+        if (type === 'bill_tab.created') {
+          callbacksRef.current.onEvent?.({
+            type: 'bill_tab.created',
+            payload: payload as BillTabCreatedEventType,
+          })
+          return
+        }
+
+        if (type === 'bill_tab.updated') {
+          callbacksRef.current.onEvent?.({
+            type: 'bill_tab.updated',
+            payload: payload as BillTabUpdatedEventType,
+          })
+          return
+        }
+
+        if (type === 'bill_tab.closed') {
+          callbacksRef.current.onEvent?.({
+            type: 'bill_tab.closed',
+            payload: payload as BillTabClosedEventType,
+          })
+          return
+        }
+
+        if (type === 'order.items_moved') {
+          callbacksRef.current.onEvent?.({
+            type: 'order.items_moved',
+            payload: payload as OrderItemsMovedEventType,
+          })
+          return
+        }
+
         if (type === 'service_request.created') {
           callbacksRef.current.onEvent?.({
             type: 'service_request.created',
@@ -224,6 +277,10 @@ export const useOrderRealtime = ({
       },
       batchCreatedEvent: orderRealtimeEvents.batchCreated,
       itemStatusChangedEvent: orderRealtimeEvents.itemStatusChanged,
+      billTabCreatedEvent: billTabRealtimeEvents.created,
+      billTabUpdatedEvent: billTabRealtimeEvents.updated,
+      billTabClosedEvent: billTabRealtimeEvents.closed,
+      itemsMovedEvent: billTabRealtimeEvents.itemsMoved,
       serviceRequestCreatedEvent: serviceRequestRealtimeEvents.created,
       serviceRequestUpdatedEvent: serviceRequestRealtimeEvents.updated,
       paymentConfirmedEvent: paymentRealtimeEvents.confirmed,

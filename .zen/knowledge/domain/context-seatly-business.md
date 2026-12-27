@@ -2,8 +2,8 @@
 title: Bối cảnh và phạm vi nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Bối cảnh và phạm vi nghiệp vụ Seatly
@@ -16,7 +16,7 @@ Trong giờ đông khách, một bàn có thể gọi thêm nhiều lần khi b�
 
 Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ hai điện thoại. Bếp báo đồ uống đã xong, nhân viên mang ra trước khi cơm chín. Nếu khách chuyển khoản lúc này, bàn vẫn còn món cần giao. Đó là lý do phải phân biệt bếp làm xong (`READY`), nhân viên giao xong (`SERVED`) và quán xác nhận đã thu tiền.
 
-Đơn vị theo dõi là **phiên phục vụ tại bàn**. Mỗi bàn có tối đa một phiên mở. Nhiều thiết bị có thể tham gia cùng phiên; mỗi lần gửi tạo một đợt gọi món. Cả bàn dùng chung một hóa đơn. Khi phiên đã đóng, yêu cầu đặt thêm từ phiên cũ bị từ chối.
+Đơn vị vận hành là **phiên phục vụ tại bàn**; mỗi bàn có tối đa một phiên mở. Mỗi phiên có một hoặc nhiều **tab thanh toán** theo nhóm khách (`D-047`). Nhiều thiết bị có thể tham gia cùng tab; mỗi lần gửi tạo một đợt gọi món và món thuộc đúng một tab. Mỗi tab dùng chung một hóa đơn, QR và khoản thu riêng; phiên chỉ đóng khi mọi tab đóng. Khi tab/phiên đã đóng, yêu cầu đặt thêm bị từ chối.
 
 ## Quán áp dụng và giả định
 
@@ -27,7 +27,7 @@ Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ
 
 ## Ai sử dụng Seatly?
 
-- **Khách (`Guest`)** quét QR mà không cần tài khoản, xem thực đơn, gọi thêm, theo dõi món, yêu cầu hỗ trợ và tính tiền. Khách báo đã chuyển khoản không làm phát sinh doanh thu.
+- **Khách (`Guest`)** quét QR mà không cần tài khoản, chọn/tạo tab thanh toán của nhóm mình, xem thực đơn, gọi thêm, theo dõi/hủy món `PENDING` của tab mình, yêu cầu hỗ trợ và tính tiền. Khách báo đã chuyển khoản không làm phát sinh doanh thu.
 - **Bếp (`Kitchen`)** theo dõi hàng đợi, tiếp nhận hoặc từ chối món theo trạng thái, cập nhật tiến độ và báo xong. Bếp không thu tiền hoặc xem doanh thu.
 - **Nhân viên phục vụ (`Employee`)** quản lý bàn và phiên, giao món, xử lý yêu cầu, thu tiền và đối chiếu chuyển khoản. Có thể cập nhật món và bàn trong phạm vi được phép.
 - **Chủ quán (`Owner`)** thực hiện được các thao tác vận hành, quản lý thực đơn, bàn và tài khoản nhân viên, cấu hình nhận tiền, xem hạn mức, lịch sử thay đổi, báo cáo và đối soát giao dịch. Bản trình diễn vẫn dùng tài khoản seed sẵn; quản lý tài khoản nhân viên đã có API/UI thật.
@@ -37,14 +37,14 @@ Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ
 ### Đang có trong mã nguồn
 
 - Quản lý danh mục, món, giá, tùy chọn không đổi giá, trạng thái bán, bàn và QR tĩnh. Món và bàn được ẩn hoặc ngưng để giữ lịch sử.
-- Mở hoặc tham gia phiên, gọi món nhiều đợt, lưu thông tin món tại thời điểm đặt, xử lý từng món ở bếp, giao món và gọi nhân viên. Khi kết nối lại, ứng dụng tải trạng thái từ API.
-- Thu tiền mặt hoặc xác nhận chuyển khoản VietQR **thủ công**. `Owner` hoặc `Employee` kiểm tra hóa đơn, ghi số thực nhận, giải thích chênh lệch và đóng phiên. Phiên khách bỏ về được tách khỏi doanh thu.
+- Mở phiên/tham gia hoặc tạo tab thanh toán, gọi món nhiều đợt, lưu thông tin món tại thời điểm đặt, xử lý từng món ở bếp, giao món và gọi nhân viên; nhân viên chuyển món/cả đợt giữa hai tab mở khi đặt nhầm. Khi kết nối lại, ứng dụng tải trạng thái từ API.
+- Thu tiền mặt hoặc xác nhận chuyển khoản VietQR **thủ công** theo từng tab. `Owner` hoặc `Employee` kiểm tra hóa đơn tab, ghi số thực nhận, giải thích chênh lệch và đóng tab; tab cuối đóng thì phiên đóng và trả bàn. Tab khách bỏ về được tách khỏi doanh thu và báo cáo theo tab.
 - Quản lý tài khoản nhân viên, phân quyền, ảnh đại diện và hồ sơ cá nhân; chuyển bàn; điều phối bếp nâng cao (gom món, cảnh báo quán đông, hiệu suất bếp hôm nay); chốt ca thu ngân với cảnh báo quá hạn và breakdown nhiều ngày; sổ đối soát giao dịch dành cho chủ quán.
 - Chủ quán xem báo cáo theo ngày, số phiên, món bán chạy và các khoản chênh lệch. [Danh sách màn hình](../product/reference-frontend-pages.md) ghi rõ phần còn là hướng dẫn cục bộ (đổi mật khẩu tự phục vụ); hồ sơ, ảnh đại diện và các luồng quản trị chính đã lưu qua API.
 
 ### Đối soát tự động qua SePay (đã triển khai, mặc định tắt)
 
-SePay gửi thông báo giao dịch cho Seatly để đối chiếu tiền vào tài khoản của quán. Nếu đã khớp đủ tiền nhưng còn món chưa giao, Seatly giữ bàn bận, tạm khóa gọi thêm và báo nhân viên tiếp tục giao món. Khi nhân viên giao món cuối, hệ thống tự kiểm tra lại. Nếu giao dịch vẫn khớp và phiên còn mở, Seatly ghi thu và đóng phiên. Chỉ chủ quán được xử lý giao dịch bất thường. Xem `UC-09` trong [các luồng nghiệp vụ](use-cases-core-flows.md).
+SePay gửi thông báo giao dịch cho Seatly để đối chiếu tiền vào tài khoản của quán theo QR của tab. Nếu đã khớp đủ tiền của tab nhưng tab còn món chưa giao, Seatly giữ tab mở, tạm khóa gọi thêm riêng tab đó và báo nhân viên tiếp tục giao món; tab khác vẫn hoạt động. Khi nhân viên giao món cuối của tab, hệ thống tự kiểm tra lại. Nếu giao dịch vẫn khớp, Seatly ghi thu và đóng tab (và đóng phiên nếu là tab cuối). Chỉ chủ quán được xử lý giao dịch bất thường. Xem `UC-09` trong [các luồng nghiệp vụ](use-cases-core-flows.md).
 
 Chức năng có trong mã nguồn và hoạt động khi bật `SEPAY_ENABLED`, cấu hình đúng một quán nhận thông báo, tài khoản nhận tiền, ngân hàng và khóa xác thực. Đã kiểm chứng thông báo gửi thử, 2 giao dịch chuyển khoản thật 5.000 đ qua tunnel HTTPS local (tự đối soát, đóng phiên và hiển thị thành công trên giao diện khách) và webhook ký mô phỏng. Sau deploy, staging đã kiểm chứng thêm một giao dịch thật 5.000 đ (tự đối soát, đóng phiên); staging và production cũng nhận các bản gửi lại của hai giao dịch local cũ ở trạng thái `REVIEW` (`QR_NOT_FOUND`), sau đó `Owner` kết thúc cả bốn bằng `DISMISS`; chưa có giao dịch thật khớp phiên nào trên production.
 
@@ -59,7 +59,7 @@ Giữ `Restaurant`, `Membership` và `restaurantId` để kiểm tra quyền và
 Ngoài phạm vi đồ án:
 
 - Quản trị nền tảng, kiểm duyệt liên quán, nhiều chi nhánh, tên miền và thương hiệu riêng cho từng khách hàng doanh nghiệp.
-- Ví nội bộ, nạp tiền, gộp bàn, tách hóa đơn, công nợ, hoàn tiền, tranh chấp và tùy chọn món làm thay đổi giá.
+- Ví nội bộ, nạp tiền, gộp bàn, chia một món cho nhiều người, chuyển một tab sang bàn trống khác, mã nhóm, công nợ, hoàn tiền, tranh chấp, tài khoản khách và tùy chọn món làm thay đổi giá.
 - Kho, định mức, giá vốn, nhà cung cấp, đặt bàn, giao hàng, khách hàng thân thiết, khuyến mại, kế toán, nhân sự, ERP, POS, máy in bếp và phân tích dự báo.
 
 ## Căn cứ và cách đánh giá

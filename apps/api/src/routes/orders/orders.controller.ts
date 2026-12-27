@@ -20,41 +20,43 @@ import { GuestSessionGuard } from '../../shared/guards/guest-session.guard'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   CreateOrderBatchBodyDTO,
-  GuestOrdersResDTO,
-  KitchenQueueResDTO,
+  GuestTabOrdersResDTO,
   KitchenStatsResDTO,
+  KitchenTabQueueResDTO,
   KitchenUpdateOrderItemStatusBodyDTO,
-  OrderBatchResDTO,
-  OrderItemResDTO,
+  MoveOrderItemsBodyDTO,
+  MoveOrderItemsResDTO,
   StaffOrdersQueryDTO,
-  StaffOrdersResDTO,
+  StaffTabOrdersResDTO,
   StaffUpdateOrderItemStatusBodyDTO,
+  TabOrderBatchResDTO,
+  TabOrderItemResDTO,
 } from './orders.dto'
 import { OrdersService } from './orders.service'
 
-@Controller('guest/sessions')
+@Controller('guest/tabs')
 @IsPublic()
 @UseGuards(GuestSessionGuard)
 export class GuestOrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
-  @Post(':sessionId/orders')
-  @ZodSerializerDto(OrderBatchResDTO)
-  createBatch(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Body() body: CreateOrderBatchBodyDTO) {
-    return this.ordersService.createGuestOrderBatch(sessionId, body)
+  @Post(':tabId/orders')
+  @ZodSerializerDto(TabOrderBatchResDTO)
+  createBatch(@Param('tabId', ParseUUIDPipe) tabId: string, @Body() body: CreateOrderBatchBodyDTO) {
+    return this.ordersService.createGuestOrderBatch(tabId, body)
   }
 
-  @Get(':sessionId/orders')
-  @ZodSerializerDto(GuestOrdersResDTO)
-  listOrders(@Param('sessionId', ParseUUIDPipe) sessionId: string) {
-    return this.ordersService.listGuestOrders(sessionId)
+  @Get(':tabId/orders')
+  @ZodSerializerDto(GuestTabOrdersResDTO)
+  listOrders(@Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.ordersService.listGuestOrders(tabId)
   }
 
-  @Post(':sessionId/order-items/:itemId/cancel')
+  @Post(':tabId/order-items/:itemId/cancel')
   @HttpCode(HttpStatus.OK)
-  @ZodSerializerDto(OrderItemResDTO)
-  cancelItem(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Param('itemId', ParseUUIDPipe) itemId: string) {
-    return this.ordersService.cancelGuestOrderItem(sessionId, itemId)
+  @ZodSerializerDto(TabOrderItemResDTO)
+  cancelItem(@Param('tabId', ParseUUIDPipe) tabId: string, @Param('itemId', ParseUUIDPipe) itemId: string) {
+    return this.ordersService.cancelGuestOrderItem(tabId, itemId)
   }
 }
 
@@ -64,14 +66,14 @@ export class StaffOrdersController {
 
   @Get()
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(StaffOrdersResDTO)
+  @ZodSerializerDto(StaffTabOrdersResDTO)
   listOrders(@ActiveUser('restaurantId') restaurantId: string, @Query() query: StaffOrdersQueryDTO) {
     return this.ordersService.listStaffOrders(restaurantId, query)
   }
 
   @Patch('items/:id/status')
   @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
-  @ZodSerializerDto(OrderItemResDTO)
+  @ZodSerializerDto(TabOrderItemResDTO)
   updateItemStatus(
     @ActiveUser() user: AccessTokenPayload,
     @Param('id', ParseUUIDPipe) id: string,
@@ -81,13 +83,30 @@ export class StaffOrdersController {
   }
 }
 
+@Controller('tabs')
+export class StaffTabItemsController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Post(':tabId/items/move')
+  @Roles(StaffRole.OWNER, StaffRole.EMPLOYEE)
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(MoveOrderItemsResDTO)
+  moveItems(
+    @ActiveUser() user: AccessTokenPayload,
+    @Param('tabId', ParseUUIDPipe) tabId: string,
+    @Body() body: MoveOrderItemsBodyDTO,
+  ) {
+    return this.ordersService.moveStaffItems(user, tabId, body)
+  }
+}
+
 @Controller('kitchen')
 export class KitchenOrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Get('queue')
   @Roles(StaffRole.OWNER, StaffRole.KITCHEN)
-  @ZodSerializerDto(KitchenQueueResDTO)
+  @ZodSerializerDto(KitchenTabQueueResDTO)
   getQueue(@ActiveUser('restaurantId') restaurantId: string) {
     return this.ordersService.getKitchenQueue(restaurantId)
   }
@@ -101,7 +120,7 @@ export class KitchenOrdersController {
 
   @Patch('items/:id/status')
   @Roles(StaffRole.OWNER, StaffRole.KITCHEN)
-  @ZodSerializerDto(OrderItemResDTO)
+  @ZodSerializerDto(TabOrderItemResDTO)
   updateItemStatus(
     @ActiveUser() user: AccessTokenPayload,
     @Param('id', ParseUUIDPipe) id: string,

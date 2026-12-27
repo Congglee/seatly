@@ -1,20 +1,5 @@
-import { NextRequest } from 'next/server'
-import { forwardStaffRequest, parseJsonBody } from '@/lib/auth/backend-proxy'
+import { NextResponse } from 'next/server'
 
-interface RouteContext {
-  params: Promise<{ id: string }>
-}
-
-export const POST = async (request: NextRequest, { params }: RouteContext) => {
-  const { id } = await params
-  const parsed = await parseJsonBody(request)
-
-  if (!parsed.ok) {
-    return parsed.response
-  }
-
-  return forwardStaffRequest(request, `/sessions/${encodeURIComponent(id)}/payment`, {
-    method: 'POST',
-    body: parsed.body,
-  })
+export const POST = () => {
+  return NextResponse.json({ message: 'Endpoint chuyển sang /api/tabs/:tabId/payment.' }, { status: 410 })
 }

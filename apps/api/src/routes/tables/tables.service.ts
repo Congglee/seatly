@@ -225,6 +225,7 @@ export class TablesService {
             openedAt: openSession.openedAt.toISOString(),
             elapsedMinutes,
             isLongSession: elapsedMinutes >= warningMinutes,
+            openTabCount: openSession.billTabs.length,
           }
         : null,
       createdAt: record.createdAt.toISOString(),

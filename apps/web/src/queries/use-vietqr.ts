@@ -1,11 +1,11 @@
-import type { PaymentQrResType, UpdatePaymentAccountBodyType } from '@seatly/shared'
+import type { BillTabPaymentQrResType, UpdatePaymentAccountBodyType } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import checkoutApi from '@/apis/checkout.api'
 
 export const paymentQrQueryKeys = {
   root: ['payment-qr'] as const,
   guest: ['payment-qr', 'guest'] as const,
-  staff: (sessionId: string) => ['payment-qr', 'staff', sessionId] as const,
+  staff: (tabId: string) => ['payment-qr', 'staff', tabId] as const,
   account: ['settings', 'payment-account'] as const,
 }
 
@@ -23,7 +23,7 @@ export const useReportGuestPaymentQrTransferMutation = () => {
   return useMutation({
     mutationFn: (qrId: string) => checkoutApi.guest.reportTransfer(qrId),
     onSuccess: (qr) => {
-      queryClient.setQueryData<PaymentQrResType>(paymentQrQueryKeys.guest, (current) =>
+      queryClient.setQueryData<BillTabPaymentQrResType>(paymentQrQueryKeys.guest, (current) =>
         current
           ? {
               ...current,
@@ -45,20 +45,20 @@ export const useReportGuestPaymentQrTransferMutation = () => {
   })
 }
 
-export const useSessionPaymentQrQuery = (sessionId: string | null, enabled = true) => {
+export const useTabPaymentQrQuery = (tabId: string | null, enabled = true) => {
   return useQuery({
-    queryKey: paymentQrQueryKeys.staff(sessionId ?? ''),
-    queryFn: () => checkoutApi.staff.getPaymentQr(sessionId as string),
-    enabled: Boolean(sessionId) && enabled,
+    queryKey: paymentQrQueryKeys.staff(tabId ?? ''),
+    queryFn: () => checkoutApi.staff.getPaymentQr(tabId as string),
+    enabled: Boolean(tabId) && enabled,
     retry: false,
   })
 }
 
-export const useEnsureSessionPaymentQrMutation = () => {
+export const useEnsureTabPaymentQrMutation = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (sessionId: string) => checkoutApi.staff.ensurePaymentQr(sessionId),
+    mutationFn: (tabId: string) => checkoutApi.staff.ensurePaymentQr(tabId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
     },

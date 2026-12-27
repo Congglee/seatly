@@ -42,6 +42,7 @@ interface OrderFixture {
   hiddenItemId: string
   soldOutItemId: string
   sessionId: string
+  tabId: string
   guestToken: string
 }
 
@@ -236,12 +237,11 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       },
     })
 
-    const openSessionResponse = await http().post('/guest/sessions').send({
-      qrToken: table.qrToken,
-      guestDisplayName: 'Khách order E2E',
+    const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({
+      label: 'Khách order E2E',
     })
 
-    expect(openSessionResponse.status).toBe(200)
+    expect(openResponse.status).toBe(200)
 
     return {
       tableId: table.id,
@@ -257,8 +257,9 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       secondOptionId: secondOption.id,
       hiddenItemId: hiddenItem.id,
       soldOutItemId: soldOutItem.id,
-      sessionId: openSessionResponse.body.id as string,
-      guestToken: openSessionResponse.body.guestSessionToken as string,
+      sessionId: openResponse.body.session.id as string,
+      tabId: openResponse.body.tab.id as string,
+      guestToken: openResponse.body.guestSessionToken as string,
     } satisfies OrderFixture
   }
 
@@ -271,7 +272,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     overrides: Partial<{ idempotencyKey: string; items: Record<string, unknown>[] }> = {},
   ) => {
     return http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: overrides.idempotencyKey ?? randomUUID(),
@@ -361,6 +362,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
           },
         }
 
+        await prisma.orderItemTabMove.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -373,6 +375,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
         })
         await prisma.orderItem.deleteMany({ where })
         await prisma.orderBatch.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
         await prisma.menuItem.deleteMany({ where })
@@ -429,12 +432,12 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
   it('creates batches with snapshots and idempotency, and blocks unavailable items or options', async () => {
     const fixture = await createOrderFixture(tenantA)
-    const missingGuestCredential = await http().get(`/guest/sessions/${fixture.sessionId}/orders`)
+    const missingGuestCredential = await http().get(`/guest/tabs/${fixture.tabId}/orders`)
     expect(missingGuestCredential.status).toBe(401)
     expect(missingGuestCredential.body.message).toBe('Error.MissingGuestSessionToken')
 
     const staffCredentialRejected = await http()
-      .get(`/guest/sessions/${fixture.sessionId}/orders`)
+      .get(`/guest/tabs/${fixture.tabId}/orders`)
       .set(auth(tenantA, 'kitchen'))
     expect(staffCredentialRejected.status).toBe(401)
     expect(staffCredentialRejected.body.message).toBe('Error.InvalidGuestSessionToken')
@@ -450,6 +453,13 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       createdByName: null,
       orderItems: [
         {
+          tabId: fixture.tabId,
+          tab: expect.objectContaining({
+            id: fixture.tabId,
+            number: 1,
+            label: 'Khách order E2E',
+            status: 'OPEN',
+          }),
           menuItemId: fixture.itemId,
           nameSnapshot: fixture.itemName,
           unitPriceVnd: fixture.itemPriceVnd,
@@ -544,11 +554,12 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     expect(wrongOptionResponse.status).toBe(422)
     expect(wrongOptionResponse.body.message).toBe('Error.MenuOptionUnavailable')
 
-    const ordersResponse = await http().get(`/guest/sessions/${fixture.sessionId}/orders`).set(guestAuth(fixture))
+    const ordersResponse = await http().get(`/guest/tabs/${fixture.tabId}/orders`).set(guestAuth(fixture))
 
     expect(ordersResponse.status).toBe(200)
     expect(ordersResponse.body).toMatchObject({
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
       batches: expect.arrayContaining([
         expect.objectContaining({
           id: firstResponse.body.id,
@@ -556,9 +567,10 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
       ]),
     })
 
-    const sessionResponse = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
+    const sessionResponse = await http().get(`/guest/tabs/${fixture.tabId}`).set(guestAuth(fixture))
     expect(sessionResponse.status).toBe(200)
-    expect(sessionResponse.body.unpaidItemCount).toBe(4)
+    expect(sessionResponse.body.tab.unpaidItemCount).toBe(4)
+    expect(sessionResponse.body.session.id).toBe(fixture.sessionId)
   })
 
   it('enforces the item state machine, role boundaries and concurrent accept', async () => {
@@ -617,7 +629,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     ).toBe(1)
 
     const guestCancelAccepted = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/order-items/${firstItem.id}/cancel`)
+      .post(`/guest/tabs/${fixture.tabId}/order-items/${firstItem.id}/cancel`)
       .set(guestAuth(fixture))
     expect(guestCancelAccepted.status).toBe(409)
     expect(guestCancelAccepted.body.message).toBe('Error.OrderItemStatusConflict')
@@ -661,7 +673,7 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     })
 
     const cancelPendingByGuest = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/order-items/${secondItem.id}/cancel`)
+      .post(`/guest/tabs/${fixture.tabId}/order-items/${secondItem.id}/cancel`)
       .set(guestAuth(fixture))
     expect(cancelPendingByGuest.status).toBe(200)
     expect(cancelPendingByGuest.body.status).toBe('CANCELLED')
@@ -728,24 +740,16 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
   it('emits realtime events only to the matching tenant and session rooms', async () => {
     const fixtureA = await createOrderFixture(tenantA)
     const fixtureB = await createOrderFixture(tenantB)
-    const crossSessionGuestOrders = await http()
-      .get(`/guest/sessions/${fixtureA.sessionId}/orders`)
-      .set(guestAuth(fixtureB))
+    const crossSessionGuestOrders = await http().get(`/guest/tabs/${fixtureA.tabId}/orders`).set(guestAuth(fixtureB))
     expect(crossSessionGuestOrders.status).toBe(401)
     expect(crossSessionGuestOrders.body.message).toBe('Error.InvalidGuestSessionToken')
 
-    const missingGuestRealtimeCredential = await http().post(`/guest/sessions/${fixtureA.sessionId}/realtime-token`)
+    const missingGuestRealtimeCredential = await http().post(`/guest/tabs/${fixtureA.tabId}/realtime-token`)
     expect(missingGuestRealtimeCredential.status).toBe(401)
     expect(missingGuestRealtimeCredential.body.message).toBe('Error.MissingGuestSessionToken')
 
-    const guestTokenA = await getRealtimeToken(
-      `/guest/sessions/${fixtureA.sessionId}/realtime-token`,
-      fixtureA.guestToken,
-    )
-    const guestTokenB = await getRealtimeToken(
-      `/guest/sessions/${fixtureB.sessionId}/realtime-token`,
-      fixtureB.guestToken,
-    )
+    const guestTokenA = await getRealtimeToken(`/guest/tabs/${fixtureA.tabId}/realtime-token`, fixtureA.guestToken)
+    const guestTokenB = await getRealtimeToken(`/guest/tabs/${fixtureB.tabId}/realtime-token`, fixtureB.guestToken)
     const staffTokenA = await getRealtimeToken('/realtime/token', tenantA.tokens.employee)
     const staffTokenB = await getRealtimeToken('/realtime/token', tenantB.tokens.employee)
     const kitchenTokenA = await getRealtimeToken('/realtime/token', tenantA.tokens.kitchen)
@@ -807,18 +811,22 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
     expect(guestBatch).toMatchObject({
       batchId,
       sessionId: fixtureA.sessionId,
+      tabId: fixtureA.tabId,
     })
     expect(staffBatch).toMatchObject({
       batchId,
       sessionId: fixtureA.sessionId,
+      tabId: fixtureA.tabId,
     })
     expect(kitchenBatch).toMatchObject({
       batchId,
       sessionId: fixtureA.sessionId,
+      tabId: fixtureA.tabId,
     })
     expect(ownerBatch).toMatchObject({
       batchId,
       sessionId: fixtureA.sessionId,
+      tabId: fixtureA.tabId,
     })
 
     const guestStatusEvent = waitForEvent<{ itemId: string; toStatus: string }>(guestA, 'order.item.status_changed')
@@ -842,18 +850,22 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
     expect(guestStatus).toMatchObject({
       itemId,
+      tabId: fixtureA.tabId,
       toStatus: 'ACCEPTED',
     })
     expect(staffStatus).toMatchObject({
       itemId,
+      tabId: fixtureA.tabId,
       toStatus: 'ACCEPTED',
     })
     expect(kitchenStatus).toMatchObject({
       itemId,
+      tabId: fixtureA.tabId,
       toStatus: 'ACCEPTED',
     })
     expect(ownerStatus).toMatchObject({
       itemId,
+      tabId: fixtureA.tabId,
       toStatus: 'ACCEPTED',
     })
 
@@ -886,9 +898,103 @@ describe('Order and kitchen HTTP, realtime (e2e)', () => {
 
     expect(unauthorizedError.message).toBeTruthy()
 
-    const guestBOrders = await http().get(`/guest/sessions/${fixtureB.sessionId}/orders`).set(guestAuth(fixtureB))
+    const guestBOrders = await http().get(`/guest/tabs/${fixtureB.tabId}/orders`).set(guestAuth(fixtureB))
     expect(guestBOrders.status).toBe(200)
     expect(guestBOrders.body.batches).toHaveLength(0)
+  })
+
+  it('isolates orders between tabs and lets staff move items and batches with history', async () => {
+    const fixture = await createOrderFixture(tenantA)
+    const secondTabResponse = await http().post(`/guest/tables/${fixture.qrToken}/tabs`).send({
+      label: 'Nhóm thứ hai',
+    })
+    expect(secondTabResponse.status).toBe(200)
+    expect(secondTabResponse.body.session.id).toBe(fixture.sessionId)
+
+    const secondTabId = secondTabResponse.body.tab.id as string
+    const secondGuestToken = secondTabResponse.body.guestSessionToken as string
+    const secondGuestAuth = { Authorization: `Bearer ${secondGuestToken}` }
+
+    const firstBatch = await createBatch(fixture)
+    expect(firstBatch.status).toBe(201)
+    const itemId = firstBatch.body.orderItems[0].id as string
+
+    const crossTabTokenRead = await http().get(`/guest/tabs/${secondTabId}/orders`).set(guestAuth(fixture))
+    expect(crossTabTokenRead.status).toBe(401)
+    expect(crossTabTokenRead.body.message).toBe('Error.InvalidGuestSessionToken')
+
+    const secondTabOrders = await http().get(`/guest/tabs/${secondTabId}/orders`).set(secondGuestAuth)
+    expect(secondTabOrders.status).toBe(200)
+    expect(secondTabOrders.body.batches).toHaveLength(0)
+
+    const crossTabCancel = await http()
+      .post(`/guest/tabs/${secondTabId}/order-items/${itemId}/cancel`)
+      .set(secondGuestAuth)
+    expect(crossTabCancel.status).toBe(404)
+    expect(crossTabCancel.body.message).toBe('Error.OrderItemNotFound')
+
+    const moveItemResponse = await http()
+      .post(`/tabs/${fixture.tabId}/items/move`)
+      .set(auth(tenantA, 'employee'))
+      .send({ targetTabId: secondTabId, itemIds: [itemId] })
+    expect(moveItemResponse.status).toBe(200)
+    expect(moveItemResponse.body).toMatchObject({
+      sessionId: fixture.sessionId,
+      sourceTabId: fixture.tabId,
+      targetTabId: secondTabId,
+      movedCount: 1,
+      movedItemIds: [itemId],
+    })
+
+    const movedItem = await prisma.orderItem.findUniqueOrThrow({ where: { id: itemId } })
+    expect(movedItem.tabId).toBe(secondTabId)
+    const moveHistory = await prisma.orderItemTabMove.findFirstOrThrow({
+      where: { orderItemId: itemId },
+    })
+    expect(moveHistory).toMatchObject({
+      fromTabId: fixture.tabId,
+      toTabId: secondTabId,
+      movedByMembershipId: tenantA.membershipIds.employee,
+    })
+
+    const secondBatch = await createBatch(fixture, {
+      items: [{ menuItemId: fixture.secondItemId, quantity: 1 }],
+    })
+    expect(secondBatch.status).toBe(201)
+    const batchMoveResponse = await http()
+      .post(`/tabs/${fixture.tabId}/items/move`)
+      .set(auth(tenantA, 'owner'))
+      .send({ targetTabId: secondTabId, batchId: secondBatch.body.id as string })
+    expect(batchMoveResponse.status).toBe(200)
+    expect(batchMoveResponse.body.movedCount).toBe(1)
+
+    const kitchenQueue = await http().get('/kitchen/queue').set(auth(tenantA, 'kitchen'))
+    expect(kitchenQueue.status).toBe(200)
+    const queuedItem = [...kitchenQueue.body.active, ...kitchenQueue.body.ready].find(
+      (item: { id: string }) => item.id === itemId,
+    ) as { tab: { id: string; label: string } } | undefined
+    expect(queuedItem?.tab).toMatchObject({ id: secondTabId, label: 'Nhóm thứ hai' })
+
+    const sourceOrders = await http().get(`/guest/tabs/${fixture.tabId}/orders`).set(guestAuth(fixture))
+    expect(sourceOrders.status).toBe(200)
+    expect(sourceOrders.body.batches).toHaveLength(0)
+
+    const targetOrders = await http().get(`/guest/tabs/${secondTabId}/orders`).set(secondGuestAuth)
+    expect(targetOrders.status).toBe(200)
+    expect(targetOrders.body.batches).toHaveLength(2)
+
+    const sameTabMove = await http()
+      .post(`/tabs/${secondTabId}/items/move`)
+      .set(auth(tenantA, 'employee'))
+      .send({ targetTabId: secondTabId, itemIds: [itemId] })
+    expect(sameTabMove.status).toBe(409)
+    expect(sameTabMove.body.message).toBe('Error.SameBillTab')
+
+    const kitchenMove = await http()
+      .post(`/tabs/${fixture.tabId}/items/move`)
+      .set(auth(tenantA, 'kitchen'))
+      .send({ targetTabId: secondTabId, itemIds: [itemId] })
+    expect(kitchenMove.status).toBe(403)
   })
 
   it('disconnects realtime sockets when the token expires and accepts a fresh token afterwards', async () => {

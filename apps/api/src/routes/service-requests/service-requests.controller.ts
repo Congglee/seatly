@@ -19,7 +19,7 @@ import { GuestSessionGuard } from '../../shared/guards/guest-session.guard'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
   CreateServiceRequestBodyDTO,
-  GuestServiceRequestsResDTO,
+  GuestTabServiceRequestsResDTO,
   ServiceRequestResDTO,
   StaffServiceRequestResDTO,
   StaffServiceRequestsResDTO,
@@ -27,30 +27,30 @@ import {
 } from './service-requests.dto'
 import { ServiceRequestsService } from './service-requests.service'
 
-@Controller('guest/sessions')
+@Controller('guest/tabs')
 @IsPublic()
 @UseGuards(GuestSessionGuard)
 export class GuestServiceRequestsController {
   constructor(private readonly serviceRequestsService: ServiceRequestsService) {}
 
-  @Post(':sessionId/service-requests')
+  @Post(':tabId/service-requests')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(ServiceRequestResDTO)
-  create(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Body() body: CreateServiceRequestBodyDTO) {
-    return this.serviceRequestsService.createGuestRequest(sessionId, body)
+  create(@Param('tabId', ParseUUIDPipe) tabId: string, @Body() body: CreateServiceRequestBodyDTO) {
+    return this.serviceRequestsService.createGuestRequest(tabId, body)
   }
 
-  @Get(':sessionId/service-requests')
-  @ZodSerializerDto(GuestServiceRequestsResDTO)
-  list(@Param('sessionId', ParseUUIDPipe) sessionId: string) {
-    return this.serviceRequestsService.listGuestRequests(sessionId)
+  @Get(':tabId/service-requests')
+  @ZodSerializerDto(GuestTabServiceRequestsResDTO)
+  list(@Param('tabId', ParseUUIDPipe) tabId: string) {
+    return this.serviceRequestsService.listGuestRequests(tabId)
   }
 
-  @Post(':sessionId/service-requests/:requestId/cancel')
+  @Post(':tabId/service-requests/:requestId/cancel')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(ServiceRequestResDTO)
-  cancel(@Param('sessionId', ParseUUIDPipe) sessionId: string, @Param('requestId', ParseUUIDPipe) requestId: string) {
-    return this.serviceRequestsService.cancelGuestRequest(sessionId, requestId)
+  cancel(@Param('tabId', ParseUUIDPipe) tabId: string, @Param('requestId', ParseUUIDPipe) requestId: string) {
+    return this.serviceRequestsService.cancelGuestRequest(tabId, requestId)
   }
 }
 

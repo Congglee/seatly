@@ -4,10 +4,10 @@ import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { readSepayConfig } from '../../shared/payment/sepay-config'
 import {
   attemptSettlementOnFinalDelivery,
-  downgradeWaitingTransactions,
-  getSessionOrderingPaused,
-  getSessionSettlement,
-  invalidateActiveSessionQrs,
+  downgradeWaitingTransactionsForTab,
+  getTabOrderingPaused,
+  getTabSettlement,
+  invalidateActiveTabQrs,
 } from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import type { Prisma } from '../../generated/prisma/client'
@@ -21,6 +21,14 @@ import {
 import { OrderDomainError } from './orders.error'
 
 const orderItemInclude = {
+  tab: {
+    select: {
+      id: true,
+      number: true,
+      label: true,
+      status: true,
+    },
+  },
   options: {
     orderBy: {
       sortOrder: 'asc' as const,
@@ -121,53 +129,13 @@ const getVietnamDayBounds = (now = new Date()) => {
 export class OrdersRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  findSessionForOrder(sessionId: string) {
-    return this.prismaService.session.findUnique({
+  findTabForOrder(tabId: string) {
+    return this.prismaService.billTab.findUnique({
       where: {
-        id: sessionId,
+        id: tabId,
       },
       include: {
-        restaurant: {
-          select: {
-            status: true,
-            settings: {
-              select: {
-                kitchenBufferMinutes: true,
-              },
-            },
-          },
-        },
-      },
-    })
-  }
-
-  findGuestBatches(sessionId: string) {
-    return this.prismaService.orderBatch.findMany({
-      where: {
-        sessionId,
-      },
-      include: batchInclude,
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
-  }
-
-  async createGuestBatch(sessionId: string, body: CreateOrderBatchBodyType) {
-    try {
-      return await this.prismaService.$transaction(async (tx) => {
-        const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM sessions WHERE id = ${sessionId}::uuid FOR UPDATE
-        `
-
-        if (lockedSessions.length === 0) {
-          throw new OrderDomainError('SESSION_NOT_FOUND')
-        }
-
-        const session = await tx.session.findUnique({
-          where: {
-            id: sessionId,
-          },
+        session: {
           include: {
             restaurant: {
               select: {
@@ -180,24 +148,113 @@ export class OrdersRepository {
               },
             },
           },
+        },
+      },
+    })
+  }
+
+  findGuestBatches(tabId: string) {
+    return this.prismaService.orderBatch.findMany({
+      where: {
+        orderItems: {
+          some: {
+            tabId,
+          },
+        },
+      },
+      include: {
+        createdByMembership: {
+          select: {
+            user: {
+              select: {
+                displayName: true,
+              },
+            },
+          },
+        },
+        orderItems: {
+          where: {
+            tabId,
+          },
+          orderBy: {
+            createdAt: 'asc' as const,
+          },
+          include: orderItemInclude,
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    })
+  }
+
+  async createGuestBatch(tabId: string, body: CreateOrderBatchBodyType) {
+    try {
+      return await this.prismaService.$transaction(async (tx) => {
+        const tabRef = await tx.billTab.findUnique({
+          where: {
+            id: tabId,
+          },
+          select: {
+            id: true,
+            sessionId: true,
+          },
         })
 
-        if (!session) {
+        if (!tabRef) {
+          throw new OrderDomainError('TAB_NOT_FOUND')
+        }
+
+        const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM sessions WHERE id = ${tabRef.sessionId}::uuid FOR UPDATE
+        `
+
+        if (lockedSessions.length === 0) {
           throw new OrderDomainError('SESSION_NOT_FOUND')
         }
 
-        if (session.restaurant.status !== 'ACTIVE') {
+        const tab = await tx.billTab.findUnique({
+          where: {
+            id: tabId,
+          },
+          include: {
+            session: {
+              include: {
+                restaurant: {
+                  select: {
+                    status: true,
+                    settings: {
+                      select: {
+                        kitchenBufferMinutes: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        })
+
+        if (!tab) {
+          throw new OrderDomainError('TAB_NOT_FOUND')
+        }
+
+        if (tab.session.restaurant.status !== 'ACTIVE') {
           throw new OrderDomainError('RESTAURANT_SUSPENDED')
         }
 
-        if (session.status !== 'OPEN') {
+        if (tab.session.status !== 'OPEN') {
           throw new OrderDomainError('SESSION_CLOSED')
+        }
+
+        if (tab.status !== 'OPEN') {
+          throw new OrderDomainError('TAB_CLOSED')
         }
 
         const existingBatch = await tx.orderBatch.findUnique({
           where: {
             sessionId_idempotencyKey: {
-              sessionId: session.id,
+              sessionId: tab.sessionId,
               idempotencyKey: body.idempotencyKey,
             },
           },
@@ -205,10 +262,15 @@ export class OrdersRepository {
         })
 
         if (existingBatch) {
-          return { batch: existingBatch, created: false }
+          return {
+            batch: existingBatch,
+            created: false,
+            sessionId: tab.sessionId,
+            tabId: tab.id,
+          }
         }
 
-        if (await getSessionOrderingPaused(tx, session.id)) {
+        if (await getTabOrderingPaused(tx, tab.id)) {
           throw new OrderDomainError('ORDERING_PAUSED')
         }
 
@@ -218,7 +280,7 @@ export class OrdersRepository {
             id: {
               in: menuItemIds,
             },
-            restaurantId: session.restaurantId,
+            restaurantId: tab.restaurantId,
           },
           include: {
             menuOptions: true,
@@ -226,10 +288,10 @@ export class OrdersRepository {
         })
         const menuItemById = new Map(menuItems.map((item) => [item.id, item]))
         const submittedAt = new Date()
-        const bufferMinutes = session.restaurant.settings?.kitchenBufferMinutes ?? 5
+        const bufferMinutes = tab.session.restaurant.settings?.kitchenBufferMinutes ?? 5
         const existingBillItems = await tx.orderItem.findMany({
           where: {
-            sessionId: session.id,
+            tabId: tab.id,
             status: {
               notIn: ['CANCELLED', 'REJECTED'],
             },
@@ -239,7 +301,7 @@ export class OrdersRepository {
             unitPriceVnd: true,
           },
         })
-        let sessionTotalVnd = existingBillItems.reduce((total, item) => total + item.quantity * item.unitPriceVnd, 0)
+        let tabTotalVnd = existingBillItems.reduce((total, item) => total + item.quantity * item.unitPriceVnd, 0)
 
         const itemCreates = body.items.map((line) => {
           const menuItem = menuItemById.get(line.menuItemId)
@@ -248,9 +310,9 @@ export class OrdersRepository {
             throw new OrderDomainError('ITEM_UNAVAILABLE')
           }
 
-          sessionTotalVnd += menuItem.priceVnd * line.quantity
+          tabTotalVnd += menuItem.priceVnd * line.quantity
 
-          if (sessionTotalVnd > MAX_VND_AMOUNT) {
+          if (tabTotalVnd > MAX_VND_AMOUNT) {
             throw new OrderDomainError('AMOUNT_LIMIT_EXCEEDED')
           }
 
@@ -273,8 +335,9 @@ export class OrdersRepository {
           const dueAt = new Date(submittedAt.getTime() + (menuItem.prepMinutes + bufferMinutes) * 60_000)
 
           return {
-            restaurantId: session.restaurantId,
-            sessionId: session.id,
+            restaurantId: tab.restaurantId,
+            sessionId: tab.sessionId,
+            tabId: tab.id,
             menuItemId: menuItem.id,
             nameSnapshot: menuItem.name,
             unitPriceVnd: menuItem.priceVnd,
@@ -295,7 +358,7 @@ export class OrdersRepository {
             },
             statusHistory: {
               create: {
-                restaurantId: session.restaurantId,
+                restaurantId: tab.restaurantId,
                 fromStatus: null,
                 toStatus: 'PENDING' as const,
                 actorType: 'GUEST',
@@ -309,8 +372,8 @@ export class OrdersRepository {
 
         const batch = await tx.orderBatch.create({
           data: {
-            restaurantId: session.restaurantId,
-            sessionId: session.id,
+            restaurantId: tab.restaurantId,
+            sessionId: tab.sessionId,
             idempotencyKey: body.idempotencyKey,
             createdByMembershipId: null,
             createdAt: submittedAt,
@@ -321,10 +384,15 @@ export class OrdersRepository {
           include: batchInclude,
         })
 
-        await invalidateActiveSessionQrs(tx, session.id, submittedAt)
-        await downgradeWaitingTransactions(tx, session.id, 'BILL_CHANGED')
+        await invalidateActiveTabQrs(tx, tab.id, submittedAt)
+        await downgradeWaitingTransactionsForTab(tx, tab.id, 'BILL_CHANGED')
 
-        return { batch, created: true }
+        return {
+          batch,
+          created: true,
+          sessionId: tab.sessionId,
+          tabId: tab.id,
+        }
       })
     } catch (error) {
       if (error instanceof OrderDomainError) {
@@ -335,7 +403,7 @@ export class OrdersRepository {
         const existingBatch = await this.prismaService.orderBatch.findUnique({
           where: {
             sessionId_idempotencyKey: {
-              sessionId,
+              sessionId: (await this.prismaService.billTab.findUniqueOrThrow({ where: { id: tabId } })).sessionId,
               idempotencyKey: body.idempotencyKey,
             },
           },
@@ -343,7 +411,16 @@ export class OrdersRepository {
         })
 
         if (existingBatch) {
-          return { batch: existingBatch, created: false }
+          const tab = await this.prismaService.billTab.findUniqueOrThrow({
+            where: { id: tabId },
+            select: { sessionId: true },
+          })
+          return {
+            batch: existingBatch,
+            created: false,
+            sessionId: tab.sessionId,
+            tabId,
+          }
         }
       }
 
@@ -355,6 +432,7 @@ export class OrdersRepository {
     restaurantId: string
     itemId: string
     expectedSessionId?: string
+    expectedTabId?: string
     allowedFrom: OrderItemStatus[]
     toStatus: OrderItemStatus
     actorType: 'GUEST' | 'OWNER' | 'EMPLOYEE' | 'KITCHEN'
@@ -367,10 +445,12 @@ export class OrdersRepository {
           id: params.itemId,
           restaurantId: params.restaurantId,
           ...(params.expectedSessionId ? { sessionId: params.expectedSessionId } : {}),
+          ...(params.expectedTabId ? { tabId: params.expectedTabId } : {}),
         },
         select: {
           id: true,
           sessionId: true,
+          tabId: true,
         },
       })
 
@@ -401,9 +481,16 @@ export class OrdersRepository {
           id: params.itemId,
           restaurantId: params.restaurantId,
           ...(params.expectedSessionId ? { sessionId: params.expectedSessionId } : {}),
+          ...(params.expectedTabId ? { tabId: params.expectedTabId } : {}),
         },
         include: {
           session: {
+            select: {
+              id: true,
+              status: true,
+            },
+          },
+          tab: {
             select: {
               id: true,
               status: true,
@@ -418,6 +505,10 @@ export class OrdersRepository {
 
       if (item.session.status !== 'OPEN') {
         throw new OrderDomainError('SESSION_CLOSED')
+      }
+
+      if (item.tab.status !== 'OPEN') {
+        throw new OrderDomainError('TAB_CLOSED')
       }
 
       if (!params.allowedFrom.includes(item.status)) {
@@ -458,8 +549,8 @@ export class OrdersRepository {
       let reviewIds: string[] = []
 
       if (billChanged) {
-        await invalidateActiveSessionQrs(tx, item.sessionId, occurredAt)
-        reviewIds = await downgradeWaitingTransactions(tx, item.sessionId, 'BILL_CHANGED')
+        await invalidateActiveTabQrs(tx, item.tabId, occurredAt)
+        reviewIds = await downgradeWaitingTransactionsForTab(tx, item.tabId, 'BILL_CHANGED')
       }
 
       const sepayConfigResult = readSepayConfig()
@@ -469,12 +560,12 @@ export class OrdersRepository {
               tx,
               restaurantId: params.restaurantId,
               sessionId: item.sessionId,
+              tabId: item.tabId,
               config: sepayConfigResult.ok ? sepayConfigResult.config : null,
               now: occurredAt,
             })
           : null
-      const settlementState =
-        deliveryOutcome?.state ?? (billChanged ? await getSessionSettlement(tx, item.sessionId) : null)
+      const settlementState = deliveryOutcome?.state ?? (billChanged ? await getTabSettlement(tx, item.tabId) : null)
 
       const updatedItem = await tx.orderItem.findUniqueOrThrow({
         where: {
@@ -487,11 +578,149 @@ export class OrdersRepository {
         item: updatedItem,
         batchId: item.batchId,
         sessionId: item.sessionId,
+        tabId: item.tabId,
         fromStatus: item.status,
         billChanged,
         reviewIds,
         deliveryOutcome,
         settlementState,
+      }
+    })
+  }
+
+  async moveStaffItems(params: {
+    restaurantId: string
+    sourceTabId: string
+    targetTabId: string
+    membershipId: string
+    itemIds?: string[]
+    batchId?: string
+  }) {
+    return this.prismaService.$transaction(async (tx) => {
+      const sourceRef = await tx.billTab.findFirst({
+        where: { id: params.sourceTabId, restaurantId: params.restaurantId },
+        select: { id: true, sessionId: true },
+      })
+      const targetRef = await tx.billTab.findFirst({
+        where: { id: params.targetTabId, restaurantId: params.restaurantId },
+        select: { id: true, sessionId: true },
+      })
+
+      if (!sourceRef || !targetRef) {
+        throw new OrderDomainError('TAB_NOT_FOUND')
+      }
+
+      if (sourceRef.id === targetRef.id) {
+        throw new OrderDomainError('SAME_TAB')
+      }
+
+      if (sourceRef.sessionId !== targetRef.sessionId) {
+        throw new OrderDomainError('TAB_NOT_FOUND')
+      }
+
+      const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM sessions WHERE id = ${sourceRef.sessionId}::uuid FOR UPDATE
+      `
+
+      if (lockedSessions.length === 0) {
+        throw new OrderDomainError('SESSION_NOT_FOUND')
+      }
+
+      await tx.$queryRaw`
+        SELECT id FROM restaurants
+        WHERE id = ${params.restaurantId}::uuid
+        FOR NO KEY UPDATE
+      `
+
+      const session = await tx.session.findUnique({
+        where: { id: sourceRef.sessionId },
+        select: { id: true, status: true },
+      })
+
+      if (!session || session.status !== 'OPEN') {
+        throw new OrderDomainError('SESSION_CLOSED')
+      }
+
+      const tabs = await tx.billTab.findMany({
+        where: {
+          id: { in: [sourceRef.id, targetRef.id] },
+          restaurantId: params.restaurantId,
+        },
+        select: { id: true, status: true },
+      })
+      const tabById = new Map(tabs.map((tab) => [tab.id, tab]))
+
+      if (tabById.get(sourceRef.id)?.status !== 'OPEN' || tabById.get(targetRef.id)?.status !== 'OPEN') {
+        throw new OrderDomainError('TAB_CLOSED')
+      }
+
+      const itemWhere: Prisma.OrderItemWhereInput = {
+        restaurantId: params.restaurantId,
+        sessionId: sourceRef.sessionId,
+        tabId: sourceRef.id,
+        status: { notIn: ['CANCELLED', 'REJECTED'] },
+        ...(params.batchId ? { batchId: params.batchId } : { id: { in: params.itemIds ?? [] } }),
+      }
+      const items = await tx.orderItem.findMany({
+        where: itemWhere,
+        select: { id: true },
+      })
+
+      if (params.itemIds) {
+        const expectedCount = new Set(params.itemIds).size
+
+        if (items.length !== expectedCount) {
+          throw new OrderDomainError('ITEM_NOT_MOVABLE')
+        }
+      }
+
+      if (items.length === 0) {
+        throw new OrderDomainError('ITEM_NOT_FOUND')
+      }
+
+      const movedItemIds = items.map((item) => item.id)
+      const movedAt = new Date()
+
+      await tx.orderItem.updateMany({
+        where: {
+          id: { in: movedItemIds },
+          tabId: sourceRef.id,
+        },
+        data: {
+          tabId: targetRef.id,
+        },
+      })
+
+      await tx.orderItemTabMove.createMany({
+        data: movedItemIds.map((orderItemId) => ({
+          restaurantId: params.restaurantId,
+          orderItemId,
+          fromTabId: sourceRef.id,
+          toTabId: targetRef.id,
+          movedByMembershipId: params.membershipId,
+          movedAt,
+        })),
+      })
+
+      const sourceQrInvalidated = await invalidateActiveTabQrs(tx, sourceRef.id, movedAt)
+      const targetQrInvalidated = await invalidateActiveTabQrs(tx, targetRef.id, movedAt)
+      const sourceReviewIds = await downgradeWaitingTransactionsForTab(tx, sourceRef.id, 'BILL_CHANGED')
+      const targetReviewIds = await downgradeWaitingTransactionsForTab(tx, targetRef.id, 'BILL_CHANGED')
+      const sourceState = await getTabSettlement(tx, sourceRef.id)
+      const targetState = await getTabSettlement(tx, targetRef.id)
+
+      return {
+        sessionId: sourceRef.sessionId,
+        sourceTabId: sourceRef.id,
+        targetTabId: targetRef.id,
+        movedItemIds,
+        movedCount: movedItemIds.length,
+        movedAt,
+        sourceQrInvalidated,
+        targetQrInvalidated,
+        sourceState,
+        targetState,
+        reviewIds: [...new Set([...sourceReviewIds, ...targetReviewIds])],
       }
     })
   }
@@ -508,6 +737,9 @@ export class OrdersRepository {
           session: {
             status: 'OPEN',
           },
+          tab: {
+            status: 'OPEN',
+          },
         },
         include: kitchenItemInclude,
         orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
@@ -518,6 +750,9 @@ export class OrdersRepository {
           restaurantId,
           status: 'READY',
           session: {
+            status: 'OPEN',
+          },
+          tab: {
             status: 'OPEN',
           },
         },

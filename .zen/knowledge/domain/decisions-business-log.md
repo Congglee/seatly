@@ -2,13 +2,13 @@
 title: Nhật ký quyết định nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Nhật ký quyết định nghiệp vụ
 
-> Từ 21/12/2026, đọc `D-036`–`D-046` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên, chốt ca và phạm vi bàn giao M5. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. `D-045` quy định cảnh báo ca mở quá hạn, không tự đóng ca và breakdown doanh thu theo ngày. `D-046` chốt M5 với hồ sơ tham chiếu cho `OQ-15`, bộ ảnh minh họa và lệnh chạy local. Các mục mới chỉ thay thế phần được nêu rõ.
+> Từ 27/12/2026, đọc thêm `D-047` về mô hình phiên phục vụ bàn + nhiều tab thanh toán. Từ 21/12/2026, đọc `D-036`–`D-046` trước khi áp dụng các quyết định cũ về phạm vi, xác nhận chuyển khoản, đóng phiên, chốt ca và phạm vi bàn giao M5. `D-039` và `D-040` giải quyết phần còn mở trong `D-038`. `D-041` giới hạn quyền xử lý ngoại lệ. `D-042` ghi nhận triển khai SePay thật và tương thích khóa API Key/đường dẫn legacy. `D-043` quy định sổ đối soát. `D-044` quy định ca thu ngân theo `Payment.confirmedAt` và cảnh báo riêng giao dịch SePay đang chờ. `D-045` quy định cảnh báo ca mở quá hạn, không tự đóng ca và breakdown doanh thu theo ngày. `D-046` chốt M5 với hồ sơ tham chiếu cho `OQ-15`, bộ ảnh minh họa và lệnh chạy local. Các mục mới chỉ thay thế phần được nêu rõ.
 
 ## Cách đọc
 
@@ -141,6 +141,19 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 **Đã chấp nhận để đóng M5.** Dùng mô hình quán ăn gia đình tiêu biểu (15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, lượt khách 30–60 phút, một địa điểm) làm giả định tham chiếu cho báo cáo và demo; không tuyên bố đã khảo sát hoặc xác nhận quán thực tế (`OQ-15`). Lưu bộ ảnh chụp giao diện thật trong `.zen/shared/assets/screenshots/`. Bổ sung lệnh root `pnpm local:setup` và `pnpm local:start` để chuẩn bị và chạy API + web với `.env` và Neon hiện có; không thêm Docker hay Postgres cục bộ. Repo GitHub hiện public được giữ nguyên hiện trạng; không tạo release/tag mới trong đợt này.
 
 **Lý do:** đóng M5 bằng artifact kiểm chứng được mà không mở rộng phạm vi sản phẩm, không biến giả định khảo sát thành dữ liệu thực tế và không thay đổi quyền truy cập công khai đã có. `OQ-16` vẫn là ghi nhận trao đổi chưa có biên bản trong repo; `OQ-07`, các mục `P`/`S` và giao dịch SePay khớp phiên trên production nằm ngoài phạm vi đóng M5.
+
+## Quyết định ngày 27/12/2026
+
+### D-047 — Phiên phục vụ bàn + nhiều tab thanh toán
+
+**Đã chấp nhận.** Mỗi bàn vẫn có tối đa một phiên phục vụ mở (`sessions`), nhưng phiên chứa nhiều tab thanh toán (`bill_tabs`) theo từng nhóm khách. Mỗi món thuộc đúng một tab; mỗi tab có hóa đơn, QR, mã chuyển khoản và tối đa một khoản thanh toán riêng. Phiên chỉ đóng khi mọi tab đã thanh toán hoặc ghi nhận bỏ về.
+
+- Khách tự chọn hoặc tạo tab khi quét QR bàn đang có phiên; mỗi thiết bị gắn một tab; token khách gắn `sessionId` và `tabId`; không cần tài khoản khách; chưa dùng mã nhóm trong đợt đầu.
+- Khách chỉ thấy và thao tác trên tab mình, tự hủy được món `PENDING` của tab mình. `Owner`/`Employee` được chuyển món hoặc cả đợt giữa hai tab đang mở và ghi lịch sử vào `order_item_tab_moves`.
+- Thanh toán, QR, `billVersion`, `bill_fingerprint`, xử lý chuyển khoản sớm và khóa gọi thêm theo tab; SePay khớp theo tab. `CALL_STAFF` theo phiên, `REQUEST_BILL` theo tab. Báo cáo và ca thu ngân vẫn cộng theo từng `Payment`; khoản bỏ về tổng hợp theo tab. Chuyển bàn giữ nguyên phiên và mọi tab.
+- Chưa làm trong đợt này: chuyển một tab sang bàn trống khác, mã nhóm, chia một món cho nhiều người, gộp hóa đơn nhiều bàn, hoàn tiền/tranh chấp và tài khoản khách.
+
+**Phạm vi thay thế:** thay thế quy tắc một khoản thu cho cả phiên và việc loại trừ tách hóa đơn trong `D-002`, `D-020`, `OQ-04` đối với trường hợp nhiều nhóm khách dùng chung một bàn; khách quen ngồi cùng nhóm vẫn dùng chung một tab/hóa đơn như trước. Giữ nguyên các giới hạn không chia một món, không gộp bàn và không hoàn tiền/tranh chấp. Thiết kế kỹ thuật chi tiết tại `multi-tab-billing/design-technical-2026-12-27.md` trong task dossier `tasks/active/multi-tab-billing/`.
 
 ## Hệ quả của các quyết định ban đầu
 

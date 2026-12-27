@@ -188,3 +188,88 @@ export const kitchenUpdateOrderItemStatusBodySchema = z
   .strict()
 
 export type KitchenUpdateOrderItemStatusBodyType = z.infer<typeof kitchenUpdateOrderItemStatusBodySchema>
+
+export const orderTabContextSchema = z.object({
+  id: z.string().uuid(),
+  number: z.number().int().positive(),
+  label: z.string(),
+  status: z.enum(['OPEN', 'CLOSED']),
+})
+
+export type OrderTabContextType = z.infer<typeof orderTabContextSchema>
+
+export const tabOrderItemSchema = orderItemSchema.extend({
+  tabId: z.string().uuid(),
+  tab: orderTabContextSchema,
+})
+
+export type TabOrderItemType = z.infer<typeof tabOrderItemSchema>
+
+export const tabOrderBatchSchema = orderBatchSchema.extend({
+  orderItems: z.array(tabOrderItemSchema),
+})
+
+export type TabOrderBatchType = z.infer<typeof tabOrderBatchSchema>
+
+export const guestTabOrdersResSchema = z.object({
+  sessionId: z.string().uuid(),
+  tabId: z.string().uuid(),
+  batches: z.array(tabOrderBatchSchema),
+})
+
+export type GuestTabOrdersResType = z.infer<typeof guestTabOrdersResSchema>
+
+export const staffTabOrderBatchSchema = staffOrderBatchSchema.extend({
+  orderItems: z.array(tabOrderItemSchema),
+})
+
+export type StaffTabOrderBatchType = z.infer<typeof staffTabOrderBatchSchema>
+
+export const staffTabOrdersResSchema = z.object({
+  batches: z.array(staffTabOrderBatchSchema),
+})
+
+export type StaffTabOrdersResType = z.infer<typeof staffTabOrdersResSchema>
+
+export const kitchenTabQueueItemSchema = tabOrderItemSchema.extend({
+  session: orderSessionContextSchema,
+})
+
+export type KitchenTabQueueItemType = z.infer<typeof kitchenTabQueueItemSchema>
+
+export const kitchenTabQueueResSchema = z.object({
+  active: z.array(kitchenTabQueueItemSchema),
+  ready: z.array(kitchenTabQueueItemSchema),
+  recentlyDone: z.array(kitchenTabQueueItemSchema),
+})
+
+export type KitchenTabQueueResType = z.infer<typeof kitchenTabQueueResSchema>
+
+export const moveOrderItemsBodySchema = z
+  .object({
+    targetTabId: z.string().uuid('Tab đích không hợp lệ'),
+    itemIds: z
+      .array(z.string().uuid('Món không hợp lệ'))
+      .min(1, 'Cần chọn ít nhất 1 món')
+      .max(100, 'Tối đa 100 món mỗi lần chuyển')
+      .refine((ids) => new Set(ids).size === ids.length, 'Món không được trùng')
+      .optional(),
+    batchId: z.string().uuid('Đợt món không hợp lệ').optional(),
+  })
+  .strict()
+  .refine((body) => Boolean(body.itemIds) !== Boolean(body.batchId), {
+    message: 'Cần chọn itemIds hoặc batchId',
+    path: ['itemIds'],
+  })
+
+export type MoveOrderItemsBodyType = z.infer<typeof moveOrderItemsBodySchema>
+
+export const moveOrderItemsResSchema = z.object({
+  sessionId: z.string().uuid(),
+  sourceTabId: z.string().uuid(),
+  targetTabId: z.string().uuid(),
+  movedCount: z.number().int().nonnegative(),
+  movedItemIds: z.array(z.string().uuid()),
+})
+
+export type MoveOrderItemsResType = z.infer<typeof moveOrderItemsResSchema>

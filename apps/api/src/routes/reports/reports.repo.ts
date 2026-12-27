@@ -44,8 +44,8 @@ export class ReportsRepository {
     })
   }
 
-  findAbandonedSessions(restaurantId: string, startAt: Date, endAt: Date) {
-    return this.prismaService.session.findMany({
+  findAbandonedTabs(restaurantId: string, startAt: Date, endAt: Date) {
+    return this.prismaService.billTab.findMany({
       where: {
         restaurantId,
         status: 'CLOSED',
@@ -147,6 +147,9 @@ export class ReportsRepository {
         },
         session: {
           restaurantId,
+          status: 'OPEN',
+        },
+        tab: {
           status: 'OPEN',
         },
       },

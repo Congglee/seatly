@@ -80,7 +80,10 @@ export default function ReconciliationLedgerItem({ item, onOpenReview }: Reconci
             <span className="text-sm font-semibold text-foreground tabular-nums">
               {formatDateTimeToShortLocaleString(item.eventAt)}
             </span>
-            <span className="text-sm font-medium text-foreground">{item.tableName ?? 'Không xác định bàn'}</span>
+            <span className="text-sm font-medium text-foreground">
+              {item.tableName ?? 'Không xác định bàn'}
+              {item.tabLabel ? ` · ${item.tabLabel}` : ''}
+            </span>
             <span className="text-xs text-muted-foreground">{kindLabel}</span>
             <Badge variant={statusVariant} className="px-1.5 py-0 text-xs font-medium">
               {statusLabel}
@@ -181,7 +184,7 @@ export default function ReconciliationLedgerItem({ item, onOpenReview }: Reconci
                 <DetailField label="Trạng thái QR">
                   {item.status === 'PENDING'
                     ? 'Đang chờ khách quét mã chuyển khoản; chưa có hạn tự động theo thời gian.'
-                    : `Hết hiệu lực${item.qrInvalidatedAt ? ` lúc ${formatDateTimeToShortLocaleString(item.qrInvalidatedAt)}` : ''}. Hóa đơn đã thay đổi hoặc phiên đã đóng; không nên chuyển thêm theo mã này.`}
+                    : `Hết hiệu lực${item.qrInvalidatedAt ? ` lúc ${formatDateTimeToShortLocaleString(item.qrInvalidatedAt)}` : ''}. Hóa đơn đã thay đổi hoặc nhóm/phiên đã đóng; không nên chuyển thêm theo mã này.`}
                 </DetailField>
               </>
             )}
@@ -190,9 +193,12 @@ export default function ReconciliationLedgerItem({ item, onOpenReview }: Reconci
               {item.occurredAt ? ` · Giao dịch ${formatDateTimeToShortLocaleString(item.occurredAt)}` : ''}
               {item.receivedAt ? ` · Nhận ${formatDateTimeToShortLocaleString(item.receivedAt)}` : ''}
             </DetailField>
-            <DetailField label="Phiên & bàn">
+            <DetailField label="Bàn & nhóm">
               {item.tableName ?? 'Không xác định bàn'}
-              {item.sessionStatus ? ` · ${item.sessionStatus === 'OPEN' ? 'Phiên đang mở' : 'Phiên đã đóng'}` : ''}
+              {item.tabLabel ? ` · ${item.tabLabel}` : ''}
+              {item.sessionStatus
+                ? ` · ${item.tabLabel ? 'Nhóm' : 'Phiên'} ${item.sessionStatus === 'OPEN' ? 'đang mở' : 'đã đóng'}`
+                : ''}
               {item.guestDisplayName ? ` · ${item.guestDisplayName}` : ''}
             </DetailField>
             <DetailField label="Mã tham chiếu">

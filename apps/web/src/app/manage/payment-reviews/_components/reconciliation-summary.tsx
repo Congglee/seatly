@@ -80,7 +80,7 @@ export default function ReconciliationSummary({ summary, isLoading, error, onRet
             <span className={differenceTone}>{formatSignedCurrency(payments.differenceVnd)}</span>
           </p>
           <p className="text-xs text-muted-foreground tabular-nums">
-            {payments.paymentCount.toLocaleString('vi-VN')} phiên đã xác nhận thanh toán
+            {payments.paymentCount.toLocaleString('vi-VN')} lượt thanh toán (nhóm) đã xác nhận
           </p>
         </CardContent>
       </Card>

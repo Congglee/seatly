@@ -36,6 +36,7 @@ interface SessionFixture {
   tableName: string
   qrToken: string
   sessionId: string
+  tabId: string
   guestToken: string
 }
 
@@ -170,19 +171,19 @@ describe('Service requests HTTP and realtime (e2e)', () => {
       },
     })
 
-    const openSessionResponse = await http().post('/guest/sessions').send({
-      qrToken: table.qrToken,
-      guestDisplayName: 'Khách service request E2E',
+    const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({
+      label: 'Khách service request E2E',
     })
 
-    expect(openSessionResponse.status).toBe(200)
+    expect(openResponse.status).toBe(200)
 
     return {
       tableId: table.id,
       tableName,
       qrToken: table.qrToken,
-      sessionId: openSessionResponse.body.id as string,
-      guestToken: openSessionResponse.body.guestSessionToken as string,
+      sessionId: openResponse.body.session.id as string,
+      tabId: openResponse.body.tab.id as string,
+      guestToken: openResponse.body.guestSessionToken as string,
     }
   }
 
@@ -191,7 +192,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
   })
 
   const createRequest = (fixture: SessionFixture, type: ServiceRequestType) => {
-    return http().post(`/guest/sessions/${fixture.sessionId}/service-requests`).set(guestAuth(fixture)).send({ type })
+    return http().post(`/guest/tabs/${fixture.tabId}/service-requests`).set(guestAuth(fixture)).send({ type })
   }
 
   const createSocket = async (token: string) => {
@@ -269,6 +270,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
         }
 
         await prisma.serviceRequest.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.diningTable.deleteMany({ where })
         await prisma.restaurantSetting.deleteMany({ where })
@@ -324,12 +326,12 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     const fixtureA = await createSessionFixture(tenantA)
     const fixtureB = await createSessionFixture(tenantB)
 
-    const missingGuestCredential = await http().get(`/guest/sessions/${fixtureA.sessionId}/service-requests`)
+    const missingGuestCredential = await http().get(`/guest/tabs/${fixtureA.tabId}/service-requests`)
     expect(missingGuestCredential.status).toBe(401)
     expect(missingGuestCredential.body.message).toBe('Error.MissingGuestSessionToken')
 
     const staffCredentialRejected = await http()
-      .post(`/guest/sessions/${fixtureA.sessionId}/service-requests`)
+      .post(`/guest/tabs/${fixtureA.tabId}/service-requests`)
       .set(auth(tenantA, 'kitchen'))
       .send({ type: 'CALL_STAFF' })
     expect(staffCredentialRejected.status).toBe(401)
@@ -344,6 +346,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
       expect(response.status).toBe(200)
       expect(response.body).toMatchObject({
         sessionId: fixtureA.sessionId,
+        tabId: null,
         type: 'CALL_STAFF',
         status: 'PENDING',
         acknowledgedAt: null,
@@ -370,16 +373,18 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     expect(requestBillResponse.status).toBe(200)
     expect(requestBillResponse.body).toMatchObject({
       sessionId: fixtureA.sessionId,
+      tabId: fixtureA.tabId,
       type: 'REQUEST_BILL',
       status: 'PENDING',
     })
     expect(requestBillResponse.body.id).not.toBe(callStaffId)
 
     const guestListResponse = await http()
-      .get(`/guest/sessions/${fixtureA.sessionId}/service-requests`)
+      .get(`/guest/tabs/${fixtureA.tabId}/service-requests`)
       .set(guestAuth(fixtureA))
     expect(guestListResponse.status).toBe(200)
     expect(guestListResponse.body.sessionId).toBe(fixtureA.sessionId)
+    expect(guestListResponse.body.tabId).toBe(fixtureA.tabId)
     expect(guestListResponse.body.requests).toHaveLength(2)
     expect(guestListResponse.body.requests.map((item: { id: string }) => item.id)).toEqual(
       expect.arrayContaining([callStaffId, requestBillResponse.body.id]),
@@ -393,10 +398,20 @@ describe('Service requests HTTP and realtime (e2e)', () => {
           id: callStaffId,
           type: 'CALL_STAFF',
           status: 'PENDING',
+          tab: null,
           session: expect.objectContaining({
             id: fixtureA.sessionId,
             tableId: fixtureA.tableId,
             tableName: fixtureA.tableName,
+          }),
+        }),
+        expect.objectContaining({
+          id: requestBillResponse.body.id,
+          type: 'REQUEST_BILL',
+          status: 'PENDING',
+          tab: expect.objectContaining({
+            id: fixtureA.tabId,
+            label: 'Khách service request E2E',
           }),
         }),
       ]),
@@ -412,14 +427,12 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     expect(foreignTenantResponse.status).toBe(404)
     expect(foreignTenantResponse.body.message).toBe('Error.ServiceRequestNotFound')
 
-    const foreignGuestList = await http()
-      .get(`/guest/sessions/${fixtureB.sessionId}/service-requests`)
-      .set(guestAuth(fixtureB))
+    const foreignGuestList = await http().get(`/guest/tabs/${fixtureB.tabId}/service-requests`).set(guestAuth(fixtureB))
     expect(foreignGuestList.status).toBe(200)
     expect(foreignGuestList.body.requests).toHaveLength(0)
 
     const crossSessionCancel = await http()
-      .post(`/guest/sessions/${fixtureB.sessionId}/service-requests/${callStaffId}/cancel`)
+      .post(`/guest/tabs/${fixtureB.tabId}/service-requests/${callStaffId}/cancel`)
       .set(guestAuth(fixtureB))
     expect(crossSessionCancel.status).toBe(404)
     expect(crossSessionCancel.body.message).toBe('Error.ServiceRequestNotFound')
@@ -436,11 +449,12 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     const callStaffId = callStaffResponse.body.id as string
 
     const guestCancelResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/service-requests/${callStaffId}/cancel`)
+      .post(`/guest/tabs/${fixture.tabId}/service-requests/${callStaffId}/cancel`)
       .set(guestAuth(fixture))
     expect(guestCancelResponse.status).toBe(200)
     expect(guestCancelResponse.body).toMatchObject({
       id: callStaffId,
+      tabId: null,
       status: 'CANCELLED',
       acknowledgedAt: null,
       acknowledgedByName: null,
@@ -449,7 +463,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     expect(guestCancelResponse.body.closedAt).toEqual(expect.any(String))
 
     const cancelAgainResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/service-requests/${callStaffId}/cancel`)
+      .post(`/guest/tabs/${fixture.tabId}/service-requests/${callStaffId}/cancel`)
       .set(guestAuth(fixture))
     expect(cancelAgainResponse.status).toBe(409)
     expect(cancelAgainResponse.body.message).toBe('Error.ServiceRequestStatusConflict')
@@ -485,7 +499,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     expect(acknowledgeResponse.body.acknowledgedAt).toEqual(expect.any(String))
 
     const guestCancelAfterAck = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/service-requests/${billRequestId}/cancel`)
+      .post(`/guest/tabs/${fixture.tabId}/service-requests/${billRequestId}/cancel`)
       .set(guestAuth(fixture))
     expect(guestCancelAfterAck.status).toBe(409)
     expect(guestCancelAfterAck.body.message).toBe('Error.ServiceRequestStatusConflict')
@@ -569,13 +583,13 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     expect(createAfterClose.body.message).toBe('Error.SessionClosed')
 
     const listAfterClose = await http()
-      .get(`/guest/sessions/${closedFixture.sessionId}/service-requests`)
+      .get(`/guest/tabs/${closedFixture.tabId}/service-requests`)
       .set(guestAuth(closedFixture))
     expect(listAfterClose.status).toBe(409)
     expect(listAfterClose.body.message).toBe('Error.SessionClosed')
 
     const cancelAfterClose = await http()
-      .post(`/guest/sessions/${closedFixture.sessionId}/service-requests/${closedRequest.body.id}/cancel`)
+      .post(`/guest/tabs/${closedFixture.tabId}/service-requests/${closedRequest.body.id}/cancel`)
       .set(guestAuth(closedFixture))
     expect(cancelAfterClose.status).toBe(409)
     expect(cancelAfterClose.body.message).toBe('Error.SessionClosed')
@@ -598,7 +612,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     const fixture = await createSessionFixture(tenantA)
     const ownerToken = await getRealtimeToken('/realtime/token', tenantA.tokens.owner)
     const kitchenToken = await getRealtimeToken('/realtime/token', tenantA.tokens.kitchen)
-    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const guestToken = await getRealtimeToken(`/guest/tabs/${fixture.tabId}/realtime-token`, fixture.guestToken)
 
     const ownerSocket = await createSocket(ownerToken)
     const kitchenSocket = await createSocket(kitchenToken)
@@ -629,6 +643,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     const [ownerCreated, guestCreated] = await Promise.all([ownerCreatedPromise, guestCreatedPromise])
     expect(ownerCreated).toEqual({
       sessionId: fixture.sessionId,
+      tabId: null,
       requestId: createResponse.body.id,
       type: 'CALL_STAFF',
       createdAt: createResponse.body.createdAt,
@@ -653,6 +668,7 @@ describe('Service requests HTTP and realtime (e2e)', () => {
     const [ownerUpdated, guestUpdated] = await Promise.all([ownerUpdatedPromise, guestUpdatedPromise])
     expect(ownerUpdated).toEqual({
       sessionId: fixture.sessionId,
+      tabId: null,
       requestId: createResponse.body.id,
       type: 'CALL_STAFF',
       fromStatus: 'PENDING',
@@ -660,6 +676,27 @@ describe('Service requests HTTP and realtime (e2e)', () => {
       updatedAt: updateResponse.body.updatedAt,
     })
     expect(guestUpdated).toEqual(ownerUpdated)
+
+    const ownerBillRequestPromise = waitForEvent<ServiceRequestCreatedEventType>(
+      ownerSocket,
+      serviceRequestRealtimeEvents.created,
+    )
+    const guestBillRequestPromise = waitForEvent<ServiceRequestCreatedEventType>(
+      guestSocket,
+      serviceRequestRealtimeEvents.created,
+    )
+    const billRequestResponse = await createRequest(fixture, 'REQUEST_BILL')
+    expect(billRequestResponse.status).toBe(200)
+
+    const [ownerBillRequest, guestBillRequest] = await Promise.all([ownerBillRequestPromise, guestBillRequestPromise])
+    expect(ownerBillRequest).toEqual({
+      sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
+      requestId: billRequestResponse.body.id,
+      type: 'REQUEST_BILL',
+      createdAt: billRequestResponse.body.createdAt,
+    })
+    expect(guestBillRequest).toEqual(ownerBillRequest)
 
     await wait(150)
     expect(kitchenEvents).toHaveLength(0)

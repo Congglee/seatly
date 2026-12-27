@@ -1,14 +1,23 @@
 import type {
+  CreateBillTabBodyType,
   MoveSessionTableBodyType,
+  RenameBillTabBodyType,
   StaffOpenSessionBodyType,
   UpdateSessionDisplayNameBodyType,
 } from '@seatly/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import sessionsApi from '@/apis/sessions.api'
 import tablesApi from '@/apis/tables.api'
+import { checkoutQueryKeys } from '@/queries/use-checkout'
 import { guardrailsQueryKeys } from '@/queries/use-guardrails'
+import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 
 const TABLES_KEY = ['tables'] as const
+
+export const sessionQueryKeys = {
+  root: ['sessions'] as const,
+  detail: (sessionId: string) => ['sessions', 'detail', sessionId] as const,
+}
 
 const useInvalidateTables = () => {
   const queryClient = useQueryClient()
@@ -20,10 +29,32 @@ const useInvalidateTables = () => {
     ])
 }
 
+const useInvalidateSessionViews = () => {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: sessionQueryKeys.root }),
+      queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+      queryClient.invalidateQueries({ queryKey: ['orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['service-requests'] }),
+      queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot }),
+      queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
+    ])
+}
+
 export const useTablesQuery = () => {
   return useQuery({
     queryKey: TABLES_KEY,
     queryFn: async () => (await tablesApi.list()).tables,
+  })
+}
+
+export const useStaffSessionQuery = (sessionId: string | null) => {
+  return useQuery({
+    queryKey: sessionQueryKeys.detail(sessionId ?? ''),
+    queryFn: () => sessionsApi.get(sessionId as string),
+    enabled: Boolean(sessionId),
+    retry: false,
   })
 }
 
@@ -45,19 +76,19 @@ export const useUpdateTableMutation = () => {
 }
 
 export const useOpenStaffSessionMutation = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateSessionViews()
   return useMutation({
     mutationFn: (body: StaffOpenSessionBodyType) => sessionsApi.open(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+    onSuccess: invalidate,
   })
 }
 
 export const useUpdateSessionDisplayNameMutation = () => {
-  const queryClient = useQueryClient()
+  const invalidate = useInvalidateSessionViews()
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateSessionDisplayNameBodyType }) =>
       sessionsApi.updateDisplayName(id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+    onSuccess: invalidate,
   })
 }
 
@@ -65,6 +96,29 @@ export const useMoveSessionTableMutation = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: MoveSessionTableBodyType }) => sessionsApi.moveTable(id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
+        queryClient.invalidateQueries({ queryKey: sessionQueryKeys.root }),
+        queryClient.invalidateQueries({ queryKey: ['orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['kitchen', 'queue'] }),
+      ]),
+  })
+}
+
+export const useCreateBillTabMutation = () => {
+  const invalidate = useInvalidateSessionViews()
+  return useMutation({
+    mutationFn: ({ sessionId, body }: { sessionId: string; body: CreateBillTabBodyType }) =>
+      sessionsApi.createTab(sessionId, body),
+    onSuccess: invalidate,
+  })
+}
+
+export const useRenameBillTabMutation = () => {
+  const invalidate = useInvalidateSessionViews()
+  return useMutation({
+    mutationFn: ({ tabId, body }: { tabId: string; body: RenameBillTabBodyType }) => sessionsApi.renameTab(tabId, body),
+    onSuccess: invalidate,
   })
 }

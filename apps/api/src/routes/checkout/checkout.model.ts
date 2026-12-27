@@ -1,6 +1,11 @@
 export {
   MAX_VND_AMOUNT,
   billItemSchema,
+  billTabBillSchema,
+  billTabCloseResultSchema,
+  billTabPaymentQrResSchema,
+  billTabPaymentQrSchema,
+  billTabPaymentSchema,
   confirmPaymentBodySchema,
   paymentAccountResSchema,
   paymentAccountSchema,
@@ -21,6 +26,11 @@ export {
 
 export type {
   BillItemType,
+  BillTabBillType,
+  BillTabCloseResultType,
+  BillTabPaymentQrResType,
+  BillTabPaymentQrType,
+  BillTabPaymentType,
   ConfirmPaymentBodyType,
   PaymentAccountResType,
   PaymentAccountType,

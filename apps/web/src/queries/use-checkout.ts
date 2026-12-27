@@ -5,25 +5,26 @@ import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 
 export const checkoutQueryKeys = {
   billRoot: ['checkout', 'bill'] as const,
-  bill: (sessionId: string) => ['checkout', 'bill', sessionId] as const,
+  bill: (tabId: string) => ['checkout', 'bill', tabId] as const,
 }
 
-const invalidateAfterSessionClose = async (queryClient: ReturnType<typeof useQueryClient>) => {
+const invalidateAfterTabClose = async (queryClient: ReturnType<typeof useQueryClient>) => {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['orders'] }),
     queryClient.invalidateQueries({ queryKey: ['service-requests'] }),
     queryClient.invalidateQueries({ queryKey: ['kitchen', 'queue'] }),
     queryClient.invalidateQueries({ queryKey: ['tables'] }),
+    queryClient.invalidateQueries({ queryKey: ['sessions'] }),
     queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot }),
     queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root }),
   ])
 }
 
-export const useSessionBillQuery = (sessionId: string | null) => {
+export const useTabBillQuery = (tabId: string | null) => {
   return useQuery({
-    queryKey: checkoutQueryKeys.bill(sessionId ?? ''),
-    queryFn: () => checkoutApi.getBill(sessionId as string),
-    enabled: Boolean(sessionId),
+    queryKey: checkoutQueryKeys.bill(tabId ?? ''),
+    queryFn: () => checkoutApi.getBill(tabId as string),
+    enabled: Boolean(tabId),
     retry: false,
   })
 }
@@ -32,17 +33,17 @@ export const useConfirmPaymentMutation = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ sessionId, body }: { sessionId: string; body: ConfirmPaymentBodyType }) =>
-      checkoutApi.confirmPayment(sessionId, body),
-    onSuccess: () => invalidateAfterSessionClose(queryClient),
+    mutationFn: ({ tabId, body }: { tabId: string; body: ConfirmPaymentBodyType }) =>
+      checkoutApi.confirmPayment(tabId, body),
+    onSuccess: () => invalidateAfterTabClose(queryClient),
   })
 }
 
-export const useAbandonSessionMutation = () => {
+export const useAbandonTabMutation = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (sessionId: string) => checkoutApi.abandonSession(sessionId),
-    onSuccess: () => invalidateAfterSessionClose(queryClient),
+    mutationFn: (tabId: string) => checkoutApi.abandonTab(tabId),
+    onSuccess: () => invalidateAfterTabClose(queryClient),
   })
 }

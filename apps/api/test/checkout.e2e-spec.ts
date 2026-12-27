@@ -39,6 +39,7 @@ interface CheckoutFixture {
   tableName: string
   qrToken: string
   sessionId: string
+  tabId: string
   guestToken: string
   menuItemId: string
   itemIds: string[]
@@ -263,17 +264,17 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       },
     })
 
-    const openSessionResponse = await http().post('/guest/sessions').send({
-      qrToken: table.qrToken,
-      guestDisplayName: 'Khách checkout E2E',
+    const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({
+      label: 'Khách checkout E2E',
     })
-    expect(openSessionResponse.status).toBe(200)
+    expect(openResponse.status).toBe(200)
 
-    const sessionId = openSessionResponse.body.id as string
-    const guestToken = openSessionResponse.body.guestSessionToken as string
+    const sessionId = openResponse.body.session.id as string
+    const tabId = openResponse.body.tab.id as string
+    const guestToken = openResponse.body.guestSessionToken as string
 
     const orderResponse = await http()
-      .post(`/guest/sessions/${sessionId}/orders`)
+      .post(`/guest/tabs/${tabId}/orders`)
       .set({ Authorization: `Bearer ${guestToken}` })
       .send({
         idempotencyKey: randomUUID(),
@@ -297,6 +298,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       tableName,
       qrToken: table.qrToken,
       sessionId,
+      tabId,
       guestToken,
       menuItemId: pho.id,
       itemIds: orderResponse.body.orderItems.map((item: { id: string }) => item.id),
@@ -309,7 +311,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
   })
 
   const getBillVersion = async (fixture: CheckoutFixture, tenant: TenantFixture) => {
-    const response = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'owner'))
+    const response = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'owner'))
     expect(response.status).toBe(200)
     return response.body.billVersion as string
   }
@@ -326,7 +328,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
   }
 
   const createPaymentQr = async (fixture: CheckoutFixture, tenant: TenantFixture) => {
-    const response = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    const response = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(response.status).toBe(200)
     return response.body as {
       paymentReference: string
@@ -396,7 +398,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
   })
 
   const createServiceRequest = (fixture: CheckoutFixture, type: 'CALL_STAFF' | 'REQUEST_BILL') => {
-    return http().post(`/guest/sessions/${fixture.sessionId}/service-requests`).set(guestAuth(fixture)).send({ type })
+    return http().post(`/guest/tabs/${fixture.tabId}/service-requests`).set(guestAuth(fixture)).send({ type })
   }
 
   const createSocket = async (token: string) => {
@@ -479,6 +481,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
         await prisma.paymentQr.deleteMany({ where })
         await prisma.serviceRequest.deleteMany({ where })
         await prisma.restaurantPaymentAccount.deleteMany({ where })
+        await prisma.orderItemTabMove.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -491,6 +494,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
         })
         await prisma.orderItem.deleteMany({ where })
         await prisma.orderBatch.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
         await prisma.menuItem.deleteMany({ where })
@@ -557,13 +561,17 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       },
     })
 
-    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenantA, 'employee'))
+    const billResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenantA, 'employee'))
     expect(billResponse.status).toBe(200)
     expect(billResponse.body).toMatchObject({
+      tabId: fixture.tabId,
       sessionId: fixture.sessionId,
+      sessionStatus: 'OPEN',
+      tabNumber: 1,
+      tabLabel: 'Khách checkout E2E',
+      tabStatus: 'OPEN',
       tableId: fixture.tableId,
       tableName: fixture.tableName,
-      status: 'OPEN',
       amountDueVnd: 145_000,
       itemCount: 3,
       unservedItemCount: 2,
@@ -587,12 +595,12 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       isUnserved: false,
     })
 
-    const kitchenBillResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenantA, 'kitchen'))
+    const kitchenBillResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenantA, 'kitchen'))
     expect(kitchenBillResponse.status).toBe(403)
 
-    const foreignBillResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenantB, 'owner'))
+    const foreignBillResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenantB, 'owner'))
     expect(foreignBillResponse.status).toBe(404)
-    expect(foreignBillResponse.body.message).toBe('Error.SessionNotFound')
+    expect(foreignBillResponse.body.message).toBe('Error.BillTabNotFound')
 
     const callStaffResponse = await createServiceRequest(fixture, 'CALL_STAFF')
     expect(callStaffResponse.status).toBe(200)
@@ -605,23 +613,23 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       .send({ status: 'ACKNOWLEDGED' })
     expect(acknowledgeResponse.status).toBe(200)
 
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantA, 'employee'))
-      .send({
-        method: 'CASH',
-        billVersion: billResponse.body.billVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'employee')).send({
+      method: 'CASH',
+      billVersion: billResponse.body.billVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(paymentResponse.status).toBe(200)
     expect(paymentResponse.body).toMatchObject({
+      tabId: fixture.tabId,
       sessionId: fixture.sessionId,
-      status: 'CLOSED',
+      sessionStatus: 'CLOSED',
+      tabStatus: 'CLOSED',
       closeReason: 'PAYMENT_CONFIRMED',
       closedByName: 'checkout-e2e-a employee',
       amountDueVnd: 145_000,
       amountReceivedVnd: 145_000,
       payment: {
+        tabId: fixture.tabId,
         sessionId: fixture.sessionId,
         method: 'CASH',
         amountDueVnd: 145_000,
@@ -667,7 +675,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       expect(request.closedAt).not.toBeNull()
     }
 
-    const secondPayment = await http().post(`/sessions/${fixture.sessionId}/payment`).set(auth(tenantA, 'owner')).send({
+    const secondPayment = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'owner')).send({
       method: 'CASH',
       billVersion: billResponse.body.billVersion,
       amountReceivedVnd: 145_000,
@@ -676,7 +684,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(secondPayment.body.message).toBe('Error.SessionClosed')
 
     const orderAfterClose = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -685,32 +693,134 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(orderAfterClose.status).toBe(409)
     expect(orderAfterClose.body.message).toBe('Error.SessionClosed')
 
-    const guestOrdersAfterClose = await http()
-      .get(`/guest/sessions/${fixture.sessionId}/orders`)
-      .set(guestAuth(fixture))
+    const guestOrdersAfterClose = await http().get(`/guest/tabs/${fixture.tabId}/orders`).set(guestAuth(fixture))
     expect(guestOrdersAfterClose.status).toBe(409)
     expect(guestOrdersAfterClose.body.message).toBe('Error.SessionClosed')
 
-    const abandonAfterClose = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenantA, 'employee'))
+    const abandonAfterClose = await http().post(`/tabs/${fixture.tabId}/abandon`).set(auth(tenantA, 'employee'))
     expect(abandonAfterClose.status).toBe(409)
     expect(abandonAfterClose.body.message).toBe('Error.SessionClosed')
 
-    const kitchenPayment = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantA, 'kitchen'))
-      .send({
-        method: 'CASH',
-        billVersion: billResponse.body.billVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const kitchenPayment = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'kitchen')).send({
+      method: 'CASH',
+      billVersion: billResponse.body.billVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(kitchenPayment.status).toBe(403)
 
-    const reopenResponse = await http().post('/guest/sessions').send({
-      qrToken: fixture.qrToken,
-      guestDisplayName: 'Khách bàn kế tiếp',
+    const reopenResponse = await http().post(`/guest/tables/${fixture.qrToken}/tabs`).send({
+      label: 'Khách bàn kế tiếp',
     })
     expect(reopenResponse.status).toBe(200)
-    expect(reopenResponse.body.id).not.toBe(fixture.sessionId)
+    expect(reopenResponse.body.session.id).not.toBe(fixture.sessionId)
+    expect(reopenResponse.body.tab.label).toBe('Khách bàn kế tiếp')
+  })
+
+  it('keeps the session and table open after paying one tab and closes them with the last tab', async () => {
+    const fixture = await createCheckoutFixture(tenantA)
+    const secondTabResponse = await http().post(`/guest/tables/${fixture.qrToken}/tabs`).send({
+      label: 'Nhóm 2',
+    })
+    expect(secondTabResponse.status).toBe(200)
+    expect(secondTabResponse.body.session.id).toBe(fixture.sessionId)
+    const secondTabId = secondTabResponse.body.tab.id as string
+    const secondGuestAuth = {
+      Authorization: `Bearer ${secondTabResponse.body.guestSessionToken as string}`,
+    }
+
+    const secondOrderResponse = await http()
+      .post(`/guest/tabs/${secondTabId}/orders`)
+      .set(secondGuestAuth)
+      .send({
+        idempotencyKey: randomUUID(),
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(secondOrderResponse.status).toBe(201)
+
+    const firstBill = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenantA, 'employee'))
+    expect(firstBill.status).toBe(200)
+    const firstPayment = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'employee')).send({
+      method: 'CASH',
+      billVersion: firstBill.body.billVersion,
+      amountReceivedVnd: 145_000,
+    })
+    expect(firstPayment.status).toBe(200)
+    expect(firstPayment.body).toMatchObject({
+      tabId: fixture.tabId,
+      sessionId: fixture.sessionId,
+      tabStatus: 'CLOSED',
+      sessionStatus: 'OPEN',
+      closeReason: 'PAYMENT_CONFIRMED',
+    })
+
+    const sessionWhileSecondOpen = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(sessionWhileSecondOpen.status).toBe('OPEN')
+
+    const tableWhileSecondOpen = await http().get(`/tables/${fixture.tableId}`).set(auth(tenantA, 'employee'))
+    expect(tableWhileSecondOpen.status).toBe(200)
+    expect(tableWhileSecondOpen.body.currentSession).toMatchObject({
+      id: fixture.sessionId,
+      openTabCount: 1,
+    })
+
+    const secondPaymentOnClosedTab = await http()
+      .post(`/tabs/${fixture.tabId}/payment`)
+      .set(auth(tenantA, 'owner'))
+      .send({
+        method: 'CASH',
+        billVersion: firstBill.body.billVersion,
+        amountReceivedVnd: 145_000,
+      })
+    expect(secondPaymentOnClosedTab.status).toBe(409)
+    expect(secondPaymentOnClosedTab.body.message).toBe('Error.BillTabClosed')
+
+    const closedTabDetail = await http().get(`/guest/tabs/${fixture.tabId}`).set(guestAuth(fixture))
+    expect(closedTabDetail.status).toBe(409)
+    expect(closedTabDetail.body.message).toBe('Error.BillTabClosed')
+
+    const paymentResult = await http().get(`/guest/tabs/${fixture.tabId}/payment-result`).set(guestAuth(fixture))
+    expect(paymentResult.status).toBe(200)
+    expect(paymentResult.body).toMatchObject({
+      tabId: fixture.tabId,
+      sessionId: fixture.sessionId,
+      tabLabel: 'Khách checkout E2E',
+      tableName: fixture.tableName,
+      status: 'PAID',
+    })
+
+    const secondTabOrders = await http().get(`/guest/tabs/${secondTabId}/orders`).set(secondGuestAuth)
+    expect(secondTabOrders.status).toBe(200)
+    expect(secondTabOrders.body.batches).toHaveLength(1)
+
+    const secondBill = await http().get(`/tabs/${secondTabId}/bill`).set(auth(tenantA, 'employee'))
+    expect(secondBill.status).toBe(200)
+    expect(secondBill.body).toMatchObject({
+      tabId: secondTabId,
+      tabNumber: 2,
+      tabLabel: 'Nhóm 2',
+      amountDueVnd: 70_000,
+    })
+    const lastPayment = await http().post(`/tabs/${secondTabId}/payment`).set(auth(tenantA, 'employee')).send({
+      method: 'CASH',
+      billVersion: secondBill.body.billVersion,
+      amountReceivedVnd: 70_000,
+    })
+    expect(lastPayment.status).toBe(200)
+    expect(lastPayment.body).toMatchObject({
+      tabId: secondTabId,
+      sessionId: fixture.sessionId,
+      tabStatus: 'CLOSED',
+      sessionStatus: 'CLOSED',
+    })
+
+    const closedSession = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(closedSession.status).toBe('CLOSED')
+    const tableAfterLastTab = await http().get(`/tables/${fixture.tableId}`).set(auth(tenantA, 'employee'))
+    expect(tableAfterLastTab.body.currentSession).toBeNull()
   })
 
   it('excludes cancelled items and validates reconciliation notes for underpaid and overpaid cash payments', async () => {
@@ -725,7 +835,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       })
     expect(cancelResponse.status).toBe(200)
 
-    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenantA, 'owner'))
+    const billResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenantA, 'owner'))
     expect(billResponse.status).toBe(200)
     expect(billResponse.body).toMatchObject({
       amountDueVnd: 140_000,
@@ -734,7 +844,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(billResponse.body.items).toHaveLength(1)
 
     const missingNoteResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
+      .post(`/tabs/${fixture.tabId}/payment`)
       .set(auth(tenantA, 'employee'))
       .send({
         method: 'CASH',
@@ -745,7 +855,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(missingNoteResponse.body.message).toBe('Error.ReconciliationNoteRequired')
 
     const noteOnExactResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
+      .post(`/tabs/${fixture.tabId}/payment`)
       .set(auth(tenantA, 'employee'))
       .send({
         method: 'CASH',
@@ -763,15 +873,12 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(stillOpen.status).toBe('OPEN')
 
-    const underpaidResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantA, 'employee'))
-      .send({
-        method: 'CASH',
-        billVersion: billResponse.body.billVersion,
-        amountReceivedVnd: 130_000,
-        reconciliationNote: '  Khách thiếu 10.000đ  ',
-      })
+    const underpaidResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'employee')).send({
+      method: 'CASH',
+      billVersion: billResponse.body.billVersion,
+      amountReceivedVnd: 130_000,
+      reconciliationNote: '  Khách thiếu 10.000đ  ',
+    })
     expect(underpaidResponse.status).toBe(200)
     expect(underpaidResponse.body.payment).toMatchObject({
       reconciliation: 'UNDERPAID',
@@ -783,7 +890,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const overpaidFixture = await createCheckoutFixture(tenantB)
     const overpaidBillVersion = await getBillVersion(overpaidFixture, tenantB)
     const overpaidResponse = await http()
-      .post(`/sessions/${overpaidFixture.sessionId}/payment`)
+      .post(`/tabs/${overpaidFixture.tabId}/payment`)
       .set(auth(tenantB, 'owner'))
       .send({
         method: 'CASH',
@@ -807,18 +914,20 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const serviceRequest = await createServiceRequest(fixture, 'CALL_STAFF')
     expect(serviceRequest.status).toBe(200)
 
-    const kitchenAbandon = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenantA, 'kitchen'))
+    const kitchenAbandon = await http().post(`/tabs/${fixture.tabId}/abandon`).set(auth(tenantA, 'kitchen'))
     expect(kitchenAbandon.status).toBe(403)
 
-    const foreignAbandon = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenantB, 'owner'))
+    const foreignAbandon = await http().post(`/tabs/${fixture.tabId}/abandon`).set(auth(tenantB, 'owner'))
     expect(foreignAbandon.status).toBe(404)
-    expect(foreignAbandon.body.message).toBe('Error.SessionNotFound')
+    expect(foreignAbandon.body.message).toBe('Error.BillTabNotFound')
 
-    const abandonResponse = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenantA, 'owner'))
+    const abandonResponse = await http().post(`/tabs/${fixture.tabId}/abandon`).set(auth(tenantA, 'owner'))
     expect(abandonResponse.status).toBe(200)
     expect(abandonResponse.body).toMatchObject({
+      tabId: fixture.tabId,
       sessionId: fixture.sessionId,
-      status: 'CLOSED',
+      sessionStatus: 'CLOSED',
+      tabStatus: 'CLOSED',
       closeReason: 'ABANDONED_UNPAID',
       closedByName: 'checkout-e2e-a owner',
       amountDueVnd: 145_000,
@@ -852,7 +961,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(closedRequest.closedAt).not.toBeNull()
 
     const orderAfterAbandon = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -866,7 +975,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const fixture = await createCheckoutFixture(tenantA)
     const ownerToken = await getRealtimeToken('/realtime/token', tenantA.tokens.owner)
     const kitchenToken = await getRealtimeToken('/realtime/token', tenantA.tokens.kitchen)
-    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const guestToken = await getRealtimeToken(`/guest/tabs/${fixture.tabId}/realtime-token`, fixture.guestToken)
 
     const ownerSocket = await createSocket(ownerToken)
     const kitchenSocket = await createSocket(kitchenToken)
@@ -886,14 +995,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const kitchenClosedPromise = waitForEvent<SessionClosedEventType>(kitchenSocket, sessionRealtimeEvents.closed)
 
     const realtimeBillVersion = await getBillVersion(fixture, tenantA)
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantA, 'employee'))
-      .send({
-        method: 'CASH',
-        billVersion: realtimeBillVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantA, 'employee')).send({
+      method: 'CASH',
+      billVersion: realtimeBillVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(paymentResponse.status).toBe(200)
 
     const [ownerPayment, guestPayment, ownerClosed, guestClosed, kitchenClosed] = await Promise.all([
@@ -906,6 +1012,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     expect(ownerPayment).toEqual({
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
       paymentId: paymentResponse.body.payment.id,
       method: 'CASH',
       amountDueVnd: 145_000,
@@ -994,12 +1101,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     const fixture = await createCheckoutFixture(tenantA)
 
-    const createQrResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantA, 'employee'))
+    const createQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'employee'))
     expect(createQrResponse.status).toBe(200)
     expect(createQrResponse.body.qr).toMatchObject({
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
       version: 1,
       amountVnd: 145_000,
       invalidatedAt: null,
@@ -1015,7 +1121,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     const firstQrId = createQrResponse.body.qr.id as string
 
-    const reuseQrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    const reuseQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'owner'))
     expect(reuseQrResponse.status).toBe(200)
     expect(reuseQrResponse.body.qr.id).toBe(firstQrId)
     expect(reuseQrResponse.body.qr.version).toBe(1)
@@ -1027,20 +1133,18 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(qrCount).toBe(1)
 
-    const staffQrResponse = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    const staffQrResponse = await http().get(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'owner'))
     expect(staffQrResponse.status).toBe(200)
     expect(staffQrResponse.body.qr.id).toBe(firstQrId)
 
-    const kitchenQrResponse = await http()
-      .get(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantA, 'kitchen'))
+    const kitchenQrResponse = await http().get(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'kitchen'))
     expect(kitchenQrResponse.status).toBe(403)
 
-    const foreignQrResponse = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    const foreignQrResponse = await http().get(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantB, 'owner'))
     expect(foreignQrResponse.status).toBe(404)
-    expect(foreignQrResponse.body.message).toBe('Error.SessionNotFound')
+    expect(foreignQrResponse.body.message).toBe('Error.BillTabNotFound')
 
-    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    const guestQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
     expect(guestQrResponse.body.qr.id).toBe(firstQrId)
 
@@ -1060,15 +1164,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(invalidatedQr.invalidatedAt).not.toBeNull()
 
-    const noActiveQrResponse = await http()
-      .get(`/guest/sessions/${fixture.sessionId}/payment-qr`)
-      .set(guestAuth(fixture))
+    const noActiveQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(noActiveQrResponse.status).toBe(200)
     expect(noActiveQrResponse.body.qr).toBeNull()
 
-    const regeneratedQrResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantA, 'employee'))
+    const regeneratedQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'employee'))
     expect(regeneratedQrResponse.status).toBe(200)
     expect(regeneratedQrResponse.body.qr).toMatchObject({
       version: 2,
@@ -1082,13 +1182,13 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const secondQrId = regeneratedQrResponse.body.qr.id as string
 
     const oldQrReport = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${firstQrId}/report-transfer`)
+      .post(`/guest/tabs/${fixture.tabId}/payment-qr/${firstQrId}/report-transfer`)
       .set(guestAuth(fixture))
     expect(oldQrReport.status).toBe(404)
     expect(oldQrReport.body.message).toBe('Error.PaymentQrNotFound')
 
     const ownerToken = await getRealtimeToken('/realtime/token', tenantA.tokens.owner)
-    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const guestToken = await getRealtimeToken(`/guest/tabs/${fixture.tabId}/realtime-token`, fixture.guestToken)
     const ownerSocket = await createSocket(ownerToken)
     const guestSocket = await createSocket(guestToken)
 
@@ -1098,7 +1198,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const guestQrChangedPromise = waitForEvent<PaymentQrChangedEventType>(guestSocket, paymentQrRealtimeEvents.changed)
 
     const reportResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${secondQrId}/report-transfer`)
+      .post(`/guest/tabs/${fixture.tabId}/payment-qr/${secondQrId}/report-transfer`)
       .set(guestAuth(fixture))
     expect(reportResponse.status).toBe(200)
     expect(reportResponse.body).toMatchObject({
@@ -1109,18 +1209,19 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const [ownerQrChanged, guestQrChanged] = await Promise.all([ownerQrChangedPromise, guestQrChangedPromise])
     expect(ownerQrChanged).toEqual({
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
       qrId: secondQrId,
       change: 'reported',
     })
     expect(guestQrChanged).toEqual(ownerQrChanged)
 
     const repeatReportResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${secondQrId}/report-transfer`)
+      .post(`/guest/tabs/${fixture.tabId}/payment-qr/${secondQrId}/report-transfer`)
       .set(guestAuth(fixture))
     expect(repeatReportResponse.status).toBe(200)
     expect(repeatReportResponse.body.transferReportedAt).toBe(reportResponse.body.transferReportedAt)
 
-    const staffReportedQr = await http().get(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantA, 'owner'))
+    const staffReportedQr = await http().get(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantA, 'owner'))
     expect(staffReportedQr.status).toBe(200)
     expect(staffReportedQr.body.qr.transferReportedAt).toBe(reportResponse.body.transferReportedAt)
   })
@@ -1136,13 +1237,13 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(accountResponse.status).toBe(200)
 
     const fixture = await createCheckoutFixture(tenant)
-    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    const qrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(qrResponse.status).toBe(200)
     const originalQrId = qrResponse.body.qr.id as string
     const originalPayload = qrResponse.body.qr.payload as string
 
     const ownerToken = await getRealtimeToken('/realtime/token', tenant.tokens.owner)
-    const guestToken = await getRealtimeToken(`/guest/sessions/${fixture.sessionId}/realtime-token`, fixture.guestToken)
+    const guestToken = await getRealtimeToken(`/guest/tabs/${fixture.tabId}/realtime-token`, fixture.guestToken)
     const ownerSocket = await createSocket(ownerToken)
     const guestSocket = await createSocket(guestToken)
     await wait(100)
@@ -1167,6 +1268,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const [ownerInvalidated, guestInvalidated] = await Promise.all([ownerInvalidatedPromise, guestInvalidatedPromise])
     expect(ownerInvalidated).toEqual({
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
       qrId: originalQrId,
       change: 'invalidated',
     })
@@ -1180,13 +1282,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(invalidatedQr.invalidatedAt).not.toBeNull()
     expect(invalidatedQr.transferReportedAt).toBeNull()
 
-    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    const guestQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
     expect(guestQrResponse.body.qr).toBeNull()
 
-    const regeneratedQrResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenant, 'employee'))
+    const regeneratedQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'employee'))
     expect(regeneratedQrResponse.status).toBe(200)
     expect(regeneratedQrResponse.body.qr).toMatchObject({
       version: 2,
@@ -1210,12 +1310,12 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(accountResponse.status).toBe(200)
 
     const fixture = await createCheckoutFixture(tenant)
-    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    const qrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(qrResponse.status).toBe(200)
     const qrId = qrResponse.body.qr.id as string
 
     const reportResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${qrId}/report-transfer`)
+      .post(`/guest/tabs/${fixture.tabId}/payment-qr/${qrId}/report-transfer`)
       .set(guestAuth(fixture))
     expect(reportResponse.status).toBe(200)
 
@@ -1236,19 +1336,16 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(activeQr.invalidatedAt).toBeNull()
     expect(activeQr.transferReportedAt).not.toBeNull()
 
-    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    const guestQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
     expect(guestQrResponse.body.qr.id).toBe(qrId)
 
     const pendingBillVersion = await getBillVersion(fixture, tenant)
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenant, 'employee'))
-      .send({
-        method: 'VIETQR',
-        billVersion: pendingBillVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'employee')).send({
+      method: 'VIETQR',
+      billVersion: pendingBillVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(paymentResponse.status).toBe(200)
 
     const updatedAccountResponse = await http().put('/settings/payment-account').set(auth(tenant, 'owner')).send({
@@ -1270,12 +1367,12 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       isEnabled: true,
     })
     const fixture = await createCheckoutFixture(tenant)
-    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    const qrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(qrResponse.status).toBe(200)
     const qrId = qrResponse.body.qr.id as string
 
     const reportResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/payment-qr/${qrId}/report-transfer`)
+      .post(`/guest/tabs/${fixture.tabId}/payment-qr/${qrId}/report-transfer`)
       .set(guestAuth(fixture))
     expect(reportResponse.status).toBe(200)
 
@@ -1285,7 +1382,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       .send({ status: 'CANCELLED', note: 'Khách đổi ý' })
     expect(cancelResponse.status).toBe(200)
 
-    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    const guestQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
     expect(guestQrResponse.body.qr).toBeNull()
     expect(guestQrResponse.body.pendingTransfer).toMatchObject({
@@ -1296,13 +1393,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       transferReportedAt: expect.any(String),
     })
 
-    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'employee'))
+    const billResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'employee'))
     expect(billResponse.status).toBe(200)
     expect(billResponse.body.pendingTransfer).toMatchObject({ qrId, amountVnd: 145_000 })
 
-    const blockedQrResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenant, 'employee'))
+    const blockedQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'employee'))
     expect(blockedQrResponse.status).toBe(409)
     expect(blockedQrResponse.body.message).toBe('Error.PaymentQrTransferPending')
 
@@ -1314,15 +1409,12 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(blockedAccountResponse.status).toBe(409)
 
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenant, 'employee'))
-      .send({
-        method: 'VIETQR',
-        billVersion: billResponse.body.billVersion,
-        amountReceivedVnd: 145_000,
-        reconciliationNote: 'Khách chuyển dư 5.000đ',
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'employee')).send({
+      method: 'VIETQR',
+      billVersion: billResponse.body.billVersion,
+      amountReceivedVnd: 145_000,
+      reconciliationNote: 'Khách chuyển dư 5.000đ',
+    })
     expect(paymentResponse.status).toBe(200)
     expect(paymentResponse.body.payment).toMatchObject({
       method: 'VIETQR',
@@ -1346,7 +1438,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const initialBillVersion = await getBillVersion(fixture, tenant)
 
     const addOrderResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -1355,7 +1447,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(addOrderResponse.status).toBe(201)
 
     const stalePaymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
+      .post(`/tabs/${fixture.tabId}/payment`)
       .set(auth(tenant, 'employee'))
       .send({
         method: 'CASH',
@@ -1370,14 +1462,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(await prisma.payment.count({ where: { sessionId: fixture.sessionId } })).toBe(0)
 
     const updatedBillVersion = await getBillVersion(fixture, tenant)
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenant, 'employee'))
-      .send({
-        method: 'CASH',
-        billVersion: updatedBillVersion,
-        amountReceivedVnd: 215_000,
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'employee')).send({
+      method: 'CASH',
+      billVersion: updatedBillVersion,
+      amountReceivedVnd: 215_000,
+    })
     expect(paymentResponse.status).toBe(200)
   })
 
@@ -1387,7 +1476,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const billVersion = await getBillVersion(fixture, tenant)
 
     const invalidPaymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
+      .post(`/tabs/${fixture.tabId}/payment`)
       .set(auth(tenant, 'employee'))
       .send({
         method: 'CASH',
@@ -1402,7 +1491,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
 
     const overflowOrderResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -1421,21 +1510,16 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       },
     })
 
-    const missingAccountResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantB, 'owner'))
+    const missingAccountResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantB, 'owner'))
     expect(missingAccountResponse.status).toBe(422)
     expect(missingAccountResponse.body.message).toBe('Error.PaymentAccountUnavailable')
 
     const noQrBillVersion = await getBillVersion(fixture, tenantB)
-    const noQrPaymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantB, 'owner'))
-      .send({
-        method: 'VIETQR',
-        billVersion: noQrBillVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const noQrPaymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantB, 'owner')).send({
+      method: 'VIETQR',
+      billVersion: noQrBillVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(noQrPaymentResponse.status).toBe(422)
     expect(noQrPaymentResponse.body.message).toBe('Error.PaymentQrRequired')
 
@@ -1447,9 +1531,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(disabledAccountResponse.status).toBe(200)
 
-    const disabledQrResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment-qr`)
-      .set(auth(tenantB, 'owner'))
+    const disabledQrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantB, 'owner'))
     expect(disabledQrResponse.status).toBe(422)
     expect(disabledQrResponse.body.message).toBe('Error.PaymentAccountUnavailable')
 
@@ -1461,18 +1543,15 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(enabledAccountResponse.status).toBe(200)
 
-    const qrResponse = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenantB, 'owner'))
+    const qrResponse = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenantB, 'owner'))
     expect(qrResponse.status).toBe(200)
     const qrId = qrResponse.body.qr.id as string
 
-    const paymentResponse = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenantB, 'employee'))
-      .send({
-        method: 'VIETQR',
-        billVersion: noQrBillVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const paymentResponse = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenantB, 'employee')).send({
+      method: 'VIETQR',
+      billVersion: noQrBillVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(paymentResponse.status).toBe(200)
     expect(paymentResponse.body.closeReason).toBe('PAYMENT_CONFIRMED')
     expect(paymentResponse.body.payment).toMatchObject({
@@ -1655,7 +1734,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       }),
     ).toBe(0)
 
-    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'employee'))
+    const billResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'employee'))
     expect(billResponse.status).toBe(200)
     expect(billResponse.body).toMatchObject({
       settlementStatus: 'WAITING_SERVICE',
@@ -1663,14 +1742,18 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       unservedItemCount: 2,
     })
 
-    const guestSessionResponse = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
+    const guestSessionResponse = await http().get(`/guest/tabs/${fixture.tabId}`).set(guestAuth(fixture))
     expect(guestSessionResponse.status).toBe(200)
     expect(guestSessionResponse.body).toMatchObject({
-      settlementStatus: 'WAITING_SERVICE',
-      orderingPaused: true,
+      session: { id: fixture.sessionId, status: 'OPEN' },
+      tab: {
+        id: fixture.tabId,
+        settlementStatus: 'WAITING_SERVICE',
+        orderingPaused: true,
+      },
     })
 
-    const guestQrResponse = await http().get(`/guest/sessions/${fixture.sessionId}/payment-qr`).set(guestAuth(fixture))
+    const guestQrResponse = await http().get(`/guest/tabs/${fixture.tabId}/payment-qr`).set(guestAuth(fixture))
     expect(guestQrResponse.status).toBe(200)
     expect(guestQrResponse.body).toMatchObject({
       qr: null,
@@ -1680,7 +1763,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
 
     const pausedOrderResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -1693,7 +1776,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       where: { sessionId: fixture.sessionId },
     })
     const repeatBatchResponse = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: existingBatch.idempotencyKey,
@@ -1707,22 +1790,19 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       }),
     ).toBe(1)
 
-    const blockedPayment = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
-      .set(auth(tenant, 'employee'))
-      .send({
-        method: 'CASH',
-        billVersion: billResponse.body.billVersion,
-        amountReceivedVnd: 145_000,
-      })
+    const blockedPayment = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'employee')).send({
+      method: 'CASH',
+      billVersion: billResponse.body.billVersion,
+      amountReceivedVnd: 145_000,
+    })
     expect(blockedPayment.status).toBe(409)
     expect(blockedPayment.body.message).toBe('Error.PaymentUnderReview')
 
-    const blockedAbandon = await http().post(`/sessions/${fixture.sessionId}/abandon`).set(auth(tenant, 'employee'))
+    const blockedAbandon = await http().post(`/tabs/${fixture.tabId}/abandon`).set(auth(tenant, 'employee'))
     expect(blockedAbandon.status).toBe(409)
     expect(blockedAbandon.body.message).toBe('Error.PaymentUnderReview')
 
-    const blockedQr = await http().post(`/sessions/${fixture.sessionId}/payment-qr`).set(auth(tenant, 'owner'))
+    const blockedQr = await http().post(`/tabs/${fixture.tabId}/payment-qr`).set(auth(tenant, 'owner'))
     expect(blockedQr.status).toBe(409)
     expect(blockedQr.body.message).toBe('Error.PaymentUnderReview')
 
@@ -1753,7 +1833,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(closedSession.closedAt).not.toBeNull()
 
-    const payment = await prisma.payment.findUniqueOrThrow({
+    const payment = await prisma.payment.findFirstOrThrow({
       where: { sessionId: fixture.sessionId },
     })
     expect(payment).toMatchObject({
@@ -1817,6 +1897,103 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
   })
 
+  it('pauses and auto-settles only the early-paid tab while other tabs keep ordering', async () => {
+    const tenant = await createTenantFixture('sepay-e2e-multitab')
+    await enableVietQrAccount(tenant)
+    const fixture = await createCheckoutFixture(tenant)
+    const secondTabResponse = await http().post(`/guest/tables/${fixture.qrToken}/tabs`).send({
+      label: 'Nhóm chưa trả',
+    })
+    expect(secondTabResponse.status).toBe(200)
+    const secondTabId = secondTabResponse.body.tab.id as string
+    const secondGuestAuth = {
+      Authorization: `Bearer ${secondTabResponse.body.guestSessionToken as string}`,
+    }
+
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[1] },
+      data: { status: 'SERVED' },
+    })
+    await prisma.orderItem.update({
+      where: { id: fixture.itemIds[0] },
+      data: { status: 'READY' },
+    })
+    const firstTabQr = await createPaymentQr(fixture, tenant)
+    configureSepay(tenant.restaurantId)
+    const webhookResponse = await postSepayWebhook(
+      buildSepayBody({
+        paymentReference: firstTabQr.paymentReference,
+        transferAmount: 145_000,
+        code: null,
+      }),
+    )
+    expect(webhookResponse.status).toBe(200)
+
+    const firstTabWhileWaiting = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'employee'))
+    expect(firstTabWhileWaiting.body).toMatchObject({
+      settlementStatus: 'WAITING_SERVICE',
+      orderingPaused: true,
+    })
+
+    const secondTabWhileFirstPaused = await http().get(`/guest/tabs/${secondTabId}`).set(secondGuestAuth)
+    expect(secondTabWhileFirstPaused.status).toBe(200)
+    expect(secondTabWhileFirstPaused.body.tab).toMatchObject({
+      id: secondTabId,
+      settlementStatus: 'UNCONFIRMED',
+      orderingPaused: false,
+    })
+
+    const secondTabOrder = await http()
+      .post(`/guest/tabs/${secondTabId}/orders`)
+      .set(secondGuestAuth)
+      .send({
+        idempotencyKey: randomUUID(),
+        items: [{ menuItemId: fixture.menuItemId, quantity: 1 }],
+      })
+    expect(secondTabOrder.status).toBe(201)
+
+    const serveFirstTabFinalItem = await http()
+      .patch(`/orders/items/${fixture.itemIds[0]}/status`)
+      .set(auth(tenant, 'employee'))
+      .send({ status: 'SERVED' })
+    expect(serveFirstTabFinalItem.status).toBe(200)
+
+    const closedFirstTab = await prisma.billTab.findUniqueOrThrow({ where: { id: fixture.tabId } })
+    expect(closedFirstTab).toMatchObject({
+      status: 'CLOSED',
+      closeReason: 'PAYMENT_CONFIRMED',
+      closeSource: 'SEPAY',
+    })
+    const sessionAfterFirstSettlement = await prisma.session.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    })
+    expect(sessionAfterFirstSettlement.status).toBe('OPEN')
+    expect(
+      await prisma.payment.count({
+        where: { sessionId: fixture.sessionId },
+      }),
+    ).toBe(1)
+
+    const tableWhileSecondOpen = await http().get(`/tables/${fixture.tableId}`).set(auth(tenant, 'owner'))
+    expect(tableWhileSecondOpen.body.currentSession).toMatchObject({
+      id: fixture.sessionId,
+      openTabCount: 1,
+    })
+
+    const secondTabBill = await http().get(`/tabs/${secondTabId}/bill`).set(auth(tenant, 'employee'))
+    expect(secondTabBill.status).toBe(200)
+    expect(secondTabBill.body.settlementStatus).toBe('UNCONFIRMED')
+    expect(secondTabBill.body.orderingPaused).toBe(false)
+
+    const secondTabPayment = await http().post(`/tabs/${secondTabId}/payment`).set(auth(tenant, 'employee')).send({
+      method: 'CASH',
+      billVersion: secondTabBill.body.billVersion,
+      amountReceivedVnd: secondTabBill.body.amountDueVnd,
+    })
+    expect(secondTabPayment.status).toBe(200)
+    expect(secondTabPayment.body.sessionStatus).toBe('CLOSED')
+  })
+
   it('moves a waiting transfer to review when the bill changes and allows only the owner to resolve it', async () => {
     const tenant = await createTenantFixture('sepay-e2e-bill-change')
     await enableVietQrAccount(tenant)
@@ -1861,7 +2038,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     expect(sessionWhileReview.status).toBe('OPEN')
 
-    const billResponse = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'employee'))
+    const billResponse = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'employee'))
     expect(billResponse.body).toMatchObject({
       settlementStatus: 'REVIEW',
       orderingPaused: true,
@@ -1870,7 +2047,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
 
     const blockedOrder = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -1894,6 +2071,8 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(ownerList.body.items[0]).toMatchObject({
       id: reviewTransaction.id,
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
+      tabLabel: 'Khách checkout E2E',
       tableName: fixture.tableName,
       sessionStatus: 'OPEN',
       billAmountDueVnd: 5_000,
@@ -1951,7 +2130,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(listAfterResolve.body.items).toHaveLength(0)
 
     const orderAfterDismiss = await http()
-      .post(`/guest/sessions/${fixture.sessionId}/orders`)
+      .post(`/guest/tabs/${fixture.tabId}/orders`)
       .set(guestAuth(fixture))
       .send({
         idempotencyKey: randomUUID(),
@@ -1989,6 +2168,8 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     expect(ownerList.status).toBe(200)
     expect(ownerList.body.items[0]).toMatchObject({
       id: reviewTransaction.id,
+      tabId: fixture.tabId,
+      tabLabel: 'Khách checkout E2E',
       reasonCode: 'AMOUNT_MISMATCH',
       amountVnd: '140000',
       billAmountDueVnd: 145_000,
@@ -1996,11 +2177,11 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     const billVersion = ownerList.body.items[0].billVersion as string
 
-    const server = await http().get(`/guest/sessions/${fixture.sessionId}`).set(guestAuth(fixture))
-    expect(server.body.orderingPaused).toBe(false)
+    const server = await http().get(`/guest/tabs/${fixture.tabId}`).set(guestAuth(fixture))
+    expect(server.body.tab.orderingPaused).toBe(false)
 
     const blockedManualPayment = await http()
-      .post(`/sessions/${fixture.sessionId}/payment`)
+      .post(`/tabs/${fixture.tabId}/payment`)
       .set(auth(tenant, 'employee'))
       .send({
         method: 'VIETQR',
@@ -2025,13 +2206,15 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       id: reviewTransaction.id,
       status: 'APPLIED',
       sessionId: fixture.sessionId,
+      tabId: fixture.tabId,
+      tabStatus: 'CLOSED',
       sessionStatus: 'CLOSED',
       orderingPaused: false,
       settlementStatus: 'PAID',
       paymentId: expect.any(String),
     })
 
-    const payment = await prisma.payment.findUniqueOrThrow({
+    const payment = await prisma.payment.findFirstOrThrow({
       where: { sessionId: fixture.sessionId },
     })
     expect(payment).toMatchObject({
@@ -2250,7 +2433,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       }),
     ).toBe(1)
 
-    const payment = await prisma.payment.findUniqueOrThrow({
+    const payment = await prisma.payment.findFirstOrThrow({
       where: { sessionId: fixture.sessionId },
     })
     expect(payment).toMatchObject({
@@ -2286,7 +2469,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
           transferAmount: 145_000,
         }),
       ),
-      http().post(`/sessions/${fixture.sessionId}/payment`).set(auth(tenant, 'employee')).send({
+      http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'employee')).send({
         method: 'CASH',
         billVersion,
         amountReceivedVnd: 145_000,
@@ -2333,7 +2516,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     })
     const billVersion = await getBillVersion(paymentFixture, tenant)
     const paymentResponse = await http()
-      .post(`/sessions/${paymentFixture.sessionId}/payment`)
+      .post(`/tabs/${paymentFixture.tabId}/payment`)
       .set(auth(tenant, 'employee'))
       .send({
         method: 'CASH',
@@ -2391,6 +2574,8 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       confirmationSource: 'MANUAL',
       confirmedByName: 'reconciliation-e2e employee',
       tableName: paymentFixture.tableName,
+      tabId: paymentFixture.tabId,
+      tabLabel: 'Khách checkout E2E',
       sessionStatus: 'CLOSED',
     })
 
@@ -2410,6 +2595,8 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       transferCode: qrResponse.paymentReference,
       amountVnd: '145000',
       tableName: qrFixture.tableName,
+      tabId: qrFixture.tabId,
+      tabLabel: 'Khách checkout E2E',
     })
 
     const firstPage = await http()
@@ -2470,6 +2657,8 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       transferCode: qrResponse.paymentReference,
       amountVnd: '144000',
       tableName: qrFixture.tableName,
+      tabId: qrFixture.tabId,
+      tabLabel: 'Khách checkout E2E',
       reasonCode: 'AMOUNT_MISMATCH',
     })
   })
@@ -2544,7 +2733,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
       .send({ status: 'SERVED' })
     expect(serveResponse.status).toBe(200)
 
-    const payment = await prisma.payment.findUniqueOrThrow({
+    const payment = await prisma.payment.findFirstOrThrow({
       where: { sessionId: fixture.sessionId },
     })
     expect(payment.confirmationSource).toBe('SEPAY')
@@ -2619,7 +2808,7 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
     const webhookResponse = await webhookPromise
     expect(webhookResponse.status).toBe(200)
 
-    const payment = await prisma.payment.findUniqueOrThrow({
+    const payment = await prisma.payment.findFirstOrThrow({
       where: { sessionId: fixture.sessionId },
     })
     expect(payment.confirmationSource).toBe('SEPAY')
@@ -2640,9 +2829,9 @@ describe('Checkout, bills, and payments HTTP/realtime (e2e)', () => {
 
     const createPaidFixture = async () => {
       const fixture = await createCheckoutFixture(tenant)
-      const bill = await http().get(`/sessions/${fixture.sessionId}/bill`).set(auth(tenant, 'owner'))
+      const bill = await http().get(`/tabs/${fixture.tabId}/bill`).set(auth(tenant, 'owner'))
       expect(bill.status).toBe(200)
-      const payment = await http().post(`/sessions/${fixture.sessionId}/payment`).set(auth(tenant, 'owner')).send({
+      const payment = await http().post(`/tabs/${fixture.tabId}/payment`).set(auth(tenant, 'owner')).send({
         method: 'CASH',
         billVersion: bill.body.billVersion,
         amountReceivedVnd: 145_000,

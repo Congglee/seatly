@@ -14,10 +14,14 @@ export const PaymentAmountLimitExceededException = new UnprocessableEntityExcept
 export const PaymentQrInvalidException = new ConflictException('Error.PaymentQrInvalid')
 export const PaymentQrNotFoundException = new NotFoundException('Error.PaymentQrNotFound')
 export const PaymentQrAmountInvalidException = new UnprocessableEntityException('Error.PaymentQrAmountInvalid')
+export const PaymentTabNotFoundException = new NotFoundException('Error.BillTabNotFound')
+export const PaymentTabClosedException = new ConflictException('Error.BillTabClosed')
 
 export type CheckoutDomainErrorCode =
   | 'SESSION_NOT_FOUND'
   | 'SESSION_CLOSED'
+  | 'TAB_NOT_FOUND'
+  | 'TAB_CLOSED'
   | 'RESTAURANT_SUSPENDED'
   | 'RECONCILIATION_NOTE_REQUIRED'
   | 'RECONCILIATION_NOTE_NOT_ALLOWED'

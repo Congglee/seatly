@@ -2,13 +2,17 @@
 
 import CancelOrderItemDialog from '@/app/manage/orders/_components/cancel-order-item-dialog'
 import CheckoutSessionDialog from '@/app/manage/orders/_components/checkout-session-dialog'
-import OrderBatchCard from '@/app/manage/orders/_components/order-batch-card'
+import MoveOrderItemsDialog, {
+  type MoveOrderItemsTarget,
+} from '@/app/manage/orders/_components/move-order-items-dialog'
 import OrderFilters from '@/app/manage/orders/_components/order-filters'
 import OrderItemDetailSheet from '@/app/manage/orders/_components/order-item-detail-sheet'
+import OrderTableBoard from '@/app/manage/orders/_components/order-table-board'
+import type { OrderBoardTab } from '@/app/manage/orders/_components/order-group-section'
 import ServiceRequestQueue from '@/app/manage/orders/_components/service-request-queue'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,23 +25,45 @@ import { useOrderRealtime } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getDefaultDateRange, toDateKey } from '@/lib/utils/date'
-import { countStaffOrderItemsByStatus, filterStaffOrderBatches } from '@/lib/utils/order'
+import {
+  countStaffOrderItemsByStatus,
+  filterStaffOrderBatches,
+  getTableTabLabel,
+  LIVE_ORDER_ITEM_STATUSES,
+} from '@/lib/utils/order'
 import { checkoutQueryKeys } from '@/queries/use-checkout'
-import { orderQueryKeys, useStaffOrdersQuery, useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
+import {
+  orderQueryKeys,
+  useBulkUpdateStaffItemStatusMutation,
+  useStaffOrdersQuery,
+  useUpdateStaffItemStatusMutation,
+} from '@/queries/use-orders'
 import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
 import { paymentQrQueryKeys } from '@/queries/use-vietqr'
-import type { OrderItemType, ServiceRequestCreatedEventType, StaffOrdersQueryType } from '@seatly/shared'
+import type {
+  ServiceRequestCreatedEventType,
+  StaffOrdersQueryType,
+  StaffTabOrderBatchType,
+  TabOrderItemType,
+} from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
+import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight'
+import { BowlSteamIcon } from '@phosphor-icons/react/dist/csr/BowlSteam'
+import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
+import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 type OrdersViewMode = 'active' | 'history'
+type CancelItemTarget = Pick<TabOrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
+
+const EMPTY_SELECTED_IDS: ReadonlySet<string> = new Set()
 
 const isDateKey = (value: string | null): value is string => {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -75,12 +101,15 @@ export default function OrdersView() {
   const toDate = useMemo(() => parseDateKey(toKey, true), [toKey])
   const [searchQuery, setSearchQuery] = useState('')
   const [pendingItemId, setPendingItemId] = useState<string | null>(null)
-  const [detailItem, setDetailItem] = useState<OrderItemType | null>(null)
+  const [isBulkPending, setIsBulkPending] = useState(false)
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
+  const [detailItem, setDetailItem] = useState<TabOrderItemType | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{
-    item: Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
-    tableName: string
+    items: CancelItemTarget[]
+    contextLabel: string
   } | null>(null)
-  const [checkoutSessionId, setCheckoutSessionId] = useState<string | null>(null)
+  const [checkoutTabId, setCheckoutTabId] = useState<string | null>(null)
+  const [moveTarget, setMoveTarget] = useState<MoveOrderItemsTarget | null>(null)
 
   const updateQuery = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams.toString())
@@ -97,6 +126,43 @@ export default function OrdersView() {
     router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false })
   }
 
+  const clearSelection = () => {
+    setSelectedItemIds((previous) => (previous.size === 0 ? previous : new Set()))
+  }
+
+  const removeSelectedIds = (ids: string[]) => {
+    if (ids.length === 0) return
+
+    setSelectedItemIds((previous) => {
+      const next = new Set(previous)
+      let changed = false
+
+      for (const id of ids) {
+        if (next.delete(id)) changed = true
+      }
+
+      return changed ? next : previous
+    })
+  }
+
+  const toggleSelection = (ids: string[], checked: boolean) => {
+    if (ids.length === 0) return
+
+    setSelectedItemIds((previous) => {
+      const next = new Set(previous)
+
+      for (const id of ids) {
+        if (checked) {
+          next.add(id)
+        } else {
+          next.delete(id)
+        }
+      }
+
+      return next
+    })
+  }
+
   const queryParams = useMemo<StaffOrdersQueryType>(
     () => ({
       view,
@@ -111,6 +177,7 @@ export default function OrdersView() {
   )
   const ordersQuery = useStaffOrdersQuery(queryParams)
   const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
+  const bulkUpdateMutation = useBulkUpdateStaffItemStatusMutation()
   const syncAfterConnect = async () => {
     await Promise.all([
       queryClient.cancelQueries({ queryKey: orderQueryKeys.staffOrdersRoot }),
@@ -141,7 +208,7 @@ export default function OrdersView() {
         if (item.status !== 'READY') return
 
         toast.info(`Bếp đã xong · ${item.nameSnapshot} ×${item.quantity}`, {
-          description: batch.session.tableName,
+          description: getTableTabLabel(batch.session.tableName, item.tab.label),
         })
         return
       }
@@ -153,7 +220,8 @@ export default function OrdersView() {
   }
 
   const showServiceRequestToast = async (payload: ServiceRequestCreatedEventType) => {
-    const fallbackLabel = payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán'
+    const fallbackLabel =
+      payload.type === 'CALL_STAFF' ? 'Khách đang gọi nhân viên' : 'Khách yêu cầu thanh toán cho một nhóm'
 
     try {
       const requests = await queryClient.fetchQuery({
@@ -166,7 +234,11 @@ export default function OrdersView() {
       if (request) {
         if (request.status !== 'PENDING') return
 
-        toast.info(fallbackLabel, { description: request.session.tableName })
+        toast.info(fallbackLabel, {
+          description: request.tab
+            ? getTableTabLabel(request.session.tableName, request.tab.label)
+            : request.session.tableName,
+        })
         return
       }
     } catch {
@@ -182,12 +254,16 @@ export default function OrdersView() {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['tables'] })
 
       if (
         event.type === 'service_request.created' ||
         event.type === 'service_request.updated' ||
         event.type === 'payment.confirmed' ||
-        event.type === 'session.closed'
+        event.type === 'session.closed' ||
+        event.type === 'bill_tab.closed' ||
+        event.type === 'bill_tab.updated'
       ) {
         void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.staffRoot })
       }
@@ -201,15 +277,13 @@ export default function OrdersView() {
       }
 
       if (event.type === 'payment.settlement.changed') {
-        void queryClient.invalidateQueries({ queryKey: ['tables'] })
-
         if (event.payload.settlementStatus === 'WAITING_SERVICE') {
-          toast.info('Đã nhận đủ tiền thanh toán', {
-            description: 'Bàn đang tạm khóa gọi thêm và chờ giao đủ món.',
+          toast.info('Một nhóm đã nhận đủ tiền thanh toán', {
+            description: 'Nhóm đó đang tạm khóa gọi thêm và chờ giao đủ món.',
           })
         } else if (event.payload.settlementStatus === 'REVIEW') {
-          toast.warning('Bàn cần chủ quán đối soát thanh toán', {
-            description: 'Không thu thêm tiền hoặc đóng phiên cho tới khi xử lý xong.',
+          toast.warning('Một nhóm cần chủ quán đối soát thanh toán', {
+            description: 'Không thu thêm tiền hoặc đóng nhóm cho tới khi xử lý xong.',
           })
         }
       }
@@ -227,9 +301,19 @@ export default function OrdersView() {
   })
 
   const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])
+  const activeViewBatches = useMemo(() => {
+    if (view !== 'active') return batches
+
+    return batches
+      .map((batch) => ({
+        ...batch,
+        orderItems: batch.orderItems.filter((item) => item.tab.status === 'OPEN'),
+      }))
+      .filter((batch) => batch.orderItems.length > 0)
+  }, [batches, view])
   const matchingBatches = useMemo(
-    () => filterStaffOrderBatches(batches, { query: searchQuery, status: 'ALL' }),
-    [batches, searchQuery],
+    () => filterStaffOrderBatches(activeViewBatches, { query: searchQuery, status: 'ALL' }),
+    [activeViewBatches, searchQuery],
   )
   const statusCounts = useMemo(() => countStaffOrderItemsByStatus(matchingBatches), [matchingBatches])
   const filteredBatches = useMemo(
@@ -239,17 +323,82 @@ export default function OrdersView() {
         : filterStaffOrderBatches(matchingBatches, { query: '', status: statusFilter }),
     [matchingBatches, statusFilter],
   )
-  const firstBatchIdBySession = useMemo(() => {
-    const result = new Map<string, string>()
+  const groupedSessions = useMemo(() => {
+    const groups = new Map<string, StaffTabOrderBatchType[]>()
 
     for (const batch of filteredBatches) {
-      if (!result.has(batch.session.id)) {
-        result.set(batch.session.id, batch.id)
+      const existing = groups.get(batch.session.id)
+
+      if (existing) {
+        existing.push(batch)
+      } else {
+        groups.set(batch.session.id, [batch])
       }
     }
 
-    return result
+    return Array.from(groups.values())
   }, [filteredBatches])
+
+  const selectableIds = useMemo(() => {
+    if (view !== 'active') return new Set<string>()
+
+    const ids = new Set<string>()
+    for (const batch of filteredBatches) {
+      if (batch.session.status !== 'OPEN') continue
+      for (const item of batch.orderItems) {
+        if (item.tab.status === 'OPEN' && LIVE_ORDER_ITEM_STATUSES.includes(item.status)) {
+          ids.add(item.id)
+        }
+      }
+    }
+    return ids
+  }, [filteredBatches, view])
+
+  useEffect(() => {
+    setSelectedItemIds((previous) => {
+      let changed = false
+      const next = new Set<string>()
+
+      for (const id of previous) {
+        if (selectableIds.has(id)) {
+          next.add(id)
+        } else {
+          changed = true
+        }
+      }
+
+      return changed ? next : previous
+    })
+  }, [selectableIds])
+
+  const selectedEntries = useMemo(() => {
+    if (selectedItemIds.size === 0 || view !== 'active') return []
+
+    const entries: Array<{ batch: StaffTabOrderBatchType; item: TabOrderItemType }> = []
+    for (const batch of filteredBatches) {
+      for (const item of batch.orderItems) {
+        if (selectedItemIds.has(item.id)) entries.push({ batch, item })
+      }
+    }
+    return entries
+  }, [filteredBatches, selectedItemIds, view])
+
+  const selectedReadyItems = selectedEntries
+    .filter(
+      ({ batch, item }) => batch.session.status === 'OPEN' && item.tab.status === 'OPEN' && item.status === 'READY',
+    )
+    .map(({ item }) => item)
+  const selectedSameTab =
+    selectedEntries.length > 0 &&
+    selectedEntries.every(
+      ({ batch, item }) =>
+        batch.session.id === selectedEntries[0].batch.session.id &&
+        batch.session.status === 'OPEN' &&
+        item.tabId === selectedEntries[0].item.tabId &&
+        item.tab.status === 'OPEN',
+    )
+  const selectionBusy = isBulkPending || pendingItemId !== null
+
   const filterCounts = {
     ALL: Object.values(statusCounts).reduce((total, count) => total + count, 0),
     READY: statusCounts.READY,
@@ -260,14 +409,17 @@ export default function OrdersView() {
   }
 
   const handleResetDateFilter = () => {
+    clearSelection()
     updateQuery({ from: null, to: null })
   }
 
   const handleDateRangeChange = ({ from, to }: { from: Date; to: Date }) => {
+    clearSelection()
     updateQuery({ from: toDateKey(from), to: toDateKey(to) })
   }
 
   const handleViewChange = (value: string) => {
+    clearSelection()
     const nextView: OrdersViewMode = value === 'history' ? 'history' : 'active'
     updateQuery({ view: nextView === 'history' ? 'history' : null })
   }
@@ -275,16 +427,23 @@ export default function OrdersView() {
   const handleStatusFilterChange = (value: string) => {
     const nextFilter = STAFF_ORDER_FILTER_OPTIONS.find((option) => option.value === value)?.value
     if (!nextFilter) return
+    clearSelection()
     updateQuery({ status: nextFilter === 'ALL' ? null : nextFilter })
   }
 
+  const handleSearchChange = (value: string) => {
+    clearSelection()
+    setSearchQuery(value)
+  }
+
   const handleClearFilters = () => {
+    clearSelection()
     setSearchQuery('')
     updateQuery({ status: null })
   }
 
-  const handleServeItem = async (item: OrderItemType) => {
-    if (pendingItemId) return
+  const handleServeItem = async (item: TabOrderItemType) => {
+    if (pendingItemId || isBulkPending) return
 
     setPendingItemId(item.id)
 
@@ -295,6 +454,7 @@ export default function OrdersView() {
           status: 'SERVED',
         },
       })
+      removeSelectedIds([item.id])
       toast.success('Đã đánh dấu món đã giao')
     } catch (error) {
       toast.error(getApiErrorMessage(error))
@@ -304,26 +464,136 @@ export default function OrdersView() {
     }
   }
 
-  const handleCancelSubmit = async (note: string) => {
-    if (!cancelTarget) return
+  const handleBulkServe = async (items: TabOrderItemType[]) => {
+    const readyItems = items.filter((item) => item.status === 'READY' && item.tab.status === 'OPEN')
 
-    setPendingItemId(cancelTarget.item.id)
+    if (readyItems.length === 0 || selectionBusy) return
+
+    setIsBulkPending(true)
 
     try {
-      await updateItemStatusMutation.mutateAsync({
-        itemId: cancelTarget.item.id,
+      const result = await bulkUpdateMutation.mutateAsync({
+        itemIds: readyItems.map((item) => item.id),
+        body: { status: 'SERVED' },
+      })
+
+      if (result.updatedIds.length > 0) {
+        removeSelectedIds(result.updatedIds)
+        toast.success(`Đã xác nhận giao ${result.updatedIds.length} món`)
+      }
+
+      if (result.failed.length > 0) {
+        toast.error(`Không thể giao ${result.failed.length} món: ${getApiErrorMessage(result.failed[0].error)}`)
+        void ordersQuery.refetch()
+      }
+    } catch (error) {
+      toast.error(getApiErrorMessage(error))
+      void ordersQuery.refetch()
+    } finally {
+      setIsBulkPending(false)
+    }
+  }
+
+  const handleCancelSubmit = async (note: string) => {
+    const target = cancelTarget
+
+    if (!target || target.items.length === 0 || isBulkPending) return
+
+    setIsBulkPending(true)
+
+    try {
+      const result = await bulkUpdateMutation.mutateAsync({
+        itemIds: target.items.map((item) => item.id),
         body: {
           status: 'CANCELLED',
           note,
         },
       })
-      toast.success('Đã huỷ món')
+
+      if (result.updatedIds.length > 0) {
+        removeSelectedIds(result.updatedIds)
+        toast.success(result.updatedIds.length === 1 ? 'Đã huỷ món' : `Đã huỷ ${result.updatedIds.length} món`)
+      }
+
+      if (result.failed.length > 0) {
+        const failedIds = new Set(result.failed.map((failure) => failure.itemId))
+        setCancelTarget((previous) =>
+          previous ? { ...previous, items: previous.items.filter((item) => failedIds.has(item.id)) } : previous,
+        )
+        void ordersQuery.refetch()
+        throw result.failed[0].error
+      }
     } catch (error) {
       void ordersQuery.refetch()
       throw error
     } finally {
-      setPendingItemId(null)
+      setIsBulkPending(false)
     }
+  }
+
+  const handleOpenCancelItem = (item: TabOrderItemType, contextLabel: string) => {
+    setCancelTarget({
+      items: [{ id: item.id, nameSnapshot: item.nameSnapshot, quantity: item.quantity }],
+      contextLabel,
+    })
+  }
+
+  const handleOpenBulkCancel = () => {
+    if (selectedEntries.length === 0) return
+
+    const contexts = new Set(
+      selectedEntries.map(({ batch, item }) => getTableTabLabel(batch.session.tableName, item.tab.label)),
+    )
+
+    setCancelTarget({
+      items: selectedEntries.map(({ item }) => ({
+        id: item.id,
+        nameSnapshot: item.nameSnapshot,
+        quantity: item.quantity,
+      })),
+      contextLabel: contexts.size === 1 ? Array.from(contexts)[0] : 'Nhiều nhóm',
+    })
+  }
+
+  const handleMoveItem = (batch: StaffTabOrderBatchType, item: TabOrderItemType) => {
+    setMoveTarget({
+      sessionId: batch.session.id,
+      tableName: batch.session.tableName,
+      sourceTabId: item.tabId,
+      sourceTabLabel: item.tab.label,
+      description: `${item.nameSnapshot} ×${item.quantity}`,
+      itemIds: [item.id],
+    })
+  }
+
+  const handleMoveBatch = (batch: StaffTabOrderBatchType, sourceTab: OrderBoardTab) => {
+    const movableQuantity = batch.orderItems
+      .filter((item) => item.tabId === sourceTab.id && item.status !== 'CANCELLED' && item.status !== 'REJECTED')
+      .reduce((total, item) => total + item.quantity, 0)
+
+    setMoveTarget({
+      sessionId: batch.session.id,
+      tableName: batch.session.tableName,
+      sourceTabId: sourceTab.id,
+      sourceTabLabel: sourceTab.label,
+      description: `cả đợt (${movableQuantity} món)`,
+      batchId: batch.id,
+    })
+  }
+
+  const handleBulkMove = () => {
+    if (!selectedSameTab || selectedEntries.length === 0) return
+
+    const first = selectedEntries[0]
+
+    setMoveTarget({
+      sessionId: first.batch.session.id,
+      tableName: first.batch.session.tableName,
+      sourceTabId: first.item.tabId,
+      sourceTabLabel: first.item.tab.label,
+      description: `${selectedEntries.length} món đã chọn`,
+      itemIds: selectedEntries.map(({ item }) => item.id),
+    })
   }
 
   const realtimeLabel =
@@ -334,7 +604,7 @@ export default function OrdersView() {
         : 'Mất kết nối · đang thử lại'
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className={cn('mt-4 space-y-4', view === 'active' && selectedEntries.length > 0 && 'pb-24')}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <Tabs value={view} onValueChange={handleViewChange}>
@@ -361,9 +631,9 @@ export default function OrdersView() {
             <MagnifyingGlassIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              aria-label="Tìm theo bàn, tên khách hoặc món"
-              placeholder="Tìm bàn, khách hoặc món"
+              onChange={(event) => handleSearchChange(event.target.value)}
+              aria-label="Tìm theo bàn, nhóm hoặc món"
+              placeholder="Tìm bàn, nhóm hoặc món"
               className="h-11 pl-8"
             />
           </div>
@@ -422,21 +692,32 @@ export default function OrdersView() {
       </ToggleGroup>
 
       {ordersQuery.isLoading ? (
-        <div className="flex flex-col gap-3" role="status" aria-live="polite" aria-busy="true">
+        <div className="flex flex-col gap-4" role="status" aria-live="polite" aria-busy="true">
           <span className="sr-only">Đang tải danh sách đơn...</span>
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Card key={index} aria-hidden="true">
-              <CardContent className="flex flex-col gap-2 p-4">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Card key={index} aria-hidden="true" className="overflow-hidden shadow-none">
+              <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/20 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-4 w-36" />
+                </div>
+                <Skeleton className="h-11 w-28" />
+              </div>
+              <div className="space-y-3 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-5 w-36" />
-                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-11 w-24" />
                 </div>
-                <div className="mt-2 flex flex-col gap-2">
-                  <Skeleton className="h-5 w-1/2" />
-                  <Skeleton className="h-4 w-2/3" />
-                  <Skeleton className="h-8 w-32" />
-                </div>
-              </CardContent>
+                {Array.from({ length: 2 }).map((_, rowIndex) => (
+                  <div key={rowIndex} className="flex items-start justify-between gap-3 py-1">
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-4 w-1/2" />
+                      <Skeleton className="h-3 w-2/3" />
+                    </div>
+                    <Skeleton className="h-11 w-11" />
+                  </div>
+                ))}
+              </div>
             </Card>
           ))}
         </div>
@@ -496,31 +777,115 @@ export default function OrdersView() {
         </Empty>
       ) : (
         <div className="space-y-4">
-          {filteredBatches.map((batch) => (
-            <OrderBatchCard
-              key={batch.id}
-              batch={batch}
-              pendingItemId={pendingItemId}
-              onServe={(item) => void handleServeItem(item)}
-              onCancel={(item) => setCancelTarget({ item, tableName: batch.session.tableName })}
-              onViewDetails={setDetailItem}
-              onCheckout={
-                batch.session.status === 'OPEN' && firstBatchIdBySession.get(batch.session.id) === batch.id
-                  ? () => setCheckoutSessionId(batch.session.id)
-                  : undefined
-              }
-            />
-          ))}
+          {groupedSessions.map((sessionBatches) => {
+            const session = sessionBatches[0].session
+
+            return view === 'active' ? (
+              <OrderTableBoard
+                key={session.id}
+                sessionId={session.id}
+                sessionBatches={sessionBatches}
+                mode="active"
+                selectedItemIds={selectedItemIds}
+                pendingItemId={pendingItemId}
+                bulkPending={isBulkPending}
+                onToggleItems={toggleSelection}
+                onServeItem={(item) => void handleServeItem(item)}
+                onServeItems={(items) => void handleBulkServe(items)}
+                onCancelItem={handleOpenCancelItem}
+                onMoveItem={handleMoveItem}
+                onMoveBatch={handleMoveBatch}
+                onViewDetails={setDetailItem}
+                onCheckout={setCheckoutTabId}
+              />
+            ) : (
+              <OrderTableBoard
+                key={session.id}
+                sessionId={session.id}
+                sessionBatches={sessionBatches}
+                mode="history"
+                selectedItemIds={EMPTY_SELECTED_IDS}
+                pendingItemId={null}
+                bulkPending={false}
+                onToggleItems={toggleSelection}
+                onServeItem={(item) => void handleServeItem(item)}
+                onServeItems={(items) => void handleBulkServe(items)}
+                onCancelItem={handleOpenCancelItem}
+                onMoveItem={handleMoveItem}
+                onMoveBatch={handleMoveBatch}
+                onViewDetails={setDetailItem}
+              />
+            )
+          })}
         </div>
       )}
+
+      {view === 'active' && selectedEntries.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Thao tác món đã chọn"
+          className="fixed bottom-4 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-popover p-2.5 shadow-lg"
+        >
+          <span className="mr-auto px-1 text-sm font-medium tabular-nums">Đã chọn {selectedEntries.length} món</span>
+          {selectedReadyItems.length > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              className="h-11 gap-1.5"
+              disabled={selectionBusy}
+              onClick={() => void handleBulkServe(selectedReadyItems)}
+            >
+              {isBulkPending ? (
+                <CircleNotchIcon className="size-4 animate-spin" />
+              ) : (
+                <BowlSteamIcon className="size-4" />
+              )}
+              Giao món xong ({selectedReadyItems.length})
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 gap-1.5"
+            disabled={selectionBusy || !selectedSameTab}
+            title={!selectedSameTab ? 'Chỉ chuyển được các món trong cùng một nhóm' : undefined}
+            onClick={handleBulkMove}
+          >
+            <ArrowsLeftRightIcon className="size-4" />
+            Chuyển nhóm ({selectedEntries.length})
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={selectionBusy}
+            onClick={handleOpenBulkCancel}
+          >
+            <XCircleIcon className="size-4" />
+            Huỷ ({selectedEntries.length})
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-11"
+            disabled={selectionBusy}
+            onClick={clearSelection}
+          >
+            Bỏ chọn
+          </Button>
+        </div>
+      ) : null}
 
       <CancelOrderItemDialog
         open={cancelTarget !== null}
         onOpenChange={(open) => {
           if (!open) setCancelTarget(null)
         }}
-        item={cancelTarget?.item ?? null}
-        contextLabel={cancelTarget?.tableName ?? ''}
+        items={cancelTarget?.items ?? null}
+        contextLabel={cancelTarget?.contextLabel ?? ''}
         onSubmit={handleCancelSubmit}
       />
       <OrderItemDetailSheet
@@ -531,11 +896,19 @@ export default function OrdersView() {
         item={detailItem}
       />
       <CheckoutSessionDialog
-        open={checkoutSessionId !== null}
-        sessionId={checkoutSessionId}
+        open={checkoutTabId !== null}
+        tabId={checkoutTabId}
         onOpenChange={(open) => {
-          if (!open) setCheckoutSessionId(null)
+          if (!open) setCheckoutTabId(null)
         }}
+      />
+      <MoveOrderItemsDialog
+        open={moveTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setMoveTarget(null)
+        }}
+        target={moveTarget}
+        onSuccess={clearSelection}
       />
     </div>
   )

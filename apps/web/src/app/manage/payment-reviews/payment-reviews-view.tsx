@@ -78,7 +78,8 @@ export default function PaymentReviewsView() {
         event.type === 'payment.settlement.changed' ||
         event.type === 'payment.confirmed' ||
         event.type === 'payment.qr.changed' ||
-        event.type === 'session.closed'
+        event.type === 'session.closed' ||
+        event.type === 'bill_tab.updated'
       ) {
         void queryClient.invalidateQueries({ queryKey: paymentReviewQueryKeys.root })
         void queryClient.invalidateQueries({ queryKey: reconciliationQueryKeys.root })

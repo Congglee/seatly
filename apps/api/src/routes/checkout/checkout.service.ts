@@ -6,7 +6,7 @@ import {
   SessionNotFoundException,
   SessionRestaurantSuspendedException,
 } from '../sessions/sessions.error'
-import type { SessionSettlementState } from '../../shared/payment/settlement'
+import type { TabSettlementState } from '../../shared/payment/settlement'
 import { buildBillVersion } from './bill-version.util'
 import {
   BillChangedException,
@@ -19,33 +19,34 @@ import {
   PaymentQrNotFoundException,
   PaymentQrRequiredException,
   PaymentQrTransferPendingException,
+  PaymentTabClosedException,
+  PaymentTabNotFoundException,
   PaymentUnderReviewException,
   ReconciliationNoteNotAllowedException,
   ReconciliationNoteRequiredException,
 } from './checkout.error'
 import type {
   BillItemType,
+  BillTabBillType,
+  BillTabPaymentQrResType,
+  BillTabPaymentQrType,
+  BillTabPaymentType,
   ConfirmPaymentBodyType,
   PaymentAccountResType,
   PaymentAccountType,
-  PaymentQrResType,
-  PaymentQrType,
   PaymentTransferReportType,
-  PaymentType,
-  SessionBillType,
-  SessionCloseResultType,
   UpdatePaymentAccountBodyType,
 } from './checkout.model'
 import {
   CheckoutRepository,
   type CheckoutCloseRecord,
-  type CheckoutSessionRecord,
+  type CheckoutTabRecord,
   type PaymentAccountRecord,
   type PaymentQrRecord,
   type PaymentRecord,
 } from './checkout.repo'
 
-const toBillItem = (item: CheckoutSessionRecord['orderItems'][number]): BillItemType => ({
+const toBillItem = (item: CheckoutTabRecord['orderItems'][number]): BillItemType => ({
   id: item.id,
   batchId: item.batchId,
   menuItemId: item.menuItemId,
@@ -73,21 +74,25 @@ const toPaymentTransferReport = (qr: PaymentQrRecord): PaymentTransferReportType
   invalidatedAt: qr.invalidatedAt?.toISOString() ?? null,
 })
 
-const toSessionBill = (session: CheckoutSessionRecord, settlement: SessionSettlementState): SessionBillType => {
-  const items = session.orderItems.map(toBillItem)
+const toBillTabBill = (tab: CheckoutTabRecord, settlement: TabSettlementState): BillTabBillType => {
+  const items = tab.orderItems.map(toBillItem)
   const amountDueVnd = items.reduce((total, item) => total + item.lineTotalVnd, 0)
   const itemCount = items.reduce((total, item) => total + item.quantity, 0)
   const unservedItemCount = items.filter((item) => item.isUnserved).reduce((total, item) => total + item.quantity, 0)
-  const pendingTransferQr = session.status === 'OPEN' ? session.paymentQrs[0] : undefined
+  const pendingTransferQr = tab.status === 'OPEN' && tab.session.status === 'OPEN' ? tab.paymentQrs[0] : undefined
 
   return {
-    sessionId: session.id,
-    tableId: session.tableId,
-    tableName: session.table.name,
-    guestDisplayName: session.guestDisplayName,
-    openedAt: session.openedAt.toISOString(),
-    status: session.status,
-    billVersion: buildBillVersion(session.orderItems),
+    tabId: tab.id,
+    sessionId: tab.sessionId,
+    sessionStatus: tab.session.status,
+    tableId: tab.session.table.id,
+    tableName: tab.session.table.name,
+    sessionDisplayName: tab.session.guestDisplayName,
+    tabNumber: tab.number,
+    tabLabel: tab.label,
+    tabStatus: tab.status,
+    openedAt: tab.openedAt.toISOString(),
+    billVersion: buildBillVersion(tab.orderItems),
     items,
     amountDueVnd,
     itemCount,
@@ -98,9 +103,10 @@ const toSessionBill = (session: CheckoutSessionRecord, settlement: SessionSettle
   }
 }
 
-const toPayment = (payment: PaymentRecord): PaymentType => ({
+const toTabPayment = (payment: PaymentRecord): BillTabPaymentType => ({
   id: payment.id,
   sessionId: payment.sessionId,
+  tabId: payment.tabId,
   method: payment.method,
   amountDueVnd: payment.amountDueVnd,
   amountReceivedVnd: payment.amountReceivedVnd,
@@ -111,9 +117,15 @@ const toPayment = (payment: PaymentRecord): PaymentType => ({
   confirmationSource: payment.confirmationSource,
 })
 
-const toPaymentQr = (qr: PaymentQrRecord, paymentReference: string): PaymentQrType => ({
+const toTabPaymentQr = (
+  qr: PaymentQrRecord,
+  sessionId: string,
+  tabId: string,
+  paymentReference: string,
+): BillTabPaymentQrType => ({
   id: qr.id,
-  sessionId: qr.sessionId,
+  sessionId,
+  tabId,
   paymentReference,
   version: qr.version,
   amountVnd: qr.amountVnd,
@@ -131,21 +143,24 @@ const toPaymentAccount = (account: PaymentAccountRecord): PaymentAccountType => 
   updatedAt: account.updatedAt.toISOString(),
 })
 
-const toCloseResult = (
-  result: CheckoutCloseRecord,
-  closeReason: 'PAYMENT_CONFIRMED' | 'ABANDONED_UNPAID',
-  amountDueVnd: number,
-): SessionCloseResultType => ({
-  sessionId: result.session.id,
-  status: 'CLOSED',
-  closeReason,
-  closedAt: result.closedAt.toISOString(),
-  closedByName: result.closedByName,
-  closeSource: 'MANUAL',
-  amountDueVnd,
-  amountReceivedVnd: result.payment?.amountReceivedVnd ?? null,
-  payment: result.payment ? toPayment(result.payment) : null,
-})
+const toCloseResult = (result: CheckoutCloseRecord) => {
+  const amountDueVnd = result.tab.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
+
+  return {
+    tabId: result.tab.id,
+    sessionId: result.tab.sessionId,
+    sessionStatus: result.sessionStatus,
+    tabStatus: 'CLOSED' as const,
+    closeReason:
+      result.tab.closeReason === 'ABANDONED_UNPAID' ? ('ABANDONED_UNPAID' as const) : ('PAYMENT_CONFIRMED' as const),
+    closedAt: result.closedAt.toISOString(),
+    closedByName: result.closedByName,
+    closeSource: result.tab.closeSource ?? 'MANUAL',
+    amountDueVnd,
+    amountReceivedVnd: result.payment?.amountReceivedVnd ?? null,
+    payment: result.payment ? toTabPayment(result.payment) : null,
+  }
+}
 
 @Injectable()
 export class CheckoutService {
@@ -154,15 +169,15 @@ export class CheckoutService {
     private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
-  async getBill(restaurantId: string, sessionId: string): Promise<SessionBillType> {
-    const session = await this.checkoutRepository.findSessionBill(restaurantId, sessionId)
+  async getTabBill(restaurantId: string, tabId: string): Promise<BillTabBillType> {
+    const tab = await this.checkoutRepository.findTabBill(restaurantId, tabId)
 
-    if (!session) {
-      throw SessionNotFoundException
+    if (!tab) {
+      throw PaymentTabNotFoundException
     }
 
-    const settlement = await this.checkoutRepository.getSettlementState(session.id)
-    return toSessionBill(session, settlement)
+    const settlement = await this.checkoutRepository.getSettlementState(tab.id)
+    return toBillTabBill(tab, settlement)
   }
 
   async getPaymentAccount(restaurantId: string): Promise<PaymentAccountResType> {
@@ -179,6 +194,7 @@ export class CheckoutService {
           restaurantId,
           payload: {
             sessionId: qr.sessionId,
+            tabId: qr.tabId,
             qrId: qr.id,
             change: 'invalidated',
           },
@@ -191,48 +207,54 @@ export class CheckoutService {
     }
   }
 
-  async getStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {
-    const session = await this.checkoutRepository.findSessionWithActiveQr(restaurantId, sessionId)
+  async getStaffPaymentQr(restaurantId: string, tabId: string): Promise<BillTabPaymentQrResType> {
+    const tab = await this.checkoutRepository.findTabWithActiveQr(restaurantId, tabId)
 
-    if (!session) {
-      throw SessionNotFoundException
+    if (!tab) {
+      throw PaymentTabNotFoundException
     }
 
-    const settlement = await this.checkoutRepository.getSettlementState(session.id)
-    const activeQr = settlement.settlementStatus === 'UNCONFIRMED' ? session.paymentQrs[0] : undefined
-    const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
-    const paymentReference = activeQr ? (activeQr.transferCode ?? session.paymentReference) : null
+    const settlement = await this.checkoutRepository.getSettlementState(tab.id)
+    const activeQr =
+      settlement.settlementStatus === 'UNCONFIRMED' && tab.status === 'OPEN' && tab.session.status === 'OPEN'
+        ? tab.paymentQrs[0]
+        : undefined
+    const reportedQr = await this.checkoutRepository.findLatestReportedQr(tab.id)
+    const paymentReference = activeQr ? (activeQr.transferCode ?? tab.paymentReference) : null
 
     return {
-      sessionId: session.id,
+      tabId: tab.id,
+      sessionId: tab.sessionId,
       paymentReference,
-      qr: activeQr ? toPaymentQr(activeQr, paymentReference as string) : null,
+      qr: activeQr ? toTabPaymentQr(activeQr, tab.sessionId, tab.id, paymentReference as string) : null,
       pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
       settlementStatus: settlement.settlementStatus,
       orderingPaused: settlement.orderingPaused,
     }
   }
 
-  async ensureStaffPaymentQr(restaurantId: string, sessionId: string): Promise<PaymentQrResType> {
+  async ensureStaffPaymentQr(restaurantId: string, tabId: string): Promise<BillTabPaymentQrResType> {
     try {
-      const result = await this.checkoutRepository.ensurePaymentQr({ restaurantId, sessionId })
-      const qr = toPaymentQr(result.qr, result.paymentReference)
+      const result = await this.checkoutRepository.ensurePaymentQr({ restaurantId, tabId })
+      const qr = toTabPaymentQr(result.qr, result.qr.sessionId, result.qr.tabId, result.paymentReference)
 
       if (result.created) {
         this.realtimeGateway.emitPaymentQrChanged({
           restaurantId,
           payload: {
-            sessionId,
+            sessionId: result.qr.sessionId,
+            tabId: result.qr.tabId,
             qrId: qr.id,
             change: 'created',
           },
         })
       }
 
-      const settlement = await this.checkoutRepository.getSettlementState(sessionId)
+      const settlement = await this.checkoutRepository.getSettlementState(tabId)
 
       return {
-        sessionId,
+        tabId,
+        sessionId: result.qr.sessionId,
         paymentReference: result.paymentReference,
         qr,
         pendingTransfer: result.qr.transferReportedAt ? toPaymentTransferReport(result.qr) : null,
@@ -244,46 +266,55 @@ export class CheckoutService {
     }
   }
 
-  async getGuestPaymentQr(sessionId: string): Promise<PaymentQrResType> {
-    const session = await this.checkoutRepository.findSessionWithActiveQr(null, sessionId)
+  async getGuestPaymentQr(tabId: string): Promise<BillTabPaymentQrResType> {
+    const tab = await this.checkoutRepository.findTabWithActiveQr(null, tabId)
 
-    if (!session) {
-      throw SessionNotFoundException
+    if (!tab) {
+      throw PaymentTabNotFoundException
     }
 
-    if (session.restaurant.status !== 'ACTIVE') {
+    if (tab.session.restaurant.status !== 'ACTIVE') {
       throw SessionRestaurantSuspendedException
     }
 
-    if (session.status !== 'OPEN') {
+    if (tab.session.status !== 'OPEN') {
       throw SessionClosedException
     }
 
-    const settlement = await this.checkoutRepository.getSettlementState(session.id)
-    const activeQr = settlement.settlementStatus === 'UNCONFIRMED' ? session.paymentQrs[0] : undefined
-    const reportedQr = await this.checkoutRepository.findLatestReportedQr(session.id)
-    const paymentReference = activeQr ? (activeQr.transferCode ?? session.paymentReference) : null
+    if (tab.status !== 'OPEN') {
+      throw PaymentTabClosedException
+    }
+
+    const settlement = await this.checkoutRepository.getSettlementState(tab.id)
+    const activeQr =
+      settlement.settlementStatus === 'UNCONFIRMED' && tab.status === 'OPEN' && tab.session.status === 'OPEN'
+        ? tab.paymentQrs[0]
+        : undefined
+    const reportedQr = await this.checkoutRepository.findLatestReportedQr(tab.id)
+    const paymentReference = activeQr ? (activeQr.transferCode ?? tab.paymentReference) : null
 
     return {
-      sessionId: session.id,
+      tabId: tab.id,
+      sessionId: tab.sessionId,
       paymentReference,
-      qr: activeQr ? toPaymentQr(activeQr, paymentReference as string) : null,
+      qr: activeQr ? toTabPaymentQr(activeQr, tab.sessionId, tab.id, paymentReference as string) : null,
       pendingTransfer: reportedQr ? toPaymentTransferReport(reportedQr) : null,
       settlementStatus: settlement.settlementStatus,
       orderingPaused: settlement.orderingPaused,
     }
   }
 
-  async reportGuestPaymentQrTransfer(sessionId: string, qrId: string): Promise<PaymentQrType> {
+  async reportGuestPaymentQrTransfer(tabId: string, qrId: string): Promise<BillTabPaymentQrType> {
     try {
-      const result = await this.checkoutRepository.reportGuestQrTransfer(sessionId, qrId)
-      const qr = toPaymentQr(result.qr, result.paymentReference)
+      const result = await this.checkoutRepository.reportGuestQrTransfer(tabId, qrId)
+      const qr = toTabPaymentQr(result.qr, result.sessionId, result.tabId, result.paymentReference)
 
       if (result.changed) {
         this.realtimeGateway.emitPaymentQrChanged({
           restaurantId: result.restaurantId,
           payload: {
-            sessionId,
+            sessionId: result.sessionId,
+            tabId: result.tabId,
             qrId: qr.id,
             change: 'reported',
           },
@@ -296,28 +327,20 @@ export class CheckoutService {
     }
   }
 
-  async confirmPayment(
-    user: AccessTokenPayload,
-    sessionId: string,
-    body: ConfirmPaymentBodyType,
-  ): Promise<SessionCloseResultType> {
+  async confirmPayment(user: AccessTokenPayload, tabId: string, body: ConfirmPaymentBodyType) {
     const reconciliationNote = body.reconciliationNote?.trim() || null
 
     try {
       const result = await this.checkoutRepository.confirmPayment({
         restaurantId: user.restaurantId,
-        sessionId,
+        tabId,
         membershipId: user.membershipId,
         method: body.method,
         billVersion: body.billVersion,
         amountReceivedVnd: body.amountReceivedVnd,
         reconciliationNote,
       })
-      const amountDueVnd = result.session.orderItems.reduce(
-        (total, item) => total + item.unitPriceVnd * item.quantity,
-        0,
-      )
-      const response = toCloseResult(result, 'PAYMENT_CONFIRMED', amountDueVnd)
+      const response = toCloseResult(result)
       const payment = response.payment
 
       if (payment) {
@@ -325,6 +348,7 @@ export class CheckoutService {
           restaurantId: user.restaurantId,
           payload: {
             sessionId: response.sessionId,
+            tabId: response.tabId,
             paymentId: payment.id,
             method: payment.method,
             amountDueVnd: payment.amountDueVnd,
@@ -335,14 +359,36 @@ export class CheckoutService {
         })
       }
 
-      this.realtimeGateway.emitSessionClosed({
+      this.realtimeGateway.emitPaymentQrChanged({
         restaurantId: user.restaurantId,
         payload: {
           sessionId: response.sessionId,
+          tabId: response.tabId,
+          qrId: null,
+          change: 'invalidated',
+        },
+      })
+
+      this.realtimeGateway.emitBillTabClosed({
+        restaurantId: user.restaurantId,
+        payload: {
+          sessionId: response.sessionId,
+          tabId: response.tabId,
           closeReason: response.closeReason,
           closedAt: response.closedAt,
         },
       })
+
+      if (response.sessionStatus === 'CLOSED') {
+        this.realtimeGateway.emitSessionClosed({
+          restaurantId: user.restaurantId,
+          payload: {
+            sessionId: response.sessionId,
+            closeReason: response.closeReason,
+            closedAt: response.closedAt,
+          },
+        })
+      }
 
       return response
     } catch (error) {
@@ -350,27 +396,45 @@ export class CheckoutService {
     }
   }
 
-  async abandonSession(user: AccessTokenPayload, sessionId: string): Promise<SessionCloseResultType> {
+  async abandonTab(user: AccessTokenPayload, tabId: string) {
     try {
-      const result = await this.checkoutRepository.abandonSession({
+      const result = await this.checkoutRepository.abandonTab({
         restaurantId: user.restaurantId,
-        sessionId,
+        tabId,
         membershipId: user.membershipId,
       })
-      const amountDueVnd = result.session.orderItems.reduce(
-        (total, item) => total + item.unitPriceVnd * item.quantity,
-        0,
-      )
-      const response = toCloseResult(result, 'ABANDONED_UNPAID', amountDueVnd)
+      const response = toCloseResult(result)
 
-      this.realtimeGateway.emitSessionClosed({
+      this.realtimeGateway.emitPaymentQrChanged({
         restaurantId: user.restaurantId,
         payload: {
           sessionId: response.sessionId,
+          tabId: response.tabId,
+          qrId: null,
+          change: 'invalidated',
+        },
+      })
+
+      this.realtimeGateway.emitBillTabClosed({
+        restaurantId: user.restaurantId,
+        payload: {
+          sessionId: response.sessionId,
+          tabId: response.tabId,
           closeReason: response.closeReason,
           closedAt: response.closedAt,
         },
       })
+
+      if (response.sessionStatus === 'CLOSED') {
+        this.realtimeGateway.emitSessionClosed({
+          restaurantId: user.restaurantId,
+          payload: {
+            sessionId: response.sessionId,
+            closeReason: response.closeReason,
+            closedAt: response.closedAt,
+          },
+        })
+      }
 
       return response
     } catch (error) {
@@ -385,6 +449,10 @@ export class CheckoutService {
           throw SessionNotFoundException
         case 'SESSION_CLOSED':
           throw SessionClosedException
+        case 'TAB_NOT_FOUND':
+          throw PaymentTabNotFoundException
+        case 'TAB_CLOSED':
+          throw PaymentTabClosedException
         case 'RESTAURANT_SUSPENDED':
           throw SessionRestaurantSuspendedException
         case 'RECONCILIATION_NOTE_REQUIRED':
@@ -399,10 +467,6 @@ export class CheckoutService {
           throw PaymentQrTransferPendingException
         case 'PAYMENT_UNDER_REVIEW':
           throw PaymentUnderReviewException
-        case 'BILL_CHANGED':
-          throw BillChangedException
-        case 'PAYMENT_AMOUNT_LIMIT_EXCEEDED':
-          throw PaymentAmountLimitExceededException
         case 'PAYMENT_QR_REQUIRED':
           throw PaymentQrRequiredException
         case 'PAYMENT_QR_INVALID':
@@ -411,6 +475,10 @@ export class CheckoutService {
           throw PaymentQrNotFoundException
         case 'PAYMENT_QR_AMOUNT_INVALID':
           throw PaymentQrAmountInvalidException
+        case 'BILL_CHANGED':
+          throw BillChangedException
+        case 'PAYMENT_AMOUNT_LIMIT_EXCEEDED':
+          throw PaymentAmountLimitExceededException
       }
     }
 

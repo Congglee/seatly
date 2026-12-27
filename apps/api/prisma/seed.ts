@@ -229,8 +229,10 @@ async function main(): Promise<void> {
         await tx.orderItemOption.deleteMany({
           where: { orderItem: { restaurantId: { in: seededRestaurantIds } } },
         })
+        await tx.orderItemTabMove.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.orderItem.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.orderBatch.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
+        await tx.billTab.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.sessionTableMove.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.session.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
         await tx.menuOption.deleteMany({ where: { restaurantId: { in: seededRestaurantIds } } })
@@ -420,6 +422,7 @@ async function main(): Promise<void> {
         const kitchenMembershipId = staff.kitchen.membershipId
 
         const historySessionId = seedId(`session:${tenant.key}:history`)
+        const historyTabId = seedId(`tab:${tenant.key}:history`)
         const historyTableId = seedId(`table:${tenant.key}:1`)
         const historyBatchId = seedId(`batch:${tenant.key}:history`)
         const historyBatchKey = seedId(`idempotency:${tenant.key}:history`)
@@ -431,7 +434,6 @@ async function main(): Promise<void> {
             tableId: historyTableId,
             status: 'CLOSED',
             guestDisplayName: 'Bàn 1',
-            paymentReference: paymentReference(`session:${tenant.key}:history`),
             openedAt: historyOpenedAt,
             openedByType: 'GUEST',
             openedByMembershipId: null,
@@ -447,7 +449,6 @@ async function main(): Promise<void> {
             tableId: historyTableId,
             status: 'CLOSED',
             guestDisplayName: 'Bàn 1',
-            paymentReference: paymentReference(`session:${tenant.key}:history`),
             openedAt: historyOpenedAt,
             openedByType: 'GUEST',
             openedByMembershipId: null,
@@ -457,6 +458,29 @@ async function main(): Promise<void> {
             closedByMembershipId: employeeMembershipId,
             closeNote: null,
           },
+        })
+
+        const historyTabData = {
+          restaurantId,
+          sessionId: historySessionId,
+          number: 1,
+          label: 'Nhóm 1',
+          paymentReference: paymentReference(`session:${tenant.key}:history`),
+          status: 'CLOSED' as const,
+          openedByType: 'GUEST',
+          openedByMembershipId: null,
+          openedAt: historyOpenedAt,
+          closedAt: historyClosedAt,
+          closeReason: 'PAYMENT_CONFIRMED' as const,
+          closeSource: 'MANUAL' as const,
+          closedByMembershipId: employeeMembershipId,
+          closeNote: null,
+        }
+
+        await tx.billTab.upsert({
+          where: { id: historyTabId },
+          update: historyTabData,
+          create: { id: historyTabId, ...historyTabData },
         })
 
         await tx.orderBatch.upsert({
@@ -518,6 +542,7 @@ async function main(): Promise<void> {
             update: {
               restaurantId,
               sessionId: historySessionId,
+              tabId: historyTabId,
               batchId: historyBatchId,
               menuItemId: seedId(`item:${tenant.key}:${line.slug}`),
               nameSnapshot: menuItem.name,
@@ -535,6 +560,7 @@ async function main(): Promise<void> {
               id: itemId,
               restaurantId,
               sessionId: historySessionId,
+              tabId: historyTabId,
               batchId: historyBatchId,
               menuItemId: seedId(`item:${tenant.key}:${line.slug}`),
               nameSnapshot: menuItem.name,
@@ -645,6 +671,7 @@ async function main(): Promise<void> {
           update: {
             restaurantId,
             sessionId: historySessionId,
+            tabId: historyTabId,
             method: 'CASH',
             amountDueVnd: historyDueTotal,
             amountReceivedVnd: historyDueTotal,
@@ -657,6 +684,7 @@ async function main(): Promise<void> {
             id: seedId(`payment:${tenant.key}:history`),
             restaurantId,
             sessionId: historySessionId,
+            tabId: historyTabId,
             method: 'CASH',
             amountDueVnd: historyDueTotal,
             amountReceivedVnd: historyDueTotal,
@@ -669,6 +697,7 @@ async function main(): Promise<void> {
 
         if (tenant.key === 'b') {
           const openSessionId = seedId('session:b:open')
+          const openTabId = seedId('tab:b:open')
           const openTableId = seedId('table:b:2')
           const openBatchId = seedId('batch:b:open')
           const openBatchKey = seedId('idempotency:b:open')
@@ -680,7 +709,6 @@ async function main(): Promise<void> {
               tableId: openTableId,
               status: 'OPEN',
               guestDisplayName: 'Bàn 2',
-              paymentReference: paymentReference('session:b:open'),
               openedAt: openNow,
               openedByType: 'GUEST',
               openedByMembershipId: null,
@@ -696,11 +724,33 @@ async function main(): Promise<void> {
               tableId: openTableId,
               status: 'OPEN',
               guestDisplayName: 'Bàn 2',
-              paymentReference: paymentReference('session:b:open'),
               openedAt: openNow,
               openedByType: 'GUEST',
               openedByMembershipId: null,
             },
+          })
+
+          const openTabData = {
+            restaurantId,
+            sessionId: openSessionId,
+            number: 1,
+            label: 'Nhóm 1',
+            paymentReference: paymentReference('session:b:open'),
+            status: 'OPEN' as const,
+            openedByType: 'GUEST',
+            openedByMembershipId: null,
+            openedAt: openNow,
+            closedAt: null,
+            closeReason: null,
+            closeSource: null,
+            closedByMembershipId: null,
+            closeNote: null,
+          }
+
+          await tx.billTab.upsert({
+            where: { id: openTabId },
+            update: openTabData,
+            create: { id: openTabId, ...openTabData },
           })
 
           await tx.orderBatch.upsert({
@@ -734,6 +784,7 @@ async function main(): Promise<void> {
             update: {
               restaurantId,
               sessionId: openSessionId,
+              tabId: openTabId,
               batchId: openBatchId,
               menuItemId: seedId('item:b:com-ga'),
               nameSnapshot: openLine.name,
@@ -751,6 +802,7 @@ async function main(): Promise<void> {
               id: openItemId,
               restaurantId,
               sessionId: openSessionId,
+              tabId: openTabId,
               batchId: openBatchId,
               menuItemId: seedId('item:b:com-ga'),
               nameSnapshot: openLine.name,

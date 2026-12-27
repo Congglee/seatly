@@ -1,6 +1,7 @@
 export {
   createServiceRequestBodySchema,
   guestServiceRequestsResSchema,
+  guestTabServiceRequestsResSchema,
   serviceRequestSchema,
   serviceRequestStatusSchema,
   serviceRequestStatusValues,
@@ -14,6 +15,7 @@ export {
 export type {
   CreateServiceRequestBodyType,
   GuestServiceRequestsResType,
+  GuestTabServiceRequestsResType,
   ServiceRequestEntityType,
   ServiceRequestStatus,
   ServiceRequestType,

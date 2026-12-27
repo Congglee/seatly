@@ -7,14 +7,23 @@ import type { OrderItemType } from '@seatly/shared'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { useEffect, useRef, useState } from 'react'
 
+type CancelOrderItemTarget = Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
+
 interface CancelOrderItemFormProps {
-  item: Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'>
+  itemKey: string
+  submitLabel?: string
   onSubmit: (note: string) => Promise<void>
   onBack: () => void
   onSuccess: () => void
 }
 
-export function CancelOrderItemForm({ item, onSubmit, onBack, onSuccess }: CancelOrderItemFormProps) {
+export function CancelOrderItemForm({
+  itemKey,
+  submitLabel = 'Huỷ món',
+  onSubmit,
+  onBack,
+  onSuccess,
+}: CancelOrderItemFormProps) {
   const [note, setNote] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -25,7 +34,7 @@ export function CancelOrderItemForm({ item, onSubmit, onBack, onSuccess }: Cance
     setErrorMessage(null)
     setIsSubmitting(false)
     submittingRef.current = false
-  }, [item.id])
+  }, [itemKey])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -85,7 +94,7 @@ export function CancelOrderItemForm({ item, onSubmit, onBack, onSuccess }: Cance
         </Button>
         <Button type="submit" variant="destructive" className="h-11" disabled={isSubmitting}>
           {isSubmitting ? <CircleNotchIcon className="size-4 animate-spin" /> : null}
-          Huỷ món
+          {submitLabel}
         </Button>
       </div>
     </form>
@@ -95,7 +104,7 @@ export function CancelOrderItemForm({ item, onSubmit, onBack, onSuccess }: Cance
 interface CancelOrderItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  item: Pick<OrderItemType, 'id' | 'nameSnapshot' | 'quantity'> | null
+  items: CancelOrderItemTarget[] | null
   contextLabel: string
   onSubmit: (note: string) => Promise<void>
 }
@@ -103,24 +112,35 @@ interface CancelOrderItemDialogProps {
 export default function CancelOrderItemDialog({
   open,
   onOpenChange,
-  item,
+  items,
   contextLabel,
   onSubmit,
 }: CancelOrderItemDialogProps) {
-  if (!item) return null
+  if (!items || items.length === 0) return null
+
+  const isBulk = items.length > 1
+  const singleItem = items[0]
+  const itemKey = items.map((item) => item.id).join(':')
+  const namesPreview = items
+    .slice(0, 3)
+    .map((item) => item.nameSnapshot)
+    .join(', ')
+  const nameSummary = items.length > 3 ? `${namesPreview} và ${items.length - 3} món khác` : namesPreview
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader className="text-left">
-          <DialogTitle>Huỷ món</DialogTitle>
+          <DialogTitle>{isBulk ? `Huỷ ${items.length} món đã chọn` : 'Huỷ món'}</DialogTitle>
           <DialogDescription>
-            {contextLabel} · {item.nameSnapshot} ×{item.quantity}. Món đã được bếp nhận sẽ ghi nhận huỷ có lý do trong
-            lịch sử.
+            {isBulk
+              ? `${contextLabel ? `${contextLabel} · ` : ''}${nameSummary}. Nhập một lý do chung để ghi nhận huỷ các món này trong lịch sử.`
+              : `${contextLabel} · ${singleItem.nameSnapshot} ×${singleItem.quantity}. Món đã được bếp nhận sẽ ghi nhận huỷ có lý do trong lịch sử.`}
           </DialogDescription>
         </DialogHeader>
         <CancelOrderItemForm
-          item={item}
+          itemKey={itemKey}
+          submitLabel={isBulk ? `Huỷ ${items.length} món` : 'Huỷ món'}
           onSubmit={onSubmit}
           onBack={() => onOpenChange(false)}
           onSuccess={() => onOpenChange(false)}

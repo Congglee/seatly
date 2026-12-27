@@ -69,7 +69,10 @@ export default function PaymentReviewCard({ item, disabled, highlighted = false,
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-border/60 bg-muted/20 px-4 py-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold wrap-anywhere">{item.tableName ?? 'Không xác định bàn'}</h2>
+            <h2 className="text-lg font-semibold wrap-anywhere">
+              {item.tableName ?? 'Không xác định bàn'}
+              {item.tabLabel ? ` · ${item.tabLabel}` : ''}
+            </h2>
             <Badge variant="danger" className="h-auto max-w-full py-1 font-medium whitespace-normal">
               <WarningCircleIcon className="mr-1 size-3" aria-hidden="true" />
               {reasonLabel}
@@ -112,7 +115,13 @@ export default function PaymentReviewCard({ item, disabled, highlighted = false,
                 <p className="text-sm font-medium text-foreground tabular-nums">
                   {item.billAmountDueVnd !== null ? formatCurrency(item.billAmountDueVnd) : 'Không tính được'}
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {item.sessionStatus === 'OPEN' ? 'Phiên đang mở' : 'Phiên đã đóng'}
+                    {item.tabLabel
+                      ? item.sessionStatus === 'OPEN'
+                        ? 'Nhóm đang mở'
+                        : 'Nhóm đã đóng'
+                      : item.sessionStatus === 'OPEN'
+                        ? 'Phiên đang mở'
+                        : 'Phiên đã đóng'}
                   </span>
                 </p>
                 <p className="text-sm font-medium text-primary-ink">
@@ -134,8 +143,8 @@ export default function PaymentReviewCard({ item, disabled, highlighted = false,
 
         {!canApply ? (
           <p className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-            Không thể ghi nhận thanh toán cho giao dịch này vì chưa xác định được phiên đang mở, tài khoản nhận tiền
-            hoặc hóa đơn hiện tại.
+            Không thể ghi nhận thanh toán cho giao dịch này vì chưa xác định được nhóm đang mở, tài khoản nhận tiền hoặc
+            hóa đơn hiện tại.
           </p>
         ) : null}
 
@@ -163,7 +172,7 @@ export default function PaymentReviewCard({ item, disabled, highlighted = false,
         {item.waitingStartedAt ? (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <ClockIcon className="size-3.5" />
-            Trước đó bàn đang chờ giao đủ món; gọi thêm vẫn bị tạm khóa cho tới khi xử lý xong.
+            Trước đó nhóm đang chờ giao đủ món; gọi thêm vẫn bị tạm khóa cho tới khi xử lý xong.
           </p>
         ) : null}
       </CardContent>

@@ -2,8 +2,8 @@
 title: Câu hỏi nghiệp vụ và giới hạn đã biết
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Câu hỏi nghiệp vụ và giới hạn đã biết
@@ -28,7 +28,7 @@ last_verified: 2026-12-26
 
 ### OQ-18 — Nhận diện từng QR và nguồn xác nhận bằng cách nào?
 
-Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, tổng tiền có thể không đổi dù QR cũ đã bị vô hiệu. Cần xác định cách liên kết giao dịch với đúng phiên bản QR, xác thực nguồn thông báo và ghi nhận hệ thống là nguồn xác nhận khi không có người bấm thu tiền. Xem [ràng buộc dữ liệu](data-constraints.md).
+Mã tham chiếu hiện thuộc tab thanh toán (`bill_tabs.payment_reference`, chuyển từ `sessions` theo `D-047`). Nếu thay món bằng món cùng giá, tổng tiền có thể không đổi dù QR cũ đã bị vô hiệu. Cần xác định cách liên kết giao dịch với đúng phiên bản QR, xác thực nguồn thông báo và ghi nhận hệ thống là nguồn xác nhận khi không có người bấm thu tiền. Xem [ràng buộc dữ liệu](data-constraints.md).
 
 **Đã triển khai:** mỗi lần cấp phiên bản QR mới có mã `SQ` riêng; xác thực bằng HMAC-SHA256 hoặc API Key kiểu SePay/legacy; `id` của SePay là khóa chống trùng; `MANUAL`/`SEPAY` phân biệt nguồn. Hỗ trợ `POST /webhooks/sepay` và các đường dẫn legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`; nếu `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Xem [hợp đồng UC-09](use-cases-core-flows.md#hợp-đồng-uc-09) và [dữ liệu đối soát](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai).
 
@@ -50,8 +50,8 @@ Mã tham chiếu hiện thuộc phiên. Nếu thay món bằng món cùng giá, 
 
 - **OQ-01:** không có quản trị nền tảng. Chủ quán chỉ xem hạn mức; thay đổi thông qua dữ liệu hoặc cấu hình hệ thống. Không xây giao diện bán gói sử dụng.
 - **OQ-02:** QR bàn tĩnh có thể bị chia sẻ từ xa. Nếu cần tăng kiểm soát, cân nhắc QR ngắn hạn hoặc xác nhận tại quán; chưa có cơ chế này.
-- **OQ-03:** không gộp bàn. Nhóm khách kê thêm bàn có thể dùng chung QR của bàn chính.
-- **OQ-04:** không tách hóa đơn. Một phiên có tối đa một khoản thu đã xác nhận.
+- **OQ-03:** không gộp bàn. Nhóm khách kê thêm bàn có thể dùng chung QR của bàn chính; nhiều nhóm dùng chung một bàn dùng tab thanh toán riêng (`D-047`).
+- **OQ-04:** đã thay thế một phần bởi `D-047`: một phiên có thể có nhiều tab thanh toán, mỗi tab tối đa một khoản thu; không chia một món cho nhiều người và không gộp hóa đơn nhiều bàn.
 - **OQ-05:** tùy chọn đặt sẵn không thay đổi giá. Không thêm nhóm kích cỡ hoặc phụ thu.
 - **OQ-14:** tách phiên khách bỏ về trên báo cáo, không quản lý công nợ hay đòi nợ.
 

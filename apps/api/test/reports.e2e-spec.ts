@@ -195,6 +195,7 @@ describe('Owner reports HTTP (e2e)', () => {
   const createOrderItems = async (params: {
     tenant: TenantFixture
     sessionId: string
+    tabId: string
     batchId: string
     createdAt: Date
     items: FixtureItemInput[]
@@ -204,6 +205,7 @@ describe('Owner reports HTTP (e2e)', () => {
         data: {
           restaurantId: params.tenant.restaurantId,
           sessionId: params.sessionId,
+          tabId: params.tabId,
           batchId: params.batchId,
           menuItemId: item.menuItemId,
           nameSnapshot: item.nameSnapshot,
@@ -227,9 +229,24 @@ describe('Owner reports HTTP (e2e)', () => {
         tableId: input.tableId,
         status: 'CLOSED',
         guestDisplayName: 'Khách báo cáo E2E',
-        paymentReference: makePaymentReference(),
         openedAt,
         openedByType: 'GUEST',
+        closedAt: input.closedAt,
+        closeReason: input.payment ? 'PAYMENT_CONFIRMED' : 'ABANDONED_UNPAID',
+        closeSource: 'MANUAL',
+        closedByMembershipId: input.tenant.membershipIds.employee,
+      },
+    })
+    const tab = await prisma.billTab.create({
+      data: {
+        restaurantId: input.tenant.restaurantId,
+        sessionId: session.id,
+        number: 1,
+        label: 'Nhóm 1',
+        paymentReference: makePaymentReference(),
+        status: 'CLOSED',
+        openedByType: 'GUEST',
+        openedAt,
         closedAt: input.closedAt,
         closeReason: input.payment ? 'PAYMENT_CONFIRMED' : 'ABANDONED_UNPAID',
         closeSource: 'MANUAL',
@@ -248,6 +265,7 @@ describe('Owner reports HTTP (e2e)', () => {
     await createOrderItems({
       tenant: input.tenant,
       sessionId: session.id,
+      tabId: tab.id,
       batchId: batch.id,
       createdAt: openedAt,
       items: input.items,
@@ -262,6 +280,7 @@ describe('Owner reports HTTP (e2e)', () => {
         data: {
           restaurantId: input.tenant.restaurantId,
           sessionId: session.id,
+          tabId: tab.id,
           method: 'CASH',
           amountDueVnd,
           amountReceivedVnd: input.payment.amountReceivedVnd,
@@ -284,9 +303,20 @@ describe('Owner reports HTTP (e2e)', () => {
         tableId,
         status: 'OPEN',
         guestDisplayName: 'Khách đang phục vụ E2E',
-        paymentReference: makePaymentReference(),
         openedAt,
         openedByType: 'GUEST',
+      },
+    })
+    const tab = await prisma.billTab.create({
+      data: {
+        restaurantId: tenant.restaurantId,
+        sessionId: session.id,
+        number: 1,
+        label: 'Nhóm 1',
+        paymentReference: makePaymentReference(),
+        status: 'OPEN',
+        openedByType: 'GUEST',
+        openedAt,
       },
     })
     const batch = await prisma.orderBatch.create({
@@ -301,6 +331,7 @@ describe('Owner reports HTTP (e2e)', () => {
     await createOrderItems({
       tenant,
       sessionId: session.id,
+      tabId: tab.id,
       batchId: batch.id,
       createdAt: openedAt,
       items: [
@@ -534,6 +565,7 @@ describe('Owner reports HTTP (e2e)', () => {
 
         await prisma.payment.deleteMany({ where })
         await prisma.sepayTransaction.deleteMany({ where })
+        await prisma.orderItemTabMove.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -546,6 +578,7 @@ describe('Owner reports HTTP (e2e)', () => {
         })
         await prisma.orderItem.deleteMany({ where })
         await prisma.orderBatch.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
         await prisma.menuItem.deleteMany({ where })

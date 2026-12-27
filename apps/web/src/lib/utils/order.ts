@@ -1,4 +1,4 @@
-import type { OrderBatchType, OrderItemStatus, StaffOrderBatchType } from '@seatly/shared'
+import type { OrderItemStatus, OrderItemType, StaffTabOrderBatchType, TabOrderBatchType } from '@seatly/shared'
 import { format } from 'date-fns'
 import type { StaffOrderStatusFilter } from '@/constants/order-item-status'
 
@@ -63,7 +63,12 @@ export const getGuestDisplayLabel = (tableName: string, guestDisplayName: string
   return trimmedName
 }
 
-export const getLatestStatusNote = (item: OrderBatchType['orderItems'][number]) => {
+export const getTableTabLabel = (tableName: string | null | undefined, tabLabel: string | null | undefined) => {
+  const table = tableName ?? 'Không xác định bàn'
+  return tabLabel ? `${table} · ${tabLabel}` : table
+}
+
+export const getLatestStatusNote = (item: Pick<OrderItemType, 'status' | 'statusHistory'>) => {
   for (let index = item.statusHistory.length - 1; index >= 0; index -= 1) {
     const entry = item.statusHistory[index]
 
@@ -75,7 +80,7 @@ export const getLatestStatusNote = (item: OrderBatchType['orderItems'][number]) 
   return null
 }
 
-export const getGuestOrdersSummary = (batches: OrderBatchType[]) => {
+export const getGuestOrdersSummary = (batches: TabOrderBatchType[]) => {
   let itemCount = 0
   let totalAmount = 0
 
@@ -92,7 +97,7 @@ export const getGuestOrdersSummary = (batches: OrderBatchType[]) => {
 }
 
 export const filterStaffOrderBatches = (
-  batches: StaffOrderBatchType[],
+  batches: StaffTabOrderBatchType[],
   filters: { query: string; status: StaffOrderStatusFilter },
 ) => {
   const normalizedQuery = filters.query.trim().toLowerCase()
@@ -113,15 +118,15 @@ export const filterStaffOrderBatches = (
 
         if (!normalizedQuery) return true
 
-        return [batch.session.tableName, batch.session.guestDisplayName ?? '', item.nameSnapshot].some((value) =>
-          value.toLowerCase().includes(normalizedQuery),
+        return [batch.session.tableName, batch.session.guestDisplayName ?? '', item.tab.label, item.nameSnapshot].some(
+          (value) => value.toLowerCase().includes(normalizedQuery),
         )
       }),
     }))
     .filter((batch) => batch.orderItems.length > 0)
 }
 
-export const countStaffOrderItemsByStatus = (batches: StaffOrderBatchType[]) => {
+export const countStaffOrderItemsByStatus = (batches: StaffTabOrderBatchType[]) => {
   const counts: Record<OrderItemStatus, number> = {
     PENDING: 0,
     ACCEPTED: 0,

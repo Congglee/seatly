@@ -1,39 +1,55 @@
-import KitchenQueueCard from '@/app/manage/kitchen/_components/kitchen-queue-card'
+import KitchenQueueGroupCard from '@/app/manage/kitchen/_components/kitchen-queue-group-card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import type { KitchenQueueItemType } from '@seatly/shared'
+import { groupKitchenQueueByTableTab } from '@/lib/utils/kitchen-dispatch'
+import type { KitchenTabQueueItemType, KitchenUpdateOrderItemStatusBodyType } from '@seatly/shared'
 import { ChefHatIcon } from '@phosphor-icons/react/dist/csr/ChefHat'
 
+type KitchenAdvanceStatus = Exclude<KitchenUpdateOrderItemStatusBodyType['status'], 'REJECTED'>
+
 interface KitchenQueueSectionProps {
-  items: KitchenQueueItemType[]
+  items: KitchenTabQueueItemType[]
   now: number
+  selectedItemIds: ReadonlySet<string>
   pendingItemId: string | null
+  pendingBulkKey: string | null
   actionsDisabled: boolean
-  onAdvance: (item: KitchenQueueItemType) => void
-  onReject: (item: KitchenQueueItemType) => void
+  onToggleItems: (itemIds: string[], checked: boolean) => void
+  onAdvance: (item: KitchenTabQueueItemType) => void
+  onBulkAdvance: (items: KitchenTabQueueItemType[], nextStatus: KitchenAdvanceStatus) => void
+  onReject: (item: KitchenTabQueueItemType) => void
 }
 
 export default function KitchenQueueSection({
   items,
   now,
+  selectedItemIds,
   pendingItemId,
+  pendingBulkKey,
   actionsDisabled,
+  onToggleItems,
   onAdvance,
+  onBulkAdvance,
   onReject,
 }: KitchenQueueSectionProps) {
+  const groups = groupKitchenQueueByTableTab(items)
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-base font-semibold tracking-tight">Hàng đợi bếp ({items.length})</h2>
       {items.length > 0 ? (
         <div className="flex flex-col gap-3">
-          {items.map((item) => (
-            <KitchenQueueCard
-              key={item.id}
-              item={item}
+          {groups.map((group) => (
+            <KitchenQueueGroupCard
+              key={group.key}
+              group={group}
               now={now}
-              isPending={pendingItemId === item.id}
-              isBusy={pendingItemId !== null}
+              selectedItemIds={selectedItemIds}
+              pendingItemId={pendingItemId}
+              pendingBulkKey={pendingBulkKey}
               actionsDisabled={actionsDisabled}
+              onToggleItems={onToggleItems}
               onAdvance={onAdvance}
+              onBulkAdvance={onBulkAdvance}
               onReject={onReject}
             />
           ))}

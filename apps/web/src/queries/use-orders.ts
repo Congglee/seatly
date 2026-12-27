@@ -1,6 +1,7 @@
 import type {
   CreateOrderBatchBodyType,
   KitchenUpdateOrderItemStatusBodyType,
+  MoveOrderItemsBodyType,
   StaffOrdersQueryType,
   StaffUpdateOrderItemStatusBodyType,
 } from '@seatly/shared'
@@ -18,6 +19,25 @@ export const orderQueryKeys = {
   staffOrdersRoot: ['orders'] as const,
 }
 
+const invalidateKitchenOrderViews = (queryClient: ReturnType<typeof useQueryClient>) => {
+  void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+  void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenStats })
+  void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+  void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+  void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+  void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+  void queryClient.invalidateQueries({ queryKey: ['tables'] })
+}
+
+const invalidateStaffOrderViews = (queryClient: ReturnType<typeof useQueryClient>) => {
+  void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
+  void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
+  void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
+  void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+  void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+  void queryClient.invalidateQueries({ queryKey: ['tables'] })
+}
+
 export const useGuestOrdersQuery = () => {
   return useQuery({
     queryKey: orderQueryKeys.guestOrders,
@@ -33,7 +53,7 @@ export const useCreateGuestOrderBatchMutation = () => {
     mutationFn: (body: CreateOrderBatchBodyType) => ordersApi.guest.createBatch(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
-      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.tab })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
@@ -46,7 +66,7 @@ export const useCancelGuestOrderItemMutation = () => {
     mutationFn: (itemId: string) => ordersApi.guest.cancelItem(itemId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
-      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.tab })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
   })
@@ -73,10 +93,19 @@ export const useUpdateKitchenItemStatusMutation = () => {
     mutationFn: ({ itemId, body }: { itemId: string; body: KitchenUpdateOrderItemStatusBodyType }) =>
       ordersApi.kitchen.updateItemStatus(itemId, body),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
-      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenStats })
-      void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
-      void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      invalidateKitchenOrderViews(queryClient)
+    },
+  })
+}
+
+export const useBulkUpdateKitchenItemStatusMutation = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ itemIds, body }: { itemIds: string[]; body: KitchenUpdateOrderItemStatusBodyType }) =>
+      ordersApi.kitchen.updateItemsStatus(itemIds, body),
+    onSuccess: () => {
+      invalidateKitchenOrderViews(queryClient)
     },
   })
 }
@@ -95,10 +124,36 @@ export const useUpdateStaffItemStatusMutation = () => {
     mutationFn: ({ itemId, body }: { itemId: string; body: StaffUpdateOrderItemStatusBodyType }) =>
       ordersApi.staff.updateItemStatus(itemId, body),
     onSuccess: () => {
+      invalidateStaffOrderViews(queryClient)
+    },
+  })
+}
+
+export const useBulkUpdateStaffItemStatusMutation = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ itemIds, body }: { itemIds: string[]; body: StaffUpdateOrderItemStatusBodyType }) =>
+      ordersApi.staff.updateItemsStatus(itemIds, body),
+    onSuccess: () => {
+      invalidateStaffOrderViews(queryClient)
+    },
+  })
+}
+
+export const useMoveOrderItemsMutation = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ sourceTabId, body }: { sourceTabId: string; body: MoveOrderItemsBodyType }) =>
+      ordersApi.staff.moveItems(sourceTabId, body),
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.staffOrdersRoot })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.kitchenQueue })
       void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.billRoot })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.root })
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      void queryClient.invalidateQueries({ queryKey: ['service-requests'] })
     },
   })
 }

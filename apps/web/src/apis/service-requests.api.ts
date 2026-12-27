@@ -1,6 +1,6 @@
 import type {
   CreateServiceRequestBodyType,
-  GuestServiceRequestsResType,
+  GuestTabServiceRequestsResType,
   ServiceRequestEntityType,
   StaffServiceRequestType,
   StaffServiceRequestsResType,
@@ -10,7 +10,7 @@ import { http } from '@/lib/http'
 
 const serviceRequestsApi = {
   guest: {
-    list: () => http.get<GuestServiceRequestsResType>('/api/guest/service-requests'),
+    list: () => http.get<GuestTabServiceRequestsResType>('/api/guest/service-requests'),
     create: (body: CreateServiceRequestBodyType) =>
       http.post<ServiceRequestEntityType>('/api/guest/service-requests', body),
     cancel: (requestId: string) =>
