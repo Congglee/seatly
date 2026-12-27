@@ -23,7 +23,7 @@ export default function GuestPaymentSuccess({ tableName, tabLabel, payment }: Gu
           <div className="space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">Thanh toán thành công</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Cảm ơn bạn! Nhóm {tabLabel} tại {tableName} đã được thanh toán và đóng.
+              Cảm ơn bạn! {tabLabel} tại {tableName} đã được thanh toán và đóng.
             </p>
           </div>
           <p className="text-3xl font-bold tracking-tight text-status-success tabular-nums">
