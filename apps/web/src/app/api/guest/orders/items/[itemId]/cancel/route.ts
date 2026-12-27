@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { forwardGuestSessionRequest } from '@/lib/guest/backend'
+import { forwardGuestTabRequest } from '@/lib/guest/backend'
 
 interface RouteContext {
   params: Promise<{ itemId: string }>
@@ -8,9 +8,9 @@ interface RouteContext {
 export const POST = async (request: NextRequest, { params }: RouteContext) => {
   const { itemId } = await params
 
-  return forwardGuestSessionRequest(
+  return forwardGuestTabRequest(
     request,
-    (sessionId) => `/guest/sessions/${sessionId}/order-items/${encodeURIComponent(itemId)}/cancel`,
+    (tabId) => `/guest/tabs/${tabId}/order-items/${encodeURIComponent(itemId)}/cancel`,
     { method: 'POST' },
   )
 }

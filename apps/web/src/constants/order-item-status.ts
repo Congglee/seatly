@@ -95,6 +95,7 @@ export const KITCHEN_PRIMARY_ACTIONS: Partial<
     OrderItemStatus,
     {
       label: string
+      bulkLabel: string
       nextStatus: 'ACCEPTED' | 'PREPARING' | 'READY'
       successMessage: string
       icon: PhosphorIcon
@@ -103,18 +104,21 @@ export const KITCHEN_PRIMARY_ACTIONS: Partial<
 > = {
   PENDING: {
     label: 'Nhận món',
+    bulkLabel: 'Nhận tất cả',
     nextStatus: 'ACCEPTED',
     successMessage: 'Đã nhận món',
     icon: CheckCircleIcon,
   },
   ACCEPTED: {
     label: 'Bắt đầu làm',
+    bulkLabel: 'Bắt đầu tất cả',
     nextStatus: 'PREPARING',
     successMessage: 'Đã bắt đầu chế biến',
     icon: FlameIcon,
   },
   PREPARING: {
     label: 'Báo xong',
+    bulkLabel: 'Báo xong tất cả',
     nextStatus: 'READY',
     successMessage: 'Đã báo xong món',
     icon: ChecksIcon,

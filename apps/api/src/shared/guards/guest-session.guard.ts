@@ -9,7 +9,7 @@ export class GuestSessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{
       headers?: { authorization?: string }
-      params?: { sessionId?: string }
+      params?: { tabId?: string }
     }>()
     const [scheme, token] = request.headers?.authorization?.split(' ') ?? []
 
@@ -25,9 +25,9 @@ export class GuestSessionGuard implements CanActivate {
       throw new UnauthorizedException('Error.InvalidGuestSessionToken')
     }
 
-    const sessionId = request.params?.sessionId
+    const tabId = request.params?.tabId
 
-    if (!sessionId || payload.sessionId !== sessionId) {
+    if (!tabId || !payload.tabId || payload.tabId !== tabId) {
       throw new UnauthorizedException('Error.InvalidGuestSessionToken')
     }
 

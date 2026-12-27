@@ -163,6 +163,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
         }
 
         await prisma.auditLog.deleteMany({ where })
+        await prisma.orderItemTabMove.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
             orderItem: {
@@ -173,6 +174,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
           },
         })
         await prisma.orderItem.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
         await prisma.menuItem.deleteMany({ where })
@@ -522,9 +524,8 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
         name: 'Bàn lock mới',
         capacity: 6,
       }),
-      http().post('/guest/sessions').send({
-        qrToken,
-        guestDisplayName: 'Khách lock',
+      http().post(`/guest/tables/${qrToken}/tabs`).send({
+        label: 'Khách lock',
       }),
     ])
 
@@ -544,6 +545,7 @@ describe('Audit logs and usage limits guardrails HTTP (e2e)', () => {
     ])
     expect(storedTable.name).toBe('Bàn lock mới')
     expect(openSession).not.toBeNull()
+    expect(await prisma.billTab.count({ where: { sessionId: openSession?.id } })).toBe(1)
   })
 
   it('records menu, option and table audits with actor and before/after values in the mutation transaction', async () => {

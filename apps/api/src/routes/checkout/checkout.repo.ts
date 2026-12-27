@@ -3,7 +3,12 @@ import { randomBytes } from 'node:crypto'
 import type { Prisma } from '../../generated/prisma/client'
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { buildBillFingerprint, buildTransferCode } from '../../shared/payment/bill-fingerprint'
-import { getSessionSettlement, hasUnresolvedSessionPayment } from '../../shared/payment/settlement'
+import {
+  finalizeBillTabClose,
+  getTabSettlement,
+  hasUnresolvedTabPayment,
+  invalidateActiveTabQrs,
+} from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { buildBillVersion } from './bill-version.util'
 import { CheckoutDomainError } from './checkout.error'
@@ -15,10 +20,15 @@ import {
 } from './checkout.model'
 import { buildVietQrPayload } from './vietqr.util'
 
-const checkoutSessionInclude = {
-  table: {
-    select: {
-      name: true,
+const tabBillInclude = {
+  session: {
+    include: {
+      table: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
     },
   },
   orderItems: {
@@ -49,16 +59,25 @@ const checkoutSessionInclude = {
     },
     take: 1,
   },
-} as const satisfies Prisma.SessionInclude
+} as const satisfies Prisma.BillTabInclude
 
-const qrSessionSelect = {
+const qrTabSelect = {
   id: true,
   restaurantId: true,
+  sessionId: true,
+  number: true,
+  label: true,
   status: true,
   paymentReference: true,
-  restaurant: {
+  session: {
     select: {
+      id: true,
       status: true,
+      restaurant: {
+        select: {
+          status: true,
+        },
+      },
     },
   },
   paymentQrs: {
@@ -66,11 +85,11 @@ const qrSessionSelect = {
       invalidatedAt: null,
     },
     orderBy: {
-      version: 'desc',
+      version: 'desc' as const,
     },
     take: 1,
   },
-} satisfies Prisma.SessionSelect
+} satisfies Prisma.BillTabSelect
 
 const paymentInclude = {
   confirmedByMembership: {
@@ -84,16 +103,16 @@ const paymentInclude = {
   },
 } as const
 
-export type CheckoutSessionRecord = Prisma.SessionGetPayload<{
-  include: typeof checkoutSessionInclude
+export type CheckoutTabRecord = Prisma.BillTabGetPayload<{
+  include: typeof tabBillInclude
 }>
 
 export type PaymentRecord = Prisma.PaymentGetPayload<{
   include: typeof paymentInclude
 }>
 
-export type QrSessionRecord = Prisma.SessionGetPayload<{
-  select: typeof qrSessionSelect
+export type QrTabRecord = Prisma.BillTabGetPayload<{
+  select: typeof qrTabSelect
 }>
 
 export type PaymentQrRecord = Prisma.PaymentQrGetPayload<object>
@@ -101,16 +120,18 @@ export type PaymentQrRecord = Prisma.PaymentQrGetPayload<object>
 export type PaymentAccountRecord = Prisma.RestaurantPaymentAccountGetPayload<object>
 
 export type CheckoutCloseRecord = {
-  session: CheckoutSessionRecord
+  tab: CheckoutTabRecord
   payment: PaymentRecord | null
   closedAt: Date
   closedByName: string | null
+  sessionClosed: boolean
+  sessionStatus: 'OPEN' | 'CLOSED'
 }
 
-const getQrReference = (qr: PaymentQrRecord, sessionReference: string) => qr.transferCode ?? sessionReference
+const getQrReference = (qr: PaymentQrRecord, tabReference: string) => qr.transferCode ?? tabReference
 
-const calculateAmountDueVnd = (session: CheckoutSessionRecord) =>
-  session.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
+const calculateAmountDueVnd = (tab: CheckoutTabRecord) =>
+  tab.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
 
 const getClosedByName = async (tx: Prisma.TransactionClient, membershipId: string) => {
   const membership = await tx.membership.findUnique({
@@ -133,34 +154,34 @@ const getClosedByName = async (tx: Prisma.TransactionClient, membershipId: strin
 export class CheckoutRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  findSessionBill(restaurantId: string, sessionId: string) {
-    return this.prismaService.session.findFirst({
+  findTabBill(restaurantId: string, tabId: string) {
+    return this.prismaService.billTab.findFirst({
       where: {
-        id: sessionId,
+        id: tabId,
         restaurantId,
       },
-      include: checkoutSessionInclude,
+      include: tabBillInclude,
     })
   }
 
-  findSessionWithActiveQr(restaurantId: string | null, sessionId: string) {
-    return this.prismaService.session.findFirst({
+  findTabWithActiveQr(restaurantId: string | null, tabId: string) {
+    return this.prismaService.billTab.findFirst({
       where: {
-        id: sessionId,
+        id: tabId,
         ...(restaurantId ? { restaurantId } : {}),
       },
-      select: qrSessionSelect,
+      select: qrTabSelect,
     })
   }
 
-  getSettlementState(sessionId: string) {
-    return getSessionSettlement(this.prismaService, sessionId)
+  getSettlementState(tabId: string) {
+    return getTabSettlement(this.prismaService, tabId)
   }
 
-  findLatestReportedQr(sessionId: string) {
+  findLatestReportedQr(tabId: string) {
     return this.prismaService.paymentQr.findFirst({
       where: {
-        sessionId,
+        tabId,
         transferReportedAt: {
           not: null,
         },
@@ -216,7 +237,7 @@ export class CheckoutRepository {
           existing.isEnabled !== data.isEnabled)
 
       if (!configurationChanged) {
-        return { account, invalidatedQrs: [] as Array<{ id: string; sessionId: string }> }
+        return { account, invalidatedQrs: [] as Array<{ id: string; sessionId: string; tabId: string }> }
       }
 
       const pendingTransferQr = await tx.paymentQr.findFirst({
@@ -226,6 +247,9 @@ export class CheckoutRepository {
             not: null,
           },
           session: {
+            status: 'OPEN',
+          },
+          tab: {
             status: 'OPEN',
           },
         },
@@ -243,10 +267,13 @@ export class CheckoutRepository {
         FROM sepay_transactions t
         INNER JOIN payment_qrs q
           ON q.restaurant_id = t.restaurant_id AND q.id = t.payment_qr_id
+        INNER JOIN bill_tabs bt
+          ON bt.restaurant_id = q.restaurant_id AND bt.id = q.tab_id
         INNER JOIN sessions s
           ON s.id = q.session_id AND s.restaurant_id = q.restaurant_id
         WHERE t.restaurant_id = ${restaurantId}::uuid
           AND s.status = 'OPEN'
+          AND bt.status = 'OPEN'
           AND t.status IN ('WAITING_SERVICE', 'REVIEW')
         LIMIT 1
       `
@@ -263,6 +290,7 @@ export class CheckoutRepository {
         select: {
           id: true,
           sessionId: true,
+          tabId: true,
         },
       })
 
@@ -284,11 +312,25 @@ export class CheckoutRepository {
     })
   }
 
-  async ensurePaymentQr(params: { restaurantId: string; sessionId: string }) {
+  async ensurePaymentQr(params: { restaurantId: string; tabId: string }) {
     return this.prismaService.$transaction(async (tx) => {
+      const tabRef = await tx.billTab.findFirst({
+        where: {
+          id: params.tabId,
+          restaurantId: params.restaurantId,
+        },
+        select: {
+          sessionId: true,
+        },
+      })
+
+      if (!tabRef) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
+      }
+
       const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM sessions
-        WHERE id = ${params.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
+        WHERE id = ${tabRef.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
         FOR UPDATE
       `
 
@@ -302,26 +344,31 @@ export class CheckoutRepository {
         FOR NO KEY UPDATE
       `
 
-      const session = await tx.session.findUnique({
+      const tab = await tx.billTab.findFirst({
         where: {
-          id: params.sessionId,
+          id: params.tabId,
+          restaurantId: params.restaurantId,
         },
-        include: checkoutSessionInclude,
+        include: tabBillInclude,
       })
 
-      if (!session) {
-        throw new CheckoutDomainError('SESSION_NOT_FOUND')
+      if (!tab) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
       }
 
-      if (session.status !== 'OPEN') {
+      if (tab.session.status !== 'OPEN') {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
-      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+      if (tab.status !== 'OPEN') {
+        throw new CheckoutDomainError('TAB_CLOSED')
+      }
+
+      if (await hasUnresolvedTabPayment(tx, tab.id)) {
         throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
       }
 
-      const amountDueVnd = calculateAmountDueVnd(session)
+      const amountDueVnd = calculateAmountDueVnd(tab)
 
       if (amountDueVnd <= 0) {
         throw new CheckoutDomainError('PAYMENT_QR_AMOUNT_INVALID')
@@ -341,10 +388,10 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_ACCOUNT_UNAVAILABLE')
       }
 
-      const billFingerprint = buildBillFingerprint(session.orderItems)
+      const billFingerprint = buildBillFingerprint(tab.orderItems)
       const activeQr = await tx.paymentQr.findFirst({
         where: {
-          sessionId: session.id,
+          tabId: tab.id,
           invalidatedAt: null,
         },
         orderBy: {
@@ -378,7 +425,7 @@ export class CheckoutRepository {
 
       const pendingTransferQr = await tx.paymentQr.findFirst({
         where: {
-          sessionId: session.id,
+          tabId: tab.id,
           transferReportedAt: {
             not: null,
           },
@@ -407,7 +454,7 @@ export class CheckoutRepository {
 
       const latestQr = await tx.paymentQr.findFirst({
         where: {
-          sessionId: session.id,
+          tabId: tab.id,
         },
         orderBy: {
           version: 'desc',
@@ -449,8 +496,9 @@ export class CheckoutRepository {
       })
       const qr = await tx.paymentQr.create({
         data: {
-          restaurantId: session.restaurantId,
-          sessionId: session.id,
+          restaurantId: tab.restaurantId,
+          sessionId: tab.sessionId,
+          tabId: tab.id,
           version,
           amountVnd: amountDueVnd,
           payload,
@@ -467,60 +515,85 @@ export class CheckoutRepository {
     })
   }
 
-  async reportGuestQrTransfer(sessionId: string, qrId: string) {
+  async reportGuestQrTransfer(tabId: string, qrId: string) {
     return this.prismaService.$transaction(async (tx) => {
+      const tabRef = await tx.billTab.findUnique({
+        where: {
+          id: tabId,
+        },
+        select: {
+          id: true,
+          restaurantId: true,
+          sessionId: true,
+        },
+      })
+
+      if (!tabRef) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
+      }
+
       const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM sessions WHERE id = ${sessionId}::uuid FOR UPDATE
+        SELECT id FROM sessions WHERE id = ${tabRef.sessionId}::uuid FOR UPDATE
       `
 
       if (lockedSessions.length === 0) {
         throw new CheckoutDomainError('SESSION_NOT_FOUND')
       }
 
-      const session = await tx.session.findUnique({
+      const tab = await tx.billTab.findUnique({
         where: {
-          id: sessionId,
+          id: tabId,
         },
         select: {
           id: true,
+          sessionId: true,
           restaurantId: true,
           status: true,
           paymentReference: true,
-          restaurant: {
+          session: {
             select: {
               status: true,
+              restaurant: {
+                select: {
+                  status: true,
+                },
+              },
             },
           },
         },
       })
 
-      if (!session) {
-        throw new CheckoutDomainError('SESSION_NOT_FOUND')
+      if (!tab) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
       }
 
-      if (session.restaurant.status !== 'ACTIVE') {
+      if (tab.session.restaurant.status !== 'ACTIVE') {
         throw new CheckoutDomainError('RESTAURANT_SUSPENDED')
       }
 
-      if (session.status !== 'OPEN') {
+      if (tab.session.status !== 'OPEN') {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
-      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+      if (tab.status !== 'OPEN') {
+        throw new CheckoutDomainError('TAB_CLOSED')
+      }
+
+      if (await hasUnresolvedTabPayment(tx, tab.id)) {
         throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
       }
 
       await tx.$queryRaw`
         SELECT id FROM restaurants
-        WHERE id = ${session.restaurantId}::uuid
+        WHERE id = ${tab.restaurantId}::uuid
         FOR NO KEY UPDATE
       `
 
       const lockedQrs = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM payment_qrs
         WHERE id = ${qrId}::uuid
-          AND session_id = ${sessionId}::uuid
-          AND restaurant_id = ${session.restaurantId}::uuid
+          AND tab_id = ${tabId}::uuid
+          AND restaurant_id = ${tab.restaurantId}::uuid
         FOR UPDATE
       `
 
@@ -538,12 +611,14 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('PAYMENT_QR_NOT_FOUND')
       }
 
-      const paymentReference = getQrReference(qr, session.paymentReference)
+      const paymentReference = getQrReference(qr, tab.paymentReference)
 
       if (qr.transferReportedAt) {
         return {
           qr,
-          restaurantId: session.restaurantId,
+          restaurantId: tab.restaurantId,
+          sessionId: tab.sessionId,
+          tabId: tab.id,
           paymentReference,
           changed: false,
         }
@@ -560,7 +635,9 @@ export class CheckoutRepository {
 
       return {
         qr: updated,
-        restaurantId: session.restaurantId,
+        restaurantId: tab.restaurantId,
+        sessionId: tab.sessionId,
+        tabId: tab.id,
         paymentReference,
         changed: true,
       }
@@ -569,7 +646,7 @@ export class CheckoutRepository {
 
   async confirmPayment(params: {
     restaurantId: string
-    sessionId: string
+    tabId: string
     membershipId: string
     method: PaymentMethod
     billVersion: string
@@ -578,9 +655,23 @@ export class CheckoutRepository {
   }): Promise<CheckoutCloseRecord> {
     try {
       return await this.prismaService.$transaction(async (tx) => {
+        const tabRef = await tx.billTab.findFirst({
+          where: {
+            id: params.tabId,
+            restaurantId: params.restaurantId,
+          },
+          select: {
+            sessionId: true,
+          },
+        })
+
+        if (!tabRef) {
+          throw new CheckoutDomainError('TAB_NOT_FOUND')
+        }
+
         const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id FROM sessions
-          WHERE id = ${params.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
+          WHERE id = ${tabRef.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
           FOR UPDATE
         `
 
@@ -594,30 +685,35 @@ export class CheckoutRepository {
           FOR NO KEY UPDATE
         `
 
-        const session = await tx.session.findUnique({
+        const tab = await tx.billTab.findFirst({
           where: {
-            id: params.sessionId,
+            id: params.tabId,
+            restaurantId: params.restaurantId,
           },
-          include: checkoutSessionInclude,
+          include: tabBillInclude,
         })
 
-        if (!session) {
-          throw new CheckoutDomainError('SESSION_NOT_FOUND')
+        if (!tab) {
+          throw new CheckoutDomainError('TAB_NOT_FOUND')
         }
 
-        if (session.status !== 'OPEN') {
+        if (tab.session.status !== 'OPEN') {
           throw new CheckoutDomainError('SESSION_CLOSED')
         }
 
-        if (await hasUnresolvedSessionPayment(tx, session.id)) {
+        if (tab.status !== 'OPEN') {
+          throw new CheckoutDomainError('TAB_CLOSED')
+        }
+
+        if (await hasUnresolvedTabPayment(tx, tab.id)) {
           throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
         }
 
-        if (params.billVersion !== buildBillVersion(session.orderItems)) {
+        if (params.billVersion !== buildBillVersion(tab.orderItems)) {
           throw new CheckoutDomainError('BILL_CHANGED')
         }
 
-        const amountDueVnd = calculateAmountDueVnd(session)
+        const amountDueVnd = calculateAmountDueVnd(tab)
 
         if (amountDueVnd > MAX_VND_AMOUNT) {
           throw new CheckoutDomainError('PAYMENT_AMOUNT_LIMIT_EXCEEDED')
@@ -640,7 +736,7 @@ export class CheckoutRepository {
 
         const activeQr = await tx.paymentQr.findFirst({
           where: {
-            sessionId: session.id,
+            tabId: tab.id,
             invalidatedAt: null,
           },
           orderBy: {
@@ -651,7 +747,7 @@ export class CheckoutRepository {
         if (params.method === 'VIETQR') {
           const pendingTransferQr = await tx.paymentQr.findFirst({
             where: {
-              sessionId: session.id,
+              tabId: tab.id,
               transferReportedAt: {
                 not: null,
               },
@@ -685,8 +781,9 @@ export class CheckoutRepository {
 
         const payment = await tx.payment.create({
           data: {
-            restaurantId: session.restaurantId,
-            sessionId: session.id,
+            restaurantId: tab.restaurantId,
+            sessionId: tab.sessionId,
+            tabId: tab.id,
             method: params.method,
             amountDueVnd,
             amountReceivedVnd: params.amountReceivedVnd,
@@ -699,50 +796,31 @@ export class CheckoutRepository {
           include: paymentInclude,
         })
 
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: session.id,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: closedAt,
-          },
+        await invalidateActiveTabQrs(tx, tab.id, closedAt)
+        const { sessionClosed } = await finalizeBillTabClose(tx, {
+          restaurantId: tab.restaurantId,
+          sessionId: tab.sessionId,
+          tabId: tab.id,
+          closeReason: 'PAYMENT_CONFIRMED',
+          closeSource: 'MANUAL',
+          closedByMembershipId: params.membershipId,
+          closedAt,
         })
 
-        await tx.session.update({
+        const updatedTab = await tx.billTab.findUniqueOrThrow({
           where: {
-            id: session.id,
+            id: tab.id,
           },
-          data: {
-            status: 'CLOSED',
-            closedAt,
-            closeReason: 'PAYMENT_CONFIRMED',
-            closeSource: 'MANUAL',
-            closedByMembershipId: params.membershipId,
-            closeNote: null,
-          },
-        })
-
-        await tx.serviceRequest.updateMany({
-          where: {
-            sessionId: session.id,
-            status: {
-              in: ['PENDING', 'ACKNOWLEDGED'],
-            },
-          },
-          data: {
-            status: 'CANCELLED',
-            closedAt,
-            closedByMembershipId: params.membershipId,
-            updatedAt: closedAt,
-          },
+          include: tabBillInclude,
         })
 
         return {
-          session,
+          tab: updatedTab,
           payment,
           closedAt,
           closedByName,
+          sessionClosed,
+          sessionStatus: updatedTab.session.status,
         }
       })
     } catch (error) {
@@ -750,7 +828,7 @@ export class CheckoutRepository {
         throw error
       }
 
-      if (isConstraintError(error, 'payments_session_id_key') || isPrismaErrorCode(error, 'P2002')) {
+      if (isConstraintError(error, 'payments_tab_id_key') || isPrismaErrorCode(error, 'P2002')) {
         throw new CheckoutDomainError('PAYMENT_ALREADY_EXISTS')
       }
 
@@ -758,15 +836,29 @@ export class CheckoutRepository {
     }
   }
 
-  async abandonSession(params: {
+  async abandonTab(params: {
     restaurantId: string
-    sessionId: string
+    tabId: string
     membershipId: string
   }): Promise<CheckoutCloseRecord> {
     return this.prismaService.$transaction(async (tx) => {
+      const tabRef = await tx.billTab.findFirst({
+        where: {
+          id: params.tabId,
+          restaurantId: params.restaurantId,
+        },
+        select: {
+          sessionId: true,
+        },
+      })
+
+      if (!tabRef) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
+      }
+
       const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM sessions
-        WHERE id = ${params.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
+        WHERE id = ${tabRef.sessionId}::uuid AND restaurant_id = ${params.restaurantId}::uuid
         FOR UPDATE
       `
 
@@ -774,72 +866,58 @@ export class CheckoutRepository {
         throw new CheckoutDomainError('SESSION_NOT_FOUND')
       }
 
-      const session = await tx.session.findUnique({
+      const tab = await tx.billTab.findFirst({
         where: {
-          id: params.sessionId,
+          id: params.tabId,
+          restaurantId: params.restaurantId,
         },
-        include: checkoutSessionInclude,
+        include: tabBillInclude,
       })
 
-      if (!session) {
-        throw new CheckoutDomainError('SESSION_NOT_FOUND')
+      if (!tab) {
+        throw new CheckoutDomainError('TAB_NOT_FOUND')
       }
 
-      if (session.status !== 'OPEN') {
+      if (tab.session.status !== 'OPEN') {
         throw new CheckoutDomainError('SESSION_CLOSED')
       }
 
-      if (await hasUnresolvedSessionPayment(tx, session.id)) {
+      if (tab.status !== 'OPEN') {
+        throw new CheckoutDomainError('TAB_CLOSED')
+      }
+
+      if (await hasUnresolvedTabPayment(tx, tab.id)) {
         throw new CheckoutDomainError('PAYMENT_UNDER_REVIEW')
       }
 
       const closedAt = new Date()
       const closedByName = await getClosedByName(tx, params.membershipId)
 
-      await tx.paymentQr.updateMany({
-        where: {
-          sessionId: session.id,
-          invalidatedAt: null,
-        },
-        data: {
-          invalidatedAt: closedAt,
-        },
+      await invalidateActiveTabQrs(tx, tab.id, closedAt)
+      const { sessionClosed } = await finalizeBillTabClose(tx, {
+        restaurantId: tab.restaurantId,
+        sessionId: tab.sessionId,
+        tabId: tab.id,
+        closeReason: 'ABANDONED_UNPAID',
+        closeSource: 'MANUAL',
+        closedByMembershipId: params.membershipId,
+        closedAt,
       })
 
-      await tx.session.update({
+      const updatedTab = await tx.billTab.findUniqueOrThrow({
         where: {
-          id: session.id,
+          id: tab.id,
         },
-        data: {
-          status: 'CLOSED',
-          closedAt,
-          closeReason: 'ABANDONED_UNPAID',
-          closeSource: 'MANUAL',
-          closedByMembershipId: params.membershipId,
-          closeNote: null,
-        },
-      })
-
-      await tx.serviceRequest.updateMany({
-        where: {
-          sessionId: session.id,
-          status: {
-            in: ['PENDING', 'ACKNOWLEDGED'],
-          },
-        },
-        data: {
-          status: 'CANCELLED',
-          closedAt,
-          closedByMembershipId: params.membershipId,
-          updatedAt: closedAt,
-        },
+        include: tabBillInclude,
       })
 
       return {
-        session,
+        tab: updatedTab,
         payment: null,
         closedAt,
         closedByName,
+        sessionClosed,
+        sessionStatus: updatedTab.session.status,
       }
     })
   }

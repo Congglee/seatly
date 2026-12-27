@@ -6,7 +6,7 @@ import { SERVICE_REQUEST_STATUS_CONFIG, SERVICE_REQUEST_TYPE_LABELS } from '@/co
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { cn } from '@/lib/utils'
 import { formatDateTimeToTimeString, formatRelativeTime } from '@/lib/utils/date'
-import { getGuestDisplayLabel } from '@/lib/utils/order'
+import { getGuestDisplayLabel, getTableTabLabel } from '@/lib/utils/order'
 import {
   useStaffServiceRequestsQuery,
   useUpdateStaffServiceRequestStatusMutation,
@@ -137,7 +137,10 @@ export default function ServiceRequestQueue() {
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-semibold wrap-anywhere">
-                          {request.session.tableName} · {SERVICE_REQUEST_TYPE_LABELS[request.type]}
+                          {request.tab
+                            ? getTableTabLabel(request.session.tableName, request.tab.label)
+                            : request.session.tableName}{' '}
+                          · {SERVICE_REQUEST_TYPE_LABELS[request.type]}
                         </h3>
                         <Badge variant={statusConfig.badgeVariant} className="px-1.5 font-medium">
                           {statusConfig.label}

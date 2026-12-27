@@ -178,7 +178,7 @@ Tài khoản ngân hàng nhận tiền VietQR của quán, quan hệ one-to-one.
 - Mỗi quán cấu hình ngân hàng nhận tiền; QR sinh đúng số tiền và nội dung tham chiếu phiên (BR-072); API Owner-only qua `PUT /settings/payment-account`.
 - Chỉ Owner cấu hình tài khoản nhận tiền (BR-081, D-010).
 - Cập nhật tài khoản nhận tiền đã ghi audit `RESTAURANT_PAYMENT_ACCOUNT` (M4); chặn thay đổi khi còn QR/giao dịch chờ báo chuyển hoặc giao dịch SePay đang chờ đối soát. Tài khoản phải khớp `SEPAY_BANK_BIN`/gateway khi bật SePay.
-- `sessions.payment_reference` dùng format `^SL[0-9A-F]{12}$`; mỗi phiên bản QR thanh toán có thêm `transfer_code` `^SQ[0-9A-F]{12}$` (migration SePay). Các bảng đã có `created_at`/`updated_at`.
+- `bill_tabs.payment_reference` (chuyển từ `sessions` theo `D-047`) dùng format `^SL[0-9A-F]{12}$`; mỗi phiên bản QR thanh toán của tab có thêm `transfer_code` `^SQ[0-9A-F]{12}$` (migration SePay). Các bảng đã có `created_at`/`updated_at`.
 
 ## 7. `memberships`
 

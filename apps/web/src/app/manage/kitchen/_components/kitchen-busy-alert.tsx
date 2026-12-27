@@ -14,7 +14,7 @@ export default function KitchenBusyAlert({ activeQuantity, longestWaitMinutes }:
       <AlertDescription className="text-status-danger/90">
         Hiện có {activeQuantity} phần món chưa xong
         {longestWaitMinutes > 0 ? `, món chờ lâu nhất ${longestWaitMinutes} phút` : ''}. Ưu tiên món sắp trễ hoặc đã quá
-        hạn và theo dõi thời gian chờ trên từng thẻ món.
+        hạn và theo dõi thời gian chờ trong từng nhóm bàn.
       </AlertDescription>
     </Alert>
   )

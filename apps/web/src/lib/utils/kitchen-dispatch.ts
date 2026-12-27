@@ -1,4 +1,4 @@
-import type { KitchenQueueItemType } from '@seatly/shared'
+import type { KitchenTabQueueItemType } from '@seatly/shared'
 
 // Busy thresholds follow BR-042; portions are used as the kitchen workload unit.
 export const KITCHEN_BUSY_QUANTITY_THRESHOLD = 20
@@ -19,6 +19,7 @@ export interface KitchenDispatchSummary {
 
 export interface KitchenItemGroupTable {
   tableName: string
+  tabLabel: string
   quantity: number
 }
 
@@ -44,7 +45,7 @@ interface KitchenItemGroupDraft {
   pendingQuantity: number
   preparingQuantity: number
   earliestDueAtMs: number
-  tableQuantities: Map<string, number>
+  tableQuantities: Map<string, KitchenItemGroupTable>
 }
 
 export const getWaitMinutes = (createdAt: string | Date, now = Date.now()) => {
@@ -72,7 +73,10 @@ export const isLongWaiting = (createdAt: string | Date, now = Date.now()) => {
   return getWaitMinutes(createdAt, now) > KITCHEN_BUSY_WAIT_MINUTES
 }
 
-export const getKitchenDispatchSummary = (items: KitchenQueueItemType[], now = Date.now()): KitchenDispatchSummary => {
+export const getKitchenDispatchSummary = (
+  items: KitchenTabQueueItemType[],
+  now = Date.now(),
+): KitchenDispatchSummary => {
   let activeQuantity = 0
   let earliestCreatedAtMs: number | null = null
 
@@ -96,7 +100,89 @@ export const getKitchenDispatchSummary = (items: KitchenQueueItemType[], now = D
   }
 }
 
-export const groupKitchenQueueItems = (items: KitchenQueueItemType[]): KitchenItemGroup[] => {
+export interface KitchenTableGroup {
+  key: string
+  sessionId: string
+  tabId: string
+  tableName: string
+  tabLabel: string
+  guestDisplayName: string | null
+  items: KitchenTabQueueItemType[]
+}
+
+const groupKitchenItemsByTableTab = (items: KitchenTabQueueItemType[]): KitchenTableGroup[] => {
+  const groups = new Map<string, KitchenTableGroup>()
+
+  for (const item of items) {
+    const key = `${item.session.id}:${item.tabId}`
+    const existing = groups.get(key)
+
+    if (existing) {
+      existing.items.push(item)
+    } else {
+      groups.set(key, {
+        key,
+        sessionId: item.session.id,
+        tabId: item.tabId,
+        tableName: item.session.tableName,
+        tabLabel: item.tab.label,
+        guestDisplayName: item.session.guestDisplayName,
+        items: [item],
+      })
+    }
+  }
+
+  return Array.from(groups.values())
+}
+
+const timeValue = (value: string) => {
+  const parsed = new Date(value).getTime()
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+export const groupKitchenQueueByTableTab = (items: KitchenTabQueueItemType[]): KitchenTableGroup[] => {
+  return groupKitchenItemsByTableTab(items)
+    .map((group) => ({
+      ...group,
+      items: [...group.items].sort((left, right) => timeValue(left.dueAt) - timeValue(right.dueAt)),
+    }))
+    .sort(
+      (left, right) =>
+        timeValue(left.items[0]?.dueAt ?? '') - timeValue(right.items[0]?.dueAt ?? '') ||
+        left.tableName.localeCompare(right.tableName, 'vi') ||
+        left.tabLabel.localeCompare(right.tabLabel, 'vi'),
+    )
+}
+
+export const groupKitchenReadyByTableTab = (items: KitchenTabQueueItemType[]): KitchenTableGroup[] => {
+  return groupKitchenItemsByTableTab(items)
+    .map((group) => ({
+      ...group,
+      items: [...group.items].sort((left, right) => timeValue(left.updatedAt) - timeValue(right.updatedAt)),
+    }))
+    .sort(
+      (left, right) =>
+        timeValue(left.items[0]?.updatedAt ?? '') - timeValue(right.items[0]?.updatedAt ?? '') ||
+        left.tableName.localeCompare(right.tableName, 'vi') ||
+        left.tabLabel.localeCompare(right.tabLabel, 'vi'),
+    )
+}
+
+export const groupKitchenHistoryByTableTab = (items: KitchenTabQueueItemType[]): KitchenTableGroup[] => {
+  return groupKitchenItemsByTableTab(items)
+    .map((group) => ({
+      ...group,
+      items: [...group.items].sort((left, right) => timeValue(right.updatedAt) - timeValue(left.updatedAt)),
+    }))
+    .sort(
+      (left, right) =>
+        timeValue(right.items[0]?.updatedAt ?? '') - timeValue(left.items[0]?.updatedAt ?? '') ||
+        left.tableName.localeCompare(right.tableName, 'vi') ||
+        left.tabLabel.localeCompare(right.tabLabel, 'vi'),
+    )
+}
+
+export const groupKitchenQueueItems = (items: KitchenTabQueueItemType[]): KitchenItemGroup[] => {
   const groups = new Map<string, KitchenItemGroupDraft>()
 
   for (const item of items) {
@@ -134,10 +220,18 @@ export const groupKitchenQueueItems = (items: KitchenQueueItemType[]): KitchenIt
       group.earliestDueAtMs = dueAtMs
     }
 
-    group.tableQuantities.set(
-      item.session.tableName,
-      (group.tableQuantities.get(item.session.tableName) ?? 0) + item.quantity,
-    )
+    const tableKey = `${item.session.tableName}\u0000${item.tab.label}`
+    const existingTable = group.tableQuantities.get(tableKey)
+
+    if (existingTable) {
+      existingTable.quantity += item.quantity
+    } else {
+      group.tableQuantities.set(tableKey, {
+        tableName: item.session.tableName,
+        tabLabel: item.tab.label,
+        quantity: item.quantity,
+      })
+    }
   }
 
   return Array.from(groups.values())
@@ -151,8 +245,11 @@ export const groupKitchenQueueItems = (items: KitchenQueueItemType[]): KitchenIt
       totalQuantity: group.totalQuantity,
       pendingQuantity: group.pendingQuantity,
       preparingQuantity: group.preparingQuantity,
-      tables: Array.from(group.tableQuantities.entries())
-        .map(([tableName, quantity]) => ({ tableName, quantity }))
-        .sort((left, right) => right.quantity - left.quantity || left.tableName.localeCompare(right.tableName, 'vi')),
+      tables: Array.from(group.tableQuantities.values()).sort(
+        (left, right) =>
+          right.quantity - left.quantity ||
+          left.tableName.localeCompare(right.tableName, 'vi') ||
+          left.tabLabel.localeCompare(right.tabLabel, 'vi'),
+      ),
     }))
 }

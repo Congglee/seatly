@@ -44,6 +44,7 @@ export const staffTableCurrentSessionSchema = z.object({
   openedAt: z.iso.datetime(),
   elapsedMinutes: z.number().int(),
   isLongSession: z.boolean(),
+  openTabCount: z.number().int().nonnegative(),
 })
 
 export type StaffTableCurrentSessionType = z.infer<typeof staffTableCurrentSessionSchema>

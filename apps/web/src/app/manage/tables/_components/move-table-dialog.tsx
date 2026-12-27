@@ -77,8 +77,8 @@ export default function MoveTableStep({ table, onBack, onMoved }: MoveTableStepP
   return (
     <form onSubmit={(event) => void handleSubmit(event)} noValidate className="space-y-4">
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Chuyển phiên {session.guestDisplayName || table.name} từ {table.name} sang bàn đang trống. Món, lịch sử và thanh
-        toán của phiên được giữ nguyên.
+        Chuyển phiên {session.guestDisplayName || table.name} từ {table.name} sang bàn đang trống. Toàn bộ nhóm thanh
+        toán, món, lịch sử và QR của phiên được giữ nguyên.
       </p>
       <div className="space-y-2">
         <Label htmlFor="move-table-target">Bàn đích</Label>

@@ -9,28 +9,33 @@ export default function KitchenQueueSkeleton() {
         <Skeleton className="h-3.5 w-72 max-w-full" />
       </div>
       <div className="flex flex-col gap-3" aria-hidden="true">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <article key={index} className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-6 w-16 rounded-full" />
-                <Skeleton className="h-5 w-24 rounded-full" />
+        {Array.from({ length: 2 }).map((_, index) => (
+          <article key={index} className="overflow-hidden rounded-lg border border-border/70 bg-card">
+            <div className="flex items-start justify-between gap-2 border-b border-border/60 bg-muted/20 px-4 py-3">
+              <div className="space-y-1.5">
+                <Skeleton className="h-5 w-36" />
+                <Skeleton className="h-3.5 w-44" />
               </div>
-              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-6 w-20 rounded-full" />
             </div>
-            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-5 w-40" />
-                  <Skeleton className="h-5 w-8 rounded-md" />
+            <div className="flex gap-2 border-b border-border/60 px-4 py-2.5">
+              <Skeleton className="h-11 w-32" />
+              <Skeleton className="h-11 w-28" />
+            </div>
+            <div className="divide-y divide-border/50">
+              {Array.from({ length: 2 }).map((_, rowIndex) => (
+                <div key={rowIndex} className="flex items-start justify-between gap-3 px-4 py-3">
+                  <div className="flex flex-1 items-start gap-3">
+                    <Skeleton className="size-8 rounded-md" />
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton className="h-5 w-40 max-w-full" />
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-3.5 w-56 max-w-full" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-11 w-28" />
                 </div>
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-3.5 w-56 max-w-full" />
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
-                <Skeleton className="h-11 w-36 rounded-md" />
-                <Skeleton className="h-10 w-full rounded-md sm:w-36" />
-              </div>
+              ))}
             </div>
           </article>
         ))}

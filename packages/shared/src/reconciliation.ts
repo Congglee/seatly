@@ -148,6 +148,8 @@ export const reconciliationLedgerItemSchema = z.object({
   qrVersion: z.number().int().nullable(),
   qrInvalidatedAt: z.iso.datetime().nullable(),
   sessionId: z.string().uuid().nullable(),
+  tabId: z.string().uuid().nullable().optional(),
+  tabLabel: z.string().nullable().optional(),
   tableName: z.string().nullable(),
   guestDisplayName: z.string().nullable(),
   sessionStatus: z.enum(['OPEN', 'CLOSED']).nullable(),

@@ -80,7 +80,9 @@ export default function GuestServiceRequestPanel({ paymentReceived = false }: Gu
         <CardContent className="p-3.5">
           <p className="text-sm font-semibold text-foreground">Hỗ trợ tại bàn</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {paymentReceived ? 'Gọi nhân viên khi cần hỗ trợ.' : 'Gọi nhân viên hoặc yêu cầu thanh toán khi cần.'}
+            {paymentReceived
+              ? 'Gọi nhân viên khi cần hỗ trợ.'
+              : 'Gọi nhân viên cho cả bàn hoặc yêu cầu thanh toán cho nhóm của bạn.'}
           </p>
 
           <div className={cn('mt-3 grid grid-cols-1 gap-2', !paymentReceived && 'min-[360px]:grid-cols-2')}>

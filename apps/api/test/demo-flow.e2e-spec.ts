@@ -244,6 +244,7 @@ describe('MVP demo flow (e2e)', () => {
         await prisma.sepayTransaction.deleteMany({ where })
         await prisma.paymentQr.deleteMany({ where })
         await prisma.serviceRequest.deleteMany({ where })
+        await prisma.orderItemTabMove.deleteMany({ where })
         await prisma.orderItemStatusHistory.deleteMany({ where })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -256,6 +257,7 @@ describe('MVP demo flow (e2e)', () => {
         })
         await prisma.orderItem.deleteMany({ where })
         await prisma.orderBatch.deleteMany({ where })
+        await prisma.billTab.deleteMany({ where })
         await prisma.sessionTableMove.deleteMany({ where })
         await prisma.session.deleteMany({ where })
         await prisma.menuOption.deleteMany({ where })
@@ -442,24 +444,24 @@ describe('MVP demo flow (e2e)', () => {
     const tablePreview = await http().get(`/guest/tables/${tableThree.qrToken}`)
     expect(tablePreview.status).toBe(200)
 
-    const openSessionResponse = await http().post('/guest/sessions').send({
-      qrToken: tableThree.qrToken,
-      guestDisplayName: 'Khách demo',
+    const openSessionResponse = await http().post(`/guest/tables/${tableThree.qrToken}/tabs`).send({
+      label: 'Khách demo',
     })
     expect(openSessionResponse.status).toBe(200)
-    const sessionId = openSessionResponse.body.id as string
+    const sessionId = openSessionResponse.body.session.id as string
+    const tabId = openSessionResponse.body.tab.id as string
     const guestToken = openSessionResponse.body.guestSessionToken as string
     const guestAuth = { Authorization: `Bearer ${guestToken}` }
 
     const kitchenRealtimeToken = await getRealtimeToken('/realtime/token', tenant.tokens.kitchen as string)
-    const guestRealtimeToken = await getRealtimeToken(`/guest/sessions/${sessionId}/realtime-token`, guestToken)
+    const guestRealtimeToken = await getRealtimeToken(`/guest/tabs/${tabId}/realtime-token`, guestToken)
     const kitchenSocket = await createSocket(kitchenRealtimeToken)
     const guestSocket = await createSocket(guestRealtimeToken)
 
     const kitchenBatchEvent = waitForEvent<OrderBatchCreatedEventType>(kitchenSocket, orderRealtimeEvents.batchCreated)
     const guestBatchEvent = waitForEvent<OrderBatchCreatedEventType>(guestSocket, orderRealtimeEvents.batchCreated)
     const firstBatchResponse = await http()
-      .post(`/guest/sessions/${sessionId}/orders`)
+      .post(`/guest/tabs/${tabId}/orders`)
       .set(guestAuth)
       .send({
         idempotencyKey: randomUUID(),
@@ -474,11 +476,19 @@ describe('MVP demo flow (e2e)', () => {
       })
     expect(firstBatchResponse.status).toBe(201)
     const firstBatchId = firstBatchResponse.body.id as string
-    expect(await kitchenBatchEvent).toMatchObject({ sessionId, batchId: firstBatchId })
-    expect(await guestBatchEvent).toMatchObject({ sessionId, batchId: firstBatchId })
+    expect(await kitchenBatchEvent).toMatchObject({
+      sessionId,
+      tabId,
+      batchId: firstBatchId,
+    })
+    expect(await guestBatchEvent).toMatchObject({
+      sessionId,
+      tabId,
+      batchId: firstBatchId,
+    })
 
     const secondBatchResponse = await http()
-      .post(`/guest/sessions/${sessionId}/orders`)
+      .post(`/guest/tabs/${tabId}/orders`)
       .set(guestAuth)
       .send({
         idempotencyKey: randomUUID(),
@@ -486,9 +496,10 @@ describe('MVP demo flow (e2e)', () => {
       })
     expect(secondBatchResponse.status).toBe(201)
 
-    const guestOrdersResponse = await http().get(`/guest/sessions/${sessionId}/orders`).set(guestAuth)
+    const guestOrdersResponse = await http().get(`/guest/tabs/${tabId}/orders`).set(guestAuth)
     expect(guestOrdersResponse.status).toBe(200)
     expect(guestOrdersResponse.body.sessionId).toBe(sessionId)
+    expect(guestOrdersResponse.body.tabId).toBe(tabId)
     expect(guestOrdersResponse.body.batches).toHaveLength(2)
 
     const orderedItems = [
@@ -523,7 +534,7 @@ describe('MVP demo flow (e2e)', () => {
     }
 
     const callStaffResponse = await http()
-      .post(`/guest/sessions/${sessionId}/service-requests`)
+      .post(`/guest/tabs/${tabId}/service-requests`)
       .set(guestAuth)
       .send({ type: 'CALL_STAFF' })
     expect(callStaffResponse.status).toBe(200)
@@ -549,13 +560,17 @@ describe('MVP demo flow (e2e)', () => {
     expect(doneResponse.status).toBe(200)
     expect(doneResponse.body.status).toBe('DONE')
 
-    const billResponse = await http().get(`/sessions/${sessionId}/bill`).set(employeeAuth)
+    const billResponse = await http().get(`/tabs/${tabId}/bill`).set(employeeAuth)
     expect(billResponse.status).toBe(200)
     expect(billResponse.body).toMatchObject({
+      tabId,
       sessionId,
+      sessionStatus: 'OPEN',
+      tabNumber: 1,
+      tabLabel: 'Khách demo',
+      tabStatus: 'OPEN',
       tableId: tableThree.id,
       tableName: 'Bàn 3',
-      status: 'OPEN',
       amountDueVnd: 80_000,
       itemCount: 3,
       unservedItemCount: 0,
@@ -563,19 +578,23 @@ describe('MVP demo flow (e2e)', () => {
 
     const guestPaymentEvent = waitForEvent<PaymentConfirmedEventType>(guestSocket, paymentRealtimeEvents.confirmed)
     const guestClosedEvent = waitForEvent<SessionClosedEventType>(guestSocket, sessionRealtimeEvents.closed)
-    const paymentResponse = await http().post(`/sessions/${sessionId}/payment`).set(employeeAuth).send({
+    const paymentResponse = await http().post(`/tabs/${tabId}/payment`).set(employeeAuth).send({
       method: 'CASH',
       billVersion: billResponse.body.billVersion,
       amountReceivedVnd: 80_000,
     })
     expect(paymentResponse.status).toBe(200)
     expect(paymentResponse.body).toMatchObject({
+      tabId,
       sessionId,
-      status: 'CLOSED',
+      sessionStatus: 'CLOSED',
+      tabStatus: 'CLOSED',
       closeReason: 'PAYMENT_CONFIRMED',
       amountDueVnd: 80_000,
       amountReceivedVnd: 80_000,
       payment: {
+        tabId,
+        sessionId,
         method: 'CASH',
         reconciliation: 'EXACT',
         reconciliationNote: null,
@@ -585,6 +604,7 @@ describe('MVP demo flow (e2e)', () => {
     })
     expect(await guestPaymentEvent).toMatchObject({
       sessionId,
+      tabId,
       method: 'CASH',
       amountDueVnd: 80_000,
       amountReceivedVnd: 80_000,
@@ -596,7 +616,7 @@ describe('MVP demo flow (e2e)', () => {
     })
 
     const orderAfterCloseResponse = await http()
-      .post(`/guest/sessions/${sessionId}/orders`)
+      .post(`/guest/tabs/${tabId}/orders`)
       .set(guestAuth)
       .send({
         idempotencyKey: randomUUID(),

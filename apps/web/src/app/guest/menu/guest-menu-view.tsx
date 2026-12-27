@@ -15,11 +15,11 @@ import { useGuestCart } from '@/app/guest/menu/hooks/use-guest-cart'
 import { useConfirm } from '@/hooks/use-confirm'
 import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
-import { isMissingGuestSession } from '@/lib/guest/errors'
+import { isMissingGuestTab } from '@/lib/guest/errors'
 import { HttpError } from '@/lib/http'
 import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import { guestQueryKeys, useGuestMenuQuery, useGuestSessionQuery } from '@/queries/use-guest'
+import { guestQueryKeys, useGuestMenuQuery, useGuestTabQuery } from '@/queries/use-guest'
 import { orderQueryKeys, useCreateGuestOrderBatchMutation } from '@/queries/use-orders'
 import { paymentQrQueryKeys } from '@/queries/use-vietqr'
 import type { GuestMenuItemType } from '@seatly/shared'
@@ -35,15 +35,17 @@ import { toast } from 'sonner'
 
 export default function GuestMenuView() {
   const queryClient = useQueryClient()
-  const sessionQuery = useGuestSessionQuery()
+  const tabQuery = useGuestTabQuery()
   const menuQuery = useGuestMenuQuery()
   const createBatchMutation = useCreateGuestOrderBatchMutation()
-  const session = sessionQuery.data
+  const tabDetail = tabQuery.data
+  const session = tabDetail?.session
+  const tab = tabDetail?.tab
   const { paidResult, isResolving, handleRealtimeEvent } = useGuestSessionOutcome({
-    session,
-    sessionError: sessionQuery.error,
+    tabDetail,
+    tabError: tabQuery.error,
   })
-  const orderingPaused = Boolean(session?.orderingPaused)
+  const orderingPaused = Boolean(tab?.orderingPaused)
   const {
     lines,
     totalItems,
@@ -69,16 +71,16 @@ export default function GuestMenuView() {
 
   useOrderRealtime({
     mode: 'guest',
-    enabled: Boolean(session) && !paidResult,
+    enabled: Boolean(tabDetail) && !tabQuery.isError && !paidResult,
     onEvent: (event) => {
       if (handleRealtimeEvent(event)) return
-      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.tab })
       void queryClient.invalidateQueries({ queryKey: guestQueryKeys.menu })
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
     onConnect: () => {
-      void sessionQuery.refetch()
+      void tabQuery.refetch()
       void menuQuery.refetch()
     },
   })
@@ -155,7 +157,7 @@ export default function GuestMenuView() {
   const handleSubmitCart = async () => {
     if (lines.length === 0 || createBatchMutation.isPending) return
     if (orderingPaused) {
-      toast.info('Đã nhận đủ tiền thanh toán, tạm khóa gọi thêm cho tới khi giao xong.')
+      toast.info('Đã nhận đủ tiền thanh toán cho nhóm, tạm khóa gọi thêm cho tới khi giao xong.')
       setCartOpen(false)
       return
     }
@@ -180,14 +182,14 @@ export default function GuestMenuView() {
       idempotencyKeyRef.current = null
       setCartOpen(false)
       toast.success(`Đã gửi ${sentCount} món tới bếp`, {
-        description: 'Bạn có thể theo dõi trạng thái trong mục Đơn của bạn.',
+        description: 'Bạn có thể theo dõi trạng thái trong mục Đơn của nhóm.',
       })
     } catch (error) {
       toast.error(getApiErrorMessage(error))
 
       if (error instanceof HttpError && [409, 422].includes(error.status)) {
         void menuQuery.refetch()
-        void sessionQuery.refetch()
+        void tabQuery.refetch()
       }
     }
   }
@@ -196,13 +198,13 @@ export default function GuestMenuView() {
     return (
       <GuestPaymentSuccess
         tableName={paidResult.tableName}
-        guestDisplayName={paidResult.guestDisplayName}
+        tabLabel={paidResult.tabLabel}
         payment={paidResult.payment}
       />
     )
   }
 
-  if (sessionQuery.isLoading || menuQuery.isLoading || isResolving) {
+  if (tabQuery.isLoading || menuQuery.isLoading || isResolving) {
     return (
       <div
         className="mx-auto w-full max-w-lg space-y-4 px-4 pt-5 pb-8"
@@ -220,7 +222,7 @@ export default function GuestMenuView() {
     )
   }
 
-  if (sessionQuery.isError && isMissingGuestSession(sessionQuery.error)) {
+  if (tabQuery.isError && isMissingGuestTab(tabQuery.error)) {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
         <div className="flex size-16 items-center justify-center rounded-2xl border border-border/60 bg-muted/60">
@@ -229,16 +231,15 @@ export default function GuestMenuView() {
         <div className="max-w-[300px] space-y-1.5">
           <h1 className="text-base font-semibold text-foreground">Cần quét mã QR tại bàn</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Phiên bàn chưa được mở hoặc đã kết thúc. Vui lòng quét mã QR trên bàn để bắt đầu hoặc tham gia phiên đang
-            mở.
+            Nhóm thanh toán chưa được mở hoặc đã kết thúc. Vui lòng quét mã QR trên bàn để chọn hoặc tạo nhóm mới.
           </p>
         </div>
       </div>
     )
   }
 
-  if (sessionQuery.isError || menuQuery.isError || !session) {
-    const error = sessionQuery.error ?? menuQuery.error
+  if (tabQuery.isError || menuQuery.isError || !session || !tab) {
+    const error = tabQuery.error ?? menuQuery.error
 
     return (
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
@@ -249,7 +250,7 @@ export default function GuestMenuView() {
         <Button
           variant="outline"
           onClick={() => {
-            void sessionQuery.refetch()
+            void tabQuery.refetch()
             void menuQuery.refetch()
           }}
         >
@@ -267,7 +268,7 @@ export default function GuestMenuView() {
           <div className="min-w-0 space-y-1">
             <h1 className="text-lg font-semibold tracking-tight text-foreground">Thực đơn</h1>
             <p className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
-              {session.guestDisplayName || session.table.name} · Bàn đã mở {session.elapsedMinutes} phút
+              {session.table.name} · {tab.label} · Đã mở {session.elapsedMinutes} phút
             </p>
           </div>
           <Button
@@ -278,51 +279,55 @@ export default function GuestMenuView() {
           >
             <Link href="/guest/orders">
               <ClipboardTextIcon className="size-3.5" weight="regular" />
-              Đơn của bạn
-              {session.unpaidItemCount > 0 ? (
+              Đơn của nhóm
+              {tab.unpaidItemCount > 0 ? (
                 <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary-ink tabular-nums group-hover:bg-accent-foreground/10 group-hover:text-accent-foreground">
-                  {session.unpaidItemCount}
+                  {tab.unpaidItemCount}
                 </span>
               ) : null}
             </Link>
           </Button>
         </div>
-        {session.settlementStatus === 'WAITING_SERVICE' ? (
+        {tab.settlementStatus === 'WAITING_SERVICE' ? (
           <Alert className="border-status-success-border bg-status-success-surface text-status-success">
             <WarningIcon />
-            <AlertTitle>Đã nhận thanh toán, đang chờ giao đủ món</AlertTitle>
+            <AlertTitle>Đã nhận thanh toán cho nhóm, đang chờ giao đủ món</AlertTitle>
             <AlertDescription className="text-xs leading-relaxed text-status-success/90">
-              Tạm khóa gọi thêm món cho tới khi nhân viên giao xong. Bạn vẫn xem được đơn và gọi nhân viên nếu cần.
+              Tạm khóa gọi thêm món cho nhóm của bạn tới khi nhân viên giao xong. Bạn vẫn xem được đơn và gọi nhân viên
+              nếu cần.
             </AlertDescription>
           </Alert>
-        ) : session.settlementStatus === 'REVIEW' ? (
+        ) : tab.settlementStatus === 'REVIEW' ? (
           <Alert className="border-status-warning-border bg-status-warning-surface text-status-warning">
             <WarningIcon />
-            <AlertTitle>Quán đang kiểm tra thanh toán</AlertTitle>
+            <AlertTitle>Quán đang kiểm tra thanh toán của nhóm</AlertTitle>
             <AlertDescription className="text-xs leading-relaxed text-status-warning/90">
-              {session.orderingPaused
-                ? 'Tạm khóa gọi thêm món cho tới khi chủ quán xử lý xong. Vui lòng không chuyển thêm tiền.'
+              {tab.orderingPaused
+                ? 'Tạm khóa gọi thêm món cho nhóm của bạn tới khi chủ quán xử lý xong. Vui lòng không chuyển thêm tiền.'
                 : 'Vui lòng không chuyển thêm tiền. Liên hệ nhân viên nếu cần hỗ trợ.'}
             </AlertDescription>
           </Alert>
         ) : session.isLongSession ? (
           <Alert className="border-status-warning-border bg-status-warning-surface text-status-warning">
             <WarningIcon />
-            <AlertTitle>Kiểm tra lại đơn của bàn</AlertTitle>
+            <AlertTitle>Kiểm tra lại đơn của nhóm</AlertTitle>
             <AlertDescription className="flex flex-col gap-1 text-xs text-status-warning/90 [&_p:not(:last-child)]:mb-0">
-              {session.unpaidItemCount > 0 ? (
-                <p className="font-medium">Bàn còn {session.unpaidItemCount} món chưa thanh toán.</p>
+              {tab.unpaidItemCount > 0 ? (
+                <p className="font-medium">Nhóm của bạn còn {tab.unpaidItemCount} món chưa thanh toán.</p>
               ) : null}
               <p>Nếu có món bạn không gọi, hãy báo nhân viên.</p>
             </AlertDescription>
           </Alert>
-        ) : session.unpaidItemCount > 0 ? (
-          <p className="text-sm font-medium">Bàn còn {session.unpaidItemCount} món chưa thanh toán.</p>
+        ) : tab.unpaidItemCount > 0 ? (
+          <p className="text-sm font-medium">Nhóm của bạn còn {tab.unpaidItemCount} món chưa thanh toán.</p>
         ) : null}
       </div>
       <div className="mx-auto w-full max-w-lg space-y-3.5 px-4 pb-2">
         <div className="relative">
-          <MagnifyingGlassIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" weight="light" />
+          <MagnifyingGlassIcon
+            className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            weight="light"
+          />
           <Input
             type="text"
             placeholder="Tìm món ăn..."
@@ -375,7 +380,7 @@ export default function GuestMenuView() {
         onReset={() => void handleResetSelection()}
       />
       <GuestCartSheet
-        tableName={session.table.name}
+        contextLabel={`${session.table.name} · ${tab.label}`}
         open={cartOpen}
         onOpenChange={setCartOpen}
         lines={lines}

@@ -2,8 +2,8 @@
 title: Màn hình và luồng trình diễn Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Màn hình và luồng trình diễn Seatly cho một quán ăn
@@ -26,12 +26,12 @@ Kiến thức Next.js App Router dùng để xây các trang này (Server/Client
 
 ## 3. Khách tại bàn
 
-Các trang sau dùng chung phiên bàn. Khi trình diễn, có thể mở hai điện thoại ở cùng bàn để kiểm tra hai đợt món cùng xuất hiện trên một hóa đơn.
+Các trang sau dùng chung phiên bàn; mỗi nhóm khách dùng một tab thanh toán (`D-047`). Khi trình diễn, có thể mở hai điện thoại ở cùng bàn: một thiết bị vào `Nhóm 1`, thiết bị kia tạo `Nhóm 2` để kiểm tra hai hóa đơn riêng.
 
-- `/t/[token]` — Xem trước bàn, mở hoặc tham gia phiên. Người mở có thể nhập tên hiển thị. Người quét sau tham gia phiên đang mở. Kiểm tra cả mã sai và cảnh báo phiên kéo dài.
+- `/t/[token]` — Xem trước bàn. Bàn trống mở phiên + nhóm đầu tiên; bàn đang mở hiển thị các tab hiện có (chỉ nhãn) để khách tự tham gia hoặc tạo nhóm mới, không tự ghép. Kiểm tra cả mã sai và cảnh báo phiên kéo dài.
 - `/tables/[number]?token=...` — Đường dẫn tương thích, chuyển sang `/t/[token]`. Thiếu mã thì hướng dẫn quét lại. Số bàn riêng lẻ không cấp quyền vào phiên.
-- `/guest/menu` — Đã nối API thực đơn và gọi món. Tìm theo tên hoặc danh mục, chọn tùy chọn, số lượng, ghi chú, kiểm tra giỏ rồi gửi. Kiểm tra món ẩn, món hết và thao tác gửi lại khi mạng chậm. Khi phiên có `orderingPaused`, giao diện hiển thị thông báo chờ giao đủ món hoặc chờ chủ quán đối soát, khóa thao tác chọn mới và cập nhật qua Socket.IO.
-- `/guest/orders` — Đã nối API và cập nhật thời gian thực. Xem từng đợt, hủy món `PENDING`, gọi nhân viên và yêu cầu tính tiền. `GuestPaymentQrPanel` hiển thị VietQR do quán tạo, số tiền và nội dung chuyển khoản; khi `settlementStatus` là `WAITING_SERVICE`, `REVIEW` hoặc `PAID`, ẩn QR và hiển thị trạng thái chờ giao/đối soát/đã thanh toán. Khi phiên đóng có xác nhận thanh toán, `/guest/orders` và `/guest/menu` chuyển sang màn hình `GuestPaymentSuccess` dùng dữ liệu `GET /guest/sessions/:sessionId/payment-result` và giữ trạng thái sau khi tải lại. Nút báo đã chuyển chỉ thông báo cho nhân viên và không làm khóa gọi thêm.
+- `/guest/menu` — Đã nối API thực đơn và gọi món theo tab; header hiển thị `Bàn · Nhóm`. Tìm theo tên hoặc danh mục, chọn tùy chọn, số lượng, ghi chú, kiểm tra giỏ rồi gửi. Kiểm tra món ẩn, món hết và thao tác gửi lại khi mạng chậm. Khi tab có `orderingPaused`, giao diện hiển thị thông báo chờ giao đủ món hoặc chờ chủ quán đối soát, khóa thao tác chọn mới của tab và cập nhật qua Socket.IO.
+- `/guest/orders` — Đã nối API và cập nhật thời gian thực theo tab. Xem từng đợt, hủy món `PENDING` của tab mình, gọi nhân viên (theo phiên) và yêu cầu tính tiền (theo tab). `GuestPaymentQrPanel` hiển thị VietQR do quán tạo cho tab, số tiền và nội dung chuyển khoản; khi `settlementStatus` của tab là `WAITING_SERVICE`, `REVIEW` hoặc `PAID`, ẩn QR và hiển thị trạng thái chờ giao/đối soát/đã thanh toán. Khi tab đóng có xác nhận thanh toán, `/guest/orders` và `/guest/menu` chuyển sang màn hình `GuestPaymentSuccess` dùng dữ liệu `GET /guest/tabs/:tabId/payment-result` và giữ trạng thái sau khi tải lại. Nút báo đã chuyển chỉ thông báo cho nhân viên và không làm khóa gọi thêm.
 
 QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo lúc tính tiền. Khi hóa đơn thay đổi, không tiếp tục hướng khách dùng QR thanh toán cũ.
 
@@ -39,21 +39,21 @@ QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo 
 
 ### `/manage/kitchen` — `Owner`, `Kitchen`
 
-Đã nối API hàng đợi, `GET /kitchen/stats` và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong. Trang gom nhóm món giống nhau theo món/tùy chọn/ghi chú kèm số phần theo bàn, hiển thị banner **Quán đang đông** khi từ 20 phần chưa xong hoặc món chờ quá 15 phút, nhãn **Chờ lâu** theo từng món và thẻ **Hiệu suất bếp hôm nay** (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
+Đã nối API hàng đợi, `GET /kitchen/stats` và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong; mỗi món hiển thị `Bàn · Nhóm`. Trang gom nhóm món giống nhau theo món/tùy chọn/ghi chú kèm số phần theo bàn/nhóm, hiển thị banner **Quán đang đông** khi từ 20 phần chưa xong hoặc món chờ quá 15 phút, nhãn **Chờ lâu** theo từng món và thẻ **Hiệu suất bếp hôm nay** (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
 
 ### `/manage/orders` — `Owner`, `Employee`
 
-Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên và đợt, kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
+Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên/đợt và nhãn `Bàn · Nhóm`. Đơn đang phục vụ có dải **Nhóm thanh toán** theo bàn để thêm/đổi tên nhóm và mở checkout theo tab; nhân viên chuyển từng món hoặc cả đợt khi thuộc một nhóm sang tab mở khác kèm xác nhận. Kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
 
-- `ServiceRequestQueue` nằm trong trang đơn hàng. Nhân viên nhận, hoàn tất hoặc hủy yêu cầu gọi phục vụ và tính tiền.
-- `CheckoutSessionDialog` (bọc `CheckoutSessionPanel`, dùng chung với trang bàn) hiển thị món chưa giao, tổng tiền, số thực nhận và lý do chênh lệch. Khi phiên `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng phiên khi khách bỏ về khi không có giao dịch chờ.
-- Với VietQR, nhân viên tạo mã, xem thông báo từ khách và kiểm tra tiền về trước khi xác nhận. Mã hiển thị dùng nội dung `SQ` của phiên bản QR. Nếu hóa đơn thay đổi, tải lại số liệu và đối chiếu thông báo chuyển khoản còn chờ.
+- `ServiceRequestQueue` nằm trong trang đơn hàng. Nhân viên nhận, hoàn tất hoặc hủy yêu cầu gọi phục vụ (theo bàn) và tính tiền (theo nhóm).
+- `CheckoutSessionDialog` (bọc `CheckoutSessionPanel`, dùng chung với trang bàn) chuyển sang phạm vi tab: hiển thị tên nhóm, món chưa giao, tổng tiền tab, số thực nhận và lý do chênh lệch. Khi tab `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng nhóm khi khách bỏ về khi không có giao dịch chờ.
+- Với VietQR, nhân viên tạo mã cho tab, xem thông báo từ khách và kiểm tra tiền về trước khi xác nhận. Mã hiển thị dùng nội dung `SQ` của phiên bản QR. Nếu hóa đơn tab thay đổi, tải lại số liệu và đối chiếu thông báo chuyển khoản còn chờ.
 
 ### `/manage/tables` — `Owner`, `Employee`
 
-Đã nối API bàn và phiên. Tạo, sửa, xem sức chứa, trạng thái hoạt động và bàn đang có khách. Chủ quán có thể ngưng bàn. Xem trước, sao chép và in QR; kiểm tra `NEXT_PUBLIC_APP_URL` để điện thoại truy cập được liên kết.
+Đã nối API bàn và phiên. Tạo, sửa, xem sức chứa, trạng thái hoạt động và bàn đang có khách (kèm số nhóm thanh toán đang mở). Chủ quán có thể ngưng bàn. Xem trước, sao chép và in QR; kiểm tra `NEXT_PUBLIC_APP_URL` để điện thoại truy cập được liên kết.
 
-Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hiển thị, xem cảnh báo phiên dài, hủy món, mở hộp thoại thanh toán và chuyển phiên đang mở sang bàn `ACTIVE` đang trống qua dialog **Chuyển bàn**. Chuyển bàn giữ nguyên món, lịch sử, khách và QR thanh toán của phiên; ghi log và phát `session.table_moved`. Chưa có trang chi tiết phiên độc lập. Mở phiên hộ, gọi món hộ và chuyển bàn là ba thao tác khác nhau.
+Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hiển thị, xem cảnh báo phiên dài, quản lý dải nhóm thanh toán (thêm/đổi tên/mở checkout theo nhóm) và chuyển phiên đang mở sang bàn `ACTIVE` đang trống qua dialog **Chuyển bàn**. Chuyển bàn giữ nguyên mọi nhóm, món, lịch sử, khách và QR thanh toán của phiên; ghi log và phát `session.table_moved`. Chưa có trang chi tiết phiên độc lập. Mở phiên hộ, gọi món hộ và chuyển bàn là ba thao tác khác nhau.
 
 ### `/manage/cashier-shifts` — `Owner`, `Employee`
 
@@ -67,11 +67,11 @@ Trong phần sửa bàn, nhân viên có thể mở phiên hộ, đổi tên hi�
 
 ### `/manage/dashboard` — `Owner`
 
-Đã nối `GET /reports/overview`. Chọn ngày theo `Asia/Ho_Chi_Minh`, xem doanh thu thực nhận, phiên mở/đóng, món chờ bếp, biểu đồ và món bán chạy. Đối chiếu `EXACT`, `UNDERPAID`, `OVERPAID` và `ABANDONED_UNPAID`. Khi demo, ghi số đầu kỳ rồi kiểm tra phần tăng sau mỗi lượt thanh toán. Báo cáo theo ngày chưa phải báo cáo chốt ca.
+Đã nối `GET /reports/overview`. Chọn ngày theo `Asia/Ho_Chi_Minh`, xem doanh thu thực nhận, phiên mở/đóng, lượt thanh toán (theo tab), nhóm bỏ về chưa thu, món chờ bếp, biểu đồ và món bán chạy. Đối chiếu `EXACT`, `UNDERPAID`, `OVERPAID` và `ABANDONED_UNPAID`. Khi demo, ghi số đầu kỳ rồi kiểm tra phần tăng sau mỗi lượt thanh toán; một phiên nhiều tab có thể tăng doanh thu/lượt thanh toán nhiều lần trước khi giảm phiên mở. Báo cáo theo ngày chưa phải báo cáo chốt ca.
 
 ### `/manage/payment-reviews` — `Owner`
 
-Trang **Đối soát giao dịch** (giữ đường dẫn cũ) đã nối API `/reconciliation/summary`, `/reconciliation/ledger`, `/payment-reviews` và `/payment-reviews/:id/resolve`, cập nhật qua Socket.IO. Bộ lọc khoảng ngày theo `Asia/Ho_Chi_Minh` (mặc định hôm nay) áp dụng cho tổng hợp và sổ; tổng hợp gồm thực nhận/phải thu/chênh lệch, khớp/thiếu/thừa, phương thức/nguồn xác nhận và khoản đang chờ hiện tại. Sổ giao dịch lọc theo loại/trạng thái, tìm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng, phân trang cursor; hiển thị trạng thái `PENDING`, `INVALIDATED`, `WAITING_SERVICE`, `REVIEW`, `SUCCESS`, `DISMISSED`. Tab **Cần xử lý** giữ luồng xử lý `REVIEW` kèm bàn, số tiền, tài khoản đã che, lý do cần kiểm tra, hóa đơn hiện tại, số món chưa giao và thời điểm nhận; chủ quán nhập lý do bắt buộc để ghi nhận đã thu hoặc kết thúc kiểm tra. QR chưa có TTL tự động; “Hết hiệu lực” dựa trên `invalidatedAt`. `Employee` không có mục trình đơn và bị backend chặn.
+Trang **Đối soát giao dịch** (giữ đường dẫn cũ) đã nối API `/reconciliation/summary`, `/reconciliation/ledger`, `/payment-reviews` và `/payment-reviews/:id/resolve`, cập nhật qua Socket.IO. Bộ lọc khoảng ngày theo `Asia/Ho_Chi_Minh` (mặc định hôm nay) áp dụng cho tổng hợp và sổ; tổng hợp gồm thực nhận/phải thu/chênh lệch, số lượt thanh toán, khớp/thiếu/thừa, phương thức/nguồn xác nhận và khoản đang chờ hiện tại. Sổ giao dịch lọc theo loại/trạng thái, tìm theo mã QR/hóa đơn, bàn, nhãn nhóm, khách, mã giao dịch ngân hàng, phân trang cursor; hiển thị trạng thái `PENDING`, `INVALIDATED`, `WAITING_SERVICE`, `REVIEW`, `SUCCESS`, `DISMISSED` và nhãn nhóm. Tab **Cần xử lý** giữ luồng xử lý `REVIEW` kèm bàn/nhóm, số tiền, tài khoản đã che, lý do cần kiểm tra, hóa đơn hiện tại của nhóm, số món chưa giao và thời điểm nhận; chủ quán nhập lý do bắt buộc để ghi nhận đã thu hoặc kết thúc kiểm tra. QR chưa có TTL tự động; “Hết hiệu lực” dựa trên `invalidatedAt`. `Employee` không có mục trình đơn và bị backend chặn.
 
 ### `/manage/accounts` — `Owner`
 
@@ -92,8 +92,8 @@ Các phần sau đã nối API hoặc chỉ hiển thị hướng dẫn:
 
 Các màn hình hiện tại đã xử lý trạng thái đối soát qua SePay:
 
-1. **Khách, `/guest/menu` và `/guest/orders`:** khi đã khớp đủ tiền nhưng còn món, tạm khóa gửi đợt mới trên mọi thiết bị, ẩn QR và giải thích đang chờ giao món. Vẫn cho xem đơn và gọi nhân viên. Nếu khách chỉ báo đã chuyển, chưa khóa gọi thêm. Khi có ngoại lệ, nhắc khách chờ quán kiểm tra và không chuyển lại. Khi phiên đóng có thanh toán, hiển thị màn hình “Thanh toán thành công” và giữ trạng thái khi tải lại; không suy ra đã thanh toán chỉ từ việc mất quyền vào phiên.
-2. **Nhân viên, `/manage/orders` và `/manage/tables`:** dùng chung trạng thái trong `CheckoutSessionDialog`; hiển thị món chưa giao và cảnh báo không thu thêm. Giữ thao tác giao món. Sau lần giao cuối, chỉ hiển thị bàn trống khi máy chủ xác nhận đã đóng phiên. `Employee` chỉ thấy cảnh báo, không có quyền xử lý ngoại lệ.
+1. **Khách, `/guest/menu` và `/guest/orders`:** khi đã khớp đủ tiền của một nhóm nhưng còn món, chỉ tab đó tạm khóa gửi đợt mới trên mọi thiết bị của tab, ẩn QR của tab và giải thích đang chờ giao món; tab khác trong cùng bàn vẫn gọi món. Vẫn cho xem đơn và gọi nhân viên. Nếu khách chỉ báo đã chuyển, chưa khóa gọi thêm. Khi có ngoại lệ, nhắc khách chờ quán kiểm tra và không chuyển lại. Khi tab đóng có thanh toán, hiển thị màn hình “Thanh toán thành công” của nhóm và giữ trạng thái khi tải lại; không suy ra đã thanh toán chỉ từ việc mất quyền vào tab.
+2. **Nhân viên, `/manage/orders` và `/manage/tables`:** dùng chung trạng thái trong `CheckoutSessionDialog` theo tab; hiển thị món chưa giao của nhóm và cảnh báo không thu thêm. Giữ thao tác giao món. Sau lần giao cuối của tab, chỉ đóng tab/phiên khi máy chủ xác nhận; bàn chỉ trống khi tab cuối đóng. `Employee` chỉ thấy cảnh báo, không có quyền xử lý ngoại lệ.
 3. **Chủ quán, `/manage/payment-reviews`:** trang Đối soát giao dịch gồm tab Cần xử lý (chỉ giao dịch `REVIEW`, xử lý kèm lý do) và Sổ giao dịch (khoản thu đã xác nhận, giao dịch ngân hàng chưa ghi thu, QR thanh toán; lọc/tìm kiếm/phân trang cursor; cập nhật qua Socket.IO). Trên `/manage/dashboard`, chỉ tính khoản đã xác nhận một lần. Không hiển thị thông tin ngân hàng cho bếp.
 4. **Mất kết nối:** khi mở lại trang hoặc nối lại mạng, tải trạng thái từ máy chủ trước khi cho xác nhận tiếp. Socket.IO phát sự kiện trạng thái thanh toán và đối soát cho đúng quyền/phòng.
 

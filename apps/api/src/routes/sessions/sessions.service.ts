@@ -5,6 +5,8 @@ import { StaffRole } from '../../shared/constants/role.constant'
 import { TokenService } from '../../shared/services/token.service'
 import type { AccessTokenPayload } from '../../shared/types/jwt.type'
 import {
+  BillTabClosedException,
+  BillTabNotFoundException,
   GuestQrInvalidException,
   SessionAlreadyAtTableException,
   SessionAlreadyOpenException,
@@ -17,15 +19,14 @@ import {
   TableOccupiedException,
 } from './sessions.error'
 import type {
-  GuestOpenSessionBodyType,
+  CreateBillTabBodyType,
   MoveSessionTableBodyType,
+  RenameBillTabBodyType,
   SessionOpenedByType,
   StaffOpenSessionBodyType,
   UpdateSessionDisplayNameBodyType,
 } from './sessions.model'
-import { SessionsRepository } from './sessions.repo'
-
-type SessionRecord = NonNullable<Awaited<ReturnType<SessionsRepository['findSessionById']>>>
+import { SessionsRepository, type BillTabDetailRecord, type BillTabRecord, type SessionRecord } from './sessions.repo'
 
 const DEFAULT_SESSION_WARNING_MINUTES = 90
 
@@ -75,97 +76,112 @@ export class SessionsService {
             id: openSession.id,
             guestDisplayName: openSession.guestDisplayName,
             openedAt: openSession.openedAt.toISOString(),
+            tabs: openSession.billTabs.map((tab) => ({
+              id: tab.id,
+              number: tab.number,
+              label: tab.label,
+              openedAt: tab.openedAt.toISOString(),
+            })),
           }
         : null,
     }
   }
 
-  async openOrJoinGuestSession(body: GuestOpenSessionBodyType) {
-    let result: { sessionId: string }
+  async createGuestTab(qrToken: string, body: CreateBillTabBodyType) {
+    let result: { sessionId: string; tabId: string }
 
     try {
-      result = await this.sessionsRepository.openOrJoinGuestSession({
-        qrToken: body.qrToken.trim(),
-        guestDisplayName: normalizeDisplayName(body.guestDisplayName),
+      result = await this.sessionsRepository.createGuestTab({
+        qrToken: qrToken.trim(),
+        label: normalizeDisplayName(body.label),
       })
     } catch (error) {
       this.rethrowDomainError(error)
     }
 
-    const session = await this.getGuestSessionDetail(result.sessionId)
-    const credential = this.tokenService.signGuestSessionToken({
-      role: 'GUEST',
-      sessionId: session.id,
-      restaurantId: session.restaurant.id,
-    })
-
-    return {
-      ...session,
-      guestSessionToken: credential.token,
-      guestSessionTokenExpiresAt: credential.expiresAt,
-    }
+    return this.buildGuestTabEntry(result.tabId)
   }
 
-  async getGuestSessionDetail(sessionId: string) {
-    const session = await this.findOpenGuestSession(sessionId)
-    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(session.id)
-    return this.toSessionDetail(session, unpaidItemCount)
-  }
+  async joinGuestTab(qrToken: string, tabId: string) {
+    let result: { sessionId: string; tabId: string }
 
-  async getGuestPaymentResult(sessionId: string) {
-    const session = await this.sessionsRepository.findSessionPaymentResult(sessionId)
-
-    if (!session) {
-      throw SessionNotFoundException
+    try {
+      result = await this.sessionsRepository.joinGuestTab({
+        qrToken: qrToken.trim(),
+        tabId,
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
     }
 
-    if (session.restaurant.status !== 'ACTIVE') {
+    return this.buildGuestTabEntry(result.tabId)
+  }
+
+  async getGuestTabDetail(tabId: string) {
+    const tab = await this.findOpenGuestTab(tabId)
+    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(tab.id)
+    const settlement = await this.sessionsRepository.getSettlementState(tab.id)
+
+    return this.toGuestTabDetail(tab, unpaidItemCount, settlement)
+  }
+
+  async getGuestPaymentResult(tabId: string) {
+    const tab = await this.sessionsRepository.findTabPaymentResult(tabId)
+
+    if (!tab) {
+      throw BillTabNotFoundException
+    }
+
+    if (tab.session.restaurant.status !== 'ACTIVE') {
       throw SessionRestaurantSuspendedException
     }
 
-    if (session.status === 'OPEN') {
+    if (tab.status === 'OPEN' && tab.session.status === 'OPEN') {
       return {
-        sessionId: session.id,
+        tabId: tab.id,
+        sessionId: tab.sessionId,
+        tabLabel: tab.label,
+        tableName: tab.session.table.name,
         status: 'OPEN' as const,
-        tableName: session.table.name,
-        guestDisplayName: session.guestDisplayName,
         closedAt: null,
         payment: null,
       }
     }
 
-    const hasPaymentEvidence = session.closeReason === 'PAYMENT_CONFIRMED' && session.payment !== null
+    const hasPaymentEvidence = tab.closeReason === 'PAYMENT_CONFIRMED' && tab.payment !== null
 
     return {
-      sessionId: session.id,
+      tabId: tab.id,
+      sessionId: tab.sessionId,
+      tabLabel: tab.label,
+      tableName: tab.session.table.name,
       status: hasPaymentEvidence ? ('PAID' as const) : ('CLOSED' as const),
-      tableName: session.table.name,
-      guestDisplayName: session.guestDisplayName,
-      closedAt: session.closedAt?.toISOString() ?? null,
+      closedAt: tab.closedAt?.toISOString() ?? null,
       payment:
-        hasPaymentEvidence && session.payment
+        hasPaymentEvidence && tab.payment
           ? {
-              method: session.payment.method,
-              amountDueVnd: session.payment.amountDueVnd,
-              amountReceivedVnd: session.payment.amountReceivedVnd,
-              reconciliation: session.payment.reconciliation,
-              confirmedAt: session.payment.confirmedAt.toISOString(),
+              method: tab.payment.method,
+              amountDueVnd: tab.payment.amountDueVnd,
+              amountReceivedVnd: tab.payment.amountReceivedVnd,
+              reconciliation: tab.payment.reconciliation,
+              confirmedAt: tab.payment.confirmedAt.toISOString(),
             }
           : null,
     }
   }
 
-  async getGuestMenu(sessionId: string) {
-    const session = await this.findOpenGuestSession(sessionId)
-    return this.menuService.getGuestMenu(session.restaurantId)
+  async getGuestMenu(tabId: string) {
+    const tab = await this.findOpenGuestTab(tabId)
+    return this.menuService.getGuestMenu(tab.restaurantId)
   }
 
-  async getGuestRealtimeToken(sessionId: string) {
-    const session = await this.findOpenGuestSession(sessionId)
+  async getGuestRealtimeToken(tabId: string) {
+    const tab = await this.findOpenGuestTab(tabId)
     return this.tokenService.signRealtimeToken({
       role: 'GUEST',
-      restaurantId: session.restaurantId,
-      sessionId: session.id,
+      restaurantId: tab.restaurantId,
+      sessionId: tab.sessionId,
+      tabId: tab.id,
     })
   }
 
@@ -177,7 +193,7 @@ export class SessionsService {
     let result: { sessionId: string }
 
     try {
-      result = await this.sessionsRepository.openStaffSession({
+      result = await this.sessionsRepository.createStaffSession({
         restaurantId: user.restaurantId,
         tableId: body.tableId,
         guestDisplayName: normalizeDisplayName(body.guestDisplayName),
@@ -188,7 +204,23 @@ export class SessionsService {
       this.rethrowDomainError(error)
     }
 
-    return this.getStaffSessionDetail(user.restaurantId, result.sessionId)
+    const session = await this.getStaffSessionDetail(user.restaurantId, result.sessionId)
+    const firstTab = session.tabs[0]
+
+    if (firstTab) {
+      this.realtimeGateway.emitBillTabCreated({
+        restaurantId: user.restaurantId,
+        payload: {
+          sessionId: session.id,
+          tabId: firstTab.id,
+          number: firstTab.number,
+          label: firstTab.label,
+          openedAt: firstTab.openedAt,
+        },
+      })
+    }
+
+    return session
   }
 
   async getStaffSessionDetail(restaurantId: string, sessionId: string) {
@@ -198,8 +230,82 @@ export class SessionsService {
       throw SessionNotFoundException
     }
 
-    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(session.id)
-    return this.toSessionDetail(session, unpaidItemCount)
+    return this.toStaffSessionDetail(session)
+  }
+
+  async createStaffTab(user: AccessTokenPayload, sessionId: string, body: CreateBillTabBodyType) {
+    if (user.role !== StaffRole.OWNER && user.role !== StaffRole.EMPLOYEE) {
+      throw new ForbiddenException('Error.Forbidden')
+    }
+
+    let result: { sessionId: string; tabId: string }
+
+    try {
+      result = await this.sessionsRepository.createStaffTab({
+        restaurantId: user.restaurantId,
+        sessionId,
+        label: normalizeDisplayName(body.label),
+        openedByType: user.role,
+        openedByMembershipId: user.membershipId,
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+
+    const summary = await this.getStaffTabSummary(user.restaurantId, result.tabId)
+    this.realtimeGateway.emitBillTabCreated({
+      restaurantId: user.restaurantId,
+      payload: {
+        sessionId: summary.sessionId,
+        tabId: summary.id,
+        number: summary.number,
+        label: summary.label,
+        openedAt: summary.openedAt,
+      },
+    })
+
+    return summary
+  }
+
+  async renameStaffTab(user: AccessTokenPayload, tabId: string, body: RenameBillTabBodyType) {
+    if (user.role !== StaffRole.OWNER && user.role !== StaffRole.EMPLOYEE) {
+      throw new ForbiddenException('Error.Forbidden')
+    }
+
+    try {
+      await this.sessionsRepository.renameStaffTab({
+        restaurantId: user.restaurantId,
+        tabId,
+        label: body.label,
+      })
+    } catch (error) {
+      this.rethrowDomainError(error)
+    }
+
+    const summary = await this.getStaffTabSummary(user.restaurantId, tabId)
+    this.realtimeGateway.emitBillTabUpdated({
+      restaurantId: user.restaurantId,
+      payload: {
+        sessionId: summary.sessionId,
+        tabId: summary.id,
+        label: summary.label,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+
+    return summary
+  }
+
+  async getStaffTabSummary(restaurantId: string, tabId: string) {
+    const tab = await this.sessionsRepository.findTabDetail(restaurantId, tabId)
+
+    if (!tab) {
+      throw BillTabNotFoundException
+    }
+
+    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(tab.id)
+    const settlement = await this.sessionsRepository.getSettlementState(tab.id)
+    return this.toBillTabSummary(tab, unpaidItemCount, settlement)
   }
 
   async updateStaffSessionDisplayName(restaurantId: string, sessionId: string, body: UpdateSessionDisplayNameBodyType) {
@@ -223,14 +329,7 @@ export class SessionsService {
       throw SessionNotFoundException
     }
 
-    const refreshed = await this.sessionsRepository.findSessionById(restaurantId, sessionId)
-
-    if (!refreshed) {
-      throw SessionNotFoundException
-    }
-
-    const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(refreshed.id)
-    return this.toSessionDetail(refreshed, unpaidItemCount)
+    return this.getStaffSessionDetail(restaurantId, sessionId)
   }
 
   async moveStaffSessionTable(user: AccessTokenPayload, sessionId: string, body: MoveSessionTableBodyType) {
@@ -274,22 +373,42 @@ export class SessionsService {
     return session
   }
 
-  private async findOpenGuestSession(sessionId: string) {
-    const session = await this.sessionsRepository.findSessionById(null, sessionId)
+  private async buildGuestTabEntry(tabId: string) {
+    const detail = await this.getGuestTabDetail(tabId)
+    const credential = this.tokenService.signGuestSessionToken({
+      role: 'GUEST',
+      sessionId: detail.session.id,
+      tabId: detail.tab.id,
+      restaurantId: detail.session.restaurant.id,
+    })
 
-    if (!session) {
-      throw SessionNotFoundException
+    return {
+      ...detail,
+      guestSessionToken: credential.token,
+      guestSessionTokenExpiresAt: credential.expiresAt,
+    }
+  }
+
+  private async findOpenGuestTab(tabId: string): Promise<BillTabDetailRecord> {
+    const tab = await this.sessionsRepository.findTabDetail(null, tabId)
+
+    if (!tab) {
+      throw BillTabNotFoundException
     }
 
-    if (session.restaurant.status !== 'ACTIVE') {
+    if (tab.session.restaurant.status !== 'ACTIVE') {
       throw SessionRestaurantSuspendedException
     }
 
-    if (session.status !== 'OPEN') {
+    if (tab.session.status !== 'OPEN') {
       throw SessionClosedException
     }
 
-    return session
+    if (tab.status !== 'OPEN') {
+      throw BillTabClosedException
+    }
+
+    return tab
   }
 
   private rethrowDomainError(error: unknown): never {
@@ -313,21 +432,23 @@ export class SessionsService {
           throw SessionClosedException
         case 'SAME_TABLE':
           throw SessionAlreadyAtTableException
+        case 'TAB_NOT_FOUND':
+          throw BillTabNotFoundException
+        case 'TAB_CLOSED':
+          throw BillTabClosedException
       }
     }
 
     throw error
   }
 
-  private async toSessionDetail(record: SessionRecord, unpaidItemCount: number) {
+  private getSessionBase(record: SessionRecord) {
     const warningMinutes = record.restaurant.settings?.sessionWarningMinutes ?? DEFAULT_SESSION_WARNING_MINUTES
     const elapsedMinutes = Math.max(0, Math.floor((Date.now() - record.openedAt.getTime()) / 60_000))
     const openedByType: SessionOpenedByType =
       record.openedByType === 'OWNER' || record.openedByType === 'EMPLOYEE' ? record.openedByType : 'GUEST'
-    const settlement = await this.sessionsRepository.getSettlementState(record.id)
 
     return {
-      id: record.id,
       restaurant: {
         id: record.restaurant.id,
         name: record.restaurant.name,
@@ -345,9 +466,79 @@ export class SessionsService {
       elapsedMinutes,
       isLongSession: elapsedMinutes >= warningMinutes,
       sessionWarningMinutes: warningMinutes,
-      unpaidItemCount,
+    }
+  }
+
+  private async toStaffSessionDetail(record: SessionRecord) {
+    const tabs = await Promise.all(
+      record.billTabs.map(async (tab) => {
+        const unpaidItemCount = await this.sessionsRepository.countUnpaidItems(tab.id)
+        const settlement = await this.sessionsRepository.getSettlementState(tab.id)
+        return this.toBillTabSummary(tab, unpaidItemCount, settlement)
+      }),
+    )
+
+    return {
+      id: record.id,
+      ...this.getSessionBase(record),
+      tabs,
+    }
+  }
+
+  private toGuestTabDetail(
+    tab: BillTabDetailRecord,
+    unpaidItemCount: number,
+    settlement: { settlementStatus: 'UNCONFIRMED' | 'WAITING_SERVICE' | 'REVIEW' | 'PAID'; orderingPaused: boolean },
+  ) {
+    const warningMinutes = tab.session.restaurant.settings?.sessionWarningMinutes ?? DEFAULT_SESSION_WARNING_MINUTES
+    const elapsedMinutes = Math.max(0, Math.floor((Date.now() - tab.session.openedAt.getTime()) / 60_000))
+    const openedByType: SessionOpenedByType =
+      tab.session.openedByType === 'OWNER' || tab.session.openedByType === 'EMPLOYEE'
+        ? tab.session.openedByType
+        : 'GUEST'
+
+    return {
+      session: {
+        id: tab.session.id,
+        restaurant: {
+          id: tab.session.restaurant.id,
+          name: tab.session.restaurant.name,
+          sessionWarningMinutes: warningMinutes,
+        },
+        table: {
+          id: tab.session.table.id,
+          name: tab.session.table.name,
+          capacity: tab.session.table.capacity,
+        },
+        status: tab.session.status,
+        guestDisplayName: tab.session.guestDisplayName,
+        openedAt: tab.session.openedAt.toISOString(),
+        openedByType,
+        elapsedMinutes,
+        isLongSession: elapsedMinutes >= warningMinutes,
+      },
+      tab: this.toBillTabSummary(tab, unpaidItemCount, settlement),
+    }
+  }
+
+  private toBillTabSummary(
+    tab: BillTabRecord | BillTabDetailRecord,
+    unpaidItemCount: number,
+    settlement: { settlementStatus: 'UNCONFIRMED' | 'WAITING_SERVICE' | 'REVIEW' | 'PAID'; orderingPaused: boolean },
+  ) {
+    return {
+      id: tab.id,
+      sessionId: tab.sessionId,
+      number: tab.number,
+      label: tab.label,
+      status: tab.status,
+      openedAt: tab.openedAt.toISOString(),
+      closedAt: tab.closedAt?.toISOString() ?? null,
+      closeReason: tab.closeReason,
+      closeSource: tab.closeSource,
       settlementStatus: settlement.settlementStatus,
       orderingPaused: settlement.orderingPaused,
+      unpaidItemCount,
     }
   }
 }

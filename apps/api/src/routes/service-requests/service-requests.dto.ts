@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod'
 import {
   createServiceRequestBodySchema,
   guestServiceRequestsResSchema,
+  guestTabServiceRequestsResSchema,
   serviceRequestSchema,
   staffServiceRequestSchema,
   staffServiceRequestsResSchema,
@@ -13,6 +14,8 @@ export class CreateServiceRequestBodyDTO extends createZodDto(createServiceReque
 export class ServiceRequestResDTO extends createZodDto(serviceRequestSchema) {}
 
 export class GuestServiceRequestsResDTO extends createZodDto(guestServiceRequestsResSchema) {}
+
+export class GuestTabServiceRequestsResDTO extends createZodDto(guestTabServiceRequestsResSchema) {}
 
 export class StaffServiceRequestResDTO extends createZodDto(staffServiceRequestSchema) {}
 

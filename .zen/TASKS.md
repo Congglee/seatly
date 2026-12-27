@@ -23,8 +23,6 @@ Do not create a separate `working/` folder. Use `active` and record progress in 
 | ID  | Task | Status | Updated | Next action |
 | --- | ---- | ------ | ------- | ----------- |
 
-No active tasks.
-
 ## Pending
 
 | ID  | Task | Status | Updated | Blockers |
@@ -36,7 +34,7 @@ Find an open task folder by its ID under `tasks/active/` or `tasks/pending/`. Cl
 
 Move completed or replaced task dossiers to `tasks/done/` or `tasks/deprecated/`. Keep their detail in the status folder; this section only carries a one-line completed pointer.
 
-Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16); `menu-tables-qr` (2026-12-18); `order-kitchen` (2026-12-19); `service-payment-report` (2026-12-20); `m5-hardening` (2026-12-26).
+Completed: `business-analysis` (2026-12-16); `database-design` (2026-12-08); `monorepo-scaffold` (2026-12-16); `identity-tenant` (2026-12-16); `menu-tables-qr` (2026-12-18); `order-kitchen` (2026-12-19); `service-payment-report` (2026-12-20); `m5-hardening` (2026-12-26); `multi-tab-billing` (2026-12-27).
 
 ## Archived
 

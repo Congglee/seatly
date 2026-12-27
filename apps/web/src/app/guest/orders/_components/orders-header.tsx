@@ -1,18 +1,19 @@
 import { Button } from '@/components/ui/button'
 import type { RealtimeConnectionStatus } from '@/hooks/use-order-realtime'
 import { cn } from '@/lib/utils'
-import type { SessionDetailType } from '@seatly/shared'
+import type { GuestTabDetailType } from '@seatly/shared'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import Link from 'next/link'
 
 interface OrdersHeaderProps {
-  session: SessionDetailType
+  session: GuestTabDetailType['session']
+  tab: GuestTabDetailType['tab']
   hasOrders: boolean
   hasSummary: boolean
   realtimeStatus: RealtimeConnectionStatus
 }
 
-export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeStatus }: OrdersHeaderProps) {
+export default function OrdersHeader({ session, tab, hasOrders, hasSummary, realtimeStatus }: OrdersHeaderProps) {
   const connectionLabel =
     realtimeStatus === 'connected'
       ? 'Trực tiếp'
@@ -25,7 +26,7 @@ export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeS
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">Đơn của bạn</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">Đơn của nhóm</h1>
             {hasOrders ? (
               <span
                 className={cn(
@@ -48,10 +49,10 @@ export default function OrdersHeader({ session, hasOrders, hasSummary, realtimeS
             ) : null}
           </div>
           <p className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
-            {session.guestDisplayName || session.table.name} · Bàn đã mở {session.elapsedMinutes} phút
+            {session.table.name} · {tab.label} · Đã mở {session.elapsedMinutes} phút
           </p>
         </div>
-        {!session.orderingPaused && hasOrders && !hasSummary ? (
+        {!tab.orderingPaused && hasOrders && !hasSummary ? (
           <Button
             asChild
             variant="outline"

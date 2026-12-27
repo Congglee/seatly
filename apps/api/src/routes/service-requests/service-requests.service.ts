@@ -10,12 +10,13 @@ import {
   ServiceRequestDomainError,
   ServiceRequestNotFoundException,
   ServiceRequestStatusConflictException,
+  ServiceRequestTabClosedException,
+  ServiceRequestTabNotFoundException,
 } from './service-requests.error'
 import type {
   CreateServiceRequestBodyType,
-  GuestServiceRequestsResType,
+  GuestTabServiceRequestsResType,
   ServiceRequestEntityType,
-  ServiceRequestStatus,
   StaffServiceRequestType,
   StaffServiceRequestsResType,
   StaffUpdateServiceRequestStatusBodyType,
@@ -29,6 +30,7 @@ import {
 const toServiceRequest = (record: ServiceRequestRecord | StaffServiceRequestRecord): ServiceRequestEntityType => ({
   id: record.id,
   sessionId: record.sessionId,
+  tabId: record.tabId,
   type: record.type,
   status: record.status,
   createdAt: record.createdAt.toISOString(),
@@ -49,6 +51,14 @@ const toStaffServiceRequest = (record: StaffServiceRequestRecord): StaffServiceR
     openedAt: record.session.openedAt.toISOString(),
     status: record.session.status,
   },
+  tab: record.tab
+    ? {
+        id: record.tab.id,
+        number: record.tab.number,
+        label: record.tab.label,
+        status: record.tab.status,
+      }
+    : null,
 })
 
 @Injectable()
@@ -58,55 +68,64 @@ export class ServiceRequestsService {
     private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
-  async createGuestRequest(sessionId: string, body: CreateServiceRequestBodyType) {
+  async createGuestRequest(tabId: string, body: CreateServiceRequestBodyType) {
     try {
-      const result = await this.serviceRequestsRepository.createGuestRequest(sessionId, body.type)
-      const request = toServiceRequest(result.request)
+      const result = await this.serviceRequestsRepository.createGuestRequest(tabId, body.type)
+      const request = result.request
 
       if (result.created) {
         this.realtimeGateway.emitServiceRequestCreated({
-          restaurantId: result.request.restaurantId,
+          restaurantId: request.restaurantId,
           payload: {
             sessionId: request.sessionId,
+            tabId: request.tabId,
             requestId: request.id,
             type: request.type,
-            createdAt: request.createdAt,
+            createdAt: request.createdAt.toISOString(),
           },
         })
       }
 
-      return request
+      return toServiceRequest(request)
     } catch (error) {
       this.rethrowDomainError(error)
     }
   }
 
-  async listGuestRequests(sessionId: string): Promise<GuestServiceRequestsResType> {
-    await this.findOpenSession(sessionId)
-    const requests = await this.serviceRequestsRepository.findGuestRequests(sessionId)
+  async listGuestRequests(tabId: string): Promise<GuestTabServiceRequestsResType> {
+    const tab = await this.findOpenGuestTab(tabId)
+    const requests = await this.serviceRequestsRepository.findGuestRequests({
+      sessionId: tab.sessionId,
+      tabId: tab.id,
+    })
 
     return {
-      sessionId,
+      sessionId: tab.sessionId,
+      tabId: tab.id,
       requests: requests.map(toServiceRequest),
     }
   }
 
-  async cancelGuestRequest(sessionId: string, requestId: string) {
+  async cancelGuestRequest(tabId: string, requestId: string) {
     try {
-      const result = await this.serviceRequestsRepository.cancelGuestRequest(sessionId, requestId)
-      const request = toServiceRequest(result.request)
+      const result = await this.serviceRequestsRepository.cancelGuestRequest(tabId, requestId)
+      const request = result.request
+      const occurredAt = request.updatedAt.toISOString()
 
-      this.emitUpdated(
-        request.id,
-        request.sessionId,
-        result.request.restaurantId,
-        request.type,
-        result.fromStatus,
-        request.status,
-        request.updatedAt,
-      )
+      this.realtimeGateway.emitServiceRequestUpdated({
+        restaurantId: request.restaurantId,
+        payload: {
+          sessionId: request.sessionId,
+          tabId: request.tabId,
+          requestId: request.id,
+          type: request.type,
+          fromStatus: result.fromStatus,
+          toStatus: request.status,
+          updatedAt: occurredAt,
+        },
+      })
 
-      return request
+      return toServiceRequest(request)
     } catch (error) {
       this.rethrowDomainError(error)
     }
@@ -132,62 +151,47 @@ export class ServiceRequestsService {
         membershipId: user.membershipId,
         status: body.status,
       })
-      const request = toStaffServiceRequest(result.request)
+      const request = result.request
 
-      this.emitUpdated(
-        request.id,
-        request.sessionId,
-        user.restaurantId,
-        request.type,
-        result.fromStatus,
-        request.status,
-        request.updatedAt,
-      )
+      this.realtimeGateway.emitServiceRequestUpdated({
+        restaurantId: user.restaurantId,
+        payload: {
+          sessionId: request.sessionId,
+          tabId: request.tabId,
+          requestId: request.id,
+          type: request.type,
+          fromStatus: result.fromStatus,
+          toStatus: request.status,
+          updatedAt: request.updatedAt.toISOString(),
+        },
+      })
 
-      return request
+      return toStaffServiceRequest(request)
     } catch (error) {
       this.rethrowDomainError(error)
     }
   }
 
-  private emitUpdated(
-    requestId: string,
-    sessionId: string,
-    restaurantId: string,
-    type: ServiceRequestEntityType['type'],
-    fromStatus: ServiceRequestStatus,
-    toStatus: ServiceRequestStatus,
-    updatedAt: string,
-  ) {
-    this.realtimeGateway.emitServiceRequestUpdated({
-      restaurantId,
-      payload: {
-        sessionId,
-        requestId,
-        type,
-        fromStatus,
-        toStatus,
-        updatedAt,
-      },
-    })
-  }
+  private async findOpenGuestTab(tabId: string) {
+    const tab = await this.serviceRequestsRepository.findTabForRequest(tabId)
 
-  private async findOpenSession(sessionId: string) {
-    const session = await this.serviceRequestsRepository.findSessionForRequest(sessionId)
-
-    if (!session) {
-      throw SessionNotFoundException
+    if (!tab) {
+      throw ServiceRequestTabNotFoundException
     }
 
-    if (session.restaurant.status !== 'ACTIVE') {
+    if (tab.session.restaurant.status !== 'ACTIVE') {
       throw SessionRestaurantSuspendedException
     }
 
-    if (session.status !== 'OPEN') {
+    if (tab.session.status !== 'OPEN') {
       throw SessionClosedException
     }
 
-    return session
+    if (tab.status !== 'OPEN') {
+      throw ServiceRequestTabClosedException
+    }
+
+    return tab
   }
 
   private rethrowDomainError(error: unknown): never {
@@ -203,6 +207,10 @@ export class ServiceRequestsService {
           throw ServiceRequestNotFoundException
         case 'REQUEST_STATUS_CONFLICT':
           throw ServiceRequestStatusConflictException
+        case 'TAB_NOT_FOUND':
+          throw ServiceRequestTabNotFoundException
+        case 'TAB_CLOSED':
+          throw ServiceRequestTabClosedException
       }
     }
 

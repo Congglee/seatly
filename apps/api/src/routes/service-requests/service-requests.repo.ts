@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import type { Prisma } from '../../generated/prisma/client'
-import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
+import { isPrismaErrorCode } from '../../shared/helpers'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { ServiceRequestDomainError } from './service-requests.error'
 import type { ServiceRequestStatus, ServiceRequestType } from './service-requests.model'
@@ -44,6 +44,14 @@ const staffSessionSelect = {
 const staffServiceRequestInclude = {
   ...serviceRequestInclude,
   session: staffSessionSelect,
+  tab: {
+    select: {
+      id: true,
+      number: true,
+      label: true,
+      status: true,
+    },
+  },
 } as const
 
 export type ServiceRequestRecord = Prisma.ServiceRequestGetPayload<{
@@ -60,28 +68,30 @@ type StaffServiceRequestStatus = Extract<ServiceRequestStatus, 'ACKNOWLEDGED' | 
 export class ServiceRequestsRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  findSessionForRequest(sessionId: string) {
-    return this.prismaService.session.findUnique({
+  findTabForRequest(tabId: string) {
+    return this.prismaService.billTab.findUnique({
       where: {
-        id: sessionId,
+        id: tabId,
       },
-      select: {
-        id: true,
-        restaurantId: true,
-        status: true,
-        restaurant: {
-          select: {
-            status: true,
+      include: {
+        session: {
+          include: {
+            restaurant: {
+              select: {
+                status: true,
+              },
+            },
           },
         },
       },
     })
   }
 
-  findGuestRequests(sessionId: string) {
+  findGuestRequests(params: { sessionId: string; tabId: string }) {
     return this.prismaService.serviceRequest.findMany({
       where: {
-        sessionId,
+        sessionId: params.sessionId,
+        OR: [{ type: 'CALL_STAFF' }, { tabId: params.tabId }],
       },
       include: serviceRequestInclude,
       orderBy: {
@@ -91,48 +101,68 @@ export class ServiceRequestsRepository {
     })
   }
 
-  async createGuestRequest(sessionId: string, type: ServiceRequestType) {
+  async createGuestRequest(tabId: string, type: ServiceRequestType) {
     try {
       return await this.prismaService.$transaction(async (tx) => {
+        const tabRef = await tx.billTab.findUnique({
+          where: {
+            id: tabId,
+          },
+          select: {
+            id: true,
+            sessionId: true,
+          },
+        })
+
+        if (!tabRef) {
+          throw new ServiceRequestDomainError('TAB_NOT_FOUND')
+        }
+
         const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM sessions WHERE id = ${sessionId}::uuid FOR UPDATE
+          SELECT id FROM sessions WHERE id = ${tabRef.sessionId}::uuid FOR UPDATE
         `
 
         if (lockedSessions.length === 0) {
           throw new ServiceRequestDomainError('SESSION_NOT_FOUND')
         }
 
-        const session = await tx.session.findUnique({
+        const tab = await tx.billTab.findUnique({
           where: {
-            id: sessionId,
+            id: tabId,
           },
-          select: {
-            id: true,
-            restaurantId: true,
-            status: true,
-            restaurant: {
-              select: {
-                status: true,
+          include: {
+            session: {
+              include: {
+                restaurant: {
+                  select: {
+                    status: true,
+                  },
+                },
               },
             },
           },
         })
 
-        if (!session) {
-          throw new ServiceRequestDomainError('SESSION_NOT_FOUND')
+        if (!tab) {
+          throw new ServiceRequestDomainError('TAB_NOT_FOUND')
         }
 
-        if (session.restaurant.status !== 'ACTIVE') {
+        if (tab.session.restaurant.status !== 'ACTIVE') {
           throw new ServiceRequestDomainError('RESTAURANT_SUSPENDED')
         }
 
-        if (session.status !== 'OPEN') {
+        if (tab.session.status !== 'OPEN') {
           throw new ServiceRequestDomainError('SESSION_CLOSED')
+        }
+
+        if (tab.status !== 'OPEN') {
+          throw new ServiceRequestDomainError('TAB_CLOSED')
         }
 
         const existing = await tx.serviceRequest.findFirst({
           where: {
-            sessionId: session.id,
+            sessionId: tab.sessionId,
+            ...(type === 'CALL_STAFF' ? { tabId: null } : { tabId: tab.id }),
             type,
             status: {
               in: ['PENDING', 'ACKNOWLEDGED'],
@@ -147,8 +177,9 @@ export class ServiceRequestsRepository {
 
         const request = await tx.serviceRequest.create({
           data: {
-            restaurantId: session.restaurantId,
-            sessionId: session.id,
+            restaurantId: tab.restaurantId,
+            sessionId: tab.sessionId,
+            tabId: type === 'REQUEST_BILL' ? tab.id : null,
             type,
           },
           include: serviceRequestInclude,
@@ -161,20 +192,28 @@ export class ServiceRequestsRepository {
         throw error
       }
 
-      if (isConstraintError(error, 'service_requests_one_open_per_type') || isPrismaErrorCode(error, 'P2002')) {
-        const existing = await this.prismaService.serviceRequest.findFirst({
-          where: {
-            sessionId,
-            type,
-            status: {
-              in: ['PENDING', 'ACKNOWLEDGED'],
-            },
-          },
-          include: serviceRequestInclude,
+      if (isPrismaErrorCode(error, 'P2002')) {
+        const tab = await this.prismaService.billTab.findUnique({
+          where: { id: tabId },
+          select: { id: true, sessionId: true },
         })
 
-        if (existing) {
-          return { request: existing, created: false }
+        if (tab) {
+          const existing = await this.prismaService.serviceRequest.findFirst({
+            where: {
+              sessionId: tab.sessionId,
+              ...(type === 'CALL_STAFF' ? { tabId: null } : { tabId: tab.id }),
+              type,
+              status: {
+                in: ['PENDING', 'ACKNOWLEDGED'],
+              },
+            },
+            include: serviceRequestInclude,
+          })
+
+          if (existing) {
+            return { request: existing, created: false }
+          }
         }
       }
 
@@ -182,49 +221,74 @@ export class ServiceRequestsRepository {
     }
   }
 
-  async cancelGuestRequest(sessionId: string, requestId: string) {
+  async cancelGuestRequest(tabId: string, requestId: string) {
     return this.prismaService.$transaction(async (tx) => {
+      const tabRef = await tx.billTab.findUnique({
+        where: {
+          id: tabId,
+        },
+        select: {
+          id: true,
+          sessionId: true,
+        },
+      })
+
+      if (!tabRef) {
+        throw new ServiceRequestDomainError('TAB_NOT_FOUND')
+      }
+
       const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM sessions WHERE id = ${sessionId}::uuid FOR UPDATE
+        SELECT id FROM sessions WHERE id = ${tabRef.sessionId}::uuid FOR UPDATE
       `
 
       if (lockedSessions.length === 0) {
         throw new ServiceRequestDomainError('SESSION_NOT_FOUND')
       }
 
-      const session = await tx.session.findUnique({
+      const tab = await tx.billTab.findUnique({
         where: {
-          id: sessionId,
+          id: tabId,
         },
         select: {
           id: true,
+          sessionId: true,
           restaurantId: true,
           status: true,
-          restaurant: {
+          session: {
             select: {
               status: true,
+              restaurant: {
+                select: {
+                  status: true,
+                },
+              },
             },
           },
         },
       })
 
-      if (!session) {
-        throw new ServiceRequestDomainError('SESSION_NOT_FOUND')
+      if (!tab) {
+        throw new ServiceRequestDomainError('TAB_NOT_FOUND')
       }
 
-      if (session.restaurant.status !== 'ACTIVE') {
+      if (tab.session.restaurant.status !== 'ACTIVE') {
         throw new ServiceRequestDomainError('RESTAURANT_SUSPENDED')
       }
 
-      if (session.status !== 'OPEN') {
+      if (tab.session.status !== 'OPEN') {
         throw new ServiceRequestDomainError('SESSION_CLOSED')
+      }
+
+      if (tab.status !== 'OPEN') {
+        throw new ServiceRequestDomainError('TAB_CLOSED')
       }
 
       const lockedRequests = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM service_requests
         WHERE id = ${requestId}::uuid
-          AND session_id = ${sessionId}::uuid
-          AND restaurant_id = ${session.restaurantId}::uuid
+          AND session_id = ${tab.sessionId}::uuid
+          AND restaurant_id = ${tab.restaurantId}::uuid
+          AND (type = 'CALL_STAFF' OR tab_id = ${tab.id}::uuid)
         FOR UPDATE
       `
 

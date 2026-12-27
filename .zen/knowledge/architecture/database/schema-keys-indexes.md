@@ -2,8 +2,8 @@
 title: Khóa và index schema
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Khóa và index schema
@@ -38,12 +38,14 @@ Các cột `id` dùng default `gen_random_uuid()` trong Prisma/migration (DBML k
 | `refresh_tokens`     | `replaced_by_token_id`          | Unique; self FK, cho phép `NULL`                              |
 | `memberships`        | `user_id`                       | Một user một quán                                             |
 | `dining_tables`      | `qr_token`                      | Unique toàn cục                                               |
-| `sessions`           | `payment_reference`             | Unique; 6–20 ký tự                                            |
+| `bill_tabs`          | `payment_reference`             | Unique; 6–20 ký tự, format `^SL[0-9A-F]{12}$`                 |
+| `bill_tabs`          | `(session_id, number)`          | Composite unique; số thứ tự tab trong phiên                   |
+| `bill_tabs`          | `(session_id, id)`              | Composite unique; đích FK tab thuộc đúng phiên                |
 | `order_batches`      | `(session_id, idempotency_key)` | Composite unique; chặn gửi trùng theo phiên                   |
 | `order_item_options` | `(order_item_id, option_id)`    | Composite unique; chống trùng option                          |
-| `payments`           | `session_id`                    | Một khoản thanh toán mỗi phiên                                |
+| `payments`           | `tab_id`                        | Một khoản thanh toán mỗi tab                                  |
 | `payments`           | `sepay_transaction_id`          | Unique nullable; tối đa một khoản thu cho một giao dịch SePay |
-| `payment_qrs`        | `(session_id, version)`         | Composite unique; version QR                                  |
+| `payment_qrs`        | `(tab_id, version)`             | Composite unique; version QR theo tab                         |
 | `payment_qrs`        | `transfer_code`                 | Unique nullable; mã `SQ` theo từng QR                         |
 | `payment_qrs`        | `(restaurant_id, id)`           | Composite unique; đích FK ghép quán của `sepay_transactions`  |
 | `sepay_transactions` | `provider_transaction_id`       | Unique toàn cục; khóa chống trùng webhook                     |
@@ -61,15 +63,19 @@ WHERE status = 'OPEN';
 
 Nguồn: BR-001. Index này là ràng buộc cuối cùng; service vẫn nên kiểm tra trước để trả lỗi thân thiện.
 
-### 4.2. Một yêu cầu mở mỗi loại trong phiên
+### 4.2. Một yêu cầu mở theo phiên/tab
 
 ```sql
-CREATE UNIQUE INDEX service_requests_one_open_per_type
-ON service_requests (session_id, type)
-WHERE status IN ('PENDING', 'ACKNOWLEDGED');
+CREATE UNIQUE INDEX service_requests_one_open_call_staff_per_session
+ON service_requests (session_id)
+WHERE type = 'CALL_STAFF' AND status IN ('PENDING', 'ACKNOWLEDGED');
+
+CREATE UNIQUE INDEX service_requests_one_open_request_bill_per_tab
+ON service_requests (tab_id)
+WHERE type = 'REQUEST_BILL' AND status IN ('PENDING', 'ACKNOWLEDGED');
 ```
 
-Nguồn: BR-057. Khi khách bấm lại, service trả bản ghi đang mở thay vì tạo mới.
+Nguồn: BR-057, BR-125. `CALL_STAFF` một yêu cầu mở mỗi phiên; `REQUEST_BILL` một yêu cầu mở mỗi tab. Khi khách bấm lại, service trả bản ghi đang mở thay vì tạo mới.
 
 ### 4.3. Idempotency key của batch
 
@@ -83,15 +89,15 @@ Nguồn: OQ-10 và brief rev2. DBML hiện tại đã khai báo composite unique
 ### 4.4. Version QR và QR còn hiệu lực
 
 ```sql
-CREATE UNIQUE INDEX payment_qrs_version
-ON payment_qrs (session_id, version);
+CREATE UNIQUE INDEX payment_qrs_tab_version_key
+ON payment_qrs (tab_id, version);
 
 CREATE UNIQUE INDEX payment_qrs_one_active
-ON payment_qrs (session_id)
+ON payment_qrs (tab_id)
 WHERE invalidated_at IS NULL;
 ```
 
-Nguồn: D-035/OQ-11. Index thứ hai bảo đảm mỗi phiên chỉ có một QR còn hiệu lực.
+Nguồn: D-035/OQ-11, D-047. Index thứ hai bảo đảm mỗi tab chỉ có một QR còn hiệu lực.
 
 ### 4.5. Một Owner active mỗi quán
 
@@ -209,11 +215,21 @@ ON session_table_moves (session_id, moved_at);
 CREATE INDEX order_batches_session_time
 ON order_batches (session_id, created_at);
 
+CREATE INDEX bill_tabs_tenant_status ON bill_tabs (restaurant_id, status);
+CREATE INDEX bill_tabs_session_status ON bill_tabs (session_id, status);
+CREATE INDEX bill_tabs_tenant_closed_at ON bill_tabs (restaurant_id, closed_at);
+
 CREATE INDEX order_items_session_status
 ON order_items (session_id, status);
 
+CREATE INDEX order_items_tab_status
+ON order_items (tab_id, status);
+
 CREATE INDEX order_items_batch
 ON order_items (batch_id);
+
+CREATE INDEX order_item_tab_moves_item_time ON order_item_tab_moves (order_item_id, moved_at);
+CREATE INDEX order_item_tab_moves_tenant_time ON order_item_tab_moves (restaurant_id, moved_at);
 
 CREATE INDEX order_item_options_item
 ON order_item_options (order_item_id);

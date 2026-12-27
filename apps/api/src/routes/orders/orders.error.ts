@@ -7,6 +7,10 @@ export const OrderItemStatusConflictException = new ConflictException('Error.Ord
 export const OrderItemReasonRequiredException = new UnprocessableEntityException('Error.OrderItemReasonRequired')
 export const OrderAmountLimitExceededException = new UnprocessableEntityException('Error.OrderAmountLimitExceeded')
 export const OrderingPausedException = new ConflictException('Error.OrderingPaused')
+export const OrderTabNotFoundException = new NotFoundException('Error.BillTabNotFound')
+export const OrderTabClosedException = new ConflictException('Error.BillTabClosed')
+export const OrderSameTabException = new ConflictException('Error.SameBillTab')
+export const OrderItemNotMovableException = new ConflictException('Error.OrderItemNotMovable')
 
 export type OrderDomainErrorCode =
   | 'SESSION_NOT_FOUND'
@@ -19,6 +23,10 @@ export type OrderDomainErrorCode =
   | 'REASON_REQUIRED'
   | 'AMOUNT_LIMIT_EXCEEDED'
   | 'ORDERING_PAUSED'
+  | 'TAB_NOT_FOUND'
+  | 'TAB_CLOSED'
+  | 'SAME_TAB'
+  | 'ITEM_NOT_MOVABLE'
 
 export class OrderDomainError extends Error {
   constructor(public readonly code: OrderDomainErrorCode) {

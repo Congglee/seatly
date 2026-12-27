@@ -2,8 +2,8 @@
 title: Tổng quan schema cơ sở dữ liệu Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Tổng quan schema cơ sở dữ liệu Seatly
@@ -51,14 +51,14 @@ Khi cần tra một bảng, đọc file nhóm trước, rồi mở file quan h�
 
 ## 3. Nguồn và mức độ chắc chắn
 
-| Nguồn                           | Vai trò                                          | Ghi chú                                                            |
-| ------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
-| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-045`           | Không sửa lịch sử quyết định                                       |
-| `rules-business-rules.md`       | Quy tắc `BR-001..BR-117`                         | Authoritative cho ý định thiết kế                                  |
-| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước               | Authoritative cho ràng buộc dữ liệu                                |
-| `apps/api/prisma/schema.prisma` | Cấu trúc Prisma đã materialize và validate       | Nguồn cấu trúc hiện tại                                            |
-| `erd-full.dbml`                 | ERD tổng hợp từ schema hiện tại (23 bảng, 52 FK) | Đã đồng bộ 2026-12-26; CHECK/partial index nằm trong migration SQL |
-| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A | Đã chốt trong phiên thiết kế 2026-12-02                            |
+| Nguồn                           | Vai trò                                                                               | Ghi chú                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-045`                                                | Không sửa lịch sử quyết định                                                                                                            |
+| `rules-business-rules.md`       | Quy tắc `BR-001..BR-117`                                                              | Authoritative cho ý định thiết kế                                                                                                       |
+| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước                                                    | Authoritative cho ràng buộc dữ liệu                                                                                                     |
+| `apps/api/prisma/schema.prisma` | Cấu trúc Prisma đã materialize và validate                                            | Nguồn cấu trúc hiện tại                                                                                                                 |
+| `erd-full.dbml`                 | ERD tổng hợp từ schema hiện tại (25 bảng, bổ sung `bill_tabs`/`order_item_tab_moves`) | ERD/DBML chi tiết cần đồng bộ lại nếu dùng để sinh ảnh; CHECK/partial index nằm trong migration SQL, gồm `20261227000000_add_bill_tabs` |
+| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A                                      | Đã chốt trong phiên thiết kế 2026-12-02                                                                                                 |
 
 Brief rev2 là input thiết kế, không phải file trong repo. Các điểm đã chốt được tóm tắt trong bộ tài liệu này; điểm chưa thấy trong DBML được đánh dấu rõ là **Đề xuất** hoặc **Mở**, không mặc định là đã có.
 
@@ -86,7 +86,8 @@ Cách ghi trong bộ tài liệu:
 | -------------- | -------------------------------------------------------------- |
 | Tenant         | Quán; `restaurant_id` là khóa tenant                           |
 | Membership     | Liên kết user–quán–vai trò; nguồn quyền                        |
-| Batch          | Một lần gửi món; không có trạng thái riêng                     |
+| Batch          | Một lần gửi món theo phiên; không có trạng thái riêng          |
+| Tab thanh toán | `bill_tabs` thuộc một phiên, đơn vị hóa đơn/QR/khoản thu       |
 | Snapshot       | Giá trị được chép tại thời điểm gửi, không đọc lại nguồn       |
 | Partial unique | Unique chỉ áp dụng trên các dòng thoả điều kiện                |
 | EDD / ETA      | Hạn chót nội bộ của bếp / khoảng thời gian khách thấy          |
@@ -94,72 +95,75 @@ Cách ghi trong bộ tài liệu:
 
 Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-seatly.md](../../glossary/glossary-seatly.md) và [glossary-engineering.md](../../glossary/glossary-engineering.md).
 
-## 5. Bản đồ 23 bảng
+## 5. Bản đồ 25 bảng
 
-| Nhóm                  | Bảng                          | Vai trò                                                            |
-| --------------------- | ----------------------------- | ------------------------------------------------------------------ |
-| Danh tính và tenant   | `users`                       | Tài khoản đăng nhập toàn cục, gồm `avatar_url`                     |
-| Danh tính và tenant   | `refresh_tokens`              | Refresh token đã hash, TTL và thu hồi                              |
-| Danh tính và tenant   | `restaurants`                 | Quán, trạng thái hoạt động                                         |
-| Danh tính và tenant   | `restaurant_settings`         | Capacity bếp, buffer, ngưỡng đông, cảnh báo phiên                  |
-| Danh tính và tenant   | `restaurant_limits`           | Hạn mức bàn, món, nhân viên                                        |
-| Danh tính và tenant   | `restaurant_payment_accounts` | Tài khoản nhận tiền VietQR/SePay                                   |
-| Danh tính và tenant   | `memberships`                 | Vai trò của một user trong một quán                                |
-| Thực đơn và bàn       | `dining_tables`               | Bàn và token QR tĩnh                                               |
-| Thực đơn và bàn       | `menu_categories`             | Danh mục món                                                       |
-| Thực đơn và bàn       | `menu_items`                  | Món, giá, thời gian chuẩn bị, trạng thái bán                       |
-| Thực đơn và bàn       | `menu_options`                | Tuỳ chọn phẳng gắn trực tiếp vào món                               |
-| Phiên và đơn          | `sessions`                    | Phiên phục vụ của một bàn, gồm `close_source`                      |
-| Phiên và đơn          | `session_table_moves`         | Lịch sử chuyển bàn trong phiên                                     |
-| Phiên và đơn          | `order_batches`               | Nhóm món của một lần gửi, có idempotency key                       |
-| Phiên và đơn          | `order_items`                 | Dòng món với snapshot và hạn chót bếp                              |
-| Phiên và đơn          | `order_item_options`          | Snapshot tuỳ chọn của dòng món                                     |
-| Phiên và đơn          | `order_item_status_history`   | Lịch sử chuyển trạng thái món                                      |
-| Dịch vụ và thanh toán | `service_requests`            | Gọi nhân viên hoặc yêu cầu thanh toán                              |
-| Dịch vụ và thanh toán | `payments`                    | Khoản thanh toán duy nhất của phiên, gồm nguồn xác nhận            |
-| Dịch vụ và thanh toán | `payment_qrs`                 | QR VietQR có version, mã `SQ`, fingerprint và thời điểm vô hiệu    |
-| Dịch vụ và thanh toán | `sepay_transactions`          | Giao dịch ngân hàng đã xác thực, chờ giao/đối soát/áp dụng/loại bỏ |
-| Dịch vụ và thanh toán | `cashier_shifts`              | Ca thu ngân chung của quán và snapshot doanh thu/tiền mặt khi chốt |
-| Dịch vụ và thanh toán | `audit_logs`                  | Nhật ký thay đổi cấu hình, món, bàn, nhân viên                     |
+| Nhóm                  | Bảng                          | Vai trò                                                                    |
+| --------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| Danh tính và tenant   | `users`                       | Tài khoản đăng nhập toàn cục, gồm `avatar_url`                             |
+| Danh tính và tenant   | `refresh_tokens`              | Refresh token đã hash, TTL và thu hồi                                      |
+| Danh tính và tenant   | `restaurants`                 | Quán, trạng thái hoạt động                                                 |
+| Danh tính và tenant   | `restaurant_settings`         | Capacity bếp, buffer, ngưỡng đông, cảnh báo phiên                          |
+| Danh tính và tenant   | `restaurant_limits`           | Hạn mức bàn, món, nhân viên                                                |
+| Danh tính và tenant   | `restaurant_payment_accounts` | Tài khoản nhận tiền VietQR/SePay                                           |
+| Danh tính và tenant   | `memberships`                 | Vai trò của một user trong một quán                                        |
+| Thực đơn và bàn       | `dining_tables`               | Bàn và token QR tĩnh                                                       |
+| Thực đơn và bàn       | `menu_categories`             | Danh mục món                                                               |
+| Thực đơn và bàn       | `menu_items`                  | Món, giá, thời gian chuẩn bị, trạng thái bán                               |
+| Thực đơn và bàn       | `menu_options`                | Tuỳ chọn phẳng gắn trực tiếp vào món                                       |
+| Phiên và đơn          | `sessions`                    | Phiên phục vụ của một bàn, đơn vị vận hành/bếp, gồm metadata đóng tổng hợp |
+| Phiên và đơn          | `bill_tabs`                   | Tab thanh toán (nhóm khách) thuộc phiên, đơn vị hóa đơn/QR/khoản thu       |
+| Phiên và đơn          | `session_table_moves`         | Lịch sử chuyển bàn trong phiên                                             |
+| Phiên và đơn          | `order_batches`               | Nhóm món của một lần gửi theo phiên, có idempotency key                    |
+| Phiên và đơn          | `order_items`                 | Dòng món thuộc một tab, snapshot và hạn chót bếp                           |
+| Phiên và đơn          | `order_item_options`          | Snapshot tuỳ chọn của dòng món                                             |
+| Phiên và đơn          | `order_item_status_history`   | Lịch sử chuyển trạng thái món                                              |
+| Phiên và đơn          | `order_item_tab_moves`        | Lịch sử chuyển món giữa các tab trong phiên                                |
+| Dịch vụ và thanh toán | `service_requests`            | `CALL_STAFF` theo phiên hoặc `REQUEST_BILL` theo tab                       |
+| Dịch vụ và thanh toán | `payments`                    | Khoản thanh toán duy nhất của tab, gồm nguồn xác nhận                      |
+| Dịch vụ và thanh toán | `payment_qrs`                 | QR VietQR theo tab, có version, mã `SQ`, fingerprint và thời điểm vô hiệu  |
+| Dịch vụ và thanh toán | `sepay_transactions`          | Giao dịch ngân hàng đã xác thực, chờ giao/đối soát/áp dụng/loại bỏ         |
+| Dịch vụ và thanh toán | `cashier_shifts`              | Ca thu ngân chung của quán và snapshot doanh thu/tiền mặt khi chốt         |
+| Dịch vụ và thanh toán | `audit_logs`                  | Nhật ký thay đổi cấu hình, món, bàn, nhân viên                             |
 
 ## 6. Enum
 
-| Enum                        | Giá trị                                                                                                                        | Dùng ở                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `RestaurantStatus`          | `ACTIVE`, `SUSPENDED`                                                                                                          | `restaurants.status`                        |
-| `StaffRole`                 | `OWNER`, `EMPLOYEE`, `KITCHEN`                                                                                                 | `memberships.role`, `audit_logs.actor_role` |
-| `MembershipStatus`          | `ACTIVE`, `INACTIVE`                                                                                                           | `memberships.status`                        |
-| `DiningTableStatus`         | `ACTIVE`, `INACTIVE`                                                                                                           | `dining_tables.status`                      |
-| `MenuItemStatus`            | `ACTIVE`, `SOLD_OUT`, `HIDDEN`                                                                                                 | `menu_items.status`                         |
-| `SessionStatus`             | `OPEN`, `CLOSED`                                                                                                               | `sessions.status`                           |
-| `SessionCloseReason`        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED`                                                                              | `sessions.close_reason`                     |
-| `OrderItemStatus`           | `PENDING`, `ACCEPTED`, `PREPARING`, `READY`, `SERVED`, `REJECTED`, `CANCELLED`                                                 | `order_items.status`, lịch sử               |
-| `ServiceRequestType`        | `CALL_STAFF`, `REQUEST_BILL`                                                                                                   | `service_requests.type`                     |
-| `ServiceRequestStatus`      | `PENDING`, `ACKNOWLEDGED`, `DONE`, `CANCELLED`                                                                                 | `service_requests.status`                   |
-| `PaymentMethod`             | `CASH`, `VIETQR`                                                                                                               | `payments.method`                           |
-| `ReconciliationStatus`      | `EXACT`, `UNDERPAID`, `OVERPAID`                                                                                               | `payments.reconciliation`                   |
-| `PaymentConfirmationSource` | `MANUAL`, `SEPAY`                                                                                                              | `payments.confirmation_source`              |
-| `SessionCloseSource`        | `MANUAL`, `SEPAY`                                                                                                              | `sessions.close_source`                     |
-| `SepayTransactionStatus`    | `WAITING_SERVICE`, `REVIEW`, `APPLIED`, `DISMISSED`                                                                            | `sepay_transactions.status`                 |
-| `CashierShiftStatus`        | `OPEN`, `CLOSED`                                                                                                               | `cashier_shifts.status`                     |
-| `AuditEntityType`           | `RESTAURANT_SETTINGS`, `RESTAURANT_PAYMENT_ACCOUNT`, `MEMBERSHIP`, `DINING_TABLE`, `MENU_CATEGORY`, `MENU_ITEM`, `MENU_OPTION` | `audit_logs.entity_type`                    |
-| `AuditAction`               | `CREATE`, `UPDATE`, `STATUS_CHANGE`, `ROTATE_QR`                                                                               | `audit_logs.action`                         |
+| Enum                        | Giá trị                                                                                                                        | Dùng ở                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `RestaurantStatus`          | `ACTIVE`, `SUSPENDED`                                                                                                          | `restaurants.status`                              |
+| `StaffRole`                 | `OWNER`, `EMPLOYEE`, `KITCHEN`                                                                                                 | `memberships.role`, `audit_logs.actor_role`       |
+| `MembershipStatus`          | `ACTIVE`, `INACTIVE`                                                                                                           | `memberships.status`                              |
+| `DiningTableStatus`         | `ACTIVE`, `INACTIVE`                                                                                                           | `dining_tables.status`                            |
+| `MenuItemStatus`            | `ACTIVE`, `SOLD_OUT`, `HIDDEN`                                                                                                 | `menu_items.status`                               |
+| `SessionStatus`             | `OPEN`, `CLOSED`                                                                                                               | `sessions.status`, `bill_tabs.status`             |
+| `SessionCloseReason`        | `PAYMENT_CONFIRMED`, `ABANDONED_UNPAID`, `VOIDED`                                                                              | `sessions.close_reason`, `bill_tabs.close_reason` |
+| `OrderItemStatus`           | `PENDING`, `ACCEPTED`, `PREPARING`, `READY`, `SERVED`, `REJECTED`, `CANCELLED`                                                 | `order_items.status`, lịch sử                     |
+| `ServiceRequestType`        | `CALL_STAFF`, `REQUEST_BILL`                                                                                                   | `service_requests.type`                           |
+| `ServiceRequestStatus`      | `PENDING`, `ACKNOWLEDGED`, `DONE`, `CANCELLED`                                                                                 | `service_requests.status`                         |
+| `PaymentMethod`             | `CASH`, `VIETQR`                                                                                                               | `payments.method`                                 |
+| `ReconciliationStatus`      | `EXACT`, `UNDERPAID`, `OVERPAID`                                                                                               | `payments.reconciliation`                         |
+| `PaymentConfirmationSource` | `MANUAL`, `SEPAY`                                                                                                              | `payments.confirmation_source`                    |
+| `SessionCloseSource`        | `MANUAL`, `SEPAY`                                                                                                              | `sessions.close_source`                           |
+| `SepayTransactionStatus`    | `WAITING_SERVICE`, `REVIEW`, `APPLIED`, `DISMISSED`                                                                            | `sepay_transactions.status`                       |
+| `CashierShiftStatus`        | `OPEN`, `CLOSED`                                                                                                               | `cashier_shifts.status`                           |
+| `AuditEntityType`           | `RESTAURANT_SETTINGS`, `RESTAURANT_PAYMENT_ACCOUNT`, `MEMBERSHIP`, `DINING_TABLE`, `MENU_CATEGORY`, `MENU_ITEM`, `MENU_OPTION` | `audit_logs.entity_type`                          |
+| `AuditAction`               | `CREATE`, `UPDATE`, `STATUS_CHANGE`, `ROTATE_QR`                                                                               | `audit_logs.action`                               |
 
 `SessionStatus`, `SessionCloseReason`, `PaymentConfirmationSource`, `SepayTransactionStatus`, `CashierShiftStatus` và `OrderItemStatus` là các enum quan trọng nhất; state machine chi tiết nằm trong `schema-business-rules.md`.
 
 ## 7. Invariant cấp schema
 
 1. Mỗi bàn có tối đa một phiên `OPEN`; enforce bằng partial unique index trên `sessions(table_id) WHERE status = 'OPEN'`.
-2. Mỗi phiên có tối đa một khoản thanh toán; enforce bằng unique `payments(session_id)`.
-3. Mỗi phiên có tối đa một yêu cầu mở cho mỗi loại; enforce bằng partial unique trên `service_requests(session_id, type) WHERE status IN ('PENDING', 'ACKNOWLEDGED')`.
-4. Mỗi lần gửi món có một idempotency key; unique theo phiên để chặn gửi trùng.
-5. Mỗi dòng món giữ snapshot tên, giá, tuỳ chọn và ghi chú; không đọc lại giá hiện tại của món.
-6. Không xoá cứng món hoặc bàn; chỉ đổi trạng thái.
-7. Cô lập tenant bằng service scoping và integration test; đã bổ sung composite FK cho SePay/payments, các quan hệ khác vẫn là single-column FK.
-8. Mọi thay đổi cấu hình, tài khoản nhận tiền, tài khoản nhân viên, món, bàn, tuỳ chọn thuộc phạm vi audit phải ghi `audit_logs`.
-9. Mỗi phiên có tối đa một QR còn hiệu lực; enforce bằng partial unique `payment_qrs(session_id) WHERE invalidated_at IS NULL`; mỗi phiên bản QR có `transfer_code` `SQ` unique.
-10. Mỗi giao dịch ngân hàng (`provider_transaction_id`) chỉ lưu một lần; mỗi giao dịch chỉ sinh tối đa một khoản thanh toán (`payments.sepay_transaction_id` unique); nguồn `SEPAY` bắt buộc `VIETQR`/`EXACT`/không có người xác nhận.
-11. Mỗi quán có tối đa một ca thu ngân `OPEN`; enforce bằng partial unique `cashier_shifts(restaurant_id) WHERE status = 'OPEN'`.
+2. Mỗi phiên có ít nhất một tab `OPEN`; mỗi tab có số thứ tự duy nhất trong phiên, ví dụ unique `(session_id, number)` trên `bill_tabs`.
+3. Mỗi tab có tối đa một khoản thanh toán; enforce bằng unique `payments(tab_id)`. Một phiên có thể có nhiều khoản thu cho các tab khác nhau.
+4. `CALL_STAFF` tối đa một yêu cầu mở mỗi phiên; `REQUEST_BILL` tối đa một yêu cầu mở mỗi tab; enforce bằng hai partial unique trên `service_requests`.
+5. Mỗi lần gửi món có một idempotency key; unique theo phiên để chặn gửi trùng.
+6. Mỗi dòng món thuộc đúng một tab (`order_items.tab_id`, composite FK cùng phiên) và giữ snapshot tên, giá, tuỳ chọn, ghi chú; không đọc lại giá hiện tại.
+7. Không xoá cứng món hoặc bàn; chỉ đổi trạng thái.
+8. Cô lập tenant bằng service scoping và integration test; composite FK đã bổ sung cho SePay/payments/tab, các quan hệ khác vẫn là single-column FK.
+9. Mọi thay đổi cấu hình, tài khoản nhận tiền, tài khoản nhân viên, món, bàn, tuỳ chọn thuộc phạm vi audit phải ghi `audit_logs`.
+10. Mỗi tab có tối đa một QR còn hiệu lực; enforce bằng partial unique `payment_qrs(tab_id) WHERE invalidated_at IS NULL`; mỗi phiên bản QR có `transfer_code` `SQ` unique.
+11. Mỗi giao dịch ngân hàng (`provider_transaction_id`) chỉ lưu một lần; mỗi giao dịch chỉ sinh tối đa một khoản thanh toán (`payments.sepay_transaction_id` unique); nguồn `SEPAY` bắt buộc `VIETQR`/`EXACT`/không có người xác nhận.
+12. Mỗi quán có tối đa một ca thu ngân `OPEN`; enforce bằng partial unique `cashier_shifts(restaurant_id) WHERE status = 'OPEN'`.
 
 ## 8. Trạng thái materialize
 
@@ -168,7 +172,7 @@ Bảng đầy đủ cho thuật ngữ nghiệp vụ và kỹ thuật: [glossary-
 - Chốt vị trí schema: `apps/api/prisma/schema.prisma`.
 - Materialize đủ 21 bảng nền, 14 enum nền, quan hệ và các bổ sung: `users.password_hash`; timestamps `timestamptz(3)`; `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`; `dining_tables.capacity`; `order_items.created_at`; `order_item_status_history.note`/`actor_membership_id`; `payments.reconciliation_note`/`confirmed_by_membership_id`; `audit_logs.old_values`/`new_values`; `menu_options.sort_order`; `order_item_options.sort_order`; unique idempotency/version QR; `replaced_by_token_id` cho refresh token.
 - Ngày 2026-12-20 bổ sung `payment_qrs.transfer_reported_at` (migration `20261220000000_add_payment_qr_transfer_reported_at`).
-- Ngày 2026-12-21 bổ sung SePay reconciliation (`sepay_transactions`, 3 enum, `sessions.close_source`, `payment_qrs.transfer_code`/`bill_fingerprint`, `payments.confirmation_source`/`sepay_transaction_id`, composite FK), `cashier_shifts` (1 bảng, 1 enum) và `users.avatar_url` (`20261221020000_add_user_avatar`). Schema hiện tại có 23 bảng, 18 enum, 52 FK, 33 CHECK đang có và 8 partial index (theo migration SQL; con số CHECK/FK tính cả các constraint được thay thế/bổ sung qua các migration).
+- Ngày 2026-12-21 bổ sung SePay reconciliation (`sepay_transactions`, 3 enum, `sessions.close_source`, `payment_qrs.transfer_code`/`bill_fingerprint`, `payments.confirmation_source`/`sepay_transaction_id`, composite FK), `cashier_shifts` (1 bảng, 1 enum) và `users.avatar_url` (`20261221020000_add_user_avatar`). Ngày 2026-12-27, migration `20261227000000_add_bill_tabs` bổ sung `bill_tabs`, `order_item_tab_moves`, `tab_id` cho `order_items`/`service_requests`/`payments`/`payment_qrs`, backfill tab mặc định và bỏ `sessions.payment_reference`; migration đã apply trên Neon `seatly_db`.
 - `prisma validate` pass; Prisma Client generate pass vào `apps/api/src/generated/prisma`.
 - Các partial unique, CHECK constraint, expression index và partial index đã được apply trên Neon `seatly_db` và các môi trường deploy theo tài liệu triển khai.
 

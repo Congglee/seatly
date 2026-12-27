@@ -79,7 +79,7 @@ const redirectTo = (request: NextRequest, pathname: string) => {
   - `/` có refresh mà thiếu access → `/refresh-token?redirect=/`.
 - `apps/web/src/lib/auth/guards.ts` + `app/manage/layout.tsx` gọi `requireStaffProfile()` (gọi backend `/auth/me` qua `fetchBackend` server-only, bọc `cache()` của React theo request); thiếu profile thì chuyển `/refresh-token` nếu còn refresh cookie, ngược lại `/login`; sai role thì chuyển về trang chủ theo role (`getRoleHomePath`). Từng trang `/manage/*` truyền danh sách role cho phép (ví dụ `OWNER`, `OWNER + EMPLOYEE`, `OWNER + KITCHEN`).
 - Browser không giữ token: `AuthProvider` chỉ nhận `profile` từ layout; menu và nút lọc theo `profile.role`. Backend NestJS vẫn là lớp kiểm tra quyền/tenant cuối cùng; trang BFF chỉ forward access cookie.
-- Guest session dùng cookie `HttpOnly` riêng `guestSessionToken`; quyền vào phiên bàn được xác thực ở BFF/backend, không dựa vào token trên URL quét QR sau khi đã đổi sang session.
+- Guest tab dùng cookie `HttpOnly` riêng `guestTabId` + `guestTabToken`; quyền vào tab được xác thực ở BFF/backend, token chứa `sessionId` + `tabId`, không dựa vào token trên URL quét QR sau khi đã đổi sang tab.
 - Chi tiết luồng refresh, khóa giữa các tab và guard nằm ở [phiên đăng nhập và refresh token](./pattern-nextjs-auth-session-refresh.md) và [architecture-authentication.md](../architecture/architecture-authentication.md).
 
 ## 7. Checklist

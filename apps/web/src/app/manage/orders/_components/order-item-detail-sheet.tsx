@@ -6,12 +6,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { ORDER_ACTOR_LABELS } from '@/constants/order-item-status'
 import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToLocaleString } from '@/lib/utils/date'
-import type { OrderItemType } from '@seatly/shared'
+import type { TabOrderItemType } from '@seatly/shared'
 
 interface OrderItemDetailSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  item: OrderItemType | null
+  item: TabOrderItemType | null
 }
 
 export default function OrderItemDetailSheet({ open, onOpenChange, item }: OrderItemDetailSheetProps) {
@@ -23,7 +23,8 @@ export default function OrderItemDetailSheet({ open, onOpenChange, item }: Order
         <SheetHeader className="border-b border-border/60 px-5 py-4 text-left">
           <SheetTitle className="text-base">Chi tiết & lịch sử món</SheetTitle>
           <SheetDescription>
-            {item.nameSnapshot} x{item.quantity} · {formatCurrency(item.unitPriceVnd * item.quantity)}
+            {item.nameSnapshot} x{item.quantity} · {formatCurrency(item.unitPriceVnd * item.quantity)} ·{' '}
+            {item.tab.label}
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-5 px-5 py-4">

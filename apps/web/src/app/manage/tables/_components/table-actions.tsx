@@ -10,7 +10,7 @@ interface TableActionsProps {
 
 export default function TableActions({ table, onOpenService, onOpenConfig }: TableActionsProps) {
   const hasSession = Boolean(table.currentSession)
-  const serviceLabel = hasSession ? 'Xem phiên' : table.status === 'ACTIVE' ? 'Mở phiên' : 'Chi tiết'
+  const serviceLabel = hasSession ? 'Xem bàn' : table.status === 'ACTIVE' ? 'Mở phiên' : 'Chi tiết'
 
   return (
     <div className="flex items-center justify-end gap-1">

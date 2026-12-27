@@ -12,7 +12,7 @@ import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 
 interface GuestCartSheetProps {
-  tableName: string
+  contextLabel: string
   open: boolean
   onOpenChange: (open: boolean) => void
   lines: GuestCartLine[]
@@ -27,7 +27,7 @@ interface GuestCartSheetProps {
 }
 
 export default function GuestCartSheet({
-  tableName,
+  contextLabel,
   open,
   onOpenChange,
   lines,
@@ -50,7 +50,7 @@ export default function GuestCartSheet({
         <SheetHeader className="border-b border-border/60 px-5 pt-5 pb-4 text-left">
           <div className="flex items-center gap-2">
             <ShoppingBagIcon className="size-4 text-primary-ink" weight="regular" />
-            <SheetTitle className="text-base wrap-anywhere">{tableName} · Món đã chọn</SheetTitle>
+            <SheetTitle className="text-base wrap-anywhere">{contextLabel} · Món đã chọn</SheetTitle>
             <SheetClose asChild>
               <Button
                 type="button"

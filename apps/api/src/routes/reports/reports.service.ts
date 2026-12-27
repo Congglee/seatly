@@ -51,11 +51,11 @@ export class ReportsService {
     const startAt = toHcmStartOfDay(query.from)
     const endAt = toHcmStartOfDay(addDays(query.to, 1))
 
-    const [payments, closedSessionCount, abandonedSessions, topDishes, openSessionCount, pendingItemCount] =
+    const [payments, closedSessionCount, abandonedTabs, topDishes, openSessionCount, pendingItemCount] =
       await Promise.all([
         this.reportsRepository.findPaymentsInRange(restaurantId, startAt, endAt),
         this.reportsRepository.countClosedSessions(restaurantId, startAt, endAt),
-        this.reportsRepository.findAbandonedSessions(restaurantId, startAt, endAt),
+        this.reportsRepository.findAbandonedTabs(restaurantId, startAt, endAt),
         this.reportsRepository.findTopDishes(restaurantId, startAt, endAt),
         this.reportsRepository.countOpenSessions(restaurantId),
         this.reportsRepository.sumPendingKitchenItemQuantity(restaurantId),
@@ -100,15 +100,15 @@ export class ReportsService {
       }
     }
 
-    const abandonedAmountDueVnd = abandonedSessions.reduce(
-      (sessionTotal, session) =>
-        sessionTotal + session.orderItems.reduce((itemTotal, item) => itemTotal + item.unitPriceVnd * item.quantity, 0),
+    const abandonedAmountDueVnd = abandonedTabs.reduce(
+      (sessionTotal, tab) =>
+        sessionTotal + tab.orderItems.reduce((itemTotal, item) => itemTotal + item.unitPriceVnd * item.quantity, 0),
       0,
     )
     const abandonedRow = reconciliationByStatus.get('ABANDONED_UNPAID')
 
     if (abandonedRow) {
-      abandonedRow.sessionCount = abandonedSessions.length
+      abandonedRow.sessionCount = abandonedTabs.length
       abandonedRow.amountDueVnd = abandonedAmountDueVnd
       abandonedRow.amountReceivedVnd = 0
     }

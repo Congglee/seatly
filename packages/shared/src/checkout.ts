@@ -201,6 +201,8 @@ export type PaymentReviewListQueryType = z.infer<typeof paymentReviewListQuerySc
 export const paymentReviewItemSchema = z.object({
   id: z.string().uuid(),
   sessionId: z.string().uuid().nullable(),
+  tabId: z.string().uuid().nullable().optional(),
+  tabLabel: z.string().nullable().optional(),
   tableName: z.string().nullable(),
   sessionStatus: z.enum(['OPEN', 'CLOSED']).nullable(),
   billAmountDueVnd: z.number().int().nullable(),
@@ -248,6 +250,8 @@ export const resolvePaymentReviewResSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(['APPLIED', 'DISMISSED']),
   sessionId: z.string().uuid().nullable(),
+  tabId: z.string().uuid().nullable().optional(),
+  tabStatus: z.enum(['OPEN', 'CLOSED']).nullable().optional(),
   sessionStatus: z.enum(['OPEN', 'CLOSED']).nullable(),
   orderingPaused: z.boolean().nullable(),
   settlementStatus: settlementStatusSchema.nullable(),
@@ -255,3 +259,61 @@ export const resolvePaymentReviewResSchema = z.object({
 })
 
 export type ResolvePaymentReviewResType = z.infer<typeof resolvePaymentReviewResSchema>
+
+export const billTabBillSchema = z.object({
+  tabId: z.string().uuid(),
+  sessionId: z.string().uuid(),
+  sessionStatus: z.enum(['OPEN', 'CLOSED']),
+  tableId: z.string().uuid(),
+  tableName: z.string(),
+  sessionDisplayName: z.string().nullable(),
+  tabNumber: z.number().int().positive(),
+  tabLabel: z.string(),
+  tabStatus: z.enum(['OPEN', 'CLOSED']),
+  openedAt: z.iso.datetime(),
+  billVersion: z.string(),
+  items: z.array(billItemSchema),
+  amountDueVnd: z.number().int(),
+  itemCount: z.number().int(),
+  unservedItemCount: z.number().int(),
+  pendingTransfer: paymentTransferReportSchema.nullable(),
+  settlementStatus: settlementStatusSchema,
+  orderingPaused: z.boolean(),
+})
+
+export type BillTabBillType = z.infer<typeof billTabBillSchema>
+
+export const billTabPaymentSchema = paymentSchema.extend({
+  tabId: z.string().uuid(),
+})
+
+export type BillTabPaymentType = z.infer<typeof billTabPaymentSchema>
+
+export const billTabCloseResultSchema = z.object({
+  tabId: z.string().uuid(),
+  sessionId: z.string().uuid(),
+  sessionStatus: z.enum(['OPEN', 'CLOSED']),
+  tabStatus: z.literal('CLOSED'),
+  closeReason: z.enum(['PAYMENT_CONFIRMED', 'ABANDONED_UNPAID']),
+  closedAt: z.iso.datetime(),
+  closedByName: z.string().nullable(),
+  closeSource: sessionCloseSourceSchema,
+  amountDueVnd: z.number().int(),
+  amountReceivedVnd: z.number().int().nullable(),
+  payment: billTabPaymentSchema.nullable(),
+})
+
+export type BillTabCloseResultType = z.infer<typeof billTabCloseResultSchema>
+
+export const billTabPaymentQrSchema = paymentQrSchema.extend({
+  tabId: z.string().uuid(),
+})
+
+export type BillTabPaymentQrType = z.infer<typeof billTabPaymentQrSchema>
+
+export const billTabPaymentQrResSchema = paymentQrResSchema.extend({
+  tabId: z.string().uuid(),
+  qr: billTabPaymentQrSchema.nullable(),
+})
+
+export type BillTabPaymentQrResType = z.infer<typeof billTabPaymentQrResSchema>

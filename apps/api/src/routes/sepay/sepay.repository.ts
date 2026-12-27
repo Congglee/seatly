@@ -9,12 +9,13 @@ import {
 import { isConstraintError, isPrismaErrorCode } from '../../shared/helpers'
 import { normalizeGateway, type SepayRuntimeConfig } from '../../shared/payment/sepay-config'
 import {
-  downgradeWaitingTransactions,
-  getSessionSettlement,
-  invalidateActiveSessionQrs,
+  downgradeWaitingTransactionsForTab,
+  finalizeBillTabClose,
+  getTabSettlement,
+  invalidateActiveTabQrs,
   reconcileSepayTransaction,
   type SepayReconcileOutcome,
-  type SessionSettlementState,
+  type TabSettlementState,
 } from '../../shared/payment/settlement'
 import { PrismaService } from '../../shared/services/prisma.service'
 import { buildBillVersion } from '../checkout/bill-version.util'
@@ -31,6 +32,7 @@ import type {
 const paymentSummarySelect = {
   id: true,
   sessionId: true,
+  tabId: true,
   method: true,
   amountDueVnd: true,
   amountReceivedVnd: true,
@@ -62,6 +64,8 @@ export interface ResolveReviewRecord {
   id: string
   status: 'APPLIED' | 'DISMISSED'
   sessionId: string | null
+  tabId: string | null
+  tabStatus: 'OPEN' | 'CLOSED' | null
   sessionStatus: 'OPEN' | 'CLOSED' | null
   orderingPaused: boolean | null
   settlementStatus: SettlementStatus | null
@@ -69,6 +73,7 @@ export interface ResolveReviewRecord {
   payment: {
     id: string
     sessionId: string
+    tabId: string
     method: PaymentMethod
     amountDueVnd: number
     amountReceivedVnd: number
@@ -76,18 +81,21 @@ export interface ResolveReviewRecord {
     confirmedAt: Date
   } | null
   closedAt: Date | null
+  sessionClosed: boolean
 }
 
 const toReviewOutcome = (params: {
   transactionId: string
   sessionId: string | null
+  tabId: string | null
   reasonCode: string
   reviewIds: string[]
   qrInvalidated: boolean
-  state: SessionSettlementState | null
+  state: TabSettlementState | null
 }): SepayReconcileOutcome => ({
   action: 'REVIEW',
   sessionId: params.sessionId,
+  tabId: params.tabId,
   transactionId: params.transactionId,
   reasonCode: params.reasonCode,
   reviewIds: params.reviewIds,
@@ -111,6 +119,7 @@ export class SepayRepository {
                 id: true,
                 restaurantId: true,
                 sessionId: true,
+                tabId: true,
               },
             })
           : null
@@ -223,14 +232,15 @@ export class SepayRepository {
 
         if (!sameTenantQr || reviewReason) {
           if (sameTenantQr) {
-            const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, now)
-            const state = await getSessionSettlement(tx, sameTenantQr.sessionId)
+            const qrInvalidated = await invalidateActiveTabQrs(tx, sameTenantQr.tabId, now)
+            const state = await getTabSettlement(tx, sameTenantQr.tabId)
 
             return {
               duplicate: false,
               outcome: toReviewOutcome({
                 transactionId: created.id,
                 sessionId: sameTenantQr.sessionId,
+                tabId: sameTenantQr.tabId,
                 reasonCode: reviewReason ?? 'QR_NOT_FOUND',
                 reviewIds: [created.id],
                 qrInvalidated,
@@ -244,6 +254,7 @@ export class SepayRepository {
             outcome: toReviewOutcome({
               transactionId: created.id,
               sessionId: null,
+              tabId: null,
               reasonCode: reviewReason ?? 'UNMATCHED_CODE',
               reviewIds: [created.id],
               qrInvalidated: false,
@@ -259,7 +270,7 @@ export class SepayRepository {
           FROM sepay_transactions t
           INNER JOIN payment_qrs q
             ON q.restaurant_id = t.restaurant_id AND q.id = t.payment_qr_id
-          WHERE q.session_id = ${sameTenantQr.sessionId}::uuid
+          WHERE q.tab_id = ${sameTenantQr.tabId}::uuid
             AND t.status IN ('WAITING_SERVICE', 'REVIEW')
             AND t.id <> ${created.id}::uuid
           ORDER BY t.id
@@ -281,15 +292,16 @@ export class SepayRepository {
             },
           })
 
-          const downgradedIds = await downgradeWaitingTransactions(tx, sameTenantQr.sessionId, 'MULTIPLE_TRANSFERS')
-          const qrInvalidated = await invalidateActiveSessionQrs(tx, sameTenantQr.sessionId, now)
-          const state = await getSessionSettlement(tx, sameTenantQr.sessionId)
+          const downgradedIds = await downgradeWaitingTransactionsForTab(tx, sameTenantQr.tabId, 'MULTIPLE_TRANSFERS')
+          const qrInvalidated = await invalidateActiveTabQrs(tx, sameTenantQr.tabId, now)
+          const state = await getTabSettlement(tx, sameTenantQr.tabId)
 
           return {
             duplicate: false,
             outcome: toReviewOutcome({
               transactionId: created.id,
               sessionId: sameTenantQr.sessionId,
+              tabId: sameTenantQr.tabId,
               reasonCode: 'MULTIPLE_TRANSFERS',
               reviewIds: [...new Set([created.id, ...existingUnresolved.map((row) => row.id), ...downgradedIds])],
               qrInvalidated,
@@ -393,11 +405,15 @@ export class SepayRepository {
             id: { in: qrIds },
           },
           include: {
-            session: {
+            tab: {
               include: {
-                table: {
-                  select: {
-                    name: true,
+                session: {
+                  include: {
+                    table: {
+                      select: {
+                        name: true,
+                      },
+                    },
                   },
                 },
                 orderItems: {
@@ -442,23 +458,26 @@ export class SepayRepository {
 
     const items: PaymentReviewItemType[] = page.map((row) => {
       const qr = row.paymentQrId ? qrById.get(row.paymentQrId) : null
-      const session = qr?.session ?? null
-      const billItems = session?.orderItems ?? []
-      const billAmountDueVnd = session
+      const tab = qr?.tab ?? null
+      const session = tab?.session ?? null
+      const billItems = tab?.orderItems ?? []
+      const billAmountDueVnd = tab
         ? billItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
         : null
-      const billUnservedItemCount = session
+      const billUnservedItemCount = tab
         ? billItems.filter((item) => item.status !== 'SERVED').reduce((total, item) => total + item.quantity, 0)
         : null
 
       return {
         id: row.id,
         sessionId: session?.id ?? null,
+        tabId: tab?.id ?? null,
+        tabLabel: tab?.label ?? null,
         tableName: session?.table.name ?? null,
         sessionStatus: session?.status ?? null,
         billAmountDueVnd,
         billUnservedItemCount,
-        billVersion: session ? buildBillVersion(billItems) : null,
+        billVersion: tab ? buildBillVersion(billItems) : null,
         amountVnd: row.amountVnd.toString(),
         gateway: row.gateway,
         accountLast4: row.accountLast4,
@@ -518,6 +537,7 @@ export class SepayRepository {
               select: {
                 id: true,
                 sessionId: true,
+                tabId: true,
               },
             })
           : null
@@ -576,41 +596,43 @@ export class SepayRepository {
                 id: transaction.paymentQrId,
                 restaurantId: params.restaurantId,
               },
-            })
-          : null
-        const session = qr
-          ? await tx.session.findFirst({
-              where: {
-                id: qr.sessionId,
-                restaurantId: params.restaurantId,
-              },
               include: {
-                table: {
-                  select: {
-                    name: true,
-                  },
-                },
-                orderItems: {
-                  where: {
-                    status: {
-                      notIn: ['CANCELLED', 'REJECTED'],
+                tab: {
+                  include: {
+                    session: {
+                      include: {
+                        table: {
+                          select: {
+                            name: true,
+                          },
+                        },
+                      },
+                    },
+                    orderItems: {
+                      where: {
+                        status: {
+                          notIn: ['CANCELLED', 'REJECTED'],
+                        },
+                      },
+                      select: {
+                        id: true,
+                        quantity: true,
+                        unitPriceVnd: true,
+                        status: true,
+                      },
+                    },
+                    payment: {
+                      select: {
+                        id: true,
+                      },
                     },
                   },
-                  select: {
-                    id: true,
-                    quantity: true,
-                    unitPriceVnd: true,
-                    status: true,
-                  },
-                },
-                payment: {
-                  select: {
-                    id: true,
-                  },
                 },
               },
             })
           : null
+        const tab = qr?.tab ?? null
+        const session = tab?.session ?? null
 
         if (params.body.action === 'DISMISS') {
           await tx.sepayTransaction.update({
@@ -625,25 +647,30 @@ export class SepayRepository {
             },
           })
 
-          const state = session ? await getSessionSettlement(tx, session.id) : null
+          const state = tab ? await getTabSettlement(tx, tab.id) : null
 
           return {
             id: transaction.id,
             status: 'DISMISSED',
             sessionId: session?.id ?? null,
+            tabId: tab?.id ?? null,
+            tabStatus: tab?.status ?? null,
             sessionStatus: session?.status ?? null,
             orderingPaused: state?.orderingPaused ?? null,
             settlementStatus: state?.settlementStatus ?? null,
             paymentId: null,
             payment: null,
             closedAt: null,
+            sessionClosed: false,
           }
         }
 
         if (
           !qr ||
+          !tab ||
           !session ||
           session.status !== 'OPEN' ||
+          tab.status !== 'OPEN' ||
           transaction.accountMatched !== true ||
           !transaction.paymentQrId ||
           !params.body.billVersion
@@ -651,15 +678,15 @@ export class SepayRepository {
           throw new SepayDomainError('REVIEW_NOT_APPLICABLE')
         }
 
-        if (session.payment) {
+        if (tab.payment) {
           throw new SepayDomainError('PAYMENT_ALREADY_EXISTS')
         }
 
-        if (params.body.billVersion !== buildBillVersion(session.orderItems)) {
+        if (params.body.billVersion !== buildBillVersion(tab.orderItems)) {
           throw new SepayDomainError('BILL_CHANGED')
         }
 
-        const amountDueVnd = session.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
+        const amountDueVnd = tab.orderItems.reduce((total, item) => total + item.unitPriceVnd * item.quantity, 0)
 
         if (amountDueVnd > MAX_VND_AMOUNT || transaction.amountVnd > BigInt(MAX_VND_AMOUNT)) {
           throw new SepayDomainError('PAYMENT_AMOUNT_LIMIT_EXCEEDED')
@@ -672,7 +699,8 @@ export class SepayRepository {
         const payment = await tx.payment.create({
           data: {
             restaurantId: params.restaurantId,
-            sessionId: session.id,
+            sessionId: tab.sessionId,
+            tabId: tab.id,
             method: 'VIETQR',
             amountDueVnd,
             amountReceivedVnd,
@@ -698,57 +726,42 @@ export class SepayRepository {
           },
         })
 
-        await tx.paymentQr.updateMany({
-          where: {
-            sessionId: session.id,
-            invalidatedAt: null,
-          },
-          data: {
-            invalidatedAt: now,
-          },
+        await invalidateActiveTabQrs(tx, tab.id, now)
+        const { sessionClosed } = await finalizeBillTabClose(tx, {
+          restaurantId: params.restaurantId,
+          sessionId: tab.sessionId,
+          tabId: tab.id,
+          closeReason: 'PAYMENT_CONFIRMED',
+          closeSource: 'MANUAL',
+          closedByMembershipId: params.membershipId,
+          closedAt: now,
         })
-
-        await tx.session.update({
-          where: {
-            id: session.id,
-          },
-          data: {
-            status: 'CLOSED',
-            closedAt: now,
-            closeReason: 'PAYMENT_CONFIRMED',
-            closeSource: 'MANUAL',
-            closedByMembershipId: params.membershipId,
-            closeNote: null,
-          },
-        })
-
-        await tx.serviceRequest.updateMany({
-          where: {
-            sessionId: session.id,
-            status: {
-              in: ['PENDING', 'ACKNOWLEDGED'],
+        const updatedTab = await tx.billTab.findUniqueOrThrow({
+          where: { id: tab.id },
+          select: {
+            status: true,
+            session: {
+              select: {
+                status: true,
+              },
             },
           },
-          data: {
-            status: 'CANCELLED',
-            closedAt: now,
-            closedByMembershipId: params.membershipId,
-            updatedAt: now,
-          },
         })
-
-        const state = await getSessionSettlement(tx, session.id)
+        const state = await getTabSettlement(tx, tab.id)
 
         return {
           id: transaction.id,
           status: 'APPLIED',
-          sessionId: session.id,
-          sessionStatus: 'CLOSED',
+          sessionId: tab.sessionId,
+          tabId: tab.id,
+          tabStatus: updatedTab.status,
+          sessionStatus: updatedTab.session.status,
           orderingPaused: state.orderingPaused,
           settlementStatus: state.settlementStatus,
           paymentId: payment.id,
           payment,
           closedAt: now,
+          sessionClosed,
         }
       })
     } catch (error) {
@@ -756,7 +769,7 @@ export class SepayRepository {
         throw error
       }
 
-      if (isPrismaErrorCode(error, 'P2002') || isConstraintError(error, 'payments_session_id_key')) {
+      if (isPrismaErrorCode(error, 'P2002') || isConstraintError(error, 'payments_tab_id_key')) {
         throw new SepayDomainError('PAYMENT_ALREADY_EXISTS')
       }
 

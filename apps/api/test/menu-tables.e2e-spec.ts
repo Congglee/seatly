@@ -167,6 +167,7 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
 
       if (fixtureRestaurantIds.length > 0) {
         await prisma.auditLog.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.orderItemTabMove.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.orderItemStatusHistory.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.orderItemOption.deleteMany({
           where: {
@@ -177,6 +178,7 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
         })
         await prisma.orderItem.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.orderBatch.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
+        await prisma.billTab.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.sessionTableMove.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.session.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
         await prisma.menuOption.deleteMany({ where: { restaurantId: { in: fixtureRestaurantIds } } })
@@ -418,50 +420,90 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     const previewResponse = await http().get(`/guest/tables/${table.qrToken}`)
     expect(previewResponse.status).toBe(200)
     expect(previewResponse.body.table.id).toBe(table.id)
+    expect(previewResponse.body.openSession).toBeNull()
 
-    const openResponse = await http()
-      .post('/guest/sessions')
-      .send({ qrToken: table.qrToken, guestDisplayName: '  Khách đầu tiên  ' })
+    const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({
+      label: '  Khách đầu tiên  ',
+    })
 
     expect(openResponse.status).toBe(200)
     expect(openResponse.body).toMatchObject({
-      table: expect.objectContaining({ id: table.id, name: table.name }),
-      status: 'OPEN',
-      guestDisplayName: 'Khách đầu tiên',
-      openedByType: 'GUEST',
-      isLongSession: false,
+      session: {
+        table: expect.objectContaining({ id: table.id, name: table.name }),
+        status: 'OPEN',
+        guestDisplayName: table.name,
+        openedByType: 'GUEST',
+        isLongSession: false,
+      },
+      tab: {
+        number: 1,
+        label: 'Khách đầu tiên',
+        status: 'OPEN',
+        settlementStatus: 'UNCONFIRMED',
+        orderingPaused: false,
+        unpaidItemCount: 0,
+      },
     })
 
-    const sessionId = openResponse.body.id as string
+    const sessionId = openResponse.body.session.id as string
+    const tabId = openResponse.body.tab.id as string
     const storedSession = await prisma.session.findUnique({ where: { id: sessionId } })
 
     expect(storedSession?.openedByType).toBe('GUEST')
     expect(storedSession?.openedByMembershipId).toBeNull()
-    expect(storedSession?.paymentReference).toMatch(/^SL[0-9A-F]{12}$/)
+    const storedTab = await prisma.billTab.findUnique({ where: { id: tabId } })
+    expect(storedTab?.paymentReference).toMatch(/^SL[0-9A-F]{12}$/)
 
-    const joinResponse = await http()
-      .post('/guest/sessions')
-      .send({ qrToken: table.qrToken, guestDisplayName: 'Người vào sau' })
+    const previewWithTabs = await http().get(`/guest/tables/${table.qrToken}`)
+    expect(previewWithTabs.status).toBe(200)
+    expect(previewWithTabs.body.openSession.tabs).toEqual([
+      expect.objectContaining({
+        id: tabId,
+        number: 1,
+        label: 'Khách đầu tiên',
+      }),
+    ])
 
+    const joinResponse = await http().post(`/guest/tables/${table.qrToken}/tabs/${tabId}/join`)
     expect(joinResponse.status).toBe(200)
-    expect(joinResponse.body.id).toBe(sessionId)
-    expect(joinResponse.body.guestDisplayName).toBe('Khách đầu tiên')
+    expect(joinResponse.body.session.id).toBe(sessionId)
+    expect(joinResponse.body.tab.id).toBe(tabId)
+    expect(joinResponse.body.tab.label).toBe('Khách đầu tiên')
+    expect(joinResponse.body.guestSessionToken).toEqual(expect.any(String))
+
+    const secondTabResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({
+      label: 'Người vào sau',
+    })
+    expect(secondTabResponse.status).toBe(200)
+    expect(secondTabResponse.body.session.id).toBe(sessionId)
+    expect(secondTabResponse.body.tab.id).not.toBe(tabId)
+    expect(secondTabResponse.body.tab).toMatchObject({
+      number: 2,
+      label: 'Người vào sau',
+      status: 'OPEN',
+    })
 
     const secondTable = await createTable(tenantA.restaurantId, `Bàn QR đua ${randomUUID().slice(0, 6)}`)
 
     const concurrentResponses = await Promise.all([
-      http().post('/guest/sessions').send({ qrToken: secondTable.qrToken }),
-      http().post('/guest/sessions').send({ qrToken: secondTable.qrToken, guestDisplayName: 'Thiết bị khác' }),
+      http().post(`/guest/tables/${secondTable.qrToken}/tabs`).send({}),
+      http().post(`/guest/tables/${secondTable.qrToken}/tabs`).send({ label: 'Thiết bị khác' }),
     ])
 
     expect(concurrentResponses.map((response) => response.status)).toEqual([200, 200])
-    expect(concurrentResponses[0].body.id).toBe(concurrentResponses[1].body.id)
+    expect(concurrentResponses[0].body.session.id).toBe(concurrentResponses[1].body.session.id)
+    expect(concurrentResponses[0].body.tab.id).not.toBe(concurrentResponses[1].body.tab.id)
 
     const openSessionCount = await prisma.session.count({
       where: { tableId: secondTable.id, status: 'OPEN' },
     })
 
     expect(openSessionCount).toBe(1)
+    expect(
+      await prisma.billTab.count({
+        where: { sessionId: concurrentResponses[0].body.session.id as string },
+      }),
+    ).toBe(2)
 
     const duplicateStaffOpen = await http()
       .post('/sessions')
@@ -486,6 +528,13 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       status: 'OPEN',
       guestDisplayName: table.name,
       openedByType: 'EMPLOYEE',
+      tabs: [
+        expect.objectContaining({
+          number: 1,
+          label: 'Nhóm 1',
+          status: 'OPEN',
+        }),
+      ],
     })
 
     const storedSession = await prisma.session.findUnique({ where: { id: openResponse.body.id as string } })
@@ -499,6 +548,7 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
 
     expect(renameResponse.status).toBe(200)
     expect(renameResponse.body.guestDisplayName).toBe('Gia đình An')
+    expect(renameResponse.body.tabs).toHaveLength(1)
 
     const tablesResponse = await http().get('/tables').set(auth(tenantA, 'employee'))
     expect(tablesResponse.status).toBe(200)
@@ -506,10 +556,46 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: table.id,
-          currentSession: expect.objectContaining({ id: sessionId, guestDisplayName: 'Gia đình An' }),
+          currentSession: expect.objectContaining({
+            id: sessionId,
+            guestDisplayName: 'Gia đình An',
+            openTabCount: 1,
+          }),
         }),
       ]),
     )
+
+    const createTabResponse = await http()
+      .post(`/sessions/${sessionId}/tabs`)
+      .set(auth(tenantA, 'employee'))
+      .send({ label: '  Nhóm bạn  ' })
+    expect(createTabResponse.status).toBe(201)
+    expect(createTabResponse.body).toMatchObject({
+      sessionId,
+      number: 2,
+      label: 'Nhóm bạn',
+      status: 'OPEN',
+    })
+
+    const renameTabResponse = await http()
+      .patch(`/tabs/${createTabResponse.body.id as string}`)
+      .set(auth(tenantA, 'owner'))
+      .send({ label: 'Nhóm đổi tên' })
+    expect(renameTabResponse.status).toBe(200)
+    expect(renameTabResponse.body).toMatchObject({
+      id: createTabResponse.body.id,
+      label: 'Nhóm đổi tên',
+    })
+
+    const sessionDetail = await http().get(`/sessions/${sessionId}`).set(auth(tenantA, 'employee'))
+    expect(sessionDetail.status).toBe(200)
+    expect(sessionDetail.body.tabs).toEqual([
+      expect.objectContaining({ number: 1, label: 'Nhóm 1' }),
+      expect.objectContaining({ number: 2, label: 'Nhóm đổi tên' }),
+    ])
+
+    const kitchenCreateTab = await http().post(`/sessions/${sessionId}/tabs`).set(auth(tenantA, 'kitchen')).send({})
+    expect(kitchenCreateTab.status).toBe(403)
 
     const deactivateResponse = await http()
       .patch(`/tables/${table.id}`)
@@ -534,19 +620,20 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     const crossTenantTable = await createTable(tenantB.restaurantId, `Bàn chuyển B ${randomUUID().slice(0, 6)}`)
     const { item } = await createCategoryAndItem(tenantA.restaurantId, `move-${randomUUID()}`)
 
-    const openResponse = await http().post('/guest/sessions').send({ qrToken: sourceTable.qrToken })
+    const openResponse = await http().post(`/guest/tables/${sourceTable.qrToken}/tabs`).send({})
     expect(openResponse.status).toBe(200)
-    const sessionId = openResponse.body.id as string
+    const sessionId = openResponse.body.session.id as string
+    const tabId = openResponse.body.tab.id as string
     const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
 
     const orderResponse = await http()
-      .post(`/guest/sessions/${sessionId}/orders`)
+      .post(`/guest/tabs/${tabId}/orders`)
       .set(guestAuth)
       .send({ idempotencyKey: randomUUID(), items: [{ menuItemId: item.id, quantity: 1 }] })
     expect(orderResponse.status).toBe(201)
     const batchId = orderResponse.body.id as string
 
-    const occupiedOpen = await http().post('/guest/sessions').send({ qrToken: occupiedTable.qrToken })
+    const occupiedOpen = await http().post(`/guest/tables/${occupiedTable.qrToken}/tabs`).send({})
     expect(occupiedOpen.status).toBe(200)
 
     const kitchenMove = await http()
@@ -620,37 +707,49 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       guestDisplayName: targetTable.name,
     })
 
-    const guestOrdersAfterMove = await http().get(`/guest/sessions/${sessionId}/orders`).set(guestAuth)
+    const guestOrdersAfterMove = await http().get(`/guest/tabs/${tabId}/orders`).set(guestAuth)
     expect(guestOrdersAfterMove.status).toBe(200)
+    expect(guestOrdersAfterMove.body.tabId).toBe(tabId)
     expect(guestOrdersAfterMove.body.batches).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: batchId })]),
     )
 
-    const newQrJoin = await http().post('/guest/sessions').send({ qrToken: targetTable.qrToken })
-    expect(newQrJoin.status).toBe(200)
-    expect(newQrJoin.body.id).toBe(sessionId)
+    const targetPreview = await http().get(`/guest/tables/${targetTable.qrToken}`)
+    expect(targetPreview.status).toBe(200)
+    expect(targetPreview.body.openSession.tabs).toEqual([expect.objectContaining({ id: tabId, label: 'Nhóm 1' })])
 
-    const oldQrOpen = await http().post('/guest/sessions').send({ qrToken: sourceTable.qrToken })
+    const newQrJoin = await http().post(`/guest/tables/${targetTable.qrToken}/tabs/${tabId}/join`)
+    expect(newQrJoin.status).toBe(200)
+    expect(newQrJoin.body.session.id).toBe(sessionId)
+    expect(newQrJoin.body.tab.id).toBe(tabId)
+
+    const oldQrOpen = await http().post(`/guest/tables/${sourceTable.qrToken}/tabs`).send({})
     expect(oldQrOpen.status).toBe(200)
-    expect(oldQrOpen.body.id).not.toBe(sessionId)
+    expect(oldQrOpen.body.session.id).not.toBe(sessionId)
 
     const customSource = await createTable(tenantA.restaurantId, `Bàn tên riêng ${randomUUID().slice(0, 6)}`)
     const customTarget = await createTable(tenantA.restaurantId, `Bàn đích tên riêng ${randomUUID().slice(0, 6)}`)
-    const customOpen = await http()
-      .post('/guest/sessions')
-      .send({ qrToken: customSource.qrToken, guestDisplayName: 'Khách riêng' })
+    const customOpen = await http().post(`/guest/tables/${customSource.qrToken}/tabs`).send({ label: 'Khách riêng' })
     expect(customOpen.status).toBe(200)
+    const customSessionId = customOpen.body.session.id as string
+    const customTabId = customOpen.body.tab.id as string
     const customMove = await http()
-      .patch(`/sessions/${customOpen.body.id as string}/table`)
+      .patch(`/sessions/${customSessionId}/table`)
       .set(auth(tenantA, 'owner'))
       .send({ tableId: customTarget.id })
     expect(customMove.status).toBe(200)
     expect(customMove.body).toMatchObject({
       table: expect.objectContaining({ id: customTarget.id }),
-      guestDisplayName: 'Khách riêng',
+      guestDisplayName: customTarget.name,
+      tabs: [
+        expect.objectContaining({
+          id: customTabId,
+          label: 'Khách riêng',
+        }),
+      ],
     })
 
-    const closedSessionId = customOpen.body.id as string
+    const closedSessionId = customSessionId
     await prisma.session.update({
       where: { id: closedSessionId },
       data: {
@@ -670,11 +769,11 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     const raceTarget = await createTable(tenantA.restaurantId, `Bàn đua chuyển ${randomUUID().slice(0, 6)}`)
     const raceResponses = await Promise.all([
       http()
-        .patch(`/sessions/${oldQrOpen.body.id as string}/table`)
+        .patch(`/sessions/${oldQrOpen.body.session.id as string}/table`)
         .set(auth(tenantA, 'employee'))
         .send({ tableId: raceTarget.id }),
       http()
-        .patch(`/sessions/${occupiedOpen.body.id as string}/table`)
+        .patch(`/sessions/${occupiedOpen.body.session.id as string}/table`)
         .set(auth(tenantA, 'employee'))
         .send({ tableId: raceTarget.id }),
     ])
@@ -745,16 +844,17 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       },
     })
 
-    const openResponse = await http().post('/guest/sessions').send({ qrToken: table.qrToken })
+    const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({})
     expect(openResponse.status).toBe(200)
-    const sessionId = openResponse.body.id as string
+    const sessionId = openResponse.body.session.id as string
+    const tabId = openResponse.body.tab.id as string
     const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
 
-    const missingGuestCredentialResponse = await http().get(`/guest/sessions/${sessionId}/menu`)
+    const missingGuestCredentialResponse = await http().get(`/guest/tabs/${tabId}/menu`)
     expect(missingGuestCredentialResponse.status).toBe(401)
     expect(missingGuestCredentialResponse.body.message).toBe('Error.MissingGuestSessionToken')
 
-    const menuResponse = await http().get(`/guest/sessions/${sessionId}/menu`).set(guestAuth)
+    const menuResponse = await http().get(`/guest/tabs/${tabId}/menu`).set(guestAuth)
     expect(menuResponse.status).toBe(200)
 
     const returnedCategory = (
@@ -794,11 +894,11 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       },
     })
 
-    const closedSessionResponse = await http().get(`/guest/sessions/${sessionId}`).set(guestAuth)
+    const closedSessionResponse = await http().get(`/guest/tabs/${tabId}`).set(guestAuth)
     expect(closedSessionResponse.status).toBe(409)
     expect(closedSessionResponse.body.message).toBe('Error.SessionClosed')
 
-    const closedMenuResponse = await http().get(`/guest/sessions/${sessionId}/menu`).set(guestAuth)
+    const closedMenuResponse = await http().get(`/guest/tabs/${tabId}/menu`).set(guestAuth)
     expect(closedMenuResponse.status).toBe(409)
     expect(closedMenuResponse.body.message).toBe('Error.SessionClosed')
   })
@@ -811,9 +911,10 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
     })
 
     try {
-      const openResponse = await http().post('/guest/sessions').send({ qrToken: table.qrToken })
+      const openResponse = await http().post(`/guest/tables/${table.qrToken}/tabs`).send({})
       expect(openResponse.status).toBe(200)
-      const sessionId = openResponse.body.id as string
+      const sessionId = openResponse.body.session.id as string
+      const tabId = openResponse.body.tab.id as string
       const guestAuth = { Authorization: `Bearer ${openResponse.body.guestSessionToken as string}` }
 
       await prisma.session.update({
@@ -821,13 +922,19 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
         data: { openedAt: new Date(Date.now() - 40 * 60_000) },
       })
 
-      const detailResponse = await http().get(`/guest/sessions/${sessionId}`).set(guestAuth)
+      const detailResponse = await http().get(`/guest/tabs/${tabId}`).set(guestAuth)
       expect(detailResponse.status).toBe(200)
       expect(detailResponse.body).toMatchObject({
-        sessionWarningMinutes: 30,
-        isLongSession: true,
+        session: {
+          restaurant: { sessionWarningMinutes: 30 },
+          isLongSession: true,
+        },
+        tab: {
+          id: tabId,
+          status: 'OPEN',
+        },
       })
-      expect(detailResponse.body.elapsedMinutes).toBeGreaterThanOrEqual(40)
+      expect(detailResponse.body.session.elapsedMinutes).toBeGreaterThanOrEqual(40)
     } finally {
       await prisma.restaurantSetting.update({
         where: { restaurantId: tenantA.restaurantId },
@@ -851,9 +958,10 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       },
     })
     const tableB = await createTable(tenantB.restaurantId, `Bàn B ${randomUUID().slice(0, 6)}`)
-    const openBResponse = await http().post('/guest/sessions').send({ qrToken: tableB.qrToken })
+    const openBResponse = await http().post(`/guest/tables/${tableB.qrToken}/tabs`).send({})
     expect(openBResponse.status).toBe(200)
-    const sessionBId = openBResponse.body.id as string
+    const sessionBId = openBResponse.body.session.id as string
+    const tabBId = openBResponse.body.tab.id as string
 
     const categoryRead = await http().get('/menu/categories').set(auth(tenantA, 'owner'))
     expect(categoryRead.status).toBe(200)
@@ -941,5 +1049,13 @@ describe('Menu, tables, QR and guest sessions HTTP (e2e)', () => {
       .set(auth(tenantA, 'owner'))
       .send({ guestDisplayName: 'Hack' })
     expect(crossSessionRename.status).toBe(404)
+
+    const crossTabRename = await http().patch(`/tabs/${tabBId}`).set(auth(tenantA, 'owner')).send({ label: 'Hack' })
+    expect(crossTabRename.status).toBe(404)
+    expect(crossTabRename.body.message).toBe('Error.BillTabNotFound')
+
+    const crossTabCreate = await http().post(`/sessions/${sessionBId}/tabs`).set(auth(tenantA, 'owner')).send({})
+    expect(crossTabCreate.status).toBe(404)
+    expect(crossTabCreate.body.message).toBe('Error.SessionNotFound')
   })
 })

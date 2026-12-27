@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
-import { forwardGuestSessionRequest } from '@/lib/guest/backend'
+import { forwardGuestTabRequest } from '@/lib/guest/backend'
 
 export const GET = (request: NextRequest) => {
-  return forwardGuestSessionRequest(request, (sessionId) => `/guest/sessions/${sessionId}/payment-result`)
+  return forwardGuestTabRequest(request, (tabId) => `/guest/tabs/${tabId}/payment-result`)
 }

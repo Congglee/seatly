@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server'
 import { parseJsonBody } from '@/lib/auth/backend-proxy'
-import { forwardGuestSessionRequest } from '@/lib/guest/backend'
+import { forwardGuestTabRequest } from '@/lib/guest/backend'
 
 export const GET = (request: NextRequest) => {
-  return forwardGuestSessionRequest(request, (sessionId) => `/guest/sessions/${sessionId}/orders`)
+  return forwardGuestTabRequest(request, (tabId) => `/guest/tabs/${tabId}/orders`)
 }
 
 export const POST = async (request: NextRequest) => {
@@ -13,7 +13,7 @@ export const POST = async (request: NextRequest) => {
     return parsed.response
   }
 
-  return forwardGuestSessionRequest(request, (sessionId) => `/guest/sessions/${sessionId}/orders`, {
+  return forwardGuestTabRequest(request, (tabId) => `/guest/tabs/${tabId}/orders`, {
     method: 'POST',
     body: JSON.stringify(parsed.body),
   })

@@ -62,7 +62,7 @@ export default function ReconciliationBreakdown({ rows, from, to }: Reconciliati
       <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <CardTitle className="text-lg">Đối soát thanh toán</CardTitle>
-          <CardDescription>Các phiên đã đóng trong kỳ · giờ Việt Nam (UTC+7)</CardDescription>
+          <CardDescription>Các lượt thanh toán và nhóm bỏ về trong kỳ · giờ Việt Nam (UTC+7)</CardDescription>
         </div>
         <Button asChild variant="ghost" size="sm" className="h-11 w-fit shrink-0 gap-1.5 px-3 text-primary-ink">
           <Link href={ledgerHref}>
@@ -82,7 +82,7 @@ export default function ReconciliationBreakdown({ rows, from, to }: Reconciliati
                 <dt className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className="text-sm font-medium text-foreground">{copy.label}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {row.sessionCount.toLocaleString('vi-VN')} phiên
+                    {row.sessionCount.toLocaleString('vi-VN')} {row.status === 'ABANDONED_UNPAID' ? 'nhóm' : 'lượt'}
                   </span>
                 </dt>
                 <dd

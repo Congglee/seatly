@@ -3,6 +3,10 @@ export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnecte
 export type RealtimeEventType =
   | 'batch.created'
   | 'item.status_changed'
+  | 'bill_tab.created'
+  | 'bill_tab.updated'
+  | 'bill_tab.closed'
+  | 'order.items_moved'
   | 'service_request.created'
   | 'service_request.updated'
   | 'payment.confirmed'
@@ -28,6 +32,10 @@ export interface OrderRealtimeConnectionOptions {
   onTerminalTokenError?: (error: unknown) => void
   batchCreatedEvent: string
   itemStatusChangedEvent: string
+  billTabCreatedEvent?: string
+  billTabUpdatedEvent?: string
+  billTabClosedEvent?: string
+  itemsMovedEvent?: string
   serviceRequestCreatedEvent?: string
   serviceRequestUpdatedEvent?: string
   paymentConfirmedEvent?: string
@@ -145,6 +153,30 @@ export const startOrderRealtimeConnection = (options: OrderRealtimeConnectionOpt
       if (disposed || socket !== nextSocket) return
       options.onEvent?.('item.status_changed', payload)
     })
+    if (options.billTabCreatedEvent) {
+      nextSocket.on(options.billTabCreatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('bill_tab.created', payload)
+      })
+    }
+    if (options.billTabUpdatedEvent) {
+      nextSocket.on(options.billTabUpdatedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('bill_tab.updated', payload)
+      })
+    }
+    if (options.billTabClosedEvent) {
+      nextSocket.on(options.billTabClosedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('bill_tab.closed', payload)
+      })
+    }
+    if (options.itemsMovedEvent) {
+      nextSocket.on(options.itemsMovedEvent, (payload: unknown) => {
+        if (disposed || socket !== nextSocket) return
+        options.onEvent?.('order.items_moved', payload)
+      })
+    }
     if (options.serviceRequestCreatedEvent) {
       nextSocket.on(options.serviceRequestCreatedEvent, (payload: unknown) => {
         if (disposed || socket !== nextSocket) return

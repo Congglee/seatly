@@ -8,21 +8,21 @@ import GuestPaymentSuccess from '@/components/guest-payment-success'
 import { useConfirm } from '@/hooks/use-confirm'
 import { useGuestSessionOutcome } from '@/hooks/use-guest-session-outcome'
 import { useOrderRealtime } from '@/hooks/use-order-realtime'
-import { isMissingGuestSession } from '@/lib/guest/errors'
+import { isMissingGuestTab } from '@/lib/guest/errors'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
 import { getGuestOrdersSummary } from '@/lib/utils/order'
 import { orderQueryKeys, useCancelGuestOrderItemMutation, useGuestOrdersQuery } from '@/queries/use-orders'
-import { guestQueryKeys, useGuestSessionQuery } from '@/queries/use-guest'
+import { guestQueryKeys, useGuestTabQuery } from '@/queries/use-guest'
 import { serviceRequestQueryKeys } from '@/queries/use-service-requests'
 import { paymentQrQueryKeys } from '@/queries/use-vietqr'
-import type { OrderItemType } from '@seatly/shared'
+import type { TabOrderItemType } from '@seatly/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 export default function OrdersContent() {
   const queryClient = useQueryClient()
-  const sessionQuery = useGuestSessionQuery()
+  const tabQuery = useGuestTabQuery()
   const ordersQuery = useGuestOrdersQuery()
   const cancelItemMutation = useCancelGuestOrderItemMutation()
   const [cancellingItemId, setCancellingItemId] = useState<string | null>(null)
@@ -32,32 +32,34 @@ export default function OrdersContent() {
     confirmLabel: 'Huỷ món',
     variant: 'destructive',
   })
-  const session = sessionQuery.data
+  const tabDetail = tabQuery.data
+  const session = tabDetail?.session
+  const tab = tabDetail?.tab
   const { paidResult, isResolving, handleRealtimeEvent } = useGuestSessionOutcome({
-    session,
-    sessionError: sessionQuery.error,
+    tabDetail,
+    tabError: tabQuery.error,
   })
   const syncAfterConnect = async () => {
     await Promise.all([
       queryClient.cancelQueries({ queryKey: orderQueryKeys.guestOrders }),
-      queryClient.cancelQueries({ queryKey: guestQueryKeys.session }),
+      queryClient.cancelQueries({ queryKey: guestQueryKeys.tab }),
       queryClient.cancelQueries({ queryKey: serviceRequestQueryKeys.guest }),
       queryClient.cancelQueries({ queryKey: paymentQrQueryKeys.guest }),
     ])
     await Promise.all([
       ordersQuery.refetch(),
-      sessionQuery.refetch(),
+      tabQuery.refetch(),
       queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.guest }),
       queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest }),
     ])
   }
   const { status: realtimeStatus } = useOrderRealtime({
     mode: 'guest',
-    enabled: Boolean(session) && !paidResult,
+    enabled: Boolean(tabDetail) && !tabQuery.isError && !paidResult,
     onEvent: (event) => {
       if (handleRealtimeEvent(event)) return
       void queryClient.invalidateQueries({ queryKey: orderQueryKeys.guestOrders })
-      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.session })
+      void queryClient.invalidateQueries({ queryKey: guestQueryKeys.tab })
       void queryClient.invalidateQueries({ queryKey: serviceRequestQueryKeys.guest })
       void queryClient.invalidateQueries({ queryKey: paymentQrQueryKeys.guest })
     },
@@ -71,19 +73,19 @@ export default function OrdersContent() {
 
   const batches = useMemo(() => ordersQuery.data?.batches ?? [], [ordersQuery.data?.batches])
   const summary = useMemo(() => getGuestOrdersSummary(batches), [batches])
-  const isLoading = sessionQuery.isLoading || ordersQuery.isLoading
-  const isMissingSession =
-    (sessionQuery.isError && isMissingGuestSession(sessionQuery.error)) ||
-    (ordersQuery.isError && isMissingGuestSession(ordersQuery.error))
-  const hasError = !isLoading && !isMissingSession && (sessionQuery.isError || ordersQuery.isError || !session)
-  const errorMessage = hasError ? getApiErrorMessage(sessionQuery.error ?? ordersQuery.error) : null
+  const isLoading = tabQuery.isLoading || ordersQuery.isLoading
+  const isMissingTab =
+    (tabQuery.isError && isMissingGuestTab(tabQuery.error)) ||
+    (ordersQuery.isError && isMissingGuestTab(ordersQuery.error))
+  const hasError = !isLoading && !isMissingTab && (tabQuery.isError || ordersQuery.isError || !session || !tab)
+  const errorMessage = hasError ? getApiErrorMessage(tabQuery.error ?? ordersQuery.error) : null
 
   const refetchAll = () => {
-    void sessionQuery.refetch()
+    void tabQuery.refetch()
     void ordersQuery.refetch()
   }
 
-  const handleCancelItem = async (item: OrderItemType) => {
+  const handleCancelItem = async (item: TabOrderItemType) => {
     if (cancellingItemId) return
 
     const optionSummary = item.options.map((option) => option.optionNameSnapshot).join(', ')
@@ -104,7 +106,7 @@ export default function OrdersContent() {
     } catch (error) {
       toast.error(getApiErrorMessage(error))
       void ordersQuery.refetch()
-      void sessionQuery.refetch()
+      void tabQuery.refetch()
     } finally {
       setCancellingItemId(null)
     }
@@ -114,7 +116,7 @@ export default function OrdersContent() {
     return (
       <GuestPaymentSuccess
         tableName={paidResult.tableName}
-        guestDisplayName={paidResult.guestDisplayName}
+        tabLabel={paidResult.tabLabel}
         payment={paidResult.payment}
       />
     )
@@ -124,20 +126,21 @@ export default function OrdersContent() {
     return <OrdersViewState state="loading" />
   }
 
-  if (isMissingSession) {
-    return <OrdersViewState state="missing-session" />
+  if (isMissingTab) {
+    return <OrdersViewState state="missing-tab" />
   }
 
-  if (hasError || !session) {
+  if (hasError || !session || !tab) {
     return <OrdersViewState state="error" errorMessage={errorMessage} onRetry={refetchAll} />
   }
 
-  const prioritizeItems = session.settlementStatus === 'WAITING_SERVICE'
+  const prioritizeItems = tab.settlementStatus === 'WAITING_SERVICE'
 
   return (
     <>
       <OrdersHeader
         session={session}
+        tab={tab}
         hasOrders={batches.length > 0}
         hasSummary={summary.itemCount > 0}
         realtimeStatus={realtimeStatus}
@@ -169,7 +172,7 @@ export default function OrdersContent() {
       <OrdersSummaryFooter
         totalAmount={summary.totalAmount}
         itemCount={summary.itemCount}
-        canAddMore={!session.orderingPaused}
+        canAddMore={!tab.orderingPaused}
       />
       <ConfirmationDialog />
     </>

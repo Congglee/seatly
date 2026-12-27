@@ -15,6 +15,7 @@ const invalidatePaymentData = async (queryClient: ReturnType<typeof useQueryClie
     queryClient.invalidateQueries({ queryKey: ['orders'] }),
     queryClient.invalidateQueries({ queryKey: ['kitchen', 'queue'] }),
     queryClient.invalidateQueries({ queryKey: ['tables'] }),
+    queryClient.invalidateQueries({ queryKey: ['sessions'] }),
     queryClient.invalidateQueries({ queryKey: ['service-requests'] }),
     queryClient.invalidateQueries({ queryKey: ['reconciliation'] }),
   ])

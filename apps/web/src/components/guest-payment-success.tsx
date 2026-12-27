@@ -6,11 +6,11 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
 
 interface GuestPaymentSuccessProps {
   tableName: string
-  guestDisplayName: string | null
+  tabLabel: string
   payment: GuestPaymentResultPaymentType
 }
 
-export default function GuestPaymentSuccess({ tableName, guestDisplayName, payment }: GuestPaymentSuccessProps) {
+export default function GuestPaymentSuccess({ tableName, tabLabel, payment }: GuestPaymentSuccessProps) {
   const methodLabel = payment.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản VietQR'
 
   return (
@@ -23,8 +23,7 @@ export default function GuestPaymentSuccess({ tableName, guestDisplayName, payme
           <div className="space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">Thanh toán thành công</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Cảm ơn bạn! Phiên phục vụ tại {tableName}
-              {guestDisplayName ? ` · ${guestDisplayName}` : ''} đã được thanh toán và đóng.
+              Cảm ơn bạn! Nhóm {tabLabel} tại {tableName} đã được thanh toán và đóng.
             </p>
           </div>
           <p className="text-3xl font-bold tracking-tight text-status-success tabular-nums">
@@ -41,7 +40,7 @@ export default function GuestPaymentSuccess({ tableName, guestDisplayName, payme
             </div>
           </dl>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Phiên bàn đã kết thúc. Nếu muốn tiếp tục, vui lòng quét mã QR trên bàn để mở phiên mới.
+            Nhóm thanh toán đã kết thúc. Nếu muốn gọi thêm hoặc mở nhóm mới, vui lòng quét mã QR trên bàn.
           </p>
         </CardContent>
       </Card>

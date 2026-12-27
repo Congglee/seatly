@@ -14,14 +14,14 @@ Tài liệu này ban đầu là danh sách gap trước materialize. Sau khi ch�
 
 ## 1. OQ-DB đã xử lý
 
-| ID         | Quyết định                                                                                                                                                              | Tham chiếu               |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `OQ-DB-07` | MVP không mở API/UI suspend quán; giữ enum `ACTIVE`/`SUSPENDED`, chỉ đặt qua seed/script vận hành; không cấp quyền này cho Owner                                        | Quyết định M0 2026-12-16 |
-| `OQ-DB-08` | Access token 15 phút; refresh token 7 ngày; rotation mỗi lần refresh, token cũ bị `revoked_at`; `refresh_tokens` có `created_at` và `replaced_by_token_id` unique       | D-032                    |
-| `OQ-DB-09` | `sessions.payment_reference` format `^SL[0-9A-F]{12}$`, dài 14 ký tự, sinh một lần khi mở phiên; CHECK trong migration                                                  | Quyết định M0 2026-12-16 |
-| `OQ-DB-11` | Defer `kitchen_shifts` khỏi baseline 21 bảng và MVP                                                                                                                     | Quyết định M0 2026-12-16 |
-| `OQ-DB-13` | Lý do từ chối/huỷ là free text `order_item_status_history.note varchar(200)`; không tạo enum lý do; bắt buộc non-blank với Kitchen/Employee                             | D-031                    |
-| `OQ-DB-14` | `ABANDONED_UNPAID` = khách bỏ về không thanh toán, bill ghi đủ, không tạo `payments`; `VOIDED` = nhân viên huỷ phiên lỗi, có `close_note`, không tính doanh thu/công nợ | D-031                    |
+| ID         | Quyết định                                                                                                                                                                         | Tham chiếu                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `OQ-DB-07` | MVP không mở API/UI suspend quán; giữ enum `ACTIVE`/`SUSPENDED`, chỉ đặt qua seed/script vận hành; không cấp quyền này cho Owner                                                   | Quyết định M0 2026-12-16                      |
+| `OQ-DB-08` | Access token 15 phút; refresh token 7 ngày; rotation mỗi lần refresh, token cũ bị `revoked_at`; `refresh_tokens` có `created_at` và `replaced_by_token_id` unique                  | D-032                                         |
+| `OQ-DB-09` | `bill_tabs.payment_reference` (trước là `sessions.payment_reference`, chuyển theo `D-047`) format `^SL[0-9A-F]{12}$`, dài 14 ký tự, sinh một lần khi mở tab; CHECK trong migration | Quyết định M0 2026-12-16, cập nhật 2026-12-27 |
+| `OQ-DB-11` | Defer `kitchen_shifts` khỏi baseline 21 bảng và MVP                                                                                                                                | Quyết định M0 2026-12-16                      |
+| `OQ-DB-13` | Lý do từ chối/huỷ là free text `order_item_status_history.note varchar(200)`; không tạo enum lý do; bắt buộc non-blank với Kitchen/Employee                                        | D-031                                         |
+| `OQ-DB-14` | `ABANDONED_UNPAID` = khách bỏ về không thanh toán, bill ghi đủ, không tạo `payments`; `VOIDED` = nhân viên huỷ phiên lỗi, có `close_note`, không tính doanh thu/công nợ            | D-031                                         |
 
 ## 2. OQ nghiệp vụ liên quan
 

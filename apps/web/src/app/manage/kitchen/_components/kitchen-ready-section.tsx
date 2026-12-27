@@ -1,51 +1,72 @@
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { formatDateTimeToTimeString } from '@/lib/utils/date'
-import { getGuestDisplayLabel } from '@/lib/utils/order'
-import type { KitchenQueueItemType } from '@seatly/shared'
+import { groupKitchenReadyByTableTab } from '@/lib/utils/kitchen-dispatch'
+import { getGuestDisplayLabel, getTableTabLabel } from '@/lib/utils/order'
+import type { KitchenTabQueueItemType } from '@seatly/shared'
 
 interface KitchenReadySectionProps {
-  items: KitchenQueueItemType[]
+  items: KitchenTabQueueItemType[]
 }
 
 export default function KitchenReadySection({ items }: KitchenReadySectionProps) {
+  const groups = groupKitchenReadyByTableTab(items)
+
   return (
     <section className="flex flex-col gap-3">
       <div>
         <h2 className="text-base font-semibold tracking-tight text-foreground">Món bếp đã xong, chờ giao</h2>
         <p className="text-xs text-muted-foreground">Nhân viên mang ra bàn và đánh dấu đã giao.</p>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {items.map((item) => {
-          const guestLabel = getGuestDisplayLabel(item.session.tableName, item.session.guestDisplayName)
+      <Card className="overflow-hidden border-status-success-border shadow-none">
+        <div className="divide-y divide-border/60">
+          {groups.map((group) => {
+            const guestLabel = getGuestDisplayLabel(group.tableName, group.guestDisplayName)
 
-          return (
-            <Card key={item.id} className="border-status-success-border bg-status-success-surface/40">
-              <CardContent className="flex flex-col gap-2 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{item.session.tableName}</Badge>
-                    {guestLabel ? <span className="text-xs text-muted-foreground">{guestLabel}</span> : null}
+            return (
+              <div key={group.key} className="space-y-2 bg-status-success-surface/30 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {getTableTabLabel(group.tableName, group.tabLabel)}
+                    </h3>
+                    {guestLabel ? <span className="truncate text-xs text-muted-foreground">{guestLabel}</span> : null}
+                    <span className="text-xs text-muted-foreground tabular-nums">{group.items.length} món</span>
                   </div>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    Xong lúc {formatDateTimeToTimeString(item.updatedAt)}
+                    Mới nhất {formatDateTimeToTimeString(group.items[group.items.length - 1].updatedAt)}
                   </span>
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">{item.nameSnapshot}</h3>
-                  <span className="text-xs font-semibold text-muted-foreground tabular-nums">x{item.quantity}</span>
-                </div>
-                {item.options.length > 0 ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {item.options.map((option) => option.optionNameSnapshot).join(' · ')}
-                  </p>
-                ) : null}
-                {item.note ? <p className="text-xs leading-relaxed text-status-warning">Ghi chú: {item.note}</p> : null}
-              </CardContent>
-            </Card>
-          )
-        })}
-      </div>
+
+                <ul className="space-y-1.5 pl-3">
+                  {group.items.map((item) => (
+                    <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <div className="min-w-0 text-sm">
+                        <span className="font-medium text-foreground">{item.nameSnapshot}</span>
+                        <span className="ml-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                          ×{item.quantity}
+                        </span>
+                        {item.options.length > 0 ? (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {item.options.map((option) => option.optionNameSnapshot).join(', ')}
+                          </span>
+                        ) : null}
+                        {item.note ? (
+                          <span className="block text-xs leading-relaxed text-status-warning">
+                            Ghi chú: {item.note}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        Xong lúc {formatDateTimeToTimeString(item.updatedAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
     </section>
   )
 }

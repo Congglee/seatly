@@ -124,7 +124,7 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
       })
       toast.success(
         target.action === 'APPLY'
-          ? 'Đã ghi nhận thanh toán và đóng phiên'
+          ? 'Đã ghi nhận thanh toán và đóng nhóm'
           : 'Đã kết thúc kiểm tra giao dịch, không ghi nhận doanh thu',
       )
       setTarget(null)
@@ -176,7 +176,7 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
             <ShieldWarningIcon className="mt-0.5 size-4 shrink-0 text-status-danger" />
             <p className="text-xs leading-relaxed text-muted-foreground">
               Tất cả giao dịch đang chờ chủ quán kiểm tra, không giới hạn ngày. Hệ thống lưu người xử lý, thời điểm và
-              lý do. Thao tác này không tự hoàn tiền hay mở lại phiên đã đóng.
+              lý do. Thao tác này không tự hoàn tiền hay mở lại nhóm hoặc phiên đã đóng.
             </p>
           </div>
           <Button
@@ -253,8 +253,8 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
                 {target?.action === 'APPLY' ? (
                   <>
                     <span className="block">
-                      Ghi nhận số tiền khách đã chuyển là khoản đã nhận của phiên và đóng phiên. Nếu số tiền lệch với
-                      hóa đơn hiện tại, lý do bên dưới cũng được lưu làm lý do đối soát.
+                      Ghi nhận số tiền khách đã chuyển là khoản đã nhận của nhóm và đóng nhóm. Nếu số tiền lệch với hóa
+                      đơn hiện tại, lý do bên dưới cũng được lưu làm lý do đối soát.
                     </span>
                     <span className="block">
                       Giao dịch này sẽ không còn trong danh sách chờ. Hệ thống không hoàn tiền thừa.
@@ -262,8 +262,8 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
                   </>
                 ) : (
                   <span className="block">
-                    Đánh dấu đã kiểm tra xong và không ghi nhận khoản tiền này vào doanh thu. Phiên (nếu còn mở) vẫn
-                    tiếp tục phục vụ bình thường.
+                    Đánh dấu đã kiểm tra xong và không ghi nhận khoản tiền này vào doanh thu. Nhóm (nếu còn mở) vẫn tiếp
+                    tục phục vụ bình thường.
                   </span>
                 )}
               </DialogDescription>
@@ -273,8 +273,11 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
               <div className="mt-4 rounded-lg border border-border/70 bg-muted/15 p-3">
                 <dl className="grid gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <dt className="text-muted-foreground">Bàn</dt>
-                    <dd className="font-medium break-words text-foreground">{targetItem.tableName || 'Chưa rõ bàn'}</dd>
+                    <dt className="text-muted-foreground">Bàn &amp; nhóm</dt>
+                    <dd className="font-medium break-words text-foreground">
+                      {targetItem.tableName || 'Chưa rõ bàn'}
+                      {targetItem.tabLabel ? ` · ${targetItem.tabLabel}` : ''}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-muted-foreground">Tiền khách chuyển</dt>
@@ -358,7 +361,7 @@ export default function PaymentReviewList({ focusReviewId = null }: PaymentRevie
                 ) : (
                   <ShieldWarningIcon className="size-4" />
                 )}
-                {target?.action === 'APPLY' ? 'Xác nhận đã nhận & đóng phiên' : 'Xác nhận kết thúc kiểm tra'}
+                {target?.action === 'APPLY' ? 'Xác nhận đã nhận & đóng nhóm' : 'Xác nhận kết thúc kiểm tra'}
               </Button>
             </DialogFooter>
           </form>

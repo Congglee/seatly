@@ -1,17 +1,56 @@
 import type {
   CreateOrderBatchBodyType,
-  GuestOrdersResType,
-  KitchenQueueResType,
+  GuestTabOrdersResType,
   KitchenStatsType,
+  KitchenTabQueueResType,
   KitchenUpdateOrderItemStatusBodyType,
-  OrderBatchType,
-  OrderItemType,
+  MoveOrderItemsBodyType,
+  MoveOrderItemsResType,
   RealtimeTokenResType,
   StaffOrdersQueryType,
-  StaffOrdersResType,
+  StaffTabOrdersResType,
   StaffUpdateOrderItemStatusBodyType,
+  TabOrderBatchType,
+  TabOrderItemType,
 } from '@seatly/shared'
 import { http } from '@/lib/http'
+
+export interface BulkItemStatusError {
+  itemId: string
+  error: unknown
+}
+
+export interface BulkItemStatusResult {
+  updatedIds: string[]
+  failed: BulkItemStatusError[]
+}
+
+const BULK_STATUS_CONCURRENCY = 5
+
+const runBulkStatusUpdates = async (
+  itemIds: string[],
+  updateItem: (itemId: string) => Promise<TabOrderItemType>,
+): Promise<BulkItemStatusResult> => {
+  const updatedIds: string[] = []
+  const failed: BulkItemStatusError[] = []
+
+  for (let index = 0; index < itemIds.length; index += BULK_STATUS_CONCURRENCY) {
+    const chunk = itemIds.slice(index, index + BULK_STATUS_CONCURRENCY)
+    const results = await Promise.allSettled(chunk.map((itemId) => updateItem(itemId)))
+
+    results.forEach((result, resultIndex) => {
+      const itemId = chunk[resultIndex]
+
+      if (result.status === 'fulfilled') {
+        updatedIds.push(itemId)
+      } else {
+        failed.push({ itemId, error: result.reason })
+      }
+    })
+  }
+
+  return { updatedIds, failed }
+}
 
 const buildStaffOrdersQuery = (query: StaffOrdersQueryType) => {
   const searchParams = new URLSearchParams()
@@ -28,23 +67,34 @@ const buildStaffOrdersQuery = (query: StaffOrdersQueryType) => {
 
 const ordersApi = {
   guest: {
-    list: () => http.get<GuestOrdersResType>('/api/guest/orders'),
-    createBatch: (body: CreateOrderBatchBodyType) => http.post<OrderBatchType>('/api/guest/orders', body),
+    list: () => http.get<GuestTabOrdersResType>('/api/guest/orders'),
+    createBatch: (body: CreateOrderBatchBodyType) => http.post<TabOrderBatchType>('/api/guest/orders', body),
     cancelItem: (itemId: string) =>
-      http.post<OrderItemType>(`/api/guest/orders/items/${encodeURIComponent(itemId)}/cancel`),
+      http.post<TabOrderItemType>(`/api/guest/orders/items/${encodeURIComponent(itemId)}/cancel`),
     getRealtimeToken: () => http.post<RealtimeTokenResType>('/api/guest/realtime/token'),
   },
   staff: {
-    list: (query: StaffOrdersQueryType) => http.get<StaffOrdersResType>(`/api/orders?${buildStaffOrdersQuery(query)}`),
+    list: (query: StaffOrdersQueryType) =>
+      http.get<StaffTabOrdersResType>(`/api/orders?${buildStaffOrdersQuery(query)}`),
     updateItemStatus: (itemId: string, body: StaffUpdateOrderItemStatusBodyType) =>
-      http.patch<OrderItemType>(`/api/orders/items/${encodeURIComponent(itemId)}/status`, body),
+      http.patch<TabOrderItemType>(`/api/orders/items/${encodeURIComponent(itemId)}/status`, body),
+    updateItemsStatus: (itemIds: string[], body: StaffUpdateOrderItemStatusBodyType) =>
+      runBulkStatusUpdates(itemIds, (itemId) =>
+        http.patch<TabOrderItemType>(`/api/orders/items/${encodeURIComponent(itemId)}/status`, body),
+      ),
+    moveItems: (sourceTabId: string, body: MoveOrderItemsBodyType) =>
+      http.post<MoveOrderItemsResType>(`/api/tabs/${encodeURIComponent(sourceTabId)}/items/move`, body),
     getRealtimeToken: () => http.post<RealtimeTokenResType>('/api/realtime/token'),
   },
   kitchen: {
-    getQueue: () => http.get<KitchenQueueResType>('/api/kitchen/queue'),
+    getQueue: () => http.get<KitchenTabQueueResType>('/api/kitchen/queue'),
     getStats: () => http.get<KitchenStatsType>('/api/kitchen/stats'),
     updateItemStatus: (itemId: string, body: KitchenUpdateOrderItemStatusBodyType) =>
-      http.patch<OrderItemType>(`/api/kitchen/items/${encodeURIComponent(itemId)}/status`, body),
+      http.patch<TabOrderItemType>(`/api/kitchen/items/${encodeURIComponent(itemId)}/status`, body),
+    updateItemsStatus: (itemIds: string[], body: KitchenUpdateOrderItemStatusBodyType) =>
+      runBulkStatusUpdates(itemIds, (itemId) =>
+        http.patch<TabOrderItemType>(`/api/kitchen/items/${encodeURIComponent(itemId)}/status`, body),
+      ),
     getRealtimeToken: () => http.post<RealtimeTokenResType>('/api/realtime/token'),
   },
 }

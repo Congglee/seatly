@@ -10,14 +10,15 @@ import {
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { getApiErrorMessage } from '@/lib/utils/api-error'
-import type { KitchenQueueItemType } from '@seatly/shared'
+import { getTableTabLabel } from '@/lib/utils/order'
+import type { KitchenTabQueueItemType } from '@seatly/shared'
 import { CircleNotchIcon } from '@phosphor-icons/react/dist/csr/CircleNotch'
 import { useEffect, useState } from 'react'
 
 interface RejectOrderItemDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  item: KitchenQueueItemType | null
+  item: KitchenTabQueueItemType | null
   disabled?: boolean
   onSubmit: (note: string) => Promise<void>
 }
@@ -75,8 +76,8 @@ export default function RejectOrderItemDialog({
           <DialogHeader className="text-left">
             <DialogTitle>Từ chối món</DialogTitle>
             <DialogDescription>
-              {item.session.tableName} · {item.nameSnapshot} x{item.quantity}. Bếp chỉ từ chối được khi món chưa bắt đầu
-              chế biến.
+              {getTableTabLabel(item.session.tableName, item.tab.label)} · {item.nameSnapshot} x{item.quantity}. Bếp chỉ
+              từ chối được khi món chưa bắt đầu chế biến.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

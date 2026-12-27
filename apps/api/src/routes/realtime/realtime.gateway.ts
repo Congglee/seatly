@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common'
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets'
 import {
+  billTabRealtimeEvents,
   orderRealtimeEvents,
   paymentQrRealtimeEvents,
   paymentRealtimeEvents,
@@ -8,8 +9,12 @@ import {
   paymentSettlementRealtimeEvents,
   serviceRequestRealtimeEvents,
   sessionRealtimeEvents,
+  type BillTabClosedEventType,
+  type BillTabCreatedEventType,
+  type BillTabUpdatedEventType,
   type OrderBatchCreatedEventType,
   type OrderItemStatusChangedEventType,
+  type OrderItemsMovedEventType,
   type PaymentConfirmedEventType,
   type PaymentQrChangedEventType,
   type PaymentReviewChangedEventType,
@@ -27,6 +32,7 @@ const staffRoom = (restaurantId: string) => `restaurant:${restaurantId}:staff`
 const kitchenRoom = (restaurantId: string) => `restaurant:${restaurantId}:kitchen`
 const ownerRoom = (restaurantId: string) => `restaurant:${restaurantId}:owner`
 const sessionRoom = (sessionId: string) => `session:${sessionId}`
+const tabRoom = (tabId: string) => `tab:${tabId}`
 
 @WebSocketGateway({
   cors: {
@@ -90,6 +96,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         void client.join(sessionRoom(payload.sessionId))
       }
 
+      if (payload.tabId) {
+        void client.join(tabRoom(payload.tabId))
+      }
+
       return
     }
 
@@ -113,7 +123,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       this.server
         .to(kitchenRoom(restaurantId))
         .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
+        .to(tabRoom(payload.tabId))
         .emit(orderRealtimeEvents.batchCreated, payload)
     })
   }
@@ -125,30 +135,71 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       this.server
         .to(kitchenRoom(restaurantId))
         .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
+        .to(tabRoom(payload.tabId))
         .emit(orderRealtimeEvents.itemStatusChanged, payload)
+    })
+  }
+
+  emitItemsMoved(params: { restaurantId: string; payload: OrderItemsMovedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(kitchenRoom(restaurantId))
+        .to(staffRoom(restaurantId))
+        .to(tabRoom(payload.sourceTabId))
+        .to(tabRoom(payload.targetTabId))
+        .emit(billTabRealtimeEvents.itemsMoved, payload)
     })
   }
 
   emitServiceRequestCreated(params: { restaurantId: string; payload: ServiceRequestCreatedEventType }) {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
+      const target = payload.tabId ? tabRoom(payload.tabId) : sessionRoom(payload.sessionId)
 
-      this.server
-        .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
-        .emit(serviceRequestRealtimeEvents.created, payload)
+      this.server.to(staffRoom(restaurantId)).to(target).emit(serviceRequestRealtimeEvents.created, payload)
     })
   }
 
   emitServiceRequestUpdated(params: { restaurantId: string; payload: ServiceRequestUpdatedEventType }) {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
+      const target = payload.tabId ? tabRoom(payload.tabId) : sessionRoom(payload.sessionId)
+
+      this.server.to(staffRoom(restaurantId)).to(target).emit(serviceRequestRealtimeEvents.updated, payload)
+    })
+  }
+
+  emitBillTabCreated(params: { restaurantId: string; payload: BillTabCreatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
 
       this.server
         .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
-        .emit(serviceRequestRealtimeEvents.updated, payload)
+        .to(kitchenRoom(restaurantId))
+        .to(tabRoom(payload.tabId))
+        .emit(billTabRealtimeEvents.created, payload)
+    })
+  }
+
+  emitBillTabUpdated(params: { restaurantId: string; payload: BillTabUpdatedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server
+        .to(staffRoom(restaurantId))
+        .to(kitchenRoom(restaurantId))
+        .to(tabRoom(payload.tabId))
+        .emit(billTabRealtimeEvents.updated, payload)
+    })
+  }
+
+  emitBillTabClosed(params: { restaurantId: string; payload: BillTabClosedEventType }) {
+    this.safeEmit(() => {
+      const { restaurantId, payload } = params
+
+      this.server.to(staffRoom(restaurantId)).to(tabRoom(payload.tabId)).emit(billTabRealtimeEvents.closed, payload)
     })
   }
 
@@ -180,10 +231,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
 
-      this.server
-        .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
-        .emit(paymentRealtimeEvents.confirmed, payload)
+      this.server.to(staffRoom(restaurantId)).to(tabRoom(payload.tabId)).emit(paymentRealtimeEvents.confirmed, payload)
     })
   }
 
@@ -191,10 +239,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     this.safeEmit(() => {
       const { restaurantId, payload } = params
 
-      this.server
-        .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
-        .emit(paymentQrRealtimeEvents.changed, payload)
+      this.server.to(staffRoom(restaurantId)).to(tabRoom(payload.tabId)).emit(paymentQrRealtimeEvents.changed, payload)
     })
   }
 
@@ -204,7 +249,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
       this.server
         .to(staffRoom(restaurantId))
-        .to(sessionRoom(payload.sessionId))
+        .to(tabRoom(payload.tabId))
         .emit(paymentSettlementRealtimeEvents.changed, payload)
     })
   }

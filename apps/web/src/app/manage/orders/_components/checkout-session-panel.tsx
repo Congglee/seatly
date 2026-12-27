@@ -16,9 +16,9 @@ import { formatCurrency } from '@/lib/utils/currency'
 import { formatDateTimeToShortLocaleString, formatDateTimeToTimeString } from '@/lib/utils/date'
 import { getGuestDisplayLabel } from '@/lib/utils/order'
 import { useAuth } from '@/providers/auth-provider'
-import { useAbandonSessionMutation, useConfirmPaymentMutation, useSessionBillQuery } from '@/queries/use-checkout'
+import { useAbandonTabMutation, useConfirmPaymentMutation, useTabBillQuery } from '@/queries/use-checkout'
 import { useUpdateStaffItemStatusMutation } from '@/queries/use-orders'
-import { useEnsureSessionPaymentQrMutation, useSessionPaymentQrQuery } from '@/queries/use-vietqr'
+import { useEnsureTabPaymentQrMutation, useTabPaymentQrQuery } from '@/queries/use-vietqr'
 import { MAX_VND_AMOUNT, type BillItemType, type PaymentMethod } from '@seatly/shared'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
@@ -37,7 +37,7 @@ import { toast } from 'sonner'
 type CheckoutStep = 'summary' | 'cancel-item' | 'abandon'
 
 interface CheckoutSessionPanelProps {
-  sessionId: string | null
+  tabId: string | null
   onClose: () => void
   closeLabel?: string
 }
@@ -45,12 +45,12 @@ interface CheckoutSessionPanelProps {
 const getScrollContainer = () =>
   document.querySelector<HTMLElement>('[data-slot="dialog-content"], [data-slot="sheet-content"]')
 
-export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 'Đóng' }: CheckoutSessionPanelProps) {
+export default function CheckoutSessionPanel({ tabId, onClose, closeLabel = 'Đóng' }: CheckoutSessionPanelProps) {
   const { profile } = useAuth()
-  const billQuery = useSessionBillQuery(sessionId)
+  const billQuery = useTabBillQuery(tabId)
   const confirmPaymentMutation = useConfirmPaymentMutation()
-  const abandonMutation = useAbandonSessionMutation()
-  const ensurePaymentQrMutation = useEnsureSessionPaymentQrMutation()
+  const abandonMutation = useAbandonTabMutation()
+  const ensurePaymentQrMutation = useEnsureTabPaymentQrMutation()
   const updateItemStatusMutation = useUpdateStaffItemStatusMutation()
   const [step, setStep] = useState<CheckoutStep>('summary')
   const [cancelTarget, setCancelTarget] = useState<BillItemType | null>(null)
@@ -68,8 +68,8 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
   const abandonInFlightRef = useRef(false)
   const qrInFlightRef = useRef(false)
   const cancelInFlightRef = useRef(false)
-  const paymentQrQuery = useSessionPaymentQrQuery(
-    sessionId,
+  const paymentQrQuery = useTabPaymentQrQuery(
+    tabId,
     paymentMethod === 'VIETQR' && (billQuery.data?.settlementStatus ?? 'UNCONFIRMED') === 'UNCONFIRMED',
   )
   const { refetch: refetchBill } = billQuery
@@ -77,9 +77,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
 
   const bill = billQuery.data
   const billKey =
-    bill && sessionId && bill.sessionId === sessionId
-      ? `${bill.sessionId}:${bill.billVersion}:${bill.amountDueVnd}`
-      : null
+    bill && tabId && bill.tabId === tabId ? `${bill.tabId}:${bill.billVersion}:${bill.amountDueVnd}` : null
   const settlementStatus = bill?.settlementStatus ?? 'UNCONFIRMED'
   const isPaymentUnderReview = settlementStatus === 'WAITING_SERVICE' || settlementStatus === 'REVIEW'
   const isOwner = profile.role === StaffRole.OWNER
@@ -91,7 +89,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
   useEffect(() => {
     setStep('summary')
     setCancelTarget(null)
-  }, [sessionId])
+  }, [tabId])
 
   useEffect(() => {
     // Reset the manual form when the session or bill changes, but keep edits on background refetches.
@@ -102,10 +100,10 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
   }, [billKey])
 
   useEffect(() => {
-    if (!sessionId) return
+    if (!tabId) return
 
     void refetchBill()
-  }, [sessionId, refetchBill])
+  }, [tabId, refetchBill])
 
   useEffect(() => {
     if (step === 'summary') return
@@ -119,10 +117,10 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
   }, [step])
 
   useEffect(() => {
-    if (!sessionId || paymentMethod !== 'VIETQR' || settlementStatus !== 'UNCONFIRMED') return
+    if (!tabId || paymentMethod !== 'VIETQR' || settlementStatus !== 'UNCONFIRMED') return
 
     void refetchPaymentQr()
-  }, [sessionId, paymentMethod, settlementStatus, refetchPaymentQr])
+  }, [tabId, paymentMethod, settlementStatus, refetchPaymentQr])
 
   const receivedInput = billKey && receivedState.billKey === billKey ? receivedState.value : ''
   const setReceivedInput = (value: string) => {
@@ -151,7 +149,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
     abandonMutation.isPending ||
     ensurePaymentQrMutation.isPending ||
     updateItemStatusMutation.isPending
-  const isClosed = bill?.status === 'CLOSED'
+  const isClosed = bill?.tabStatus === 'CLOSED'
   const requiresVietQr = paymentMethod === 'VIETQR'
   const pendingTransfer = bill?.pendingTransfer ?? paymentQrQuery.data?.pendingTransfer ?? null
   const activeQrMatchesBill = Boolean(activeQr && bill && activeQr.amountVnd === bill.amountDueVnd)
@@ -166,8 +164,8 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
     (!noteRequired || trimmedNote.length > 0) &&
     (!requiresVietQr || activeQrMatchesBill || Boolean(pendingTransfer)) &&
     !isProcessing
-  const guestLabel = bill ? getGuestDisplayLabel(bill.tableName, bill.guestDisplayName) : null
-  const contextLabel = bill ? (guestLabel ? `${bill.tableName} · ${guestLabel}` : bill.tableName) : ''
+  const guestLabel = bill ? getGuestDisplayLabel(bill.tableName, bill.sessionDisplayName) : null
+  const contextLabel = bill ? `${bill.tableName} · ${bill.tabLabel}${guestLabel ? ` · ${guestLabel}` : ''}` : ''
   const receivedDescriptionId =
     receivedInput !== '' && !isReceivedValid
       ? 'checkout-received-error'
@@ -207,7 +205,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
 
     try {
       await confirmPaymentMutation.mutateAsync({
-        sessionId: bill.sessionId,
+        tabId: bill.tabId,
         body: {
           method: paymentMethod,
           billVersion: bill.billVersion,
@@ -216,7 +214,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
         },
       })
       toast.success(
-        paymentMethod === 'VIETQR' ? 'Đã xác nhận chuyển khoản và đóng phiên' : 'Đã xác nhận thanh toán và đóng phiên',
+        paymentMethod === 'VIETQR' ? 'Đã xác nhận chuyển khoản và đóng nhóm' : 'Đã xác nhận thanh toán và đóng nhóm',
       )
       onClose()
     } catch (error) {
@@ -236,7 +234,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
     setFormError(null)
 
     try {
-      await ensurePaymentQrMutation.mutateAsync(bill.sessionId)
+      await ensurePaymentQrMutation.mutateAsync(bill.tabId)
     } catch (error) {
       const message = getApiErrorMessage(error)
       setFormError(message)
@@ -254,8 +252,8 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
     setFormError(null)
 
     try {
-      await abandonMutation.mutateAsync(bill.sessionId)
-      toast.success('Đã đóng phiên không thanh toán')
+      await abandonMutation.mutateAsync(bill.tabId)
+      toast.success('Đã đóng nhóm không thanh toán')
       onClose()
     } catch (error) {
       const message = getApiErrorMessage(error)
@@ -315,14 +313,14 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
       ) : !bill ? (
         <Alert variant="destructive">
           <WarningCircleIcon />
-          <AlertTitle>Không tìm thấy phiên</AlertTitle>
-          <AlertDescription>Phiên phục vụ không tồn tại hoặc không thuộc quán này.</AlertDescription>
+          <AlertTitle>Không tìm thấy nhóm thanh toán</AlertTitle>
+          <AlertDescription>Nhóm thanh toán không tồn tại hoặc không thuộc quán này.</AlertDescription>
         </Alert>
       ) : isClosed ? (
         <Alert>
           <WarningCircleIcon />
-          <AlertTitle>Phiên đã đóng</AlertTitle>
-          <AlertDescription>Phiên này vừa được đóng. Không thể thanh toán thêm.</AlertDescription>
+          <AlertTitle>Nhóm đã đóng</AlertTitle>
+          <AlertDescription>Nhóm này vừa được đóng. Không thể thanh toán thêm.</AlertDescription>
         </Alert>
       ) : (
         <>
@@ -336,8 +334,9 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                 <ClockIcon />
                 <AlertTitle>Đã nhận đủ tiền, đang chờ giao đủ món</AlertTitle>
                 <AlertDescription className="text-status-success/90">
-                  Hệ thống đã ghi nhận giao dịch chuyển khoản. Bàn đang tạm khóa gọi thêm. Khi nhân viên giao món cuối
-                  cùng, phiên sẽ tự động hoàn tất nếu giao dịch vẫn khớp. Không thu thêm tiền tại bàn này.
+                  Hệ thống đã ghi nhận giao dịch chuyển khoản cho nhóm này. Nhóm đang tạm khóa gọi thêm. Khi nhân viên
+                  giao món cuối cùng của nhóm, nhóm sẽ tự động hoàn tất nếu giao dịch vẫn khớp. Không thu thêm tiền cho
+                  nhóm này.
                 </AlertDescription>
               </Alert>
             ) : settlementStatus === 'REVIEW' ? (
@@ -345,7 +344,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                 <ShieldWarningIcon />
                 <AlertTitle>Giao dịch cần chủ quán đối soát</AlertTitle>
                 <AlertDescription className="space-y-2 text-status-danger/90">
-                  <p>Không thu thêm tiền hoặc đóng phiên cho tới khi chủ quán xử lý xong giao dịch chuyển khoản.</p>
+                  <p>Không thu thêm tiền hoặc đóng nhóm cho tới khi chủ quán xử lý xong giao dịch chuyển khoản.</p>
                   {isOwner ? (
                     <Button asChild type="button" variant="outline" size="sm" className="h-11 gap-1.5">
                       <Link href="/manage/payment-reviews">Mở trang đối soát</Link>
@@ -389,7 +388,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                   </p>
                 </div>
                 {bill.items.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Phiên chưa có món nào để tính tiền.</p>
+                  <p className="text-xs text-muted-foreground">Nhóm chưa có món nào để tính tiền.</p>
                 ) : (
                   <div className="-mx-2 max-h-64 divide-y divide-border/60 overflow-y-auto md:-mx-3">
                     {bill.items.map((item) => (
@@ -485,7 +484,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                     : 'Cho khách quét mã QR, chờ khách báo chuyển khoản rồi đối chiếu trước khi xác nhận.'}
                 </p>
 
-                {paymentMethod === 'VIETQR' ? (
+                {paymentMethod === 'VIETQR' && !isPaymentUnderReview ? (
                   <div className="rounded-lg border border-border/60 bg-background p-3">
                     {paymentQrQuery.isLoading || paymentQrQuery.isFetching ? (
                       <div className="flex flex-col items-center gap-2" aria-hidden="true">
@@ -677,7 +676,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                   onClick={() => openStep('abandon')}
                 >
                   <XCircleIcon className="size-4" />
-                  Đóng phiên không thu tiền
+                  Đóng nhóm không thu tiền
                 </Button>
                 <Button
                   type="button"
@@ -698,9 +697,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                   ) : (
                     <CheckCircleIcon className="size-4" />
                   )}
-                  {paymentMethod === 'VIETQR'
-                    ? 'Xác nhận chuyển khoản & đóng phiên'
-                    : 'Xác nhận thanh toán & đóng phiên'}
+                  {paymentMethod === 'VIETQR' ? 'Xác nhận chuyển khoản & đóng nhóm' : 'Xác nhận thanh toán & đóng nhóm'}
                 </Button>
               </div>
             </form>
@@ -716,7 +713,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                 </p>
               </div>
               <CancelOrderItemForm
-                item={cancelTarget}
+                itemKey={cancelTarget.id}
                 onSubmit={handleCancelItemSubmit}
                 onBack={returnToSummary}
                 onSuccess={returnToSummary}
@@ -727,7 +724,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
           {step === 'abandon' ? (
             <div ref={stepRef} tabIndex={-1} className="space-y-4 focus:outline-none">
               <div className="space-y-1.5">
-                <h3 className="text-base font-semibold text-foreground">Đóng phiên không thu tiền?</h3>
+                <h3 className="text-base font-semibold text-foreground">Đóng nhóm không thu tiền?</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {contextLabel} · Hóa đơn {formatCurrency(bill.amountDueVnd)} sẽ đóng với lý do khách bỏ về và không
                   ghi nhận doanh thu. Hóa đơn vẫn được lưu cho báo cáo.
@@ -747,7 +744,7 @@ export default function CheckoutSessionPanel({ sessionId, onClose, closeLabel = 
                   onClick={returnToSummary}
                   disabled={isProcessing}
                 >
-                  Giữ phiên
+                  Giữ nhóm
                 </Button>
                 <Button
                   type="button"

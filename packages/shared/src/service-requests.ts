@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { orderSessionContextSchema } from './orders'
+import { orderSessionContextSchema, orderTabContextSchema } from './orders'
 
 export const serviceRequestTypeValues = ['CALL_STAFF', 'REQUEST_BILL'] as const
 
@@ -22,6 +22,7 @@ export type CreateServiceRequestBodyType = z.infer<typeof createServiceRequestBo
 export const serviceRequestSchema = z.object({
   id: z.string().uuid(),
   sessionId: z.string().uuid(),
+  tabId: z.string().uuid().nullable(),
   type: serviceRequestTypeSchema,
   status: serviceRequestStatusSchema,
   createdAt: z.iso.datetime(),
@@ -41,8 +42,15 @@ export const guestServiceRequestsResSchema = z.object({
 
 export type GuestServiceRequestsResType = z.infer<typeof guestServiceRequestsResSchema>
 
+export const guestTabServiceRequestsResSchema = guestServiceRequestsResSchema.extend({
+  tabId: z.string().uuid(),
+})
+
+export type GuestTabServiceRequestsResType = z.infer<typeof guestTabServiceRequestsResSchema>
+
 export const staffServiceRequestSchema = serviceRequestSchema.extend({
   session: orderSessionContextSchema,
+  tab: orderTabContextSchema.nullable(),
 })
 
 export type StaffServiceRequestType = z.infer<typeof staffServiceRequestSchema>
