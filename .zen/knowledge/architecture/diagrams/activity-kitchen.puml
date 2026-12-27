@@ -1,4 +1,5 @@
 @startuml
+' Seatly activity — bếp xử lý món — cập nhật 2026-12-27 (D-047: hiển thị Bàn · Nhóm, hoàn tất theo tab)
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
@@ -8,7 +9,7 @@ skinparam activityDiamondBackgroundColor #FFF4E5
 skinparam activityDiamondBorderColor #5F6368
 
 start
-:Hiển thị hàng đợi theo dueAt,\ngom món giống nhau theo món/tuỳ chọn/ghi chú;
+:Hiển thị hàng đợi theo dueAt,\ngom món giống nhau theo món/tuỳ chọn/ghi chú;\nhiển thị nhãn Bàn · Nhóm cho từng món/đợt;
 note right: dueAt = submittedAt + prepMinutes + buffer\n(buffer cấu hình theo quán, mặc định 5 phút);\ncảnh báo "Quán đang đông" khi ≥20 phần chưa xong\nhoặc món chờ lâu nhất >15 phút (UI dùng hằng số mặc định);\ncờ gấp (is_rushed) chưa triển khai
 :Chọn món PENDING;
 if (Nhận món?) then (Có)
@@ -17,7 +18,7 @@ if (Nhận món?) then (Có)
     :PREPARING;
     if (Món đạt?) then (Có)
       :READY;
-      :Nhân viên giao SERVED;\n(nếu tiền SePay đã khớp và đủ món,\nAPI tự kiểm tra lại và hoàn tất);
+      :Nhân viên giao SERVED cho tab;\n(nếu tiền SePay của tab đã khớp và đủ món của tab,\nAPI tự kiểm tra lại và hoàn tất tab;\nđóng phiên nếu là tab cuối);
     else (Không)
       :Owner/Employee huỷ\nkèm lý do;
     endif

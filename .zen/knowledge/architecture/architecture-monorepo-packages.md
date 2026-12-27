@@ -2,8 +2,8 @@
 title: Tổ chức packages trong monorepo Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Tổ chức packages trong monorepo Seatly
@@ -14,7 +14,7 @@ last_verified: 2026-12-26
 
 - `apps/api` (NestJS) và `apps/web` (Next.js) là hai app deploy độc lập; `pnpm-workspace.yaml` khai báo cả `apps/*` và `packages/*`.
 - `packages/*` là các module được app hoặc package khác tiêu thụ qua `workspace:*`, không tự deploy.
-- Hiện `packages/shared` chứa Zod schema/type/enum cho health, auth, accounts, menu, tables, sessions, orders, realtime, service-requests, checkout, cashier-shifts, reconciliation, reports, audit, limits và uploads; build bằng `tsc` ra `dist/`; `apps/api` và `apps/web` đều khai báo dependency `workspace:*` (web dùng qua `transpilePackages`).
+- Hiện `packages/shared` chứa Zod schema/type/enum cho health, auth, accounts, menu, tables, sessions/tabs thanh toán, orders, realtime, service-requests, checkout, cashier-shifts, reconciliation, reports, audit, limits và uploads; build bằng `tsc` ra `dist/`; `apps/api` và `apps/web` đều khai báo dependency `workspace:*` (web dùng qua `transpilePackages`).
 - Turbo đã cấu hình `dependsOn: ["^build"]`, nên package phải build trước app dùng nó.
 
 Một package đáng được tách khi có ít nhất một lý do:
@@ -52,7 +52,7 @@ Repo công khai [pingdotgg/t3code](https://github.com/pingdotgg/t3code/tree/main
 
 ## 4. Authority
 
-- Hiện trạng `apps/`, `packages/shared`, `pnpm-workspace.yaml`, `turbo.json`, dependency `zod` và `@hookform/resolvers` được quan sát từ repo ngày 2026-12-26 (Observed).
+- Hiện trạng `apps/`, `packages/shared`, `pnpm-workspace.yaml`, `turbo.json`, dependency `zod` và `@hookform/resolvers` được quan sát từ repo ngày 2026-12-27 (Observed).
 - Các đề xuất tổ chức package là hướng dẫn kiến trúc cho các phase sau, chưa phải quyết định đã chốt; việc tạo package mới cần quyết định riêng khi có nhu cầu cụ thể.
 
 ## 5. Liên kết

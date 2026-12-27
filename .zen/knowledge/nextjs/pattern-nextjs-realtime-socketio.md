@@ -2,7 +2,7 @@
 title: Realtime Socket.IO trong Next.js App Router
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Realtime Socket.IO trong Next.js App Router
@@ -12,8 +12,8 @@ updated: 2026-12-26
 ## 1. Token và handshake
 
 - Không nhúng access token dài hạn vào client bundle hay `NEXT_PUBLIC_*`; không đọc cookie `HttpOnly` từ JS. Route Handler BFF (Seatly: `/api/realtime/token`, `/api/guest/realtime/token`) đọc session cookie và xin backend token ngắn hạn/đúng phạm vi, chỉ trả token đó cho client.
-- Client gọi token endpoint ngay trước khi tạo socket và truyền vào `auth` của Socket.IO (`io(url, { auth: { token } })`). Backend gateway verify token, kiểm tra membership/tenant/session và join room; hết hạn token thì đóng kết nối.
-- Với guest, token gắn với phiên bàn (`sessionId`) và cookie guest riêng; không dùng token của nhân viên hay token QR tĩnh.
+- Client gọi token endpoint ngay trước khi tạo socket và truyền vào `auth` của Socket.IO (`io(url, { auth: { token } })`). Backend gateway verify token, kiểm tra membership/tenant/session/tab và join room; hết hạn token thì đóng kết nối.
+- Với guest, token gắn với phiên và tab thanh toán (`sessionId` + `tabId`, cookie `guestTabId` + `guestTabToken`); gateway cho socket vào các room `tab:{tabId}` và `session:{sessionId}`. Không dùng token của nhân viên hay token QR tĩnh.
 - Tên sự kiện nên xuất phát từ package contract dùng chung (Seatly: `@seatly/shared`) thay vì gõ chuỗi rải rác; sai một ký tự sẽ im lặng không nhận event.
 
 ## 2. Vòng đời kết nối và lỗi thường gặp
@@ -77,7 +77,7 @@ Không đưa object callback mới mỗi render vào dependency trực tiếp g�
 ## 6. Hiện trạng Seatly (Observed)
 
 - `apps/web/src/hooks/use-order-realtime.ts` là client hook nhận `mode: 'guest' | 'staff' | 'kitchen'`, `enabled`, callbacks; lưu callback trong `useRef`, gọi `startOrderRealtimeConnection` với token endpoint tương ứng (`/api/guest/realtime/token`, `/api/realtime/token`), `transports: ['websocket']`, `reconnection: false`, `forceNew: true`, `autoConnect: false`.
-- Manager `apps/web/src/lib/utils/order-realtime-connection.ts` xử lý backoff, retry khi online/visibility, token lỗi terminal, map danh sách event lấy từ `@seatly/shared` (đơn, trạng thái món, yêu cầu phục vụ, thanh toán, đóng phiên, chuyển bàn, QR, đối soát, payment review).
+- Manager `apps/web/src/lib/utils/order-realtime-connection.ts` xử lý backoff, retry khi online/visibility, token lỗi terminal, map danh sách event lấy từ `@seatly/shared` (đơn, trạng thái món, yêu cầu phục vụ, thanh toán, đóng tab `bill_tab.closed`, đóng phiên `session.closed`, chuyển bàn, QR, settlement, đối soát, payment review). Sự kiện cấp tab/đơn/QR/settlement chỉ tới room tab liên quan; sự kiện phiên như `session.closed`/`session.table_moved`/`CALL_STAFF` phát cho phiên.
 - Có unit test Node cho connection state machine tại `apps/web/tests/order-realtime-connection.test.mjs`; các màn hình guest menu/orders, kitchen, orders, tables, cashier-shifts và payment-reviews dùng hook để invalidate query/refetch và hiện thông báo/trạng thái kết nối.
 
 ## 7. Checklist

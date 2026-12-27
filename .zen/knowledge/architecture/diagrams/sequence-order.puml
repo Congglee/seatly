@@ -1,8 +1,9 @@
 @startuml
+' Seatly sequence — khách vào bàn/chọn tab, gọi món theo tab, bếp xử lý — cập nhật 2026-12-27 (D-047)
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
-skinparam maxMessageSize 150
+skinparam maxMessageSize 400
 skinparam sequenceArrowColor #333333
 skinparam participantBackgroundColor #E8F0FE
 skinparam actorBackgroundColor #FFF4E5
@@ -18,43 +19,49 @@ participant "Kitchen" as Kitchen
 
 Guest -> Web : Quét QR tại bàn
 Web -> API : GET /guest/tables/{qrToken}
-API -> DB : Tìm bàn, quán ACTIVE, phiên OPEN
-DB --> API : table + openSession?
-API --> Web : preview bàn + phiên mở
-Guest -> Web : Nhập tên hiển thị (hoặc bỏ qua)
-Web -> API : POST /guest/sessions\n(qrToken, guestDisplayName)
-API -> DB : BEGIN; lock bàn;\ntạo phiên OPEN hoặc dùng phiên hiện có
-note over API, DB : UNIQUE một phiên OPEN / bàn
-DB --> API : session + guestSessionToken
-API --> Web : session detail + token phiên khách
-Web -> API : GET /guest/sessions/{id}/menu
+API -> DB : Tìm bàn, quán ACTIVE, phiên OPEN\nvà các tab đang mở
+DB --> API : table + openSession? + openTabs
+API --> Web : preview bàn + tab đang mở (chỉ nhãn)
+alt Chọn tab đang mở
+  Guest -> Web : Chọn tab hiện có
+  Web -> API : POST /guest/tables/{qrToken}/tabs/{tabId}/join
+else Tạo tab mới (hoặc bàn trống)
+  Guest -> Web : Nhập nhãn tab (hoặc bỏ qua)
+  Web -> API : POST /guest/tables/{qrToken}/tabs\n(label?)
+end
+API -> DB : BEGIN; lock bàn;\ntìm/tạo phiên OPEN + tab đầu tiên nếu bàn trống;\nkhóa session, cấp number = max(number) + 1;\nsinh payment_reference (retry khi trùng);\ntạo BillTab
+note over API, DB : UNIQUE một phiên OPEN / bàn;\nUNIQUE (session_id, number)
+DB --> API : session + tab + guestSessionToken\n(restaurantId, sessionId, tabId)
+API --> Web : chi tiết tab + token khách
+Web -> API : GET /guest/tabs/{tabId}/menu
 API -> DB : Đọc menu đang bán (ẩn HIDDEN)
 DB --> API : menu
 API --> Web : menu
 Guest -> Web : Chọn món + tuỳ chọn + ghi chú
-Web -> API : POST /guest/sessions/{id}/orders\n(idempotencyKey, items)
-API -> DB : BEGIN; lock phiên; kiểm tra OPEN,\norderingPaused (SePay chờ giao/review),\nmón ACTIVE, option hợp lệ;\ninsert batch + items + history;\nvô hiệu QR đang hiệu lực nếu tạo mới
-note over API, DB : UNIQUE (session_id, idempotency_key)\nRetry cùng key trả lại batch cũ;\nphiên bị khóa trả 409 ORDERING_PAUSED
-DB --> API : batch
-API -> RT : emit order.batch.created\n(nếu batch mới)
-API -> RT : emit payment.qr.changed\n(change=invalidated, nếu batch mới)
-RT --> Kitchen : batch mới
-RT --> Staff : batch mới
-RT --> Guest : batch mới
+Web -> API : POST /guest/tabs/{tabId}/orders\n(idempotencyKey, items)
+API -> DB : BEGIN; lock phiên; kiểm tra tab & phiên OPEN,\norderingPaused của tab (SePay chờ giao/review),\nmón ACTIVE, option hợp lệ;\ninsert batch + items (tab_id) + history;\nvô hiệu QR đang hiệu lực của tab;\nchuyển giao dịch chờ của tab sang REVIEW
+note over API, DB : UNIQUE (session_id, idempotency_key)\nRetry cùng key trả lại batch cũ;\ntab bị khóa trả 409 ORDERING_PAUSED
+DB --> API : batch (tab_id)
+API -> RT : emit order.batch.created\n(tab room, nếu batch mới)
+API -> RT : emit payment.qr.changed\n(change=invalidated, tab room, nếu batch mới)
+RT --> Kitchen : batch mới (hiển thị Bàn · Nhóm)
+RT --> Staff : batch mới (kèm nhãn tab)
+RT --> Guest : batch mới của tab mình
 API --> Web : 201 batch
 Web --> Guest : Đã gửi, theo dõi trạng thái
 Kitchen -> API : PATCH /kitchen/items/{id}/status\n(ACCEPTED/PREPARING/READY/REJECTED, note?)
 API -> DB : Transaction: lock item;\nkiểm tra state; update status + history
 DB --> API : item
-API -> RT : emit order.item.status_changed
-RT --> Guest : trạng thái mới
+API -> RT : emit order.item.status_changed (tab room)
+RT --> Guest : trạng thái mới của tab mình
 RT --> Staff : trạng thái mới
 RT --> Kitchen : trạng thái mới
 Staff -> API : PATCH /orders/items/{id}/status\n(SERVED/CANCELLED, note?)
-API -> DB : Kiểm tra state; update status + history;\nnếu SERVED món cuối: kiểm tra lại SepayTransaction chờ
-DB --> API : item (và payment nếu tự hoàn tất)
-API -> RT : emit order.item.status_changed
-API -> RT : emit payment.confirmed + session.closed\n(nếu SePay tự hoàn tất)
-RT --> Guest : SERVED / trạng thái cuối / đã thanh toán
+API -> DB : Kiểm tra state; update status + history;\nkiểm tra lại giao dịch SePay chờ của tab\nnếu vừa SERVED món cuối
+DB --> API : item (và Payment nếu tự hoàn tất tab)
+API -> RT : emit order.item.status_changed (tab room)
+API -> RT : emit payment.confirmed + bill_tab.closed\n(nếu SePay tự hoàn tất tab)
+API -> RT : emit session.closed\n(nếu vừa đóng tab cuối)
+RT --> Guest : SERVED / trạng thái cuối / tab đã thanh toán
 
 @enduml

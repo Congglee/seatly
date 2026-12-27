@@ -166,41 +166,43 @@ stateDiagram-v2
 
 ## 5. Ma trận quyền
 
-| Hành động                           | Owner           | Employee        | Kitchen       | Guest             |
-| ----------------------------------- | --------------- | --------------- | ------------- | ----------------- |
-| Quản lý món, giá, tuỳ chọn          | Có              | Có              | Không         | Không             |
-| Bật/tắt `SOLD_OUT`                  | Có              | Có              | Có            | Không             |
-| Đặt `HIDDEN`                        | Có              | Không           | Không         | Không             |
-| Quản lý bàn/QR                      | Có              | Có              | Không         | Không             |
-| Ngưng bàn/món                       | Có              | Không           | Không         | Không             |
-| Mở phiên (QR bàn trống/nhân viên)   | Có              | Có              | Không         | Có (QR bàn trống) |
-| Đóng phiên                          | Có              | Có              | Không         | Không             |
-| Chuyển bàn                          | Có              | Có              | Không         | Không             |
-| Tạo đơn thay khách                  | Chưa triển khai | Chưa triển khai | Không         | Không             |
-| Nhận/từ chối/chế biến món           | Có              | Không           | Có            | Không             |
-| Đánh `SERVED`                       | Có              | Có              | Không         | Không             |
-| Huỷ món sau `PENDING`               | Có              | Có              | Không         | Không             |
-| Nhận/đóng yêu cầu                   | Có              | Có              | Không         | Không             |
-| Xác nhận thanh toán thủ công        | Có              | Có              | Không         | Không             |
-| Xử lý ngoại lệ SePay / xem đối soát | Có              | Không           | Không         | Không             |
-| Mở ca thu ngân                      | Có              | Có              | Không         | Không             |
-| Chốt ca thu ngân                    | Có              | Ca mình mở      | Không         | Không             |
-| Quản lý tài khoản nhân viên         | Có              | Không           | Không         | Không             |
-| Cấu hình tài khoản nhận tiền        | Có              | Không           | Không         | Không             |
-| Xem hạn mức                         | Có              | Không           | Không         | Không             |
-| Xem báo cáo doanh thu               | Có              | Không           | Không         | Không             |
-| Thao tác trong phiên                | Có              | Có              | Theo hàng đợi | Phiên mình        |
+| Hành động                           | Owner           | Employee        | Kitchen       | Guest                         |
+| ----------------------------------- | --------------- | --------------- | ------------- | ----------------------------- |
+| Quản lý món, giá, tuỳ chọn          | Có              | Có              | Không         | Không                         |
+| Bật/tắt `SOLD_OUT`                  | Có              | Có              | Có            | Không                         |
+| Đặt `HIDDEN`                        | Có              | Không           | Không         | Không                         |
+| Quản lý bàn/QR                      | Có              | Có              | Không         | Không                         |
+| Ngưng bàn/món                       | Có              | Không           | Không         | Không                         |
+| Mở phiên / chọn hoặc tạo tab (QR)   | Có              | Có              | Không         | Có (QR bàn)                   |
+| Tạo/đổi tên nhóm thanh toán         | Có              | Có              | Không         | Tạo tab mới, đặt nhãn ban đầu |
+| Đóng tab / đóng phiên tổng hợp      | Có              | Có              | Không         | Không                         |
+| Chuyển món/cả đợt giữa tab mở       | Có              | Có              | Không         | Không                         |
+| Chuyển bàn                          | Có              | Có              | Không         | Không                         |
+| Tạo đơn thay khách                  | Chưa triển khai | Chưa triển khai | Không         | Không                         |
+| Nhận/từ chối/chế biến món           | Có              | Không           | Có            | Không                         |
+| Đánh `SERVED`                       | Có              | Có              | Không         | Không                         |
+| Huỷ món sau `PENDING`               | Có              | Có              | Không         | Không                         |
+| Nhận/đóng yêu cầu                   | Có              | Có              | Không         | Không                         |
+| Xác nhận thanh toán thủ công        | Có              | Có              | Không         | Không                         |
+| Xử lý ngoại lệ SePay / xem đối soát | Có              | Không           | Không         | Không                         |
+| Mở ca thu ngân                      | Có              | Có              | Không         | Không                         |
+| Chốt ca thu ngân                    | Có              | Ca mình mở      | Không         | Không                         |
+| Quản lý tài khoản nhân viên         | Có              | Không           | Không         | Không                         |
+| Cấu hình tài khoản nhận tiền        | Có              | Không           | Không         | Không                         |
+| Xem hạn mức                         | Có              | Không           | Không         | Không                         |
+| Xem báo cáo doanh thu               | Có              | Không           | Không         | Không                         |
+| Thao tác trong tab/phiên            | Có              | Có              | Theo hàng đợi | Tab mình                      |
 
 Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm tra quyền phải chạy sau khi xác định tenant từ membership, không tin `restaurant_id` do client gửi.
 
 ## 6. Tiền, thời gian và báo cáo
 
 - Tiền là `integer` VND; không dùng floating point.
-- `amount_due_vnd` và `amount_received_vnd` là snapshot tại thời điểm đóng phiên.
+- `amount_due_vnd` và `amount_received_vnd` là snapshot tại thời điểm đóng tab.
 - Doanh thu ghi nhận tại `payments.confirmed_at`, theo `amount_received_vnd`; ngày tính theo `Asia/Ho_Chi_Minh`.
-- Bill gồm mọi món chưa `CANCELLED`/`REJECTED`; món chưa `SERVED` được liệt kê khi đóng phiên để nhân viên chọn huỷ hoặc vẫn tính (BR-065, BR-066).
+- Bill tab gồm mọi món của tab chưa `CANCELLED`/`REJECTED`; món chưa `SERVED` được liệt kê khi đóng tab để nhân viên chọn huỷ hoặc vẫn tính (BR-065, BR-066).
 - Hao hụt suy ra từ lịch sử: `REJECTED` từ `ACCEPTED`/`PREPARING`; `CANCELLED` từ `ACCEPTED`/`PREPARING`/`READY` (BR-103).
-- Khách bỏ về ghi `ABANDONED_UNPAID`; báo cáo tách khoản này (BR-071, `OQ-14`).
+- Tab khách bỏ về ghi `ABANDONED_UNPAID`; báo cáo tách khoản này theo tab (BR-071, `OQ-14`).
 
 ## 7. Audit
 
@@ -209,15 +211,15 @@ Ghi chú: "Có" nghĩa là trong phạm vi quán của membership; mọi kiểm 
 - Audit là append-only; không update/delete.
 - Thay đổi trạng thái món có lịch sử riêng ở `order_item_status_history`; không thay thế audit cấu hình.
 
-## 8. Khoảng trống đã xử lý trong schema Prisma (cập nhật 2026-12-26)
+## 8. Khoảng trống đã xử lý trong schema Prisma (cập nhật 2026-12-27)
 
 - Đã thêm `order_item_status_history.note`/`actor_membership_id`; CHECK lý do đã nằm trong migration init SQL.
 - Đã thêm `payments.reconciliation_note`/`confirmed_by_membership_id`; CHECK `reconciliation`/lý do đã có trong migration. Migration SePay bổ sung `confirmation_source`/`sepay_transaction_id`, cho phép `confirmed_by_membership_id` null với nguồn `SEPAY`.
 - Đã thêm `audit_logs.old_values`/`new_values` JSONB nullable; audit before/after cho món/tuỳ chọn/bàn đã làm ở M4, membership/tài khoản nhân viên ở PR #32, audit mở rộng phiên/đơn/thanh toán vẫn là mục `S` sau MVP.
 - Đã thêm `sessions.opened_at`/`opened_by_membership_id`/`closed_by_membership_id`/`close_note`/`updated_at`; migration SePay bổ sung `close_source`.
 - Đã thêm `order_items.created_at`/`updated_at`; partial index hàng đợi đã nằm trong migration SQL.
-- Đã thêm unique `order_batches(session_id, idempotency_key)`, unique `payment_qrs(session_id, version)`, `payment_qrs.transfer_code`, partial unique QR còn hiệu lực và partial unique tên bàn active; migration bổ sung `sepay_transactions`, `cashier_shifts`, `users.avatar_url`, composite FK và partial unique ca `OPEN`.
-- Đã chạy migration init, `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar`, seed, reset demo và các bộ e2e liên quan. Còn lại: audit mở rộng phiên/đơn/thanh toán, kiểm thử âm từng CHECK vật lý đầy đủ, TTL QR và các mục `P`/`S` chưa làm.
+- Đã thêm unique `order_batches(session_id, idempotency_key)`, unique `payment_qrs(tab_id, version)`, `payment_qrs.transfer_code`, partial unique QR còn hiệu lực theo tab và partial unique tên bàn active; migration bổ sung `sepay_transactions`, `cashier_shifts`, `users.avatar_url`, composite FK và partial unique ca `OPEN`; migration `20261227000000_add_bill_tabs` bổ sung `bill_tabs`, `order_item_tab_moves`, `tab_id` cho `order_items`/`service_requests`/`payments`/`payment_qrs`, `payments.tab_id` unique, `bill_tabs.payment_reference` unique, unique `(tab_id, version)` và partial unique QR hoạt động theo tab.
+- Đã chạy migration init, `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar`, `20261227000000_add_bill_tabs`, seed, reset demo và các bộ e2e liên quan. Còn lại: audit mở rộng phiên/đơn/thanh toán, kiểm thử âm từng CHECK vật lý đầy đủ, TTL QR và các mục `P`/`S` chưa làm.
 
 ## Liên kết
 

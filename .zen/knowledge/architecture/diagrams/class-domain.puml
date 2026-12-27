@@ -1,4 +1,5 @@
 @startuml
+' Seatly domain model — cập nhật 2026-12-27 (D-047: phiên bàn + nhiều tab thanh toán)
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
@@ -64,14 +65,34 @@ class MenuOption #FFF4E5 {
 class DiningSession #FCE8E6 {
   +id : UUID
   +status : SessionStatus
+  +guestDisplayName : string
+  +openedAt : DateTime
+  +openedByType : string
+  +closedAt : DateTime
+  +closeReason : SessionCloseReason
+  +closeSource : SessionCloseSource
+  +closeNote : string
+  +createTab(openedByType : string, by : Membership) : BillTab
+  +submitOrder(tab : BillTab, items : OrderItem[]) : OrderBatch
+  +moveToTable(table : DiningTable, by : Membership) : void
+  +closeWhenAllTabsClosed() : void
+}
+
+class BillTab #FCE8E6 {
+  +id : UUID
+  +number : int
+  +label : string
   +paymentReference : string
+  +status : SessionStatus
+  +openedByType : string
   +openedAt : DateTime
   +closedAt : DateTime
   +closeReason : SessionCloseReason
   +closeSource : SessionCloseSource
-  +submitOrder(items : OrderItem[]) : OrderBatch
-  +moveToTable(table : DiningTable, by : Membership) : void
-  +close(payment : Payment) : void
+  +closeNote : string
+  +closeByPayment(payment : Payment) : void
+  +abandon(by : Membership, note : string) : void
+  +isOrderingPaused() : boolean
 }
 
 class SessionTableMove #FCE8E6 {
@@ -91,6 +112,7 @@ class OrderBatch #FCE8E6 {
 
 class OrderItem #FCE8E6 {
   +id : UUID
+  +tabId : UUID
   +nameSnapshot : string
   +unitPriceVnd : int
   +quantity : int
@@ -107,8 +129,17 @@ class OrderItem #FCE8E6 {
   +cancel(reason : string) : void
 }
 
+class OrderItemTabMove #FCE8E6 {
+  +id : UUID
+  +fromTabId : UUID
+  +toTabId : UUID
+  +movedAt : DateTime
+  +movedByMembershipId : UUID
+}
+
 class ServiceRequest #F3E8FD {
   +id : UUID
+  +tabId : UUID
   +type : ServiceRequestType
   +status : ServiceRequestStatus
   +acknowledge(by : Membership) : void
@@ -118,6 +149,7 @@ class ServiceRequest #F3E8FD {
 
 class Payment #F3E8FD {
   +id : UUID
+  +tabId : UUID
   +method : PaymentMethod
   +amountDueVnd : int
   +amountReceivedVnd : int
@@ -131,6 +163,7 @@ class Payment #F3E8FD {
 
 class PaymentQr #F3E8FD {
   +id : UUID
+  +tabId : UUID
   +version : int
   +amountVnd : int
   +payload : string
@@ -174,15 +207,25 @@ MenuCategory "1" -- "*" MenuItem : phân loại
 Restaurant "1" -- "*" MenuItem : có
 MenuItem "1" -- "*" MenuOption : có
 DiningTable "1" -- "*" DiningSession : mở
+DiningSession "1" *-- "1..*" BillTab : gồm
 DiningSession "1" -- "*" OrderBatch : gồm
 OrderBatch "1" -- "*" OrderItem : chứa
 MenuItem "1" -- "*" OrderItem : snapshot
+BillTab "1" -- "0..*" OrderItem : sở hữu
+BillTab "1" -- "0..*" ServiceRequest : yêu cầu thanh toán
 DiningSession "1" -- "*" ServiceRequest : có
-DiningSession "1" -- "0..1" Payment : thanh toán
+DiningSession "1" -- "0..*" Payment : có
+BillTab "1" -- "0..1" Payment : thanh toán
 DiningSession "1" -- "*" PaymentQr : sinh QR
+BillTab "1" -- "0..*" PaymentQr : sinh QR
 DiningSession "1" -- "*" SessionTableMove : ghi nhận
+OrderItem "1" -- "0..*" OrderItemTabMove : lịch sử chuyển
+BillTab "1" -- "0..*" OrderItemTabMove : nguồn/đích
+Membership "0..1" -- "0..*" DiningSession : mở/đóng
+Membership "0..1" -- "0..*" BillTab : mở/đóng
 Membership "0..1" -- "0..*" OrderBatch : tạo hộ
 Membership "0..1" -- "0..*" SessionTableMove : thực hiện
+Membership "1" -- "0..*" OrderItemTabMove : thực hiện
 PaymentQr "0..1" -- "0..*" SepayTransaction : đối chiếu
 SepayTransaction "0..1" -- "0..1" Payment : nguồn thu
 Membership "0..1" -- "0..*" SepayTransaction : xử lý ngoại lệ

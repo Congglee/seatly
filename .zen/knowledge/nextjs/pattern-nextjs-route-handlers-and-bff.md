@@ -2,7 +2,7 @@
 title: Route Handlers và BFF trong Next.js App Router
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Route Handlers và BFF trong Next.js App Router
@@ -63,10 +63,10 @@ Browser (same-origin /api/...)
         → Browser (không thấy token backend)
 ```
 
-- Helper chung như `forwardStaffRequest`/`forwardGuestSessionRequest` nên gom một chỗ: lấy cookie access token, gắn `Authorization: Bearer …`, gọi `fetchBackend`, trả payload/status.
+- Helper chung như `forwardStaffRequest`/`forwardGuestTabRequest`/`forwardGuestTabEntry` nên gom một chỗ: lấy cookie access token, gắn `Authorization: Bearer …`, gọi `fetchBackend`, trả payload/status; entry tab dùng `forwardGuestTabEntry` để lưu cookie `guestTabId` + token mới.
 - Nếu thiếu hoặc hết hạn access token nhưng vẫn còn refresh cookie: trả `401` kèm header đánh dấu cần refresh (Seatly dùng `x-seatly-auth-refresh: 1`); nếu không còn refresh cookie thì trả `401` thường và xóa cookie. **Không** để từng Route Handler tự gọi refresh token: nhiều request đồng thời sẽ rotate trùng nhau.
 - Route auth đặc biệt (`/api/auth/login`, `/api/auth/refresh-token`, `/api/auth/logout`) xử lý cookie trực tiếp; xem [phiên đăng nhập và refresh token](./pattern-nextjs-auth-session-refresh.md).
-- Guest tab có cookie riêng (`guestTabId` + `guestTabToken`); BFF forward Bearer cho backend `/guest/tabs/:tabId/...` và **strip token khỏi response** trước khi trả browser. Cookie cũ bị xóa và khách quét lại QR.
+- Guest tab có cookie riêng (`guestTabId` + `guestTabToken`); BFF gọi route tạo/join tab `/api/guest/tables/:token/tabs` và `/api/guest/tables/:token/tabs/:tabId/join`, lưu cookie bằng `forwardGuestTabEntry`; các route nghiệp vụ khác forward Bearer cho backend `/guest/tabs/:tabId/...` và **strip token khỏi response** trước khi trả browser. Cookie cũ (`guestSessionToken`/session-only) bị xóa và khách quét lại QR.
 - Upload ảnh: nhận `FormData`, kiểm tra parse rồi forward nguyên form tới backend; không base64 hóa file.
 - Timeout: `fetchBackend` có thể nhận `timeoutMs` để gắn `AbortSignal.timeout(ms)`; Seatly dùng 15 giây (`AUTH_BACKEND_TIMEOUT_MS`) cho một số lời gọi auth (refresh/logout), còn refresh phía client có timeout 20 giây để tránh treo vô hạn. Khi timeout/mất mạng trả `503` hoặc `408` có thông điệp tiếng Việt rõ ràng, không trả stack trace.
 
@@ -100,7 +100,7 @@ Thống nhất một quy ước envelope giữa backend, BFF và client (ví d�
 
 ## 6. Hiện trạng Seatly (Observed)
 
-- `apps/web/src/app/api/**/route.ts` là lớp BFF cho auth, accounts, menu, tables, sessions, orders, kitchen, service requests, checkout/VietQR, cashier shifts, reconciliation, reports, audit, limits, uploads, realtime token. Hầu hết chỉ vài dòng gọi helper trong `apps/web/src/lib/auth/backend-proxy.ts`.
+- `apps/web/src/app/api/**/route.ts` là lớp BFF cho auth, accounts, menu, tables, sessions, tabs thanh toán (`/api/sessions/:id/tabs`, `/api/tabs/:tabId/...`), guest tab (`/api/guest/tables/:token/tabs/...`), orders, kitchen, service requests, checkout/VietQR, cashier shifts, reconciliation, reports, audit, limits, uploads, realtime token. Hầu hết chỉ vài dòng gọi helper trong `apps/web/src/lib/auth/backend-proxy.ts` hoặc `apps/web/src/lib/guest/backend.ts`.
 - `apps/web/src/lib/auth/server.ts` chứa `fetchBackend` (`cache: 'no-store'`, ghép base URL từ `NEXT_PUBLIC_API_URL`, timeout khi truyền `timeoutMs`); `apps/web/src/lib/http.ts` phía browser gọi same-origin, gắn JSON/FormData, xử lý `401` có header refresh và retry một lần.
 - Upload ảnh đi qua `app/api/uploads/images/route.ts` → forward `FormData` sang backend `/uploads/images`; backend upload lên UploadThing và trả URL/key.
 - `apps/web/src/config/environment.ts` validate `NODE_ENV`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL` bằng Zod lúc khởi động; thiếu biến sẽ fail sớm thay vì lỗi mơ hồ lúc runtime.

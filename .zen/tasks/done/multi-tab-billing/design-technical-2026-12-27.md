@@ -1,7 +1,7 @@
 ---
 title: Thiết kế kỹ thuật — Nhiều tab thanh toán trên một phiên bàn (27/12/2026)
 type: task
-status: active
+status: done
 updated: 2026-12-27
 ---
 

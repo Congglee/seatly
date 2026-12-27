@@ -14,7 +14,7 @@ last_verified: 2026-12-27
 
 Kiến thức Next.js App Router dùng để xây các trang này (Server/Client Component, rendering, BFF, query, form) nằm ở [bộ tài liệu tham khảo Next.js](../nextjs/reference-nextjs-overview.md).
 
-Đối chiếu 16 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 26/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
+Đối chiếu 16 đường dẫn có `page.tsx` trong `apps/web/src/app` ngày 27/12/2026. Quyền vào trang quản lý dựa trên `requireStaffProfile` của từng trang; trang sau đăng nhập do `apps/web/src/constants/auth.ts` quyết định. Các thành phần trong một trang có thể yêu cầu quyền cao hơn.
 
 “Đã nối API” mô tả đường gọi trong mã nguồn, qua lớp API trung gian của Next.js và backend Seatly. Lần rà soát này chưa chạy lại trình duyệt. Xem [danh mục tính năng](reference-feature-catalog.md) để phân biệt phần đã có với mục tiêu và [lộ trình](roadmap-implementation.md) để xem tiêu chí nghiệm thu.
 
@@ -39,11 +39,11 @@ QR tĩnh trên bàn dùng để vào phiên. QR chuyển khoản do quán tạo 
 
 ### `/manage/kitchen` — `Owner`, `Kitchen`
 
-Đã nối API hàng đợi, `GET /kitchen/stats` và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong; mỗi món hiển thị `Bàn · Nhóm`. Trang gom nhóm món giống nhau theo món/tùy chọn/ghi chú kèm số phần theo bàn/nhóm, hiển thị banner **Quán đang đông** khi từ 20 phần chưa xong hoặc món chờ quá 15 phút, nhãn **Chờ lâu** theo từng món và thẻ **Hiệu suất bếp hôm nay** (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
+Đã nối API hàng đợi, `GET /kitchen/stats` và Socket.IO. Bếp nhận hoặc từ chối món, bắt đầu làm và báo xong; mỗi món hiển thị `Bàn · Nhóm`. Hàng đợi gom theo bàn → nhóm thanh toán → món, có checkbox chọn nhiều và bulk actions **Nhận tất cả (n)** / **Bắt đầu tất cả (n)** / **Báo xong tất cả (n)** theo nhóm hoặc theo món đã chọn; mục món đã xong chờ giao và lịch sử gần đây cũng gom theo bàn/nhóm và thu gọn được. Mục chuẩn bị vẫn gom món giống nhau theo món/tùy chọn/ghi chú để tham khảo. Trang hiển thị banner **Quán đang đông** khi từ 20 phần chưa xong hoặc món chờ quá 15 phút, nhãn **Chờ lâu** theo từng món và thẻ **Hiệu suất bếp hôm nay** (số lượt xong, tỷ lệ đúng hạn, thời gian chế biến trung bình). `READY` cho nhân viên biết có thể mang món ra. Bếp không xác nhận giao món hay thu tiền tại màn hình này.
 
 ### `/manage/orders` — `Owner`, `Employee`
 
-Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên/đợt và nhãn `Bàn · Nhóm`. Đơn đang phục vụ có dải **Nhóm thanh toán** theo bàn để thêm/đổi tên nhóm và mở checkout theo tab; nhân viên chuyển từng món hoặc cả đợt khi thuộc một nhóm sang tab mở khác kèm xác nhận. Kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
+Đã nối API và Socket.IO. Lọc đơn đang phục vụ và lịch sử, xem món theo phiên/đợt và nhãn `Bàn · Nhóm`. Bảng Đơn hàng gom theo bàn → nhóm thanh toán → món: đầu mỗi nhóm có nhãn, trạng thái/settlement, nút **Thanh toán** và **Đổi tên nhóm**; mỗi món có checkbox chọn, nút **Giao món** (khi `READY`), menu **Chuyển nhóm / Huỷ món / Lịch sử món** và mục **Đã xử lý (n)** thu gọn. Dải **Nhóm thanh toán** theo bàn cho phép thêm nhóm, đổi tên và mở checkout theo tab; thanh chọn nhiều hỗ trợ bulk actions **Giao xong (n)**, **Xác nhận đã giao (n)** và **Chuyển nhóm (n)**, báo lỗi một phần nếu có và tải lại dữ liệu sau khi xử lý. Nhân viên chuyển từng món hoặc cả đợt khi thuộc một nhóm sang tab mở khác kèm xác nhận. Kiểm tra lịch sử trạng thái, giao hoặc hủy món có lý do.
 
 - `ServiceRequestQueue` nằm trong trang đơn hàng. Nhân viên nhận, hoàn tất hoặc hủy yêu cầu gọi phục vụ (theo bàn) và tính tiền (theo nhóm).
 - `CheckoutSessionDialog` (bọc `CheckoutSessionPanel`, dùng chung với trang bàn) chuyển sang phạm vi tab: hiển thị tên nhóm, món chưa giao, tổng tiền tab, số thực nhận và lý do chênh lệch. Khi tab `WAITING_SERVICE` hoặc `REVIEW`, hiển thị cảnh báo, khóa nút xác nhận/đóng bỏ về và ẩn QR; chủ quán có liên kết mở trang đối soát. Có đường đóng nhóm khi khách bỏ về khi không có giao dịch chờ.

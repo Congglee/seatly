@@ -46,7 +46,7 @@ Các mã `BR-*` dẫn đến [quy tắc nghiệp vụ](rules-business-rules.md),
 
 **Ngoại lệ:** khách chỉ hủy khi còn `PENDING`. Sau khi tiếp nhận, nhân viên xử lý hoặc hủy. Đóng tab hủy `REQUEST_BILL` còn mở của tab; đóng phiên hủy các yêu cầu còn mở của phiên; tab/phiên đóng không nhận yêu cầu mới (`BR-055`–`BR-059`, `BR-125`).
 
-## UC-04 — Nhân viên đóng phiên và thu tiền
+## UC-04 — Nhân viên thu tiền và đóng tab
 
 **Đã có.** `Employee` hoặc `Owner` mở hóa đơn của một tab thanh toán đang mở khi khách yêu cầu hoặc nhân viên chủ động tính tiền.
 
@@ -92,7 +92,7 @@ Khoảng ngày không có dữ liệu hiển thị trạng thái rỗng. `Employ
 
 **Chưa triển khai.** `Employee` hoặc `Owner` nhập hộ khi khách gọi bằng lời. Nếu bàn trống, nhân viên mở phiên trước. Mở phiên hộ đã có trong bản hiện tại.
 
-1. Chọn phiên mở, chọn món đang bán, tùy chọn và ghi chú. Không cho gửi món `SOLD_OUT` hoặc `HIDDEN`.
+1. Chọn phiên và tab thanh toán đang mở, chọn món đang bán, tùy chọn và ghi chú. Không cho gửi món `SOLD_OUT` hoặc `HIDDEN`.
 2. Tạo đợt gọi có `created_by_membership_id` của người nhập. Món vào `PENDING`; khách trong phiên và bếp cùng thấy đợt mới (`BR-101`).
 
 Nếu phiên đã đóng hoặc người nhập chỉ có quyền `Kitchen`, từ chối tạo đơn.
@@ -111,18 +111,18 @@ sequenceDiagram
   S->>A: Thông báo giao dịch
   A->>A: Xác thực, kiểm tra trùng và đối chiếu
   alt Giao dịch mới khớp và đã giao đủ
-    A->>A: Kiểm tra lại, ghi thu và đóng phiên
-    A-->>N: Bàn trống, đã thu tiền
+    A->>A: Kiểm tra lại, ghi thu và đóng tab (đóng phiên nếu tab cuối)
+    A-->>N: Tab đã thu tiền; bàn trống nếu tab cuối
     A-->>K: Thanh toán thành công
   else Giao dịch khớp nhưng còn món
-    A->>A: Lưu giao dịch, giữ phiên mở và khóa gọi thêm
+    A->>A: Lưu giao dịch, giữ tab mở và khóa gọi thêm của tab
     A-->>N: Tiếp tục giao món, không thu thêm
     A-->>K: Đang chờ giao đủ món
-    N->>A: Xác nhận đã giao món cuối
-    A->>A: Kiểm tra lại giao dịch, QR, hóa đơn và phiên
+    N->>A: Xác nhận đã giao món cuối của tab
+    A->>A: Kiểm tra lại giao dịch, QR, hóa đơn và tab
     alt Vẫn đủ điều kiện
-      A->>A: Tự ghi thu và đóng phiên
-      A-->>N: Bàn trống, đã thu tiền
+      A->>A: Tự ghi thu và đóng tab (đóng phiên nếu tab cuối)
+      A-->>N: Tab đã thu tiền; bàn trống nếu tab cuối
       A-->>K: Thanh toán thành công
     else Không còn khớp
       A-->>O: Cần xử lý giao dịch bất thường
@@ -137,7 +137,7 @@ sequenceDiagram
 **Ngoại lệ và kết quả cần kiểm tra:**
 
 - Thông báo không xác thực được: từ chối, giữ nguyên dữ liệu. Gửi lại cùng giao dịch: không tạo khoản thu khác.
-- Giao dịch hợp lệ nhưng QR cũ, sai số tiền, không ghép được hóa đơn hoặc đã có lần thu khác: lưu để đối soát, không tự đóng phiên hay cộng doanh thu lần hai (`BR-109`).
+- Giao dịch hợp lệ nhưng QR cũ, sai số tiền, không ghép được hóa đơn hoặc đã có lần thu khác: lưu để đối soát, không tự đóng tab/phiên hay cộng doanh thu lần hai (`BR-109`).
 - Tiền khớp trước món cuối của một tab: kể cả khi món đã `READY`, tab đó vẫn bận và tạm khóa gọi thêm trên mọi thiết bị của tab; các tab khác vẫn gọi món bình thường. Khách vẫn xem đơn và gọi nhân viên. Khi giao món cuối của tab, hệ thống tự kiểm tra và hoàn tất tab nếu vẫn khớp (`BR-110`, `BR-111`, `BR-124`).
 - Hủy hoặc từ chối món làm thay đổi hóa đơn của tab, kể cả khi không còn món nào cần giao: chỉ vô hiệu QR và chuyển giao dịch chờ của tab đó sang `REVIEW`; giữ tab/phiên mở, không tự ghi thu. Chỉ `Owner` được giải quyết ngoại lệ (`BR-112`, `BR-122`).
 - Nhân viên thu tiền mặt đồng thời hoặc hóa đơn vừa thay đổi: không ghi đè lần xác nhận đã hoàn tất, không dùng kết quả khớp cũ.

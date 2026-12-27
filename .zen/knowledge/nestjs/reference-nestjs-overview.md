@@ -2,7 +2,7 @@
 title: Bộ tài liệu tham khảo NestJS cho Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Bộ tài liệu tham khảo NestJS cho Seatly
@@ -15,12 +15,12 @@ updated: 2026-12-26
 - Giữ kiến thức framework dùng chung và mẫu tích hợp Seatly đang dùng: NestJS + Express, `nestjs-zod`, Prisma/Neon, Pino, Swagger, Helmet, `@nestjs/throttler`, Socket.IO, UploadThing, Resend + React Email.
 - Không chứa chi tiết nghiệp vụ của dự án mẫu, tên codebase tham chiếu, đường dẫn tuyệt đối hay secret.
 
-## 2. Seatly đang dùng gì (Observed, 2026-12-26)
+## 2. Seatly đang dùng gì (Observed, 2026-12-27)
 
 - NestJS `11.2.12` với Express adapter; Node `24.19.0`, pnpm `11.5.0`, TypeScript `5.9.3`.
 - `nestjs-zod` `5.6.0` + Zod `4.6.7`, Prisma `7.10.1` + Neon, Pino, Swagger, Helmet, `@nestjs/throttler`, Socket.IO, UploadThing, Resend.
 - Route mặc định private qua global `AuthenticationGuard`; route công khai phải gắn `@IsPublic()`. Validation trả 422, response được lọc theo Zod schema.
-- Các module nghiệp vụ M1–M5 đã có trong code: auth/tenant, accounts, menu/tables/sessions, orders/kitchen + realtime, service requests, checkout/VietQR, SePay, cashier shifts, reconciliation, reports, audit, limits, uploads.
+- Các module nghiệp vụ M1–M5 và multi-tab đã có trong code: auth/tenant, accounts, menu/tables/sessions + bill tabs, orders/kitchen + realtime, service requests, checkout/VietQR, SePay, cashier shifts, reconciliation, reports, audit, limits, uploads; các endpoint tab/checkout/QR/settlement theo tab đã được bổ sung theo `D-047`.
 
 ## 3. Bản đồ tài liệu
 

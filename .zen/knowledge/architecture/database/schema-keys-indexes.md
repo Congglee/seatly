@@ -13,8 +13,8 @@ last_verified: 2026-12-27
 ## 1. Trạng thái nguồn
 
 - `apps/api/prisma/schema.prisma` đã có: PK, unique, FK, index thường và default; `prisma validate` đã pass.
-- `erd-full.dbml` đã đồng bộ schema ngày 2026-12-26, gồm PK/FK, unique cột và composite unique; partial unique/CHECK/index hiệu năng vẫn nằm trong migration SQL.
-- Partial unique/partial index/CHECK nằm trong migration `20261216000000_init` và các migration bổ sung `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`; hiện có 8 partial index (partial unique/index có `WHERE`) và đã apply theo tài liệu triển khai trên Neon `seatly_db` cùng staging/production.
+- `erd-full.dbml` đã được đồng bộ ngày 27/12/2026 theo `schema.prisma` (25 bảng, gồm `bill_tabs`/`order_item_tab_moves`). Các unique dưới đây phản ánh Prisma schema/migration hiện tại.
+- Partial unique/partial index/CHECK nằm trong migration `20261216000000_init` và các migration bổ sung `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261227000000_add_bill_tabs`. Danh sách partial unique nằm ở mục 4; migration bill tabs đã apply trên Neon `seatly_db`, còn các migration trước đã apply theo tài liệu triển khai.
 
 ## 2. Khóa chính
 
@@ -29,7 +29,7 @@ Tất cả bảng dùng `uuid` làm khóa chính, trừ ba bảng one-to-one dù
 
 Các cột `id` dùng default `gen_random_uuid()` trong Prisma/migration (DBML không ghi default).
 
-## 3. Unique có trong DBML
+## 3. Unique trong Prisma schema/migration
 
 | Bảng                 | Cột                             | Ghi chú                                                       |
 | -------------------- | ------------------------------- | ------------------------------------------------------------- |

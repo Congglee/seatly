@@ -57,7 +57,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](../domain/decisio
 - `M` · **Đã có (M3).** Theo dõi từng món qua `PENDING → ACCEPTED → PREPARING → READY → SERVED`. Hai người cùng nhận một món chỉ có một lần chuyển trạng thái hợp lệ. Khách chỉ hủy khi `PENDING`; bếp từ chối khi `PENDING` hoặc `ACCEPTED`. Ghi lịch sử và lý do khi nhân viên hủy hoặc bếp từ chối (`BR-023`–`BR-027`).
 - `M` · **Đã có.** Xếp hàng đợi theo `dueAt`, sau đó theo thời điểm tạo. Hạn dự kiến bằng lúc gửi cộng thời gian chế biến và thời gian đệm, mặc định 5 phút. Bếp thấy món đang làm và vừa hoàn thành. Nhân viên xác nhận đã giao riêng; `READY` vẫn chưa phải `SERVED`.
 - `M` · **Đã có (M4, cập nhật `D-047`).** Khách gọi nhân viên (`CALL_STAFF`, theo phiên) hoặc yêu cầu tính tiền cho tab (`REQUEST_BILL`, theo tab). Mỗi phiên tối đa một `CALL_STAFF` mở; mỗi tab tối đa một `REQUEST_BILL` mở. Nhân viên nhận và hoàn thành; khách hủy được khi còn `PENDING`. Yêu cầu tính tiền không chứng minh khách đã trả (`BR-125`).
-- `M` · **Đã có (M3–M5).** Socket.IO phát sự kiện theo quán, vai trò và phiên. Khi nối lại, tải dữ liệu mới qua API. `Kitchen` không nhận thông tin thanh toán hoặc doanh thu.
+- `M` · **Đã có (M3–M5, cập nhật `D-047`).** Socket.IO phát sự kiện theo quán, vai trò, phiên và tab; sự kiện đơn/QR/settlement/`bill_tab.closed`/`payment.confirmed` chỉ tới tab liên quan, còn sự kiện phiên như `session.closed` phát khi tab cuối đóng. Khi nối lại, tải dữ liệu mới qua API. `Kitchen` không nhận thông tin thanh toán hoặc doanh thu.
 - `M` · **Đã có điều phối bếp nâng cao.** Gom hiển thị món giống nhau theo món, tùy chọn và ghi chú kèm số phần theo bàn; banner cảnh báo quán đông khi từ 20 phần chưa xong hoặc món chờ quá 15 phút (UI hiện dùng hằng số mặc định, chưa đọc cấu hình động); thẻ hiệu suất bếp hôm nay gọi `GET /kitchen/stats` (số lượt xong, tỷ lệ đúng hạn theo `dueAt`, thời gian chế biến trung bình từ `PREPARING` đến `READY`). Vẫn giữ danh sách hàng đợi từng món và thứ tự `dueAt`. Cờ gấp và cấu hình ngưỡng nâng cao chưa triển khai.
 
 ## 4. Thanh toán và đóng phiên
@@ -73,7 +73,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](../domain/decisio
 
 SePay gửi thông báo giao dịch chuyển khoản cho máy chủ qua `POST /webhooks/sepay` hoặc các đường dẫn tương thích legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`. Tiền đi vào tài khoản ngân hàng của quán; QR thanh toán dùng payload VietQR EMV thật và mã `SQ` riêng cho từng phiên bản QR của tab. Hỗ trợ xác thực HMAC-SHA256 hoặc API Key (`Authorization: Apikey ...`). Giữ tiền mặt và xác nhận thủ công theo `UC-04`. `UC-09` và `BR-104`–`BR-112` quy định điều kiện tự động, khóa gọi thêm và quyền xử lý ngoại lệ; `D-047`/`BR-124` áp dụng theo tab: sớm khớp chỉ khóa tab đó, giao món cuối của tab kích hoạt đối soát lại, tab cuối đóng thì phiên đóng. Trang `/manage/payment-reviews` dành cho `Owner`. [OQ-18](../domain/open-questions-business.md#đối-soát-qua-sepay) ghi kết quả kiểm chứng bằng giao dịch chuyển khoản thật ở local/staging và xác nhận webhook trên production. Giao diện khách hiển thị trạng thái thanh toán thành công sau khi tab tự đóng.
 
-Sơ đồ mô tả khi nào một thông báo được phép dẫn tới đóng bàn trong thiết kế đích.
+Sơ đồ mô tả khi nào một thông báo được phép dẫn tới đóng tab (và đóng phiên nếu là tab cuối) trong luồng đã triển khai.
 
 ```mermaid
 flowchart TD
@@ -81,20 +81,20 @@ flowchart TD
   B -->|Không| C["Từ chối, giữ nguyên dữ liệu"]
   B -->|Có| D{"Đã xử lý giao dịch này?"}
   D -->|Có| E["Không ghi thu lần nữa"]
-  D -->|Chưa| F{"Tiền vào khớp QR và hóa đơn đang mở?"}
+  D -->|Chưa| F{"Tiền vào khớp QR của tab và hóa đơn tab đang mở?"}
   F -->|Không| G["Chỉ chủ quán xử lý ngoại lệ"]
-  F -->|Có| H{"Đã giao đủ món tính tiền?"}
-  H -->|Chưa| J["Giữ bàn bận, tạm khóa gọi thêm"]
-  J -->|Giao món cuối| K{"Kiểm tra lại còn khớp?"}
-  J -->|Hóa đơn đổi| G
+  F -->|Có| H{"Đã giao đủ món tính tiền của tab?"}
+  H -->|Chưa| J["Giữ tab mở, tạm khóa gọi thêm riêng tab đó"]
+  J -->|Giao món cuối của tab| K{"Kiểm tra lại còn khớp?"}
+  J -->|Hóa đơn của tab đổi| G
   K -->|Không| G
   K -->|Có| I
-  H -->|Rồi| I["Ghi thu một lần và đóng phiên"]
+  H -->|Rồi| I["Ghi thu một lần cho tab, đóng tab (đóng phiên nếu tab cuối)"]
 ```
 
-- **Điều kiện tự động:** đúng tài khoản nhận, đúng mã và phiên bản QR còn hiệu lực, đúng hóa đơn, đúng số tiền, phiên còn mở và mọi món tính tiền đều `SERVED`. Kiểm tra lại ngay khi ghi thu để tránh xung đột với thu tiền mặt hoặc gọi thêm món.
-- **Tiền khớp nhưng còn món chưa giao:** lưu giao dịch, giữ bàn bận, tạm khóa đợt gọi mới và báo nhân viên. Khách vẫn theo dõi món và gọi nhân viên. Khi nhân viên đánh dấu món cuối `SERVED`, Seatly tự kiểm tra lại và hoàn tất nếu vẫn khớp. Khách báo đã chuyển chưa đủ để khóa gọi thêm.
-- **Ngoại lệ:** chỉ `Owner` của quán được tra cứu và giải quyết giao dịch đến muộn, thiếu/thừa, không xác định được phiên hoặc hai giao dịch thật cho cùng hóa đơn. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn để tránh thu thêm. Không mở lại phiên đã đóng.
+- **Điều kiện tự động:** đúng tài khoản nhận, đúng mã và phiên bản QR còn hiệu lực của tab, đúng hóa đơn của tab, đúng số tiền, tab và phiên còn mở và mọi món tính tiền của tab đều `SERVED`. Kiểm tra lại ngay khi ghi thu để tránh xung đột với thu tiền mặt hoặc gọi thêm món.
+- **Tiền khớp nhưng còn món chưa giao:** lưu giao dịch, giữ tab mở, tạm khóa đợt gọi mới riêng tab đó và báo nhân viên; các tab khác trong cùng bàn vẫn gọi món bình thường. Khách vẫn theo dõi món và gọi nhân viên. Khi nhân viên đánh dấu món cuối của tab `SERVED`, Seatly tự kiểm tra lại và hoàn tất tab nếu vẫn khớp; phiên chỉ đóng khi tab cuối đóng. Khách báo đã chuyển chưa đủ để khóa gọi thêm.
+- **Ngoại lệ:** chỉ `Owner` của quán được tra cứu và giải quyết giao dịch đến muộn, thiếu/thừa, không xác định được tab/phiên hoặc hai giao dịch thật cho cùng hóa đơn của tab. Lưu người xử lý, thời điểm, kết quả và lý do. `Employee` thấy cảnh báo tại bàn/nhóm để tránh thu thêm. Không mở lại tab hoặc phiên đã đóng.
 - **Bằng chứng cần có:** mã giao dịch duy nhất, liên kết với QR khi xác định được, kết quả khớp hoặc lý do cần kiểm tra, nguồn xác nhận và thời điểm. Khách và nhân viên nhận trạng thái mới sau khi ghi thành công.
 
 `S` · Hủy phiên `VOIDED` cần chốt quy tắc riêng; mã nhóm và chuyển một tab sang bàn trống khác để đợt sau. `F` · Hoàn tiền, tranh chấp, công nợ, gộp bàn, chia một món cho nhiều người, tài khoản khách, tự đóng vì hết giờ và tích hợp thêm cổng thanh toán.
@@ -111,6 +111,6 @@ flowchart TD
 ## 6. Nền tảng, chất lượng và bàn giao
 
 - `M` · **Đã có.** Monorepo pnpm/Turborepo, NestJS, Next.js, PostgreSQL/Prisma, hợp đồng Zod dùng chung trong `@seatly/shared`. Giữ xác thực (gồm refresh singleflight/Web Lock cho staff), phân quyền, kiểm tra dữ liệu, nhật ký lỗi và kiểm thử cách ly quán. Giao diện đã qua đợt làm mới UI/UX (Phosphor Icons, trang đăng nhập có ảnh minh họa), đã gỡ mock UI/placeholder cũ, bổ sung avatar upload, ảnh món trong seed và loading UX. Xem [tổng quan dữ liệu](../architecture/database/schema-overview.md) và [xác thực](../architecture/architecture-authentication.md).
-- `M` · **Đã có.** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát, chốt ca, công cụ đặt lại dữ liệu mẫu, bộ ảnh chụp trong `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start`. Đã deploy/migrate staging/production. Đóng M5 ghi nhận `OQ-15` là giả định mô hình tham chiếu và giữ repo public hiện trạng (`D-046`). Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
+- `M` · **Đã có.** Giao diện tiếng Việt theo vai trò, xử lý tải, lỗi và mất kết nối. Đã có kiểm thử xuyên suốt bằng tiền mặt, kiểm thử SePay bằng webhook ký mô phỏng, kiểm chứng SePay ở local/staging bằng giao dịch thật, trang đối soát, chốt ca, công cụ đặt lại dữ liệu mẫu, bộ ảnh chụp trong `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start`. Đã deploy/migrate staging/production cho các đợt trước `D-047`; riêng thay đổi multi-tab mới merge vào `dev` (PR #41) và áp dụng migration trên Neon `seatly_db`, chưa có ghi nhận deploy staging/production. Đóng M5 ghi nhận `OQ-15` là giả định mô hình tham chiếu và giữ repo public hiện trạng (`D-046`). Xem [tình trạng kiểm thử](roadmap-implementation.md#5-m5--kiểm-tra-và-bàn-giao-bản-trình-diễn).
 - `P` · **Một phần.** Đã đo API tuần tự và có ảnh minh họa giao diện; chưa đo tải đồng thời. `BR-098` là mục tiêu hiệu năng, chưa có kết quả chịu tải tương ứng.
 - `S` · Công khai kho mã đang giữ nguyên trạng thái repo public hiện có; không tạo release/tag mới. `F` · Cam kết hiệu năng môi trường thật, đa ngôn ngữ và chính sách lưu trữ dài hạn cần quyết định riêng trước khi vận hành thực tế.

@@ -1,5 +1,5 @@
 @startuml
-' Fallback source. Canonical ERD: erd-full.dbml (dbdiagram.io), đồng bộ schema 2026-12-26 (23 bảng, 18 enum, 52 FK).
+' Fallback source. Canonical ERD: erd-full.dbml (dbdiagram.io), đồng bộ schema 2026-12-27 (25 bảng, 18 enum, 69 FK).
 hide circle
 skinparam linetype ortho
 skinparam shadowing false
@@ -132,10 +132,28 @@ entity "sessions" as sessions #FCE8E6 {
   table_id : uuid <<FK>>
   status : SessionStatus
   guest_display_name : varchar(50)
-  payment_reference : varchar(20) <<unique>>
   opened_at : timestamptz(3)
   opened_by_type : varchar(20)
   opened_by_membership_id : uuid <<FK>>
+  closed_at : timestamptz(3)
+  close_reason : SessionCloseReason
+  close_source : SessionCloseSource
+  closed_by_membership_id : uuid <<FK>>
+  close_note : varchar(200)
+  updated_at : timestamptz(3)
+}
+entity "bill_tabs" as bill_tabs #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  session_id : uuid <<FK>>
+  number : integer
+  label : varchar(50)
+  payment_reference : varchar(20) <<unique>>
+  status : SessionStatus
+  opened_by_type : varchar(20)
+  opened_by_membership_id : uuid <<FK>>
+  opened_at : timestamptz(3)
   closed_at : timestamptz(3)
   close_reason : SessionCloseReason
   close_source : SessionCloseSource
@@ -167,6 +185,7 @@ entity "order_items" as order_items #FCE8E6 {
   --
   restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
+  tab_id : uuid <<FK>>
   batch_id : uuid <<FK>>
   menu_item_id : uuid <<FK>>
   name_snapshot : varchar(120)
@@ -180,6 +199,16 @@ entity "order_items" as order_items #FCE8E6 {
   is_rushed : boolean
   created_at : timestamptz(3)
   updated_at : timestamptz(3)
+}
+entity "order_item_tab_moves" as order_item_tab_moves #FCE8E6 {
+  * id : uuid <<PK>>
+  --
+  restaurant_id : uuid <<FK>>
+  order_item_id : uuid <<FK>>
+  from_tab_id : uuid <<FK>>
+  to_tab_id : uuid <<FK>>
+  moved_by_membership_id : uuid <<FK>>
+  moved_at : timestamptz(3)
 }
 entity "order_item_options" as order_item_options #FCE8E6 {
   * id : uuid <<PK>>
@@ -208,6 +237,7 @@ entity "service_requests" as service_requests #F3E8FD {
   --
   restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
+  tab_id : uuid <<FK>>
   type : ServiceRequestType
   status : ServiceRequestStatus
   created_at : timestamptz(3)
@@ -221,7 +251,8 @@ entity "payments" as payments #F3E8FD {
   * id : uuid <<PK>>
   --
   restaurant_id : uuid <<FK>>
-  session_id : uuid <<FK,unique>>
+  session_id : uuid <<FK>>
+  tab_id : uuid <<FK,unique>>
   method : PaymentMethod
   amount_due_vnd : integer
   amount_received_vnd : integer
@@ -237,6 +268,7 @@ entity "payment_qrs" as payment_qrs #F3E8FD {
   --
   restaurant_id : uuid <<FK>>
   session_id : uuid <<FK>>
+  tab_id : uuid <<FK>>
   version : integer
   amount_vnd : integer
   payload : text
@@ -317,6 +349,9 @@ menu_items ||--o{ menu_options : "có"
 restaurants ||--o{ sessions : "có"
 dining_tables ||--o{ sessions : "mở"
 memberships ||--o{ sessions : "mở/đóng"
+restaurants ||--o{ bill_tabs : "có"
+sessions ||--o{ bill_tabs : "gồm"
+memberships ||--o{ bill_tabs : "mở/đóng"
 restaurants ||--o{ session_table_moves : "có"
 sessions ||--o{ session_table_moves : "ghi log"
 dining_tables ||--o{ session_table_moves : "nguồn/đích"
@@ -326,8 +361,13 @@ sessions ||--o{ order_batches : "gồm"
 memberships ||--o{ order_batches : "tạo hộ"
 restaurants ||--o{ order_items : "có"
 sessions ||--o{ order_items : "gồm"
+bill_tabs ||--o{ order_items : "sở hữu"
 order_batches ||--o{ order_items : "chứa"
 menu_items ||--o{ order_items : "được gọi"
+restaurants ||--o{ order_item_tab_moves : "có"
+order_items ||--o{ order_item_tab_moves : "lịch sử chuyển"
+bill_tabs ||--o{ order_item_tab_moves : "nguồn/đích"
+memberships ||--o{ order_item_tab_moves : "thực hiện"
 order_items ||--o{ order_item_options : "snapshot"
 menu_options ||--o{ order_item_options : "nguồn"
 restaurants ||--o{ order_item_status_history : "có"
@@ -335,12 +375,15 @@ order_items ||--o{ order_item_status_history : "lịch sử"
 memberships ||--o{ order_item_status_history : "thực hiện"
 restaurants ||--o{ service_requests : "có"
 sessions ||--o{ service_requests : "có"
+bill_tabs ||--o{ service_requests : "yêu cầu thanh toán"
 memberships ||--o{ service_requests : "nhận/đóng"
 restaurants ||--o{ payments : "có"
-sessions ||--o| payments : "thanh toán"
+sessions ||--o{ payments : "gồm"
+bill_tabs ||--o| payments : "thanh toán"
 memberships ||--o{ payments : "xác nhận"
 restaurants ||--o{ payment_qrs : "có"
 sessions ||--o{ payment_qrs : "sinh QR"
+bill_tabs ||--o{ payment_qrs : "sinh QR"
 restaurants ||--o{ sepay_transactions : "có"
 payment_qrs ||--o{ sepay_transactions : "đối chiếu"
 sepay_transactions ||--o| payments : "nguồn thu"

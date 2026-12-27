@@ -8,7 +8,7 @@ last_verified: 2026-12-27
 
 # Quan hệ giữa các bảng
 
-> TL;DR: Schema Prisma hiện có 25 bảng, bổ sung `bill_tabs` (tab thanh toán thuộc phiên) và `order_item_tab_moves` (lịch sử chuyển món giữa tab) qua migration `20261227000000_add_bill_tabs`. Quan hệ thanh toán chuyển từ one-to-one theo phiên sang one-to-one theo tab; `order_items`, `payments`, `payment_qrs`, `service_requests` có `tab_id`. Đã có composite FK ghép quán/cùng phiên cho SePay, payments, tab và order item; phần lớn quan hệ còn lại là single-column FK. ERD DBML/PNG chi tiết chưa vẽ lại theo tab, cần đồng bộ nếu dùng để trình diễn.
+> TL;DR: Schema Prisma hiện có 25 bảng, bổ sung `bill_tabs` (tab thanh toán thuộc phiên) và `order_item_tab_moves` (lịch sử chuyển món giữa tab) qua migration `20261227000000_add_bill_tabs`. Quan hệ thanh toán chuyển từ one-to-one theo phiên sang one-to-one theo tab; `order_items`, `payments`, `payment_qrs`, `service_requests` có `tab_id`. Đã có composite FK ghép quán/cùng phiên cho SePay, payments, tab và order item; phần lớn quan hệ còn lại là single-column FK. ERD DBML/PNG chi tiết đã được vẽ lại theo mô hình tab ngày 27/12/2026.
 
 ## 1. Cách đọc
 
@@ -113,7 +113,7 @@ Khi ghi phiên, batch hoặc dòng món, service phải kiểm tra:
 | `bill_tabs` — `payments`                                         | 1 — 0..1    | `payments.tab_id` + `(session_id, tab_id)`         | Không | `tab_id` unique; tối đa một khoản mỗi tab                                       |
 | `memberships` — `payments.confirmed_by_membership_id`            | 1 — 0..N    | `payments.confirmed_by_membership_id`              | Có    | Người xác nhận thủ công; null khi nguồn `SEPAY`                                 |
 | `restaurants` — `payment_qrs`                                    | 1 — 0..N    | `payment_qrs.restaurant_id`                        | Không | QR của quán                                                                     |
-| `sessions` — `payment_qrs`                                       | 1 — 0..N    | `payment_qrs.session_id`                           | Không | QR theo phiên/tab                                                               |
+| `sessions` — `payment_qrs`                                       | 1 — 0..N    | `payment_qrs.session_id`                           | Không | QR thuộc tab; `session_id` lưu kèm để truy vết theo phiên                       |
 | `bill_tabs` — `payment_qrs`                                      | 1 — 0..N    | `payment_qrs.tab_id` + `(session_id, tab_id)`      | Không | Nhiều version QR trong tab; mỗi tab tối đa một QR còn hiệu lực                  |
 | `restaurants` — `sepay_transactions`                             | 1 — 0..N    | `sepay_transactions.restaurant_id`                 | Không | Giao dịch ngân hàng của quán                                                    |
 | `payment_qrs` — `sepay_transactions`                             | 1 — 0..N    | `(restaurant_id, payment_qr_id)`                   | Có    | Composite FK ghép quán; QR có thể chưa xác định                                 |

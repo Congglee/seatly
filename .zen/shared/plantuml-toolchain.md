@@ -2,13 +2,13 @@
 title: PlantUML local toolchain
 type: shared
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # PlantUML local toolchain
 
-> Mục đích: cho agent render `.puml` locally, không phụ thuộc Kroki. Đã kiểm tra lại ngày 2026-12-26: `plantuml -checkonly`, `-tsvg` và `-tpng` chạy thành công cho toàn bộ diagram Seatly.
+> Mục đích: cho agent render `.puml` locally, không phụ thuộc Kroki. Đã kiểm tra lại ngày 2026-12-27: `plantuml -checkonly`, `-tsvg` và `-tpng` chạy thành công cho toàn bộ 8 diagram Seatly (gồm mô hình nhiều tab thanh toán `D-047`).
 
 ## Thành phần
 

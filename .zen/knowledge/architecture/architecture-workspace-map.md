@@ -2,8 +2,8 @@
 title: Bản đồ workspace gốc Seatly
 type: knowledge
 status: active
-updated: 2026-12-26
-last_verified: 2026-12-26
+updated: 2026-12-27
+last_verified: 2026-12-27
 ---
 
 # Bản đồ workspace gốc Seatly
@@ -19,7 +19,7 @@ seatly/
 │   │   ├── prisma/   # schema.prisma, migrations/, seed.ts, seed.ts --reset
 │   │   ├── scripts/  # benchmark-api.ts
 │   │   ├── src/      # app module, routes/, shared/, generated/ (ignored)
-│   │   └── test/     # 10 suite HTTP/realtime E2E (69 test khai báo)
+│   │   └── test/     # 10 suite HTTP/realtime E2E (72 case khai báo)
 │   └── web/          # Next.js App Router, cổng 3000, BFF Route Handlers
 │       ├── src/      # app/, apis/, components/, constants/, hooks/, lib/, providers/, queries/, schemas/
 │       └── tests/    # unit test Node cho realtime connection
@@ -47,14 +47,14 @@ seatly/
 
 ### App và package
 
-| Mục                | Vai trò                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`            | Chứa các app deploy độc lập; hiện có `api` và `web`.                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `apps/api/`        | NestJS 11 API, cổng 8080; CORS, Swagger tại `/docs`, `GET /health`; các module `auth`, `accounts`, `menu`, `tables`, `sessions`, `realtime`, `orders`, `service-requests`, `checkout`, `cashier-shifts`, `reconciliation`, `sepay`, `reports`, `audit`, `limits`, `uploads`; Prisma 7.10.1 + Neon adapter; Socket.IO; UploadThing; `EmailService` dùng Resend + React Email. Có unit test, E2E test, `db:seed`, `db:reset-demo`, `benchmark:api`.              |
-| `apps/web/`        | Next.js 15.5.29 App Router (React 19.3.1), cổng 3000; Tailwind 4 + shadcn/ui + Phosphor Icons; 16 `page.tsx` gồm guest (`/t/[token]`, `/guest/menu`, `/guest/orders`) và staff (`/manage/{dashboard,orders,kitchen,tables,cashier-shifts,dishes,payment-reviews,accounts,settings}`); BFF Route Handlers dưới `/api/*` cho auth, nghiệp vụ, `uploads/images`, payment-result và thanh toán; Socket.IO client; UploadThing upload component cho ảnh món/avatar. |
-| `packages/`        | Chứa thư viện dùng chung giữa các app.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `packages/shared/` | Zod schema, type, enum và hằng số cho health, auth, accounts, menu, tables, sessions, orders, realtime, service-requests, checkout, cashier-shifts, reconciliation, reports, audit, limits, uploads; build ra `dist/`; API và web dùng qua `workspace:*`.                                                                                                                                                                                                      |
-| `eslint-rules/`    | Ba custom rule: `multiline-object`, `no-blank-lines-in-object`, `no-vietnamese-comments`; API dùng trong ESLint config.                                                                                                                                                                                                                                                                                                                                        |
+| Mục                | Vai trò                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/`            | Chứa các app deploy độc lập; hiện có `api` và `web`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/api/`        | NestJS 11 API, cổng 8080; CORS, Swagger tại `/docs`, `GET /health`; các module `auth`, `accounts`, `menu`, `tables`, `sessions` (gồm bill tabs), `realtime`, `orders`, `service-requests`, `checkout`, `cashier-shifts`, `reconciliation`, `sepay`, `reports`, `audit`, `limits`, `uploads`; Prisma 7.10.1 + Neon adapter; Socket.IO; UploadThing; `EmailService` dùng Resend + React Email. Có unit test, E2E test (72 case), `db:seed`, `db:reset-demo`, `benchmark:api`.                                                                            |
+| `apps/web/`        | Next.js 15.5.29 App Router (React 19.3.1), cổng 3000; Tailwind 4 + shadcn/ui + Phosphor Icons; 16 `page.tsx` gồm guest (`/t/[token]`, `/guest/menu`, `/guest/orders`) và staff (`/manage/{dashboard,orders,kitchen,tables,cashier-shifts,dishes,payment-reviews,accounts,settings}`); BFF Route Handlers dưới `/api/*` cho auth, nghiệp vụ (gồm `/api/guest/tables/:token/tabs`, `/api/sessions/:id/tabs`, `/api/tabs/:tabId/...`), `uploads/images`, payment-result và thanh toán; Socket.IO client; UploadThing upload component cho ảnh món/avatar. |
+| `packages/`        | Chứa thư viện dùng chung giữa các app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `packages/shared/` | Zod schema, type, enum và hằng số cho health, auth, accounts, menu, tables, sessions/tabs, orders, realtime, service-requests, checkout, cashier-shifts, reconciliation, reports, audit, limits, uploads; build ra `dist/`; API và web dùng qua `workspace:*`.                                                                                                                                                                                                                                                                                         |
+| `eslint-rules/`    | Ba custom rule: `multiline-object`, `no-blank-lines-in-object`, `no-vietnamese-comments`; API dùng trong ESLint config.                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ### Knowledge base, tài liệu và CI
 
@@ -92,7 +92,7 @@ seatly/
 
 ## Ghi chú
 
-- Đây là ảnh chụp cấu trúc root ngày 2026-12-26, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
+- Đây là ảnh chụp cấu trúc root ngày 2026-12-27, không phải catalog đầy đủ của `.zen`; xem [INDEX.md](../../INDEX.md) cho zone và quy tắc đặt tài liệu.
 - Định hướng tổ chức và tiêu chí tách package mới: [Tổ chức packages trong monorepo Seatly](architecture-monorepo-packages.md).
 - `LICENSE` chưa có. Bộ ảnh minh họa đã lưu tại `.zen/shared/assets/screenshots/` và lệnh chạy local ở `scripts/local-demo.mjs`; repo GitHub đang public và giữ nguyên hiện trạng, không tạo release/tag mới (`D-046`).
 - Khi thêm hoặc bớt mục ở root hoặc thêm module/page/route đáng kể, cập nhật tài liệu này.

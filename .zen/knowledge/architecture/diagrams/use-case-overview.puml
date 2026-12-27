@@ -1,4 +1,5 @@
 @startuml
+' Seatly use case overview — cập nhật 2026-12-27 (D-047: chọn/tạo tab, quản lý tab, chuyển món giữa tab)
 left to right direction
 skinparam shadowing false
 skinparam defaultFontName "Arial"
@@ -34,10 +35,12 @@ rectangle "Seatly" {
   usecase "Quản lý thực đơn" as UC03
   usecase "Quản lý nhân viên\n& phân quyền" as UC04
   usecase "Vào bàn / mở phiên" as UC05
+  usecase "Chọn / tạo tab thanh toán" as UC16
+  usecase "Quản lý tab & chuyển món\ngiữa các tab" as UC17
   usecase "Gọi món" as UC06
   usecase "Xử lý món ở bếp" as UC07
   usecase "Gửi / xử lý yêu cầu dịch vụ" as UC08
-  usecase "Thanh toán và đóng phiên\n(SePay tự động khi bật)" as UC09
+  usecase "Thanh toán theo tab & đóng phiên\n(SePay tự động khi bật)" as UC09
   usecase "Chuyển bàn" as UC10
   usecase "Xem báo cáo & đối soát\ngiao dịch" as UC11
   usecase "Quản lý tài khoản nhận tiền,\nhạn mức & audit" as UC12
@@ -51,6 +54,7 @@ Owner --> UC02
 Owner --> UC03
 Owner --> UC04
 Owner --> UC05
+Owner --> UC17
 Owner --> UC07
 Owner --> UC09
 Owner --> UC10
@@ -63,6 +67,7 @@ Employee --> UC01
 Employee --> UC02
 Employee --> UC03
 Employee --> UC05
+Employee --> UC17
 Employee --> UC08
 Employee --> UC09
 Employee --> UC10
@@ -71,6 +76,7 @@ Employee --> UC14
 Kitchen --> UC01
 Kitchen --> UC07
 Guest --> UC05
+Guest --> UC16
 Guest --> UC06
 Guest --> UC08
 Guest --> UC09

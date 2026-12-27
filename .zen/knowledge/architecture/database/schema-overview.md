@@ -8,25 +8,25 @@ last_verified: 2026-12-27
 
 # Tổng quan schema cơ sở dữ liệu Seatly
 
-> TL;DR: Schema hiện tại có 23 bảng PostgreSQL, 18 enum, 52 FK (gồm composite FK cho SePay), 33 CHECK constraint và 8 partial index (theo `apps/api/prisma/schema.prisma` và các migration SQL ngày 2026-12-26). Prisma schema được materialize tại `apps/api/prisma/schema.prisma` và đã qua các migration init, transfer report, SePay reconciliation, cashier shifts và user avatar. `prisma validate`/`generate` đã pass; seed chạy thành công (3 quán, 70 bàn, 30 món có ảnh) và các bộ e2e M1–M5 cùng các tính năng mở rộng đã được bổ sung. Bộ tài liệu này giải thích từng bảng, cột, quan hệ, index, ràng buộc và quy tắc nghiệp vụ đi kèm.
+> TL;DR: Schema hiện tại có 25 bảng PostgreSQL, 18 enum (theo `apps/api/prisma/schema.prisma` và các migration SQL ngày 2026-12-27); FK, CHECK và partial index được tổng hợp chi tiết tại `schema-keys-indexes.md` và `schema-constraints.md`, gồm composite FK cho SePay và các quan hệ tab/cùng phiên. Prisma schema được materialize tại `apps/api/prisma/schema.prisma` và đã qua các migration init, transfer report, SePay reconciliation, cashier shifts, user avatar và bill tabs. `prisma validate`/`generate` đã pass; seed chạy thành công (3 quán, 70 bàn, 30 món có ảnh, các phiên có tab thanh toán) và các bộ e2e M1–M5 cùng các tính năng mở rộng đã được bổ sung. Bộ tài liệu này giải thích từng bảng, cột, quan hệ, index, ràng buộc và quy tắc nghiệp vụ đi kèm.
 
 ## 1. Phạm vi và trạng thái
 
-Tài liệu mô tả thiết kế schema và các bổ sung đã chốt; cấu trúc hiện tại nằm ở `apps/api/prisma/schema.prisma`. Tính đến 2026-12-26:
+Tài liệu mô tả thiết kế schema và các bổ sung đã chốt; cấu trúc hiện tại nằm ở `apps/api/prisma/schema.prisma`. Tính đến 2026-12-27:
 
 - Đã có `apps/api/prisma/schema.prisma`, `prisma.config.ts` và Prisma `7.10.1` trong `apps/api`.
 - `prisma validate` pass; Prisma Client đã generate vào `apps/api/src/generated/prisma` (ignored, không commit).
-- Đã áp dụng 5 migration: `20261216000000_init` (21 bảng nền, 14 enum), `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation` (bảng `sepay_transactions`, enum nguồn xác nhận/đóng phiên/trạng thái SePay, cột QR `SQ`/`bill_fingerprint`, composite FK), `20261221010000_add_cashier_shifts` (bảng `cashier_shifts`, enum `CashierShiftStatus`) và `20261221020000_add_user_avatar` (cột `users.avatar_url`). Tài liệu triển khai ghi nhận migration SePay/cashier shifts/avatar đã áp dụng trên dev/staging/production.
-- Đã chạy seed: 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món (đã có ảnh minh họa), 27 tuỳ chọn, 4 phiên, 7 order item; M5 bổ sung `db:reset-demo` để reset 3 tenant seed A/B/C rồi seed lại.
-- Đã có `prisma migrate status` (up to date) và các kiểm thử tenant; mã nguồn hiện có 10 suite/69 test e2e; ngày 26/12/2026 chạy liên tục `--runInBand` đạt 10/10 suite, 69/69 test (xem [hồ sơ M5](../../../tasks/done/m5-hardening/m5-hardening.md)).
-- Nguồn cấu trúc hiện tại là `apps/api/prisma/schema.prisma` và migration SQL; `knowledge/architecture/diagrams/erd-full.dbml` (23 bảng, 18 enum, 52 quan hệ) và bản core 14 bảng `erd-core.dbml` đã đồng bộ schema ngày 2026-12-26; các quyết định nghiệp vụ nằm trong `D-029`–`D-045`.
+- Đã áp dụng 6 migration: `20261216000000_init` (21 bảng nền, 14 enum), `20261220000000_add_payment_qr_transfer_reported_at`, `20261221000000_sepay_reconciliation` (bảng `sepay_transactions`, enum nguồn xác nhận/đóng phiên/trạng thái SePay, cột QR `SQ`/`bill_fingerprint`, composite FK), `20261221010000_add_cashier_shifts` (bảng `cashier_shifts`, enum `CashierShiftStatus`), `20261221020000_add_user_avatar` (cột `users.avatar_url`) và `20261227000000_add_bill_tabs` (`bill_tabs`, `order_item_tab_moves`, `tab_id` trên `order_items`/`service_requests`/`payments`/`payment_qrs`, backfill tab mặc định và bỏ `sessions.payment_reference`). Migration bill tabs đã áp dụng trên Neon `seatly_db`; tài liệu triển khai chỉ ghi nhận migration SePay/cashier shifts/avatar áp dụng trên dev/staging/production.
+- Đã chạy seed: 3 quán (A/C 30 bàn, B demo 10 bàn), 30 món (đã có ảnh minh họa), 27 tuỳ chọn, 4 phiên (mỗi phiên có tab thanh toán), 7 order item; M5 bổ sung `db:reset-demo` để reset 3 tenant seed A/B/C rồi seed lại.
+- Đã có `prisma migrate status` (up to date) và các kiểm thử tenant; mã nguồn hiện có 10 suite với 72 case e2e; đợt chạy ngày 27/12/2026 đạt 71/72 ở lần chạy full đầu do một assertion schema `menu-tables`, sau khi sửa đã chạy lại suite đó 9/9 — tổng 72/72 case đã đạt qua các lần chạy (xem [hồ sơ multi-tab](../../../tasks/done/multi-tab-billing/multi-tab-billing.md)); mốc lịch sử ngày 26/12/2026 vẫn là 10/10 suite, 69/69 test ([hồ sơ M5](../../../tasks/done/m5-hardening/m5-hardening.md)).
+- Nguồn cấu trúc hiện tại là `apps/api/prisma/schema.prisma` và migration SQL; `knowledge/architecture/diagrams/erd-full.dbml`/`erd-core.dbml` đã được đồng bộ ngày 27/12/2026 theo schema 25 bảng (gồm `bill_tabs`/`order_item_tab_moves`); các quyết định nghiệp vụ nằm trong `D-001`–`D-047`.
 - Prisma schema là nguồn cấu trúc hiện tại khi đã materialize; bộ tài liệu này giải thích kèm và cần cập nhật khi có migration mới.
 
 Cập nhật 2026-12-21/26: SePay đã triển khai, kiểm thử bằng webhook ký mô phỏng và kiểm chứng ở local bằng 2 giao dịch chuyển khoản thật qua SePay; sau deploy, staging kiểm chứng thêm một giao dịch thật 5.000 đ, production xác nhận webhook và xử lý ngoại lệ `REVIEW`. Chức năng đối soát giao dịch, chốt ca thu ngân, quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng cao (gom món, cảnh báo đông, hiệu suất bếp) và ảnh đại diện cũng đã có trong mã nguồn. Các quy tắc chưa triển khai (`P`/`S`/`F`) hoặc chưa kiểm chứng vẫn là **ý định đã chấp nhận**, không phải hành vi quan sát được.
 
 ### 1.1. Schema là baseline sống
 
-Cấu trúc 23 bảng hiện tại là baseline sống cho phạm vi và bối cảnh hiện tại, không phải hợp đồng bất biến hay nguồn tham chiếu duy nhất cho toàn bộ hệ thống. Khi yêu cầu nghiệp vụ, quy mô dữ liệu, ràng buộc kỹ thuật hoặc cách vận hành thay đổi, schema sẽ cần được xem xét, điều chỉnh và tối ưu lại.
+Cấu trúc 25 bảng hiện tại là baseline sống cho phạm vi và bối cảnh hiện tại, không phải hợp đồng bất biến hay nguồn tham chiếu duy nhất cho toàn bộ hệ thống. Khi yêu cầu nghiệp vụ, quy mô dữ liệu, ràng buộc kỹ thuật hoặc cách vận hành thay đổi, schema sẽ cần được xem xét, điều chỉnh và tối ưu lại.
 
 Coi đây là việc bình thường của thiết kế, không phải ngoại lệ. Chủ động rà soát khi có tín hiệu mới — yêu cầu từ người dùng, dữ liệu thực tế, hiệu năng, chi phí vận hành hoặc thay đổi công nghệ — thay vì chờ đến khi buộc phải sửa.
 
@@ -51,14 +51,14 @@ Khi cần tra một bảng, đọc file nhóm trước, rồi mở file quan h�
 
 ## 3. Nguồn và mức độ chắc chắn
 
-| Nguồn                           | Vai trò                                                                               | Ghi chú                                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-045`                                                | Không sửa lịch sử quyết định                                                                                                            |
-| `rules-business-rules.md`       | Quy tắc `BR-001..BR-117`                                                              | Authoritative cho ý định thiết kế                                                                                                       |
-| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước                                                    | Authoritative cho ràng buộc dữ liệu                                                                                                     |
-| `apps/api/prisma/schema.prisma` | Cấu trúc Prisma đã materialize và validate                                            | Nguồn cấu trúc hiện tại                                                                                                                 |
-| `erd-full.dbml`                 | ERD tổng hợp từ schema hiện tại (25 bảng, bổ sung `bill_tabs`/`order_item_tab_moves`) | ERD/DBML chi tiết cần đồng bộ lại nếu dùng để sinh ảnh; CHECK/partial index nằm trong migration SQL, gồm `20261227000000_add_bill_tabs` |
-| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A                                      | Đã chốt trong phiên thiết kế 2026-12-02                                                                                                 |
+| Nguồn                           | Vai trò                                                                    | Ghi chú                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decisions-business-log.md`     | Quyết định đã chấp nhận `D-001..D-047`                                     | Không sửa lịch sử quyết định; ghi chú phạm vi mới ở `D-047`                                                                                       |
+| `rules-business-rules.md`       | Quy tắc `BR-001..BR-127`                                                   | Authoritative cho ý định thiết kế                                                                                                                 |
+| `data-constraints.md`           | Quy mô, PII, kiểu dữ liệu, quy ước                                         | Authoritative cho ràng buộc dữ liệu                                                                                                               |
+| `apps/api/prisma/schema.prisma` | Cấu trúc Prisma đã materialize và validate                                 | Nguồn cấu trúc hiện tại                                                                                                                           |
+| `erd-full.dbml`                 | ERD tổng hợp schema đích (25 bảng, gồm `bill_tabs`/`order_item_tab_moves`) | Đã đồng bộ DBML/PNG ngày 27/12/2026 theo schema 25 bảng, 18 enum; CHECK/partial index nằm trong migration SQL, gồm `20261227000000_add_bill_tabs` |
+| Brief rev2 của `data-architect` | Default, check, index và các quyết định 1A/2A/3A                           | Đã chốt trong phiên thiết kế 2026-12-02                                                                                                           |
 
 Brief rev2 là input thiết kế, không phải file trong repo. Các điểm đã chốt được tóm tắt trong bộ tài liệu này; điểm chưa thấy trong DBML được đánh dấu rõ là **Đề xuất** hoặc **Mở**, không mặc định là đã có.
 

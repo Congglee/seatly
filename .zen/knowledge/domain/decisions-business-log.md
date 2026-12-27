@@ -68,6 +68,8 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 | D-034 | Unique `order_batches(session_id, idempotency_key)`; retry cùng key trả batch đã tạo; chưa thêm `request_hash` ở M0                                                                                             | Chống double-click/retry mạng theo OQ-10 với chi phí thấp                    | So sánh canonical payload bằng `request_hash` ở demo   |
 | D-035 | Unique `payment_qrs(session_id, version)` và partial unique một QR còn hiệu lực mỗi phiên; đổi bill vô hiệu QR cũ và sinh version mới trong transaction                                                         | Đáp ứng OQ-11, tránh khách chuyển theo QR cũ                                 | Xoá QR cũ hoặc cho nhiều QR cùng hiệu lực              |
 
+> Ghi chú phạm vi: từ `D-047`, hiệu lực QR và unique phiên bản được xét theo tab thanh toán (`payment_qrs(tab_id, version)`, tối đa một QR còn hiệu lực mỗi tab); `D-035` giữ nguyên làm lịch sử quyết định ban đầu.
+
 ## Quyết định ngày 21/12/2026
 
 ### D-036 — Phục vụ một quán tại một địa điểm
@@ -80,23 +82,23 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 **Đã chấp nhận về hướng sản phẩm; sau đó đã triển khai theo `D-042`.** VietQR hướng dẫn khách chuyển khoản. SePay gửi thông báo giao dịch về máy chủ để quán kiểm tra tiền vào. Giữ tiền mặt và xác nhận thủ công cho `Owner` hoặc `Employee`. Tín hiệu do khách tự báo không đủ để xác nhận đã thu tiền.
 
-**Phạm vi thay thế:** gỡ phần loại trừ webhook chuyển khoản trong `D-020`. Giới hạn yêu cầu người xác nhận trong `D-009` và `D-031` cho luồng thủ công; luồng tự động phải truy được nguồn xác nhận. Giữ `D-019`, `D-021`, `D-029`, `D-035`: một khoản thu cho cả phiên, tính doanh thu theo thực nhận, kiểm soát chênh lệch và hiệu lực QR. Hoàn tiền và tranh chấp vẫn ngoài phạm vi.
+**Phạm vi thay thế:** gỡ phần loại trừ webhook chuyển khoản trong `D-020`. Giới hạn yêu cầu người xác nhận trong `D-009` và `D-031` cho luồng thủ công; luồng tự động phải truy được nguồn xác nhận. Giữ `D-019`, `D-021`, `D-029`, `D-035`: một khoản thu cho cả phiên, tính doanh thu theo thực nhận, kiểm soát chênh lệch và hiệu lực QR. Hoàn tiền và tranh chấp vẫn ngoài phạm vi. Từ `D-047`, phạm vi "một khoản thu cho cả phiên" được xét theo từng tab thanh toán và hiệu lực QR theo tab.
 
 ### D-038 — Chỉ tự đóng khi giao dịch khớp và đã giao đủ món
 
-**Đã chấp nhận cho luồng tự động.** Khi giao dịch chuyển vào khớp tài khoản, phiên bản QR, hóa đơn và số tiền của phiên đang mở, chỉ tự đóng nếu mọi món tính tiền đều `SERVED`. Nếu còn món chưa giao, lưu giao dịch, giữ bàn bận và báo nhân viên. Cách hoàn tất sau khi giao món cuối còn mở (`OQ-17`).
+**Đã chấp nhận cho luồng tự động.** Khi giao dịch chuyển vào khớp tài khoản, phiên bản QR, hóa đơn và số tiền của phiên đang mở, chỉ tự đóng nếu mọi món tính tiền đều `SERVED`. Nếu còn món chưa giao, lưu giao dịch, giữ bàn bận và báo nhân viên. Cách hoàn tất sau khi giao món cuối còn mở (`OQ-17`). Từ `D-047`, các điều kiện này được xét theo tab thanh toán; phiên chỉ đóng khi tab cuối đóng.
 
 **Phạm vi thay thế:** bổ sung ngoại lệ có điều kiện cho `D-003`. Giữ việc cảnh báo phiên dài, cấm tự đóng theo thời gian và giữ quyền xử lý thủ công theo `D-008`. Bếp báo `READY` chưa chứng minh khách đã nhận món. Đóng bàn ngay khi tiền về có thể làm món đang nấu biến mất khỏi hàng đợi (`D-031`). Không bổ sung trạng thái riêng cho bàn đã trả tiền nhưng còn khách trong đợt này.
 
 ### D-039 — Tự hoàn tất khi giao món cuối
 
-**Đã chấp nhận cho `UC-09`.** Khi tiền đã khớp và nhân viên đánh dấu món tính tiền cuối cùng là `SERVED`, Seatly tự kiểm tra lại toàn bộ điều kiện của `D-038`. Nếu vẫn khớp, hệ thống ghi thu một lần và đóng phiên. Nhân viên không cần xác nhận tiền lần nữa. Nếu mất điều kiện khớp, giữ kết quả giao món, không tự ghi thu và chuyển giao dịch cho chủ quán kiểm tra.
+**Đã chấp nhận cho `UC-09`.** Khi tiền đã khớp và nhân viên đánh dấu món tính tiền cuối cùng là `SERVED`, Seatly tự kiểm tra lại toàn bộ điều kiện của `D-038`. Nếu vẫn khớp, hệ thống ghi thu một lần và đóng phiên. Nhân viên không cần xác nhận tiền lần nữa. Nếu mất điều kiện khớp, giữ kết quả giao món, không tự ghi thu và chuyển giao dịch cho chủ quán kiểm tra. Từ `D-047`, phạm vi tự hoàn tất là tab của món cuối; tab cuối đóng thì phiên đóng.
 
 **Lý do:** SePay có thể đã gửi thông báo duy nhất trước khi món cuối được giao. Nhân viên xác nhận đã giao món; hệ thống chịu trách nhiệm xác nhận tiền trong nhánh này. Quyết định này giải quyết phần hoàn tất của `OQ-17`.
 
 ### D-040 — Tạm khóa gọi thêm khi đã nhận đủ tiền
 
-**Đã chấp nhận cho `UC-09`.** Khi giao dịch khớp đủ tiền nhưng còn món chưa giao, tạm ngừng tạo đợt gọi mới trên mọi thiết bị của phiên. Khách vẫn theo dõi món và gọi nhân viên. Bếp tiếp tục chế biến, nhân viên tiếp tục giao món. Khách chỉ bấm báo đã chuyển chưa đủ để kích hoạt giới hạn này.
+**Đã chấp nhận cho `UC-09`.** Khi giao dịch khớp đủ tiền nhưng còn món chưa giao, tạm ngừng tạo đợt gọi mới trên mọi thiết bị của phiên. Khách vẫn theo dõi món và gọi nhân viên. Bếp tiếp tục chế biến, nhân viên tiếp tục giao món. Khách chỉ bấm báo đã chuyển chưa đủ để kích hoạt giới hạn này. Từ `D-047`, giới hạn này chỉ áp dụng cho tab thanh toán liên quan; các tab khác trong cùng phiên vẫn gọi món bình thường.
 
 **Lý do:** tránh phát sinh khoản phải thu thứ hai cho cùng phiên trong lúc chờ giao món. Quyết định này giải quyết phần gọi thêm của `OQ-17` và giữ nguyên nguyên tắc một hóa đơn chung.
 
@@ -114,7 +116,7 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 
 ### D-043 — Đối soát giao dịch đầy đủ cho chủ quán, chưa thêm TTL cho QR
 
-**Đã chấp nhận cho phạm vi ưu tiên 2.** Giữ đường dẫn `/manage/payment-reviews` nhưng đổi tên hiển thị thành “Đối soát giao dịch”; chỉ `Owner` được xem tổng hợp và sổ giao dịch. Sổ hợp nhất khoản thu đã xác nhận (`PAYMENT`, gồm tiền mặt, VietQR thủ công và SePay), giao dịch ngân hàng chưa ghi thu (`BANK_TRANSACTION`) và QR thanh toán (`QR`), không hiển thị trùng một khoản thu đã xác nhận từ giao dịch ngân hàng. Hỗ trợ lọc theo khoảng ngày ghi nhận (`Asia/Ho_Chi_Minh`), loại, trạng thái và tìm kiếm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng. Không thêm hạn QR tự động (`expiresAt`/TTL); trạng thái “Hết hiệu lực” dựa trên `invalidatedAt` hiện có.
+**Đã chấp nhận cho phạm vi ưu tiên 2.** Giữ đường dẫn `/manage/payment-reviews` nhưng đổi tên hiển thị thành “Đối soát giao dịch”; chỉ `Owner` được xem tổng hợp và sổ giao dịch. Sổ hợp nhất khoản thu đã xác nhận (`PAYMENT`, gồm tiền mặt, VietQR thủ công và SePay), giao dịch ngân hàng chưa ghi thu (`BANK_TRANSACTION`) và QR thanh toán (`QR`), không hiển thị trùng một khoản thu đã xác nhận từ giao dịch ngân hàng. Hỗ trợ lọc theo khoảng ngày ghi nhận (`Asia/Ho_Chi_Minh`), loại, trạng thái và tìm kiếm theo mã QR/hóa đơn, bàn, khách, mã giao dịch ngân hàng. Không thêm hạn QR tự động (`expiresAt`/TTL); trạng thái “Hết hiệu lực” dựa trên `invalidatedAt` hiện có. Từ `D-047`, mỗi dòng hiển thị thêm nhãn tab nếu xác định được và tìm kiếm hỗ trợ thêm nhãn nhóm/tab.
 
 **Phạm vi:** giữ quyền xử lý ngoại lệ `REVIEW` theo `D-041`; `Employee` nhận `403` khi gọi API đối soát. Bổ sung bằng chứng xác nhận SePay sau deploy cho `D-042`: local và staging có giao dịch thật 5.000 đ tự ghi thu/đóng phiên; production đã xác nhận endpoint/auth, nhận webhook thật và xử lý ngoại lệ `REVIEW` bằng `DISMISS`. Chưa có giao dịch thật khớp phiên nào trên production.
 
@@ -153,7 +155,7 @@ Các mục `D-023`–`D-035` ghi lại cách thể hiện nghiệp vụ trong d�
 - Thanh toán, QR, `billVersion`, `bill_fingerprint`, xử lý chuyển khoản sớm và khóa gọi thêm theo tab; SePay khớp theo tab. `CALL_STAFF` theo phiên, `REQUEST_BILL` theo tab. Báo cáo và ca thu ngân vẫn cộng theo từng `Payment`; khoản bỏ về tổng hợp theo tab. Chuyển bàn giữ nguyên phiên và mọi tab.
 - Chưa làm trong đợt này: chuyển một tab sang bàn trống khác, mã nhóm, chia một món cho nhiều người, gộp hóa đơn nhiều bàn, hoàn tiền/tranh chấp và tài khoản khách.
 
-**Phạm vi thay thế:** thay thế quy tắc một khoản thu cho cả phiên và việc loại trừ tách hóa đơn trong `D-002`, `D-020`, `OQ-04` đối với trường hợp nhiều nhóm khách dùng chung một bàn; khách quen ngồi cùng nhóm vẫn dùng chung một tab/hóa đơn như trước. Giữ nguyên các giới hạn không chia một món, không gộp bàn và không hoàn tiền/tranh chấp. Thiết kế kỹ thuật chi tiết tại `multi-tab-billing/design-technical-2026-12-27.md` trong task dossier `tasks/active/multi-tab-billing/`.
+**Phạm vi thay thế:** thay thế quy tắc một khoản thu cho cả phiên và việc loại trừ tách hóa đơn trong `D-002`, `D-020`, `OQ-04` đối với trường hợp nhiều nhóm khách dùng chung một bàn; đồng thời điều chỉnh phạm vi `D-035` (QR theo tab), `D-037` (một khoản thu theo tab), `D-038`–`D-040` (SePay khóa/đóng theo tab) và `D-043` (sổ đối soát hiển thị/tìm theo nhãn tab). Khách quen ngồi cùng nhóm vẫn dùng chung một tab/hóa đơn như trước. Giữ nguyên các giới hạn không chia một món, không gộp bàn và không hoàn tiền/tranh chấp. Thiết kế kỹ thuật chi tiết tại `multi-tab-billing/design-technical-2026-12-27.md` trong task dossier `tasks/done/multi-tab-billing/`.
 
 ## Hệ quả của các quyết định ban đầu
 

@@ -221,27 +221,33 @@ CHECK (from_status IS NULL OR from_status <> to_status);
 
 Bảng chuyển trạng thái hợp lệ nên enforce ở service hoặc bằng trigger; CHECK không đủ để biểu diễn toàn bộ state machine. Nếu muốn enforce ở DB, cần một bảng `allowed_transitions` hoặc trigger.
 
-### 1.4. Check nhất quán phiên và thanh toán
+### 1.4. Check nhất quán phiên, tab và thanh toán
 
-Cập nhật 2026-12-26: các check tương ứng đã có trong migration; `payments.amount_due_vnd` khớp bill do service/transaction đảm bảo:
+Cập nhật 2026-12-27: các check tương ứng đã có trong migration; `payments.amount_due_vnd` khớp bill do service/transaction đảm bảo:
 
-- `sessions.status = 'CLOSED'` thì `closed_at`, `close_reason`, `close_source` phải có giá trị; nguồn `MANUAL` cần `closed_by_membership_id`, nguồn `SEPAY` để trống người đóng và chỉ áp dụng cho `PAYMENT_CONFIRMED`.
-- `sessions.status = 'OPEN'` thì các cột đóng đều null.
+- `bill_tabs` có CHECK trạng thái đóng/nguồn đóng/actor/voided đã nêu ở mục 1.2; `sessions` tổng hợp lý do/nguồn/người đóng/ghi chú theo sự kiện đóng tab cuối cùng.
+- `sessions.status = 'CLOSED'` thì `closed_at`, `close_reason`, `close_source` phải có giá trị; nguồn `MANUAL` cần `closed_by_membership_id`, nguồn `SEPAY` để trống người đóng và chỉ áp dụng cho `PAYMENT_CONFIRMED`; `sessions.status = 'OPEN'` thì các cột đóng đều null.
+- `bill_tabs.status = 'CLOSED'` thì `closed_at`, `close_reason`, `close_source` phải có giá trị; `MANUAL` cần `closed_by_membership_id`; `SEPAY` chỉ áp dụng cho `PAYMENT_CONFIRMED` và để trống người đóng; `VOIDED` cần `close_note`.
 - `payments.reconciliation = 'EXACT'` khi `amount_received_vnd = amount_due_vnd`; `UNDERPAID` khi nhỏ hơn; `OVERPAID` khi lớn hơn.
 - `payments.confirmation_source = 'SEPAY'` buộc `VIETQR`, `EXACT`, `sepay_transaction_id` có giá trị, `confirmed_by_membership_id` null.
-- `payments.amount_due_vnd` phải khớp bill tại thời điểm đóng; không tính lại sau.
+- `payments.amount_due_vnd` phải khớp bill của tab tại thời điểm đóng tab; không tính lại sau.
 
-## 2. Unique đã chốt ngày 2026-12-16
+## 2. Unique hiện có (cập nhật theo `D-047`)
 
 | Ràng buộc                                                                   | Lý do                                   | Cách enforce                           |
 | --------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------- |
 | `memberships(restaurant_id) WHERE role = 'OWNER' AND status = 'ACTIVE'`     | Một Owner active một quán               | Partial unique trong SQL migration     |
 | `dining_tables(restaurant_id, lower(btrim(name))) WHERE status = 'ACTIVE'`  | Tránh trùng tên bàn đang hoạt động      | Partial unique trong SQL migration     |
-| `payment_qrs(session_id) WHERE invalidated_at IS NULL`                      | Mỗi phiên một QR còn hiệu lực           | Partial unique trong SQL migration     |
+| `bill_tabs.payment_reference`                                               | Mã chuyển khoản không trùng             | Unique trong Prisma/migration          |
+| `bill_tabs(session_id, number)`                                             | Số thứ tự tab tăng duy nhất trong phiên | Unique trong Prisma/migration          |
+| `bill_tabs(session_id, id)`                                                 | Đích composite FK tab cùng phiên        | Unique trong Prisma/migration          |
+| `bill_tabs(restaurant_id, id)`                                              | Đích composite FK theo quán             | Unique trong Prisma/migration          |
+| `payment_qrs(tab_id) WHERE invalidated_at IS NULL`                          | Mỗi tab một QR còn hiệu lực             | Partial unique trong SQL migration     |
 | `order_item_options(order_item_id, option_id)`                              | Tránh trùng tuỳ chọn trong một dòng     | Unique trong Prisma schema             |
-| `payment_qrs(session_id, version)`                                          | Version QR không trùng                  | Unique trong Prisma schema             |
+| `payment_qrs(tab_id, version)`                                              | Version QR không trùng trong tab        | Unique trong Prisma schema             |
 | `payment_qrs.transfer_code`                                                 | Mã `SQ` không trùng giữa các QR         | Unique trong Prisma/migration          |
 | `payment_qrs(restaurant_id, id)`                                            | Đích composite FK cùng quán             | Unique trong Prisma/migration          |
+| `payments(tab_id)`                                                          | Mỗi tab tối đa một khoản thanh toán     | Unique trong Prisma schema             |
 | `payments.sepay_transaction_id`                                             | Một giao dịch sinh tối đa một khoản thu | Unique nullable trong Prisma/migration |
 | `sepay_transactions.provider_transaction_id`                                | Chống trùng webhook theo `id` SePay     | Unique trong Prisma/migration          |
 | `sepay_transactions(restaurant_id, id)`                                     | Đích composite FK cùng quán             | Unique trong Prisma/migration          |
@@ -254,7 +260,7 @@ Cập nhật 2026-12-26: các check tương ứng đã có trong migration; `pay
 - Brief rev2 chọn `RESTRICT`; DDL đã materialize trong migration init với FK `onDelete: Restrict`, `onUpdate: Restrict`.
 - Không dùng `CASCADE` cho dữ liệu lịch sử (`order_item_options`, `order_item_status_history`, `audit_logs`).
 - Các bảng one-to-one dùng PK = FK; xoá quán sẽ bị chặn bởi `RESTRICT`.
-- Đã dùng composite FK `(restaurant_id, id)` cho `sepay_transactions` → `payment_qrs` và `payments` → `sepay_transactions`; các quan hệ còn lại vẫn dùng single-column FK + service scoping (D-025, D-042).
+- Đã dùng composite FK `(restaurant_id, id)` cho `sepay_transactions` → `payment_qrs`, `payments` → `sepay_transactions` và `(session_id, tab_id)` cho `order_items`/`payments`/`payment_qrs`/`service_requests` → `bill_tabs`; các quan hệ còn lại vẫn dùng single-column FK + service scoping (D-025, D-042, D-047).
 
 ## 4. Khoảng trống đã xử lý khi materialize
 
@@ -269,7 +275,7 @@ Cập nhật 2026-12-26: các check tương ứng đã có trong migration; `pay
 9. [x] Chốt default cho `id`, `created_at`, `updated_at`, `status`, settings/limits.
 10. [x] Chốt các unique/partial unique ở mục 2; phần `CHECK` đã nằm trong SQL migration.
 
-Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Cập nhật 2026-12-26: các flow M1–M5, SePay reconciliation, đối soát, ca thu ngân và các thay đổi tài khoản nhân viên đã có code/e2e kiểm chứng ở các điểm chính; migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar` đã bổ sung các CHECK/unique/FK nêu trên. Kiểm thử âm từng CHECK constraint vật lý đầy đủ vẫn chưa chạy.
+Đã chạy migration/seed và integration test tenant skeleton trên Neon `seatly_db` ngày 2026-12-16. Cập nhật 2026-12-27: các flow M1–M5, SePay reconciliation, đối soát, ca thu ngân, thay đổi tài khoản nhân viên và mô hình nhiều tab (`20261227000000_add_bill_tabs`) đã có code/e2e kiểm chứng ở các điểm chính; migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar` và `20261227000000_add_bill_tabs` đã bổ sung các CHECK/unique/FK nêu trên và được áp dụng trên Neon `seatly_db`. Kiểm thử âm từng CHECK constraint vật lý đầy đủ vẫn chưa chạy.
 
 ## Liên kết
 

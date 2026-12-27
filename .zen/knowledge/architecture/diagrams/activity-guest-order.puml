@@ -1,4 +1,5 @@
 @startuml
+' Seatly activity — khách vào bàn, chọn/tạo tab và gọi món — cập nhật 2026-12-27 (D-047 multi-tab)
 skinparam shadowing false
 skinparam defaultFontName "Arial"
 skinparam dpi 300
@@ -13,31 +14,34 @@ if (QR, bàn và quán hợp lệ?) then (Không)
   :Báo lỗi;
   stop
 endif
-:Hiển thị preview bàn + phiên đang mở;
+:Hiển thị preview bàn + phiên đang mở\nvà các tab đang mở (chỉ nhãn);
 if (Bàn có phiên mở?) then (Có)
-  :Vào phiên hiện tại;
-  :Hiển thị thời lượng phiên\nvà số món chưa thanh toán;
+  if (Khách chọn tab hiện có?) then (Có)
+    :Tham gia tab đã chọn\n(token khách gắn sessionId + tabId);
+  else (Không)
+    :Tạo tab mới trong phiên\n(đặt nhãn hoặc mặc định Nhóm N);
+  endif
 else (Không)
-  :Mở phiên mới\n(nhập tên hiển thị hoặc dùng tên bàn);
+  :Mở phiên mới + tạo tab đầu tiên\n(nhập nhãn hoặc mặc định Nhóm 1);
 endif
-:Hiển thị thực đơn\n(ẩn món HIDDEN, đánh dấu SOLD_OUT);
+:Hiển thị thực đơn và đơn của riêng tab\n(chỉ thấy/thao tác món thuộc tab mình);
 :Chọn món + tuỳ chọn + ghi chú;
-if (Phiên đang tạm khóa gọi thêm?\nSePay WAITING_SERVICE/REVIEW) then (Có)
-  :Ẩn nút gửi món, hiển thị trạng thái chờ;\nkhách vẫn xem đơn và gọi nhân viên;
+if (Tab đang tạm khóa gọi thêm?\nSePay WAITING_SERVICE/REVIEW của tab) then (Có)
+  :Ẩn nút gửi món của tab, hiển thị trạng thái chờ;\nkhách vẫn xem đơn và gọi nhân viên;\ncác tab khác trong phiên vẫn gọi món bình thường;
   stop
 endif
-:Gửi batch món (idempotencyKey);
-if (Món/tuỳ chọn còn bán và hợp lệ?) then (Không)
+:Gửi batch món tới tab hiện tại (idempotencyKey);
+if (Món/tuỳ chọn còn bán và tab/phiên hợp lệ?) then (Không)
   :Báo món không khả dụng;
   stop
 endif
-:Tạo batch + item PENDING\n(snapshot tên, giá, tuỳ chọn, dueAt);
-:Vô hiệu QR thanh toán đang hiệu lực (nếu có);
-:Hiển thị trạng thái realtime;
+:Tạo OrderBatch + item PENDING mang tab_id\n(snapshot tên, giá, tuỳ chọn, dueAt);
+:Vô hiệu QR thanh toán đang hiệu lực của tab;\nchuyển giao dịch SePay chờ của tab sang REVIEW;
+:Hiển thị trạng thái realtime\n(Bàn · Nhóm);
 while (Món còn ở trạng thái đang xử lý?) is (Có)
   :Cập nhật trạng thái\n(ACCEPTED/PREPARING/READY...);
 endwhile (SERVED / REJECTED / CANCELLED)
-note right: Khách có thể huỷ món khi còn PENDING
+note right: Khách chỉ thấy và huỷ được món PENDING\nthuộc tab của mình; không thấy món tab khác
 stop
 
 @enduml

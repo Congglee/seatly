@@ -2,7 +2,7 @@
 title: Testing và quality gate cho NestJS API
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Testing và quality gate cho NestJS API
@@ -74,7 +74,7 @@ describe('Health (e2e)', () => {
 - Luôn `await app.close()` trong `afterEach` để nhả kết nối.
 - Route mặc định private; endpoint công khai phải có `@IsPublic()`, nếu không E2E sẽ nhận 401.
 - Dữ liệu test phải dọn sau mỗi suite; Seatly dùng fixture random rồi cleanup. Chạy `--runInBand` để tránh tranh chấp.
-- Seatly hiện có 10 suite/69 test E2E (gồm 24 ca checkout/SePay/reconciliation); full run pass liên tục 10/10 suite, 69/69 test (543s) trên Neon `seatly_db`. UploadThing/`EmailService` chưa có test riêng; có thể override provider bằng `overrideProvider(...)` khi cần.
+- Seatly hiện có 10 suite với 72 case E2E (gồm các ca checkout/SePay/reconciliation và các ca cô lập tab, chuyển món/cả đợt, trả từng tab, SePay khóa/auto-settle riêng tab sau `D-047`). Mốc lịch sử M5 ngày 26/12/2026 đạt 69/69 test; sau multi-tab, lần chạy full đầu ngày 27/12/2026 đạt 71/72 do một assertion schema `menu-tables`, chạy lại suite đó 9/9 — tổng 72/72 case đã đạt qua các lần chạy. UploadThing/`EmailService` chưa có test riêng; có thể override provider bằng `overrideProvider(...)` khi cần.
 
 ## 4. Chiến lược test theo tầng
 

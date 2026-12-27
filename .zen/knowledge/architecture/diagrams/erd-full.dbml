@@ -1,6 +1,6 @@
-// Seatly — ERD full (23 bảng, 18 enum, 52 quan hệ)
+// Seatly — ERD full (25 bảng, 18 enum, 69 quan hệ FK)
 // Nguồn hiện tại: apps/api/prisma/schema.prisma + migration SQL (CHECK, partial unique/index)
-// Cập nhật: 2026-12-26 (M0–M5 + SePay, đối soát, ca thu ngân, avatar)
+// Cập nhật: 2026-12-27 (D-047 multi-tab: bill_tabs, order_item_tab_moves, tab_id; bỏ payment_reference khỏi sessions)
 // Ghi chú: DBML hiển thị PK/FK/unique cơ bản; CHECK, partial unique và index hiệu năng nằm trong migration SQL.
 
 Enum RestaurantStatus {
@@ -233,7 +233,6 @@ Table sessions {
   table_id uuid [not null]
   status SessionStatus [not null]
   guest_display_name varchar(50)
-  payment_reference varchar(20) [unique, not null]
   opened_at timestamptz(3) [not null]
   opened_by_type varchar(20) [not null]
   opened_by_membership_id uuid
@@ -243,6 +242,31 @@ Table sessions {
   closed_by_membership_id uuid
   close_note varchar(200)
   updated_at timestamptz(3) [not null]
+}
+
+Table bill_tabs {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  session_id uuid [not null]
+  number integer [not null]
+  label varchar(50) [not null]
+  payment_reference varchar(20) [unique, not null]
+  status SessionStatus [not null]
+  opened_by_type varchar(20) [not null]
+  opened_by_membership_id uuid
+  opened_at timestamptz(3) [not null]
+  closed_at timestamptz(3)
+  close_reason SessionCloseReason
+  close_source SessionCloseSource
+  closed_by_membership_id uuid
+  close_note varchar(200)
+  updated_at timestamptz(3) [not null]
+
+  indexes {
+    (session_id, number) [unique]
+    (session_id, id) [unique]
+    (restaurant_id, id) [unique]
+  }
 }
 
 Table session_table_moves {
@@ -272,6 +296,7 @@ Table order_items {
   id uuid [pk]
   restaurant_id uuid [not null]
   session_id uuid [not null]
+  tab_id uuid [not null]
   batch_id uuid [not null]
   menu_item_id uuid [not null]
   name_snapshot varchar(120) [not null]
@@ -285,6 +310,16 @@ Table order_items {
   is_rushed boolean [not null]
   created_at timestamptz(3) [not null]
   updated_at timestamptz(3) [not null]
+}
+
+Table order_item_tab_moves {
+  id uuid [pk]
+  restaurant_id uuid [not null]
+  order_item_id uuid [not null]
+  from_tab_id uuid [not null]
+  to_tab_id uuid [not null]
+  moved_by_membership_id uuid [not null]
+  moved_at timestamptz(3) [not null]
 }
 
 Table order_item_options {
@@ -316,6 +351,7 @@ Table service_requests {
   id uuid [pk]
   restaurant_id uuid [not null]
   session_id uuid [not null]
+  tab_id uuid
   type ServiceRequestType [not null]
   status ServiceRequestStatus [not null]
   created_at timestamptz(3) [not null]
@@ -329,7 +365,8 @@ Table service_requests {
 Table payments {
   id uuid [pk]
   restaurant_id uuid [not null]
-  session_id uuid [unique, not null]
+  session_id uuid [not null]
+  tab_id uuid [unique, not null]
   method PaymentMethod [not null]
   amount_due_vnd integer [not null]
   amount_received_vnd integer [not null]
@@ -345,6 +382,7 @@ Table payment_qrs {
   id uuid [pk]
   restaurant_id uuid [not null]
   session_id uuid [not null]
+  tab_id uuid [not null]
   version integer [not null]
   amount_vnd integer [not null]
   payload text [not null]
@@ -355,7 +393,7 @@ Table payment_qrs {
   bill_fingerprint varchar(64)
 
   indexes {
-    (session_id, version) [unique]
+    (tab_id, version) [unique]
     (restaurant_id, id) [unique]
   }
 }
@@ -434,6 +472,10 @@ Ref: sessions.restaurant_id > restaurants.id
 Ref: sessions.table_id > dining_tables.id
 Ref: sessions.opened_by_membership_id >? memberships.id
 Ref: sessions.closed_by_membership_id >? memberships.id
+Ref: bill_tabs.restaurant_id > restaurants.id
+Ref: bill_tabs.session_id > sessions.id
+Ref: bill_tabs.opened_by_membership_id >? memberships.id
+Ref: bill_tabs.closed_by_membership_id >? memberships.id
 Ref: session_table_moves.restaurant_id > restaurants.id
 Ref: session_table_moves.session_id > sessions.id
 Ref: session_table_moves.from_table_id > dining_tables.id
@@ -444,8 +486,15 @@ Ref: order_batches.session_id > sessions.id
 Ref: order_batches.created_by_membership_id >? memberships.id
 Ref: order_items.restaurant_id > restaurants.id
 Ref: order_items.session_id > sessions.id
+Ref: order_items.tab_id > bill_tabs.id
+Ref: order_items.(session_id, tab_id) > bill_tabs.(session_id, id)
 Ref: order_items.batch_id > order_batches.id
 Ref: order_items.menu_item_id > menu_items.id
+Ref: order_item_tab_moves.restaurant_id > restaurants.id
+Ref: order_item_tab_moves.order_item_id > order_items.id
+Ref: order_item_tab_moves.from_tab_id > bill_tabs.id
+Ref: order_item_tab_moves.to_tab_id > bill_tabs.id
+Ref: order_item_tab_moves.moved_by_membership_id > memberships.id
 Ref: order_item_options.order_item_id > order_items.id
 Ref: order_item_options.option_id > menu_options.id
 Ref: order_item_status_history.restaurant_id > restaurants.id
@@ -453,14 +502,20 @@ Ref: order_item_status_history.order_item_id > order_items.id
 Ref: order_item_status_history.actor_membership_id >? memberships.id
 Ref: service_requests.restaurant_id > restaurants.id
 Ref: service_requests.session_id > sessions.id
+Ref: service_requests.tab_id >? bill_tabs.id
+Ref: service_requests.(session_id, tab_id) >? bill_tabs.(session_id, id)
 Ref: service_requests.acknowledged_by_membership_id >? memberships.id
 Ref: service_requests.closed_by_membership_id >? memberships.id
 Ref: payments.restaurant_id > restaurants.id
-Ref: payments.session_id - sessions.id
+Ref: payments.session_id > sessions.id
+Ref: payments.tab_id - bill_tabs.id
+Ref: payments.(session_id, tab_id) > bill_tabs.(session_id, id)
 Ref: payments.confirmed_by_membership_id >? memberships.id
 Ref: payments.(restaurant_id, sepay_transaction_id) >? sepay_transactions.(restaurant_id, id)
 Ref: payment_qrs.restaurant_id > restaurants.id
 Ref: payment_qrs.session_id > sessions.id
+Ref: payment_qrs.tab_id > bill_tabs.id
+Ref: payment_qrs.(session_id, tab_id) > bill_tabs.(session_id, id)
 Ref: sepay_transactions.restaurant_id > restaurants.id
 Ref: sepay_transactions.resolved_by_membership_id >? memberships.id
 Ref: sepay_transactions.(restaurant_id, payment_qr_id) >? payment_qrs.(restaurant_id, id)

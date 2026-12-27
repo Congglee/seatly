@@ -1,26 +1,26 @@
 # Seatly Web
 
-`@seatly/web` is the web app for Seatly, built with Next.js 15 and React 19. It contains the guest QR-ordering screens and the staff workspace for orders, kitchen, tables, checkout, and reports.
+`@seatly/web` is the web app for Seatly, built with Next.js 15 and React 19. It contains the guest QR-ordering screens and the staff workspace for orders, kitchen, tables, checkout, and reports. Guests use a table session with one or more payment groups (shown as tabs in the app), and staff manage those groups, orders, and payments.
 
 For the product overview, local setup, demo accounts, and screenshots, see the root [README](../../README.md). For backend details, see [apps/api/README.md](../api/README.md).
 
 ## What this app includes
 
-| Screen                 | Route                     | Who uses it     | What it does                                                                               |
-| ---------------------- | ------------------------- | --------------- | ------------------------------------------------------------------------------------------ |
-| Guest entry            | `/t/[token]`              | Guest           | Opens or joins the table visit from a static QR code.                                      |
-| Guest menu             | `/guest/menu`             | Guest           | Browses the menu, chooses options and notes, and sends order rounds.                       |
-| Guest order status     | `/guest/orders`           | Guest           | Follows dish progress, calls staff, shows the payment QR, and reports a transfer.          |
-| Sign in                | `/login`                  | Staff           | Email and password sign-in; each role goes to its main screen.                             |
-| Dashboard              | `/manage/dashboard`       | Owner           | Revenue, visits, top dishes, and payment overview.                                         |
-| Orders and service     | `/manage/orders`          | Owner, Employee | Active orders by table, guest requests, delivery, and checkout.                            |
-| Kitchen                | `/manage/kitchen`         | Owner, Kitchen  | Cooking queue, ready dishes, history, alerts, and daily performance.                       |
-| Tables                 | `/manage/tables`          | Owner, Employee | Tables, QR codes and printing, status, and moving a visit.                                 |
-| Dishes                 | `/manage/dishes`          | Owner, Employee | Categories, dishes, options, availability, and dish photos.                                |
-| Cashier shifts         | `/manage/cashier-shifts`  | Owner, Employee | Open or close a shift, review totals, and view shift history.                              |
-| Payment reconciliation | `/manage/payment-reviews` | Owner           | Confirmed payments, bank transactions, payment QR states, and exceptions.                  |
-| Staff accounts         | `/manage/accounts`        | Owner           | Create and edit staff, change roles, reset passwords, and activate or deactivate accounts. |
-| Settings               | `/manage/settings`        | Owner, Employee | Profile, appearance, receiving account, limits, and change history.                        |
+| Screen                 | Route                     | Who uses it     | What it does                                                                                                                                                                                     |
+| ---------------------- | ------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Guest entry            | `/t/[token]`              | Guest           | Opens the table session from a QR code; creates the first payment group on an empty table, or lets the guest choose an open group or create a new one.                                           |
+| Guest menu             | `/guest/menu`             | Guest           | Browses the menu, chooses options and notes, and sends order rounds for the guest's payment group.                                                                                               |
+| Guest order status     | `/guest/orders`           | Guest           | Follows the group's dishes, cancels dishes still waiting for the kitchen in that group, calls staff, requests the bill for the group, shows the group's payment QR code, and reports a transfer. |
+| Sign in                | `/login`                  | Staff           | Email and password sign-in; each role goes to its main screen.                                                                                                                                   |
+| Dashboard              | `/manage/dashboard`       | Owner           | Revenue, sessions, top dishes, and payment overview; payment counts are per paid group, and groups left without paying are counted per group.                                                    |
+| Orders and service     | `/manage/orders`          | Owner, Employee | Orders grouped by table and payment group, guest requests, delivery, moving dishes or whole order rounds between open groups, bulk actions, and per-group checkout.                              |
+| Kitchen                | `/manage/kitchen`         | Owner, Kitchen  | Cooking queue, ready dishes, history, alerts, and daily performance; dishes are grouped by table and payment group, and no payment data is shown.                                                |
+| Tables                 | `/manage/tables`          | Owner, Employee | Tables, QR codes and printing, status, open payment group count, and moving a session with all its groups.                                                                                       |
+| Dishes                 | `/manage/dishes`          | Owner, Employee | Categories, dishes, options, availability, and dish photos.                                                                                                                                      |
+| Cashier shifts         | `/manage/cashier-shifts`  | Owner, Employee | Open or close a shift, review totals counted from confirmed group payments, and view shift history.                                                                                              |
+| Payment reconciliation | `/manage/payment-reviews` | Owner           | Confirmed group payments, bank transactions, payment QR states, and payment issues; rows show the table and group, and search matches the group name.                                            |
+| Staff accounts         | `/manage/accounts`        | Owner           | Create and edit staff, change roles, reset passwords, and activate or deactivate accounts.                                                                                                       |
+| Settings               | `/manage/settings`        | Owner, Employee | Profile, appearance, receiving account, limits, and change history.                                                                                                                              |
 
 The home path `/` sends staff to sign-in or to their role's main screen. Navigation shows only the areas allowed for the signed-in role, and protected screens check the role before loading.
 
@@ -35,18 +35,19 @@ flowchart LR
   Browser -.->|Live updates| API
 ```
 
-Sign-in details for staff and table access for guests stay in protected cookies managed by the web app, so the browser does not store access tokens itself.
+The web app handles staff sign-in and guest table access securely on its server side.
 
 ### Staff and guest access
 
 - Staff sign in with email and password. Their role (Owner, Employee, or Kitchen) decides which screens and actions are available. A valid session refreshes on its own; an expired session returns the user to the sign-in screen.
-- Guests need no account. Scanning a table QR code opens or joins that table's current visit. If the visit has closed or access has expired, the app asks them to scan the QR code again.
-- Guest devices share one table visit, so separate phones can order onto the same bill. Guests never see staff screens or credentials.
-- Staff and guests only receive updates for their own restaurant or table visit.
+- Owner and Employee can create and rename payment groups and move individual dishes or whole order rounds between open groups at the same table. Moving a table moves the whole session with all its groups. Kitchen sees table and group names but no payment data.
+- Guests need no account and never see staff screens or credentials. Scanning a table QR code on an empty table creates the session and the first payment group (named automatically or given an optional name). If the table already has an open session, the guest sees its open groups and chooses one or creates a new group; there are no group join codes.
+- A guest device is tied to one payment group. Multiple devices that choose the same group share its orders and bill, while guests only see and operate on their own group. Guests can cancel dishes still waiting for the kitchen in their group.
+- When a group or the table session closes, or guest access expires, the guest scans the table QR code again to choose or create a group. A group closed with payment shows its payment result instead.
 
 ### Live updates
 
-Changes to orders, dishes, service requests, tables, and payments appear on open screens without reloading. The live connection retries after short network problems and stops when sign-in or table access is no longer valid.
+Changes to orders, dishes, service requests, tables, payment groups, payment QR codes and payment state, and payments appear on open screens without reloading. Guest screens receive updates for their chosen group and the table session; kitchen screens receive table and group names but no payment data. The live connection retries after short network problems and stops when sign-in or guest access is no longer valid.
 
 ### Code layout
 
@@ -144,7 +145,7 @@ There are no browser end-to-end tests in this app; the API end-to-end tests cove
 
 - **The app says it cannot reach the backend:** make sure the API is running and `NEXT_PUBLIC_API_URL` points to it.
 - **Table QR links or print previews use the wrong address:** set `NEXT_PUBLIC_APP_URL` to the public web address.
-- **Sign-in keeps returning to the login screen:** check the API sign-in endpoints, browser cookies, and that the API is reachable.
+- **Sign-in keeps returning to the login screen:** check the API sign-in endpoints, browser session, and that the API is reachable.
 - **Live updates stop working:** make sure the browser can reach the API and that any reverse proxy allows WebSocket connections.
-- **A guest is asked to scan the QR code again:** the table visit ended or access expired; scan the table QR code again.
+- **A guest is asked to scan the QR code again:** the payment group or table session closed, or guest access expired; scan the table QR code again and choose or create a group. A group closed with payment shows its payment result instead.
 - **Dish photos fail to load:** the image host must be allowed in `next.config.ts`.

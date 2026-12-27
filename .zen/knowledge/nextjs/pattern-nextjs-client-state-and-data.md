@@ -2,7 +2,7 @@
 title: Client state, TanStack Query và Zustand trong App Router
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Client state, TanStack Query và Zustand trong App Router
@@ -70,7 +70,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
 
 ### Mutation, invalidation và đồng bộ nhiều nguồn
 
-- Sau mutation thành công, invalidate các query bị ảnh hưởng (ví dụ tạo order → list, session, bill/QR); nếu socket đã đảm nhận refetch, tránh làm thêm `onSuccess: invalidateQueries` cho cùng key để không gọi API hai lần — chọn một nơi sở hữu việc đồng bộ.
+- Sau mutation thành công, invalidate các query bị ảnh hưởng (ví dụ tạo order → danh sách đơn của tab, chi tiết tab/bill, QR của tab; chuyển món → cả tab nguồn và tab đích); nếu socket đã đảm nhận refetch, tránh làm thêm `onSuccess: invalidateQueries` cho cùng key để không gọi API hai lần — chọn một nơi sở hữu việc đồng bộ.
 - Nếu nhiều tab/role dùng chung máy, key nên phân biệt phạm vi người dùng/session hoặc clear cache khi đăng xuất/đăng nhập tài khoản khác.
 - Logout/đổi tài khoản: `queryClient.clear()`; lỗi unauthorized terminal: clear rồi điều hướng login (xem [phiên đăng nhập](./pattern-nextjs-auth-session-refresh.md)).
 
@@ -92,7 +92,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
 ## 5. Hiện trạng Seatly (Observed)
 
 - `apps/web/src/providers/query-provider.tsx` tạo `QueryClient` trong state, cấu hình retry như mục 2; `apps/web/src/providers/auth-provider.tsx` cung cấp `profile` từ Server layout, lắng nghe `seatly:unauthorized` để `clear` cache và điều hướng `/login`.
-- `apps/web/src/queries/*` tổ chức query key theo tài nguyên (`orders`, `guest`, `checkout`, `paymentQr`…), mutation gọi `invalidateQueries` theo root key; socket realtime gọi invalidate/refetch để đồng bộ sự kiện.
+- `apps/web/src/queries/*` tổ chức query key theo tài nguyên (`orders`, `guest`/tab, `checkout`, `paymentQr`…), mutation gọi `invalidateQueries` theo root key (với multi-tab cần làm mới cả tab nguồn/đích và dữ liệu bàn liên quan); socket realtime gọi invalidate/refetch để đồng bộ sự kiện.
 - Client state chủ yếu nằm trong URL (`useSearchParams` cho filter/page ở các trang `manage/*`) và state component; chưa có Zustand/Redux.
 
 ## 6. Liên quan

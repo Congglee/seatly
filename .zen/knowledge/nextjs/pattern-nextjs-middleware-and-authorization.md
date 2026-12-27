@@ -2,7 +2,7 @@
 title: Middleware, guard và phân quyền trong Next.js App Router
 type: knowledge
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Middleware, guard và phân quyền trong Next.js App Router
