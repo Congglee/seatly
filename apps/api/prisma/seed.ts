@@ -63,7 +63,7 @@ const tenants: TenantSeed[] = [
   },
   {
     key: 'b',
-    name: 'Quán B - Demo',
+    name: 'Quán B - Sample',
     address: '2 Đường Seed, Quận 1',
     phone: '0900000002',
     tableCount: 10,
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   const historyClosedAt = addMinutes(now, -60)
   const openNow = addMinutes(now, -20)
   const openBatchAt = addMinutes(openNow, 5)
-  const resetDemo = process.argv.includes('--reset')
+  const resetSample = process.argv.includes('--reset')
   const seededRestaurantIds = tenants.map((tenant) => seedId(`restaurant:${tenant.key}`))
   const seededUserIds = tenants.flatMap((tenant) =>
     staffRoles.map((staffRole) => seedId(`user:${tenant.key}:${staffRole.key}`)),
@@ -210,7 +210,7 @@ async function main(): Promise<void> {
 
   const summary = await prisma.$transaction(
     async (tx) => {
-      if (resetDemo) {
+      if (resetSample) {
         const seededMemberships = await tx.membership.findMany({
           where: { restaurantId: { in: seededRestaurantIds } },
           select: { userId: true },
@@ -294,14 +294,14 @@ async function main(): Promise<void> {
           update: {
             bankBin: '970436',
             accountNumber: '0123456789',
-            accountHolderName: 'SEATLY DEMO',
+            accountHolderName: 'SEATLY SAMPLE',
             isEnabled: tenant.paymentEnabled,
           },
           create: {
             restaurantId,
             bankBin: '970436',
             accountNumber: '0123456789',
-            accountHolderName: 'SEATLY DEMO',
+            accountHolderName: 'SEATLY SAMPLE',
             isEnabled: tenant.paymentEnabled,
           },
         })
@@ -894,7 +894,7 @@ async function main(): Promise<void> {
   )
 
   console.log(
-    `${resetDemo ? 'Reset and seed' : 'Seed'} complete: ${summary.restaurantCount} restaurants, ${summary.tableCount} tables, ${summary.menuItemCount} menu items, ${summary.optionCount} options, ${summary.orderItemCount} order items`,
+    `${resetSample ? 'Reset and seed' : 'Seed'} complete: ${summary.restaurantCount} restaurants, ${summary.tableCount} tables, ${summary.menuItemCount} menu items, ${summary.optionCount} options, ${summary.orderItemCount} order items`,
   )
 }
 

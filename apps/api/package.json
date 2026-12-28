@@ -28,7 +28,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:reset-demo": "tsx prisma/seed.ts --reset",
+    "db:reset-sample": "tsx prisma/seed.ts --reset",
     "format": "prettier --write \"{src,scripts,test}/**/*.{ts,tsx}\" \"eslint.config.mjs\"",
     "format:check": "prettier --check \"{src,scripts,test}/**/*.{ts,tsx}\" \"eslint.config.mjs\"",
     "verify": "pnpm format:check && pnpm lint:check && pnpm typecheck && pnpm test && pnpm build"

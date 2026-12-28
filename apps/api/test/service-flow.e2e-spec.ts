@@ -21,7 +21,7 @@ jest.setTimeout(120_000)
 const seedPassword = process.env.SEED_STAFF_PASSWORD
 
 if (!seedPassword) {
-  throw new Error('SEED_STAFF_PASSWORD is required to run demo flow e2e tests')
+  throw new Error('SEED_STAFF_PASSWORD is required to run service flow e2e tests')
 }
 
 type RoleKey = 'owner' | 'employee' | 'kitchen'
@@ -62,7 +62,7 @@ const toVietnamDate = (value: string | Date) => {
   return `${getPart('year')}-${getPart('month')}-${getPart('day')}`
 }
 
-describe('MVP demo flow (e2e)', () => {
+describe('MVP service flow (e2e)', () => {
   let app: INestApplication<App>
   let prisma: PrismaService
   let hashingService: HashingService
@@ -314,8 +314,8 @@ describe('MVP demo flow (e2e)', () => {
     }
   })
 
-  it('runs the MVP demo flow from QR ordering to cash payment and Owner report', async () => {
-    const tenant = await createTenantFixture('demo-flow-e2e')
+  it('runs the MVP service flow from QR ordering to cash payment and Owner report', async () => {
+    const tenant = await createTenantFixture('service-flow-e2e')
     const ownerAuth = auth(tenant, 'owner')
     const employeeAuth = auth(tenant, 'employee')
     const kitchenAuth = auth(tenant, 'kitchen')
@@ -445,7 +445,7 @@ describe('MVP demo flow (e2e)', () => {
     expect(tablePreview.status).toBe(200)
 
     const openSessionResponse = await http().post(`/guest/tables/${tableThree.qrToken}/tabs`).send({
-      label: 'Khách demo',
+      label: 'Khách mẫu',
     })
     expect(openSessionResponse.status).toBe(200)
     const sessionId = openSessionResponse.body.session.id as string
@@ -567,7 +567,7 @@ describe('MVP demo flow (e2e)', () => {
       sessionId,
       sessionStatus: 'OPEN',
       tabNumber: 1,
-      tabLabel: 'Khách demo',
+      tabLabel: 'Khách mẫu',
       tabStatus: 'OPEN',
       tableId: tableThree.id,
       tableName: 'Bàn 3',

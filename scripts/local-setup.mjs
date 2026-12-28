@@ -164,7 +164,7 @@ const start = () => {
 const command = process.argv[2]
 
 if (!command || command === '--help' || command === '-h') {
-  console.log('Usage: node scripts/local-demo.mjs <setup|start>')
+  console.log('Usage: node scripts/local-setup.mjs <setup|start>')
   console.log('  setup  Build shared contracts, generate Prisma client, apply migrations, seed data')
   console.log('  start  Run the API and web dev servers together')
   process.exit(command ? 0 : 1)

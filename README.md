@@ -18,8 +18,8 @@ Seatly is a web app for a single family restaurant in one location. Guests scan 
 - [How a table session works](#how-a-table-session-works)
 - [Features](#features)
 - [Architecture](#architecture)
-- [Quick start](#quick-start)
-- [Demo data and walkthrough](#demo-data-and-walkthrough)
+- [Local setup](#local-setup)
+- [Sample data and accounts](#sample-data-and-accounts)
 - [Payment modes](#payment-modes)
 - [Screenshots](#screenshots)
 - [Verification](#verification)
@@ -35,7 +35,7 @@ Seatly runs one restaurant's full service cycle on sample data:
 | **Employee** | Serves tables, marks dishes as delivered, handles guest requests, manages dishes and tables within permissions, creates and renames payment groups, moves dishes or whole order rounds between open groups, confirms payments per group, and runs cashier shifts.                                                                 |
 | **Owner**    | Manages the menu, tables, receiving bank account, staff accounts, limits, and change history; reviews the dashboard, cashier shifts, payments, and payment issues; can also work kitchen and service tasks.                                                                                                                       |
 
-The demo starts with sample staff accounts. Public sign-up, platform administration, subscriptions, internal wallets, multiple branches, merging bills across tables, splitting a single dish across payers, moving one payment group to an empty table, group join codes, guest accounts, refunds, disputes, reservations, delivery, inventory, cost accounting, HR, POS or printer integrations, custom domains, and advanced analytics or AI are not part of the demo. Multiple payment groups inside one table session are supported.
+Seatly starts with sample staff accounts. Public sign-up, platform administration, subscriptions, internal wallets, multiple branches, merging bills across tables, splitting a single dish across payers, moving one payment group to an empty table, group join codes, guest accounts, refunds, disputes, reservations, delivery, inventory, cost accounting, HR, POS or printer integrations, custom domains, and advanced analytics or AI are not part of Seatly. Multiple payment groups inside one table session are supported.
 
 ## How a table session works
 
@@ -115,52 +115,123 @@ seatly/
 └─ .github/       Automated checks
 ```
 
-## Quick start
+## Local setup
 
-Requirements: Node.js 24.19 or newer and pnpm 11.5 or newer.
+The steps below show how to run Seatly on your own computer with a Neon PostgreSQL database.
 
-1. Install dependencies:
+### Requirements
 
-   ```bash
-   pnpm install
-   ```
+- Git
+- Node.js 24.19 or newer
+- pnpm 11.5 or newer
+- A Neon account and project for PostgreSQL (the API uses `@prisma/adapter-neon`)
 
-2. Copy `apps/api/.env.example` to `apps/api/.env` and fill the required values: `DATABASE_URL`, `DIRECT_URL`, `ACCESS_TOKEN_SECRET`, and `SEED_STAFF_PASSWORD`. Email, image upload, and SePay settings are optional. See [apps/api/README.md](apps/api/README.md#environment-variables) for details.
+Check the installed versions:
 
-3. Copy `apps/web/.env.example` to `apps/web/.env.local`:
+```bash
+node --version
+pnpm --version
+```
 
-   ```dotenv
-   NEXT_PUBLIC_API_URL=http://localhost:8080
-   NEXT_PUBLIC_APP_URL=http://localhost:3000
-   ```
+### 1. Get the source code
 
-4. Prepare the shared code, database, and sample data:
+```bash
+git clone https://github.com/Congglee/seatly.git
+cd seatly
+```
 
-   ```bash
-   pnpm local:setup
-   ```
+If you already have the repository, run the remaining steps from its root directory.
 
-5. Start the web app and API together:
+### 2. Install dependencies
 
-   ```bash
-   pnpm local:start
-   ```
+```bash
+pnpm install
+```
 
-   Open `http://localhost:3000`. The API runs at `http://localhost:8080`, with interactive API documentation at `/docs`.
+### 3. Create the database
 
-Each step can also be run separately; the web and API READMEs list the individual commands. To reset sample data, use `pnpm --filter @seatly/api db:reset-demo`. It recreates only sample restaurants A, B, and C.
+1. Sign in to [Neon](https://console.neon.tech/) and create a project, or open an existing project.
+2. Open the project's **Connect** dialog or connection details.
+3. Copy the **Pooled connection** string for `DATABASE_URL`.
+4. Copy the **Direct connection** string for `DIRECT_URL`.
 
-## Demo data and walkthrough
+Seatly uses Neon's serverless driver through `@prisma/adapter-neon`. Keep the connection strings and their query parameters, including `sslmode=require`, intact. The database can start empty; the setup command creates the schema and sample data. Do not commit these values.
 
-The sample data creates three restaurants:
+### 4. Configure the API environment
 
-| Restaurant            | Tables | Used for               |
-| --------------------- | ------ | ---------------------- |
-| Restaurant A - Quota  | 30     | Limit checks           |
-| Restaurant B - Demo   | 10     | Main demo              |
-| Restaurant C - Tenant | 30     | Data separation checks |
+Copy `apps/api/.env.example` to `apps/api/.env`, then fill in the required values:
 
-For the demo, use **Restaurant B - Demo** and sign in with:
+| Variable              | Value                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `DATABASE_URL`        | Pooled Neon connection string                                              |
+| `DIRECT_URL`          | Direct Neon connection string; used by Prisma migrations and setup scripts |
+| `ACCESS_TOKEN_SECRET` | Random secret of at least 32 characters                                    |
+| `SEED_STAFF_PASSWORD` | Password for the sample staff accounts; at least 6 characters              |
+
+Keep `NODE_ENV=development` and `PORT=8080` unless you need different values. Leave optional settings empty for a first local run: `UPLOADTHING_TOKEN` enables dish image uploads, `RESEND_API_KEY`/`MAIL_FROM` configure email, and `SEPAY_*` settings enable optional SePay transfer matching (disabled by default). See [apps/api/README.md](apps/api/README.md#environment-variables) for all variables.
+
+### 5. Configure the web app environment
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` and keep these local values:
+
+```dotenv
+NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+TRUSTED_PROXY_HOPS=1
+```
+
+`NEXT_PUBLIC_API_URL` is the address the Next.js server uses to reach the API. `NEXT_PUBLIC_APP_URL` is used to build table QR links and print previews. If you change either port, update both `.env` files and restart the app.
+
+### 6. Prepare the database and sample data
+
+```bash
+pnpm local:setup
+```
+
+`pnpm local:setup` builds the shared package, generates the Prisma client, applies pending migrations using `DIRECT_URL`, and seeds the sample restaurants, staff accounts, menu, tables, and QR data.
+
+### 7. Start the API and web app
+
+```bash
+pnpm local:start
+```
+
+Open `http://localhost:3000`. The API runs at `http://localhost:8080`, with interactive API documentation at `http://localhost:8080/docs`. Press `Ctrl+C` to stop both processes.
+
+To run the services separately in two terminals, run these commands after the setup step succeeds:
+
+```bash
+pnpm --filter @seatly/api dev
+```
+
+```bash
+pnpm --filter @seatly/web dev
+```
+
+### First sign-in
+
+Sign in at `http://localhost:3000/login` as `owner.b@seatly.local` using the value of `SEED_STAFF_PASSWORD`. The sample data creates three restaurants; use **Restaurant B - Sample** for the main local working data.
+
+After signing in, open **Tables** to copy a table's guest link or show its QR code in another browser window. Sign in as `kitchen.b@seatly.local` and `employee.b@seatly.local` in separate windows to follow the kitchen and service flows. See [Sample data and accounts](#sample-data-and-accounts) for the other accounts and the reset command.
+
+### Setup troubleshooting
+
+- `Invalid environment configuration`: check that all required variables in `apps/api/.env` are present and that `ACCESS_TOKEN_SECRET` has at least 32 characters and `SEED_STAFF_PASSWORD` at least 6.
+- Database connection or migration errors: confirm `DATABASE_URL` is the pooled Neon string, `DIRECT_URL` is the direct Neon string, and the Neon project is active.
+- Port already in use: change `PORT` in `apps/api/.env`, update `NEXT_PUBLIC_API_URL` in `apps/web/.env.local` (and `NEXT_PUBLIC_APP_URL` if you change the web port), then restart the app.
+- To restore the sample data, run `pnpm --filter @seatly/api db:reset-sample`. It recreates only sample restaurants A, B, and C; use it only on a database whose sample data you are willing to reset.
+
+## Sample data and accounts
+
+The seed creates three restaurants:
+
+| Restaurant            | Tables | Purpose                 |
+| --------------------- | ------ | ----------------------- |
+| Restaurant A - Quota  | 30     | Limit and quota checks  |
+| Restaurant B - Sample | 10     | Main local working data |
+| Restaurant C - Tenant | 30     | Data separation checks  |
+
+Each sample restaurant has three staff accounts. Replace `b` with `a` or `c` for the other restaurants:
 
 | Role     | Email                     |
 | -------- | ------------------------- |
@@ -168,17 +239,9 @@ For the demo, use **Restaurant B - Demo** and sign in with:
 | Employee | `employee.b@seatly.local` |
 | Kitchen  | `kitchen.b@seatly.local`  |
 
-The password for every sample staff account is the value of `SEED_STAFF_PASSWORD`.
+The password for every sample staff account is the value of `SEED_STAFF_PASSWORD` in `apps/api/.env`. The seed also creates menu categories, dishes with photos and options, tables with QR codes, and sample sessions with a default payment group.
 
-Recommended flow for a two-group demo on a fresh table (for example Table 3 with Group 1 paid by cash and Group 2 paid by VietQR):
-
-1. Open the Tables screen and show a table's QR code or guest link. Open the link in two browser windows: the first guest opens the empty table, optionally names the group, and sends an order round; the second guest sees the open group, either joins it or creates a second payment group, and sends another round. Each payment group has its own bill, payment QR code, and ordering pause.
-2. As Kitchen, accept dishes, reject one unavailable dish with a reason, prepare the rest, and mark them ready for pickup. Show the queue grouped by table and payment group with bulk actions, alerts, and today's performance.
-3. As Employee, deliver dishes and mark them delivered, respond to a call-staff request, then open checkout for one group (for example Group 1 by cash). Confirm that its group closes while the table stays open for the other group. Check out the second group (for example Group 2 by a checked VietQR transfer) and confirm that the last group closes the session, frees the table, and that the owner's revenue increases by the amounts received.
-4. As Employee or Owner, open a cashier shift on the Cashier shifts screen, review the totals from confirmed group payments, close the shift with counted cash, and confirm that the payment history still matches.
-5. As Owner, review the dashboard (payment counts per paid group and groups left without paying counted per group) and the payment reconciliation ledger with table and group labels.
-
-Demo notes:
+### Local behavior notes
 
 - The Staff accounts screen creates and edits staff accounts, changes roles, resets passwords, and activates or deactivates accounts within the staff limit; changes are recorded in history.
 - The profile form saves display name and avatar. To change a password, use Reset password in Staff accounts; the Settings page only shows guidance.
@@ -200,7 +263,7 @@ Setup, settings, and current verification status are documented in [apps/api/REA
 
 ## Screenshots
 
-The screenshots below were captured from the local app using the seeded **Restaurant B - Demo** data. A guest visit at Table 3 is split into two payment groups: a cash group (Group 1) and a VietQR group (Group 2), with grouped Orders and Kitchen boards, per-group checkout, and the owner dashboard and reconciliation ledger after payment.
+The screenshots below were captured from the local app using the seeded **Restaurant B - Sample** data. A guest visit at Table 3 is split into two payment groups: a cash group (Group 1) and a VietQR group (Group 2), with grouped Orders and Kitchen boards, per-group checkout, and the owner dashboard and reconciliation ledger after payment.
 
 | Screen                     | Preview                                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

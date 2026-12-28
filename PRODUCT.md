@@ -19,7 +19,7 @@ Seatly supports one family restaurant at one location. Four groups share the wor
 
 During a busy meal, a table may order again while the kitchen is still making earlier dishes. Seatly shows each person what the table ordered, what still needs attention, and what the restaurant has collected, according to their role.
 
-The working demo should take one table from its first QR scan through two rounds of orders, preparation, delivery, payment, and release. The owner should be able to verify the exact change in daily revenue. Separate sample restaurants are used to test data isolation.
+A complete sample flow should take one table from its first QR scan through two rounds of orders, preparation, delivery, payment, and release. The owner should be able to verify the exact change in daily revenue. Separate sample restaurants are used to test data isolation.
 
 ## Positioning
 
@@ -29,7 +29,7 @@ For example, table 6 orders two rice dishes on “Nhóm 1”. Another diner in t
 
 ## Operating Context
 
-The [reference scenario](.zen/knowledge/domain/context-seatly-business.md) assumes 15–30 tables, 3–6 servers, 1–2 kitchen workers, and visits of 30–60 minutes. The specific restaurant and field observations remain unconfirmed. The sample restaurant used for the demo has 10 tables.
+The [reference scenario](.zen/knowledge/domain/context-seatly-business.md) assumes 15–30 tables, 3–6 servers, 1–2 kitchen workers, and visits of 30–60 minutes. The specific restaurant and field observations remain unconfirmed. The main sample restaurant has 10 tables.
 
 Two distinctions matter during a rush. A `READY` dish still needs a server to deliver it and mark it `SERVED`. A diner can report a transfer before anyone has verified that the money reached the restaurant.
 
@@ -54,7 +54,7 @@ Cashier shift reconciliation is implemented for one shared open shift per restau
 
 ## Evidence on Hand
 
-The [guest menu](apps/web/src/app/guest/menu/guest-menu-view.tsx) loads the session and menu through API queries, submits order batches, and pauses ordering when a matched transfer is waiting for delivery. The [API demo test](apps/api/test/demo-flow.e2e-spec.ts) covers ordering, kitchen updates, delivery, a service request, cash settlement, and the owner's revenue report. The [checkout tests](apps/api/test/checkout.e2e-spec.ts) cover manual VietQR handling, bill changes, signed SePay webhook reconciliation (waiting deliveries, owner reviews, no double collection, ordering locks), cashier-shift pending-transfer warnings, and confirmation timestamps after concurrent lock waits. These checks use synthetic fixtures and signed mock deliveries; the integration was also verified with real transfer notifications and a receiving account in local development and staging. Staging was verified with a real 5,000 VND transfer that auto-settled and closed the session; production received a real webhook retry and stored a review exception that the owner dismissed, with no matched production transfer verified yet. Development, staging, and production are deployed with migrations applied before this documentation and shift-alignment change.
+The [guest menu](apps/web/src/app/guest/menu/guest-menu-view.tsx) loads the session and menu through API queries, submits order batches, and pauses ordering when a matched transfer is waiting for delivery. The [API service-flow test](apps/api/test/service-flow.e2e-spec.ts) covers ordering, kitchen updates, delivery, a service request, cash settlement, and the owner's revenue report. The [checkout tests](apps/api/test/checkout.e2e-spec.ts) cover manual VietQR handling, bill changes, signed SePay webhook reconciliation (waiting deliveries, owner reviews, no double collection, ordering locks), cashier-shift pending-transfer warnings, and confirmation timestamps after concurrent lock waits. These checks use synthetic fixtures and signed mock deliveries; the integration was also verified with real transfer notifications and a receiving account in local development and staging. Staging was verified with a real 5,000 VND transfer that auto-settled and closed the session; production received a real webhook retry and stored a review exception that the owner dismissed, with no matched production transfer verified yet. Development, staging, and production are deployed with migrations applied before this documentation and shift-alignment change.
 
 ## Product Principles
 

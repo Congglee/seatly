@@ -2,7 +2,7 @@
 
 `@seatly/api` is the backend for Seatly, built with NestJS, Prisma, and PostgreSQL. It stores the restaurant data and live updates used by the web app, manages staff accounts and access, and enforces the rules for tables, ordering, kitchen work, payments, and reports.
 
-For the product overview, local setup, demo data, and screenshots, see the root [README](../../README.md). For frontend details, see [apps/web/README.md](../web/README.md).
+For the product overview, local setup, sample data, and screenshots, see the root [README](../../README.md). For frontend details, see [apps/web/README.md](../web/README.md).
 
 ## What the API handles
 
@@ -63,7 +63,7 @@ Run from the repository root:
 | `pnpm --filter @seatly/api db:migrate`        | Create and apply a database change in development.                   |
 | `pnpm --filter @seatly/api db:migrate:deploy` | Apply pending database changes.                                      |
 | `pnpm --filter @seatly/api db:seed`           | Load sample restaurants, staff, menu, and tables.                    |
-| `pnpm --filter @seatly/api db:reset-demo`     | Reset and reload only sample restaurants A, B, and C; use with care. |
+| `pnpm --filter @seatly/api db:reset-sample`   | Reset and reload only sample restaurants A, B, and C; use with care. |
 
 ### Sample data
 
@@ -72,7 +72,7 @@ The seed creates three restaurants:
 | Restaurant            | Tables | Used for               |
 | --------------------- | ------ | ---------------------- |
 | Restaurant A - Quota  | 30     | Limit checks           |
-| Restaurant B - Demo   | 10     | Main demo              |
+| Restaurant B - Sample | 10     | Main sample            |
 | Restaurant C - Tenant | 30     | Data separation checks |
 
 Each restaurant has three staff accounts: `owner.b@seatly.local`, `employee.b@seatly.local`, and `kitchen.b@seatly.local`. Replace `b` with `a` or `c` for the other sample restaurants. The password is the value of `SEED_STAFF_PASSWORD`. The seed also creates menu categories, dishes with photos and options, and table QR codes. Seeded table sessions include one default payment group.
@@ -149,7 +149,7 @@ Staff routes require a staff sign-in and are limited to that restaurant. Guest t
 SePay matching is off by default. To connect a bank account:
 
 1. In Seatly as Owner, open **Settings → Receiving money** and save the receiving bank account: 6-digit bank code, account number, account holder name, and enable it. This account must match the SePay bank code and gateway settings.
-2. Add the SePay values to `apps/api/.env` (never commit them): `SEPAY_ENABLED=true`, `SEPAY_RESTAURANT_ID`, `SEPAY_BANK_BIN`, `SEPAY_GATEWAY`, and either `SEPAY_WEBHOOK_SECRET` or `SEPAY_API_KEY`. For the demo restaurant, use Restaurant B's restaurant ID from the database or sample data.
+2. Add the SePay values to `apps/api/.env` (never commit them): `SEPAY_ENABLED=true`, `SEPAY_RESTAURANT_ID`, `SEPAY_BANK_BIN`, `SEPAY_GATEWAY`, and either `SEPAY_WEBHOOK_SECRET` or `SEPAY_API_KEY`. For the sample restaurant, use Restaurant B's restaurant ID from the database or sample data.
 3. In SePay's dashboard, create a **money in** notification (webhook) pointing to your public HTTPS API at `https://<public-api-host>/webhooks/sepay` (`/sepay/webhook` and `/payments/sepay/webhook` also work):
    - Use the same shared secret to sign notifications, or use API key authentication.
    - Use JSON payloads.
@@ -201,7 +201,7 @@ Before running the API on its own, build the shared package with `pnpm --filter 
 ## Testing
 
 - **Unit tests:** Jest files matching `src/**/*.spec.ts`, run with `pnpm --filter @seatly/api test`.
-- **End-to-end tests:** files in `test/*.e2e-spec.ts`. They cover sign-in, the full demo flow, checkout and SePay, guardrails, menu and tables, orders and kitchen (including keeping payment groups separate and moving dishes or order rounds between groups), reports, service requests, and restaurant isolation. They need a prepared `DATABASE_URL` and `SEED_STAFF_PASSWORD`, create their own test data, and remove it afterward.
+- **End-to-end tests:** files in `test/*.e2e-spec.ts`. They cover sign-in, the full service flow, checkout and SePay, guardrails, menu and tables, orders and kitchen (including keeping payment groups separate and moving dishes or order rounds between groups), reports, service requests, and restaurant isolation. They need a prepared `DATABASE_URL` and `SEED_STAFF_PASSWORD`, create their own test data, and remove it afterward.
 
 Run one end-to-end file at a time:
 

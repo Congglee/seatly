@@ -36,22 +36,22 @@ describeWithDatabase('Tenant isolation skeleton (e2e)', () => {
       SELECT r.name, count(t.id)::int AS table_count
       FROM restaurants r
       JOIN dining_tables t ON t.restaurant_id = r.id
-      WHERE r.name IN ('Quán A - Quota', 'Quán B - Demo', 'Quán C - Tenant')
+      WHERE r.name IN ('Quán A - Quota', 'Quán B - Sample', 'Quán C - Tenant')
       GROUP BY r.id, r.name
       ORDER BY r.name ASC
     `
 
-    expect(rows.map((row) => row.name)).toEqual(['Quán A - Quota', 'Quán B - Demo', 'Quán C - Tenant'])
+    expect(rows.map((row) => row.name)).toEqual(['Quán A - Quota', 'Quán B - Sample', 'Quán C - Tenant'])
     expect(rows.map((row) => row.table_count)).toEqual([30, 10, 30])
   })
 
   it('scopes table and order queries by restaurant_id', async () => {
     const restaurants = await sql`
       SELECT id, name FROM restaurants
-      WHERE name IN ('Quán A - Quota', 'Quán B - Demo')
+      WHERE name IN ('Quán A - Quota', 'Quán B - Sample')
     `
     const restaurantA = restaurants.find((row) => row.name === 'Quán A - Quota')
-    const restaurantB = restaurants.find((row) => row.name === 'Quán B - Demo')
+    const restaurantB = restaurants.find((row) => row.name === 'Quán B - Sample')
 
     expect(restaurantA).toBeDefined()
     expect(restaurantB).toBeDefined()
@@ -78,13 +78,13 @@ describeWithDatabase('Tenant isolation skeleton (e2e)', () => {
     expect(ordersA.every((row) => row.session_restaurant_id === row.restaurant_id)).toBe(true)
   })
 
-  it('finds the open demo session only under tenant B', async () => {
+  it('finds the open sample session only under tenant B', async () => {
     const restaurants = await sql`
       SELECT id, name FROM restaurants
-      WHERE name IN ('Quán A - Quota', 'Quán B - Demo')
+      WHERE name IN ('Quán A - Quota', 'Quán B - Sample')
     `
     const restaurantA = restaurants.find((row) => row.name === 'Quán A - Quota')
-    const restaurantB = restaurants.find((row) => row.name === 'Quán B - Demo')
+    const restaurantB = restaurants.find((row) => row.name === 'Quán B - Sample')
 
     const openSessionsA = await sql`
       SELECT id FROM sessions

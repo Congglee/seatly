@@ -2,7 +2,7 @@
 
 `@seatly/web` is the web app for Seatly, built with Next.js 15 and React 19. It contains the guest QR-ordering screens and the staff workspace for orders, kitchen, tables, checkout, and reports. Guests use a table session with one or more payment groups (shown as tabs in the app), and staff manage those groups, orders, and payments.
 
-For the product overview, local setup, demo accounts, and screenshots, see the root [README](../../README.md). For backend details, see [apps/api/README.md](../api/README.md).
+For the product overview, local setup, sample accounts, and screenshots, see the root [README](../../README.md). For backend details, see [apps/api/README.md](../api/README.md).
 
 ## What this app includes
 
