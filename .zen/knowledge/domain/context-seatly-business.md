@@ -23,7 +23,7 @@ Ví dụ, hai người cùng bàn lần lượt gọi cơm và đồ uống từ
 - **Phạm vi đã chọn:** một chủ quán, một địa điểm, một thực đơn và một tài khoản nhận chuyển khoản tại một thời điểm. Chủ quán có thể trực tiếp đứng bếp hoặc phục vụ.
 - **Hồ sơ tham chiếu B (`D-001`):** quán ăn gia đình hoặc cơm văn phòng, 15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp. Mỗi lượt khách dự kiến kéo dài 30–60 phút, thường dùng chung món.
 - **Đã chốt phạm vi (ngày 26/12/2026):** dùng hồ sơ tham chiếu B làm giả định thiết kế và mô hình trình diễn (`D-046`, `OQ-15`); không tuyên bố đã khảo sát hoặc xác nhận quán thực tế. Tên quán cụ thể, khu vực thực địa và số liệu khảo sát vẫn chưa được xác minh. Quán B có 10 bàn trong bộ dữ liệu mẫu chỉ dùng để trình diễn.
-- **Ghi nhận ngày 21/12/2026:** theo trao đổi của người phụ trách dự án, giảng viên đã duyệt dự án để mang đi phản biện/bảo vệ và tên đề tài được điều chỉnh thành “Xây dựng hệ thống quản lý quán ăn”. Repo chưa lưu biên bản xác nhận chính thức.
+- **Ghi nhận ngày 21/12/2026:** theo trao đổi của người phụ trách dự án, phạm vi một quán và luồng thanh toán đã được xác nhận. Repo chưa lưu văn bản xác nhận chính thức.
 
 ## Ai sử dụng Seatly?
 
@@ -56,7 +56,7 @@ Quản lý tài khoản nhân viên, chuyển bàn, điều phối bếp nâng c
 
 Giữ `Restaurant`, `Membership` và `restaurantId` để kiểm tra quyền và ngăn truy cập nhầm dữ liệu. Các quán mẫu khác phục vụ kiểm thử cách ly. Hạn mức hiện có là ràng buộc của ứng dụng. Không bán gói sử dụng hoặc cho chủ quán khác tự đăng ký.
 
-Ngoài phạm vi đồ án:
+Ngoài phạm vi dự án:
 
 - Quản trị nền tảng, kiểm duyệt liên quán, nhiều chi nhánh, tên miền và thương hiệu riêng cho từng khách hàng doanh nghiệp.
 - Ví nội bộ, nạp tiền, gộp bàn, chia một món cho nhiều người, chuyển một tab sang bàn trống khác, mã nhóm, công nợ, hoàn tiền, tranh chấp, tài khoản khách và tùy chọn món làm thay đổi giá.

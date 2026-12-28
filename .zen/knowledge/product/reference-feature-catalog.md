@@ -16,10 +16,10 @@ last_verified: 2026-12-27
 
 Mức ưu tiên áp dụng cho phạm vi một quán từ ngày 21/12/2026:
 
-- `M` — Cốt lõi của sản phẩm đích. Tách rõ phần đang có và phần còn thiếu; mức này không xác nhận điều kiện duyệt của giảng viên.
+- `M` — Cốt lõi của sản phẩm đích. Tách rõ phần đang có và phần còn thiếu; mức này không phải điều kiện nghiệm thu.
 - `P` — Ưu tiên sau luồng chính. Chỉ đưa vào bản trình diễn khi đã kiểm tra được kết quả.
 - `S` — Đề xuất mở rộng, cần cân nhắc nhu cầu của quán và thời gian còn lại.
-- `F` — Ngoài phạm vi đồ án hiện tại. Cần quyết định mới nếu muốn đưa vào.
+- `F` — Ngoài phạm vi dự án hiện tại. Cần quyết định mới nếu muốn đưa vào.
 
 **Đã có** nghĩa là đã tìm thấy phần xử lý trong mã nguồn hoặc hồ sơ kiểm chứng tương ứng. **Một phần** nêu rõ giới hạn. **Mục tiêu** và **đề xuất** chưa phải chức năng đã bàn giao. M0–M5 là các mốc lịch sử; không dùng số mốc để suy ra mức ưu tiên.
 

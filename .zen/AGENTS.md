@@ -151,7 +151,7 @@ If a README would be shorter than ten lines or duplicate `INDEX.md`, do not crea
 
 ## 8. Safety
 
-- Never store secrets, tokens, passwords, private keys, or unredacted personal data.
+- Never store secrets, tokens, passwords, private keys, unredacted personal data, or personal academic context (school, program, lecturer, thesis, defense, graduation).
 - Refer to environment variable names or a secret manager, never values.
 - Do not edit committed files in `evidence/` or `archive/`. Sanitize a handoff before placing it in `archive/handoffs/`, then treat it as immutable; add a note or a new analysis document instead.
 - Do not delete material that may be needed for provenance. Archive it.
@@ -197,7 +197,7 @@ Before declaring work complete, check:
 - no new README was added outside the policy, and every task folder uses `<task-slug>.md` as its entry
 - every new document was explicitly requested or approved before creation
 - no manual catalog or link table was added to a root file or README
-- no secrets, personal data, session IDs, or local paths were added; archived handoffs are sanitized
+- no secrets, personal or academic data, session IDs, or local paths were added; archived handoffs are sanitized
 - no empty directories exist
 - task folders are registered in `TASKS.md`, and no project folder or document inventory was added to `INDEX.md`
 - task status and `TASKS.md` agree

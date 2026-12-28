@@ -60,7 +60,7 @@ Một giao dịch ngân hàng, một thông báo về giao dịch và một kho�
 
 - Khách có thể bỏ trống nhãn tab khi tạo nhóm mới (mặc định `Nhóm N`). Không lập hồ sơ khách hàng hoặc lưu dữ liệu thẻ, CVV, giấy tờ tùy thân hay vị trí.
 - Nhân viên có tên, email và mật khẩu đã băm; không cần số điện thoại hay giấy tờ cá nhân. Quán có tên, địa chỉ và số điện thoại tùy chọn, cấu hình nhận tiền.
-- Giữ lịch sử giao dịch và nhật ký thay đổi trong phạm vi đồ án. Không tự động xóa hoặc chuyển dữ liệu sang kho lưu trữ. Chính sách lưu dài hạn, sao lưu và ẩn danh còn mở (`OQ-07`).
+- Giữ lịch sử giao dịch và nhật ký thay đổi trong phạm vi dự án. Không tự động xóa hoặc chuyển dữ liệu sang kho lưu trữ. Chính sách lưu dài hạn, sao lưu và ẩn danh còn mở (`OQ-07`).
 - Dùng dữ liệu giả lập cho ví dụ, ảnh và kiểm thử. Không đưa bí mật, dữ liệu ngân hàng thật hoặc nội dung giao dịch có thông tin cá nhân vào kho mã.
 
 Xem [quy tắc nghiệp vụ](rules-business-rules.md), [câu hỏi mở](open-questions-business.md) và [nhật ký quyết định](decisions-business-log.md) khi thay đổi các ràng buộc trên.

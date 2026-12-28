@@ -8,17 +8,17 @@ last_verified: 2026-12-27
 
 # Câu hỏi nghiệp vụ và giới hạn đã biết
 
-> `OQ-17`, `OQ-18`, `OQ-19` và `OQ-21` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. `OQ-16` có ghi nhận giảng viên duyệt dự án sau buổi demo ngày 21/12/2026 (theo trao đổi, chưa có biên bản trong repo). `OQ-15` đã chốt ngày 26/12/2026 theo hướng dùng mô hình quán tham chiếu làm giả định thiết kế (`D-046`), không tuyên bố khảo sát thực địa.
+> `OQ-17`, `OQ-18`, `OQ-19` và `OQ-21` đã được giải quyết ngày 21/12/2026. `OQ-18` đã triển khai, deploy và kiểm chứng bằng giao dịch chuyển khoản thật ở local và staging; production đã xác nhận webhook và xử lý ngoại lệ. `OQ-16` đã được xác nhận ngày 21/12/2026 (theo trao đổi, chưa có văn bản trong repo). `OQ-15` đã chốt ngày 26/12/2026 theo hướng dùng mô hình quán tham chiếu làm giả định thiết kế (`D-046`), không tuyên bố khảo sát thực địa.
 
 ## Bản trình diễn, xác nhận và mô hình tham chiếu
 
 ### OQ-15 — Quán nào là đối tượng áp dụng?
 
-**Đã chốt trong phạm vi đồ án (`D-046`, 2026-12-26):** dùng mô hình quán ăn gia đình tham chiếu ở `D-001` (15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, một địa điểm) làm giả định thiết kế và dữ liệu trình diễn. Báo cáo phải ghi rõ đây là giả định; không nhận đã khảo sát tên quán, khu vực hay số liệu thực địa. Quán B trong bộ dữ liệu mẫu (10 bàn) chỉ là dữ liệu trình diễn. Nếu có quán thật sau này, đối chiếu số bàn, nhân sự, cách chuyển đơn xuống bếp và cách kiểm tra tiền về trước khi dùng số liệu thực tế.
+**Đã chốt trong phạm vi dự án (`D-046`, 2026-12-26):** dùng mô hình quán ăn gia đình tham chiếu ở `D-001` (15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, một địa điểm) làm giả định thiết kế và dữ liệu trình diễn. Tài liệu dự án phải ghi rõ đây là giả định; không nhận đã khảo sát tên quán, khu vực hay số liệu thực địa. Quán B trong bộ dữ liệu mẫu (10 bàn) chỉ là dữ liệu trình diễn. Nếu có quán thật sau này, đối chiếu số bàn, nhân sự, cách chuyển đơn xuống bếp và cách kiểm tra tiền về trước khi dùng số liệu thực tế.
 
-### OQ-16 — Giảng viên yêu cầu chứng minh thanh toán ở mức nào?
+### OQ-16 — Cần chứng minh thanh toán ở mức nào?
 
-**Đã được xác nhận trong buổi demo ngày 21/12/2026 (theo trao đổi, chưa có biên bản trong repo):** giảng viên đã duyệt dự án để mang đi phản biện/bảo vệ sau khi xem phạm vi một quán và luồng thanh toán; tên đề tài được điều chỉnh thành “Xây dựng hệ thống quản lý quán ăn”. Các yêu cầu kỹ thuật bổ sung (nếu có) trong các buổi bảo vệ tiếp theo vẫn cần được ghi nhận khi phát sinh. Giữ riêng bằng chứng của VietQR thủ công, kiểm thử bằng dữ liệu tự tạo, mô phỏng từ nhà cung cấp và giao dịch thật.
+**Đã được xác nhận ngày 21/12/2026 (theo trao đổi, chưa có văn bản trong repo):** phạm vi một quán và luồng thanh toán đã được xác nhận. Các yêu cầu kỹ thuật bổ sung (nếu có) vẫn cần được ghi nhận khi phát sinh. Giữ riêng bằng chứng của VietQR thủ công, kiểm thử bằng dữ liệu tự tạo, mô phỏng từ nhà cung cấp và giao dịch thật.
 
 ## Đối soát qua SePay
 

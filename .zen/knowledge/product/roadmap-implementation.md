@@ -10,14 +10,14 @@ last_verified: 2026-12-27
 
 > Seatly phục vụ một quán ăn gia đình tại một địa điểm. Mục tiêu là theo dõi trọn một lượt khách từ khi quét QR đến khi bếp hoàn thành món, nhân viên giao món, quán thu tiền và chủ quán kiểm tra doanh thu. Mỗi phiên bàn có thể có nhiều tab thanh toán theo nhóm khách (`D-047`). Đối soát qua SePay đã có trong mã nguồn, mặc định tắt; đã deploy và kiểm chứng bằng giao dịch thật ở local/staging, production đã xác nhận webhook và xử lý ngoại lệ.
 
-## 1. Phạm vi đồ án
+## 1. Phạm vi dự án
 
 - **Đơn vị sử dụng:** một chủ quán, một thực đơn, một đội phục vụ và bếp, một tài khoản nhận tiền của quán tại một thời điểm. Tên quán và kết quả khảo sát thực tế chưa được xác nhận.
 - **Mô hình tham chiếu:** quán gia đình có 15–30 bàn, 3–6 nhân viên phục vụ và 1–2 người làm bếp. Một lượt khách thường kéo dài 30–60 phút. Nhiều người có thể gọi món từ các điện thoại khác nhau; khách ngồi cùng nhóm dùng chung một tab/hóa đơn, còn nhiều nhóm dùng chung một bàn có thể tách tab thanh toán riêng (`D-047`).
 - **Phạm vi kỹ thuật:** giữ `Restaurant`, `Membership`, `restaurantId`, kiểm soát truy cập và kiểm thử cách ly dữ liệu. Các quán trong dữ liệu kiểm thử giúp phát hiện lỗi truy cập chéo. Khi trình diễn, chỉ vận hành một quán.
 - **Ngoài phạm vi:** mở đăng ký cho chủ quán khác, quản trị nền tảng, kiểm duyệt liên quán, thuê bao, ví nội bộ, đa chi nhánh và tên miền riêng cho từng quán. Các giới hạn sẵn có trong ứng dụng vẫn có hiệu lực.
 
-Ngày 21/12/2026, [bối cảnh nghiệp vụ](../domain/context-seatly-business.md) và [nhật ký quyết định](../domain/decisions-business-log.md) đã ghi nhận phạm vi một quán, điều kiện tự đóng phiên và quyền đối soát (`D-036`–`D-041`), sau đó bổ sung sổ giao dịch và quy tắc ca thu ngân (`D-043`–`D-045`). Theo trao đổi ngày 21/12/2026, giảng viên đã duyệt dự án để bảo vệ; repo chưa lưu biên bản xác nhận chính thức (`OQ-16`). Quán thực tế và khảo sát thực địa chưa được xác minh; ngày 26/12/2026 đã chốt dùng mô hình tham chiếu làm giả định thiết kế cho báo cáo và demo (`D-046`, `OQ-15`). Ngày 27/12/2026, `D-047` chốt mô hình phiên phục vụ bàn + nhiều tab thanh toán; thay đổi đã merge vào `dev` qua PR #41 (merge commit `4cbe26d`) và migration `20261227000000_add_bill_tabs` đã áp dụng trên Neon `seatly_db`. Chưa có ghi nhận deploy riêng cho thay đổi này trên staging/production.
+Ngày 21/12/2026, [bối cảnh nghiệp vụ](../domain/context-seatly-business.md) và [nhật ký quyết định](../domain/decisions-business-log.md) đã ghi nhận phạm vi một quán, điều kiện tự đóng phiên và quyền đối soát (`D-036`–`D-041`), sau đó bổ sung sổ giao dịch và quy tắc ca thu ngân (`D-043`–`D-045`). Theo trao đổi ngày 21/12/2026, phạm vi dự án đã được xác nhận; repo chưa lưu văn bản xác nhận chính thức (`OQ-16`). Quán thực tế và khảo sát thực địa chưa được xác minh; ngày 26/12/2026 đã chốt dùng mô hình tham chiếu làm giả định thiết kế cho tài liệu và demo (`D-046`, `OQ-15`). Ngày 27/12/2026, `D-047` chốt mô hình phiên phục vụ bàn + nhiều tab thanh toán; thay đổi đã merge vào `dev` qua PR #41 (merge commit `4cbe26d`) và migration `20261227000000_add_bill_tabs` đã áp dụng trên Neon `seatly_db`. Chưa có ghi nhận deploy riêng cho thay đổi này trên staging/production.
 
 ## 2. Kịch bản dùng để đánh giá
 
@@ -35,7 +35,7 @@ Chạy từng nhánh thanh toán trên tab/phiên riêng khi cần tách biệt 
 
 Mỗi bước dưới đây có một kết quả kiểm tra được. Các mức `M`, `P`, `S`, `F` và phạm vi từng tính năng nằm trong [danh mục tính năng](reference-feature-catalog.md).
 
-1. **Thống nhất phạm vi một quán.** Xác định quán áp dụng hoặc ghi rõ mô hình giả định. Đối chiếu quyết định, quy tắc, trường hợp sử dụng và [các màn hình](reference-frontend-pages.md). Chốt tiêu chí duyệt với giảng viên.
+1. **Thống nhất phạm vi một quán.** Xác định quán áp dụng hoặc ghi rõ mô hình giả định. Đối chiếu quyết định, quy tắc, trường hợp sử dụng và [các màn hình](reference-frontend-pages.md). Chốt tiêu chí nghiệm thu với người phụ trách dự án.
 2. **Giữ bản có thể trình diễn.** Đóng phần bàn giao của M5 ngày 26/12/2026: bổ sung bộ ảnh chụp giao diện thật trong `.zen/shared/assets/screenshots/` và lệnh chạy local `pnpm local:setup` / `pnpm local:start`. Chạy lại kịch bản với tiền mặt và VietQR có nhân viên xác nhận; hồ sơ và ảnh đại diện đã lưu qua API, ghi rõ thao tác đổi mật khẩu tự phục vụ vẫn chỉ hiển thị hướng dẫn và dùng đặt lại mật khẩu ở `/manage/accounts`.
 3. **Xác nhận chuyển khoản tự động.** Đã triển khai webhook, QR theo phiên bản, khóa gọi thêm, tự hoàn tất, trang đối soát và màn hình thanh toán thành công cho khách. Đã merge, deploy, áp dụng migration và kiểm chứng bằng giao dịch thật ở local/staging; production đã xác nhận webhook và xử lý ngoại lệ theo mục 7. Từ `D-047`, điều kiện xác nhận, khóa gọi thêm và tự hoàn tất được áp dụng theo từng tab thanh toán.
 4. **Đối soát giao dịch.** Đã triển khai tổng hợp theo khoảng ngày và sổ giao dịch hợp nhất cho `Owner` tại `/manage/payment-reviews`: khoản thu, giao dịch ngân hàng chưa ghi thu, QR `PENDING`/`INVALIDATED`, tìm theo nhãn nhóm/tab, lọc/tìm kiếm/phân trang cursor; chưa thêm TTL QR. Xem `D-043`, `D-047`.
@@ -93,4 +93,4 @@ Các tình huống sau cụ thể hóa `BR-104`–`BR-113`; các kịch bản m�
 
 [Chế độ thử của SePay](https://developer.sepay.vn/vi/sepay-webhooks/test-mode/so-sanh-voi-live) hỗ trợ mô phỏng giao dịch và gửi webhook. Dùng dữ liệu và cấu hình riêng. Trước khi thử tiền thật, kiểm tra tài khoản có hỗ trợ [webhook](https://docs.sepay.vn/tich-hop-webhooks.html) và ghi nhận yêu cầu trình diễn (`OQ-16`).
 
-Ghi riêng bằng chứng kiểm thử API, trình diễn trên giao diện, giao dịch mô phỏng của nhà cung cấp và giao dịch thật. Tiêu chí kỹ thuật này dùng để đánh giá sản phẩm; điều kiện duyệt đồ án do giảng viên xác nhận. Theo trao đổi ngày 21/12/2026, dự án đã được duyệt để bảo vệ; repo chưa lưu biên bản chính thức.
+Ghi riêng bằng chứng kiểm thử API, trình diễn trên giao diện, giao dịch mô phỏng của nhà cung cấp và giao dịch thật. Tiêu chí kỹ thuật này dùng để đánh giá sản phẩm; điều kiện nghiệm thu do người phụ trách dự án xác nhận. Theo trao đổi ngày 21/12/2026, phạm vi dự án đã được xác nhận; repo chưa lưu văn bản chính thức.
