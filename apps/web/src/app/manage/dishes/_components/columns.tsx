@@ -19,9 +19,21 @@ interface DishStatusConfig {
 }
 
 const statusConfig: Record<MenuItemStatus, DishStatusConfig> = {
-  ACTIVE: { label: 'Đang bán', icon: CheckCircleIcon, variant: 'success' },
-  SOLD_OUT: { label: 'Tạm hết', icon: RecordIcon, variant: 'warning' },
-  HIDDEN: { label: 'Đã ẩn', icon: XCircleIcon, variant: 'neutral' },
+  ACTIVE: {
+    label: 'Đang bán',
+    icon: CheckCircleIcon,
+    variant: 'success',
+  },
+  SOLD_OUT: {
+    label: 'Tạm hết',
+    icon: RecordIcon,
+    variant: 'warning',
+  },
+  HIDDEN: {
+    label: 'Đã ẩn',
+    icon: XCircleIcon,
+    variant: 'neutral',
+  },
 }
 
 interface CreateDishColumnsOptions {

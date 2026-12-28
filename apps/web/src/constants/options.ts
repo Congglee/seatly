@@ -17,20 +17,52 @@ export type Option<T = string> = {
 }
 
 export const tableStatusOptions: Option[] = [
-  { label: 'Đang hoạt động', value: 'ACTIVE', icon: CheckCircleIcon },
-  { label: 'Tạm ngưng', value: 'INACTIVE', icon: XCircleIcon },
+  {
+    label: 'Đang hoạt động',
+    value: 'ACTIVE',
+    icon: CheckCircleIcon,
+  },
+  {
+    label: 'Tạm ngưng',
+    value: 'INACTIVE',
+    icon: XCircleIcon,
+  },
 ]
 
 export const dishStatusOptions: Option[] = [
-  { label: 'Đang bán', value: 'ACTIVE', icon: CheckCircleIcon },
-  { label: 'Tạm hết', value: 'SOLD_OUT', icon: RecordIcon },
-  { label: 'Đã ẩn', value: 'HIDDEN', icon: XCircleIcon },
+  {
+    label: 'Đang bán',
+    value: 'ACTIVE',
+    icon: CheckCircleIcon,
+  },
+  {
+    label: 'Tạm hết',
+    value: 'SOLD_OUT',
+    icon: RecordIcon,
+  },
+  {
+    label: 'Đã ẩn',
+    value: 'HIDDEN',
+    icon: XCircleIcon,
+  },
 ]
 
 export const accountRoleOptions: Option[] = [
-  { label: 'Chủ quán', value: StaffRole.OWNER, icon: ShieldCheckIcon },
-  { label: 'Nhân viên', value: StaffRole.EMPLOYEE, icon: UserGearIcon },
-  { label: 'Bếp', value: StaffRole.KITCHEN, icon: ChefHatIcon },
+  {
+    label: 'Chủ quán',
+    value: StaffRole.OWNER,
+    icon: ShieldCheckIcon,
+  },
+  {
+    label: 'Nhân viên',
+    value: StaffRole.EMPLOYEE,
+    icon: UserGearIcon,
+  },
+  {
+    label: 'Bếp',
+    value: StaffRole.KITCHEN,
+    icon: ChefHatIcon,
+  },
 ]
 
 export const accountAssignableRoleOptions: Option[] = accountRoleOptions.filter(
@@ -38,8 +70,16 @@ export const accountAssignableRoleOptions: Option[] = accountRoleOptions.filter(
 )
 
 export const accountStatusOptions: Option[] = [
-  { label: 'Đang hoạt động', value: 'ACTIVE', icon: CheckCircleIcon },
-  { label: 'Tạm ngưng', value: 'INACTIVE', icon: XCircleIcon },
+  {
+    label: 'Đang hoạt động',
+    value: 'ACTIVE',
+    icon: CheckCircleIcon,
+  },
+  {
+    label: 'Tạm ngưng',
+    value: 'INACTIVE',
+    icon: XCircleIcon,
+  },
 ]
 
 export interface ThemeOption {

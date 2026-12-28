@@ -27,15 +27,39 @@ interface SettingsTab {
 }
 
 const tabs: SettingsTab[] = [
-  { value: 'profile', label: 'Hồ sơ', icon: UserGearIcon },
-  { value: 'security', label: 'Bảo mật', icon: KeyIcon },
-  { value: 'appearance', label: 'Giao diện', icon: PaletteIcon },
+  {
+    value: 'profile',
+    label: 'Hồ sơ',
+    icon: UserGearIcon,
+  },
+  {
+    value: 'security',
+    label: 'Bảo mật',
+    icon: KeyIcon,
+  },
+  {
+    value: 'appearance',
+    label: 'Giao diện',
+    icon: PaletteIcon,
+  },
 ]
 
 const ownerTabs: SettingsTab[] = [
-  { value: 'payment', label: 'Nhận tiền', icon: QrCodeIcon },
-  { value: 'limits', label: 'Hạn mức', icon: GaugeIcon },
-  { value: 'audit', label: 'Lịch sử', icon: ClockCounterClockwiseIcon },
+  {
+    value: 'payment',
+    label: 'Nhận tiền',
+    icon: QrCodeIcon,
+  },
+  {
+    value: 'limits',
+    label: 'Hạn mức',
+    icon: GaugeIcon,
+  },
+  {
+    value: 'audit',
+    label: 'Lịch sử',
+    icon: ClockCounterClockwiseIcon,
+  },
 ]
 
 const keepTabVisible = (tab: HTMLElement | null) => {

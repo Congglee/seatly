@@ -138,10 +138,18 @@ export const useOrderRealtime = ({
   onTerminalTokenError,
 }: UseOrderRealtimeOptions) => {
   const [status, setStatus] = useState<RealtimeConnectionStatus>(enabled ? 'connecting' : 'disconnected')
-  const callbacksRef = useRef({ onEvent, onConnect, onTerminalTokenError })
+  const callbacksRef = useRef({
+    onEvent,
+    onConnect,
+    onTerminalTokenError,
+  })
 
   useEffect(() => {
-    callbacksRef.current = { onEvent, onConnect, onTerminalTokenError }
+    callbacksRef.current = {
+      onEvent,
+      onConnect,
+      onTerminalTokenError,
+    }
   }, [onEvent, onConnect, onTerminalTokenError])
 
   useEffect(() => {

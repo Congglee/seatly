@@ -555,7 +555,14 @@ export default function OrdersView() {
 
   const handleOpenCancelItem = (item: TabOrderItemType, contextLabel: string) => {
     setCancelTarget({
-      items: [{ id: item.id, nameSnapshot: item.nameSnapshot, quantity: item.quantity, contextLabel }],
+      items: [
+        {
+          id: item.id,
+          nameSnapshot: item.nameSnapshot,
+          quantity: item.quantity,
+          contextLabel,
+        },
+      ],
     })
   }
 

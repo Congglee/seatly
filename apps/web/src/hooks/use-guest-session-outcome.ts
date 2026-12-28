@@ -91,5 +91,9 @@ export const useGuestSessionOutcome = ({ tabDetail, tabError }: UseGuestSessionO
     return false
   }
 
-  return { paidResult, isResolving, handleRealtimeEvent }
+  return {
+    paidResult,
+    isResolving,
+    handleRealtimeEvent,
+  }
 }

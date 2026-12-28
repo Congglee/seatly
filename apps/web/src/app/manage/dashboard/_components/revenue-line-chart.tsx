@@ -22,7 +22,15 @@ export default function RevenueLineChart({
 }: RevenueLineChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart
+        data={data}
+        margin={{
+          top: 8,
+          right: 8,
+          bottom: 0,
+          left: 0,
+        }}
+      >
         <CartesianGrid stroke="var(--border)" vertical={false} />
         <XAxis
           dataKey={xAxisKey}

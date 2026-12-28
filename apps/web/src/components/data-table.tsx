@@ -174,7 +174,12 @@ export default function DataTable<TData, TValue>({
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: handlePaginationChange,
     autoResetPageIndex: false,
-    state: { sorting, columnFilters, columnVisibility, pagination },
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      pagination,
+    },
   })
 
   const pageCount = table.getPageCount()

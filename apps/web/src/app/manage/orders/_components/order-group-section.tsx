@@ -278,7 +278,13 @@ export default function OrderGroupSection({
               Đợt {formatDateTimeToTimeString(batch.createdAt)} · {batch.createdByName ?? 'Khách'}
             </div>
             <div className="divide-y divide-border/50">
-              {items.map((item) => renderItemRow({ batch, item, allowActions: false }))}
+              {items.map((item) =>
+                renderItemRow({
+                  batch,
+                  item,
+                  allowActions: false,
+                }),
+              )}
             </div>
           </div>
         ))
@@ -325,7 +331,13 @@ export default function OrderGroupSection({
                     </div>
                   ) : null}
                   <div className="divide-y divide-border/50">
-                    {liveItems.map((item) => renderItemRow({ batch, item, allowActions: true }))}
+                    {liveItems.map((item) =>
+                      renderItemRow({
+                        batch,
+                        item,
+                        allowActions: true,
+                      }),
+                    )}
                   </div>
                 </div>
               )
@@ -348,13 +360,25 @@ export default function OrderGroupSection({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="divide-y divide-border/50 border-t border-border/50">
-                    {handledEntries.map(({ batch, item }) => renderItemRow({ batch, item, allowActions: isTabOpen }))}
+                    {handledEntries.map(({ batch, item }) =>
+                      renderItemRow({
+                        batch,
+                        item,
+                        allowActions: isTabOpen,
+                      }),
+                    )}
                   </div>
                 </CollapsibleContent>
               </Collapsible>
             ) : (
               <div className="divide-y divide-border/50 border-t border-border/50">
-                {handledEntries.map(({ batch, item }) => renderItemRow({ batch, item, allowActions: isTabOpen }))}
+                {handledEntries.map(({ batch, item }) =>
+                  renderItemRow({
+                    batch,
+                    item,
+                    allowActions: isTabOpen,
+                  }),
+                )}
               </div>
             )
           ) : null}

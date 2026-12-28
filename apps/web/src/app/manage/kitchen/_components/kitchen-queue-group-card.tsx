@@ -62,7 +62,12 @@ export default function KitchenQueueGroupCard({
 
     if (items.length <= 1 || !action) return null
 
-    return { status, items, action, key: `${group.key}:${action.nextStatus}` }
+    return {
+      status,
+      items,
+      action,
+      key: `${group.key}:${action.nextStatus}`,
+    }
   }).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
 
   return (

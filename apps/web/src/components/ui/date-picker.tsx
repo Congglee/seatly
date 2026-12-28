@@ -225,8 +225,16 @@ export const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
     const years = Array.from({ length: yearsRange + 1 }, (_, i) => today.getFullYear() - yearsRange / 2 + i)
 
     const dateRanges = [
-      { label: 'Hôm nay', start: today, end: today },
-      { label: 'Hôm qua', start: subDays(today, 1), end: subDays(today, 1) },
+      {
+        label: 'Hôm nay',
+        start: today,
+        end: today,
+      },
+      {
+        label: 'Hôm qua',
+        start: subDays(today, 1),
+        end: subDays(today, 1),
+      },
       {
         label: 'Tuần này',
         start: startOfWeek(today, { weekStartsOn: 1 }),
@@ -237,7 +245,11 @@ export const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
         start: subDays(startOfWeek(today, { weekStartsOn: 1 }), 7),
         end: subDays(endOfWeek(today, { weekStartsOn: 1 }), 7),
       },
-      { label: '7 ngày qua', start: subDays(today, 6), end: today },
+      {
+        label: '7 ngày qua',
+        start: subDays(today, 6),
+        end: today,
+      },
       {
         label: 'Tháng này',
         start: startOfMonth(today),
@@ -248,7 +260,11 @@ export const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
         start: startOfMonth(subDays(today, today.getDate())),
         end: endOfMonth(subDays(today, today.getDate())),
       },
-      { label: 'Năm nay', start: startOfYear(today), end: endOfYear(today) },
+      {
+        label: 'Năm nay',
+        start: startOfYear(today),
+        end: endOfYear(today),
+      },
       {
         label: 'Năm trước',
         start: startOfYear(subDays(today, 365)),

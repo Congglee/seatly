@@ -27,12 +27,36 @@ export default function KitchenStats({
   isLoading = false,
 }: KitchenStatsProps) {
   const stats = [
-    { id: 'ALL', label: 'Tất cả', value: pendingCount + acceptedCount + inProgressCount + readyCount },
-    { id: 'PENDING', label: 'Chờ nhận', value: pendingCount },
-    { id: 'ACCEPTED', label: 'Đã nhận', value: acceptedCount },
-    { id: 'PREPARING', label: 'Đang làm', value: inProgressCount },
-    { id: 'READY', label: 'Chờ giao', value: readyCount },
-    { id: 'ATTENTION', label: 'Sắp trễ / trễ', value: attentionCount },
+    {
+      id: 'ALL',
+      label: 'Tất cả',
+      value: pendingCount + acceptedCount + inProgressCount + readyCount,
+    },
+    {
+      id: 'PENDING',
+      label: 'Chờ nhận',
+      value: pendingCount,
+    },
+    {
+      id: 'ACCEPTED',
+      label: 'Đã nhận',
+      value: acceptedCount,
+    },
+    {
+      id: 'PREPARING',
+      label: 'Đang làm',
+      value: inProgressCount,
+    },
+    {
+      id: 'READY',
+      label: 'Chờ giao',
+      value: readyCount,
+    },
+    {
+      id: 'ATTENTION',
+      label: 'Sắp trễ / trễ',
+      value: attentionCount,
+    },
   ] as const
 
   return (

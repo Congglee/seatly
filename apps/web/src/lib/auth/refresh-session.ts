@@ -79,10 +79,18 @@ const postRefreshOnce = async (): Promise<RefreshAttemptResult> => {
     }
   } catch {
     if (controller.signal.aborted) {
-      return { ok: false, status: 408, error: timeoutError() }
+      return {
+        ok: false,
+        status: 408,
+        error: timeoutError(),
+      }
     }
 
-    return { ok: false, status: 0, error: networkError() }
+    return {
+      ok: false,
+      status: 0,
+      error: networkError(),
+    }
   } finally {
     clearTimeout(timeoutId)
   }

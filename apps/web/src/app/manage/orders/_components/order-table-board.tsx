@@ -156,7 +156,11 @@ export default function OrderTableBoard({
         .filter(({ items }) => items.length > 0)
 
       const hasReady = batches.some(({ items }) => items.some((item) => item.status === 'READY'))
-      return { tab, batches, hasReady }
+      return {
+        tab,
+        batches,
+        hasReady,
+      }
     })
   if (!isHistory) groups.sort((a, b) => Number(b.hasReady) - Number(a.hasReady))
 

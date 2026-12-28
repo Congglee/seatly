@@ -12,7 +12,16 @@ const formatDishName = (name: string) => (name.length > 17 ? `${name.slice(0, 16
 export default function DishRankingBarChart({ data, height = 300 }: DishRankingBarChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 28, left: 0, bottom: 0 }}>
+      <BarChart
+        data={data}
+        layout="vertical"
+        margin={{
+          top: 0,
+          right: 28,
+          left: 0,
+          bottom: 0,
+        }}
+      >
         <defs>
           <linearGradient id="dishBarGradient" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.5} />
