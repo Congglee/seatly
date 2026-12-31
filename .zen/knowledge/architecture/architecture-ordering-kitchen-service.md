@@ -2,7 +2,7 @@
 title: Đơn hàng, bếp và yêu cầu phục vụ trong Seatly
 type: knowledge
 status: active
-updated: 2026-12-30
+updated: 2027-01-01
 last_verified: 2026-12-30
 ---
 
@@ -79,7 +79,7 @@ Mỗi lần cập nhật đi qua một transaction khóa session rồi item (và
 | `READY`                                     | `SERVED`    | `EMPLOYEE`, `OWNER` | Chỉ từ `READY`; trạng thái khác trả 409                                                |
 | `PENDING`, `ACCEPTED`, `PREPARING`, `READY` | `CANCELLED` | `EMPLOYEE`, `OWNER` | Bắt buộc `note`; không huỷ được món đã `SERVED`/`CANCELLED`/`REJECTED`                 |
 
-Bếp không đặt được `SERVED` hay `CANCELLED`: schema body chỉ nhận bốn trạng thái bếp nên hai giá trị này bị từ chối ở bước validate (422) [Observed]. Mỗi lần `SERVED`, trong cùng transaction API gọi `attemptSettlementOnFinalDelivery` để kiểm tra lại giao dịch SePay đang chờ của tab. Nếu đủ điều kiện, hệ thống có thể tự ghi thu và đóng tab/phiên ngay. Chi tiết `attemptSettlementOnFinalDelivery` ở [SePay reconciliation](./architecture-sepay-reconciliation.md) mục 6 và [checkout, đối soát SePay](./architecture-checkout-and-settlement.md) mục 8. Cấu trúc dữ liệu đối soát ở [schema dịch vụ, thanh toán và audit](./database/schema-service-payment-audit.md). Huỷ hoặc từ chối món làm đổi hóa đơn nên cũng vô hiệu QR và hạ giao dịch chờ sang `REVIEW`.
+Bếp không đặt được `SERVED` hay `CANCELLED`: schema body chỉ nhận bốn trạng thái bếp nên hai giá trị này bị từ chối ở bước validate (422) [Observed]. Mỗi lần `SERVED`, trong cùng transaction API gọi `attemptSettlementOnFinalDelivery` để kiểm tra lại giao dịch SePay đang chờ của tab. Nếu đủ điều kiện, hệ thống có thể tự ghi thu và đóng tab/phiên ngay. Chi tiết `attemptSettlementOnFinalDelivery` ở [SePay reconciliation](./architecture-sepay-reconciliation.md) mục 6 và [checkout, đối soát SePay](./architecture-checkout-and-settlement.md) mục 8. Cấu trúc dữ liệu đối soát ở [schema đối soát SePay và ca thu ngân](./database/schema-sepay-and-shifts.md). Huỷ hoặc từ chối món làm đổi hóa đơn nên cũng vô hiệu QR và hạ giao dịch chờ sang `REVIEW`.
 
 Không có endpoint cập nhật nhiều món phía server. Web fan-out nhiều request `PATCH` song song, tối đa 5 request một lô, rồi gom kết quả `updatedIds` và `failed`. Thao tác bulk vì vậy không nguyên tử và có thể thành công một phần; UI báo số món lỗi rồi tải lại danh sách. Ở màn bếp, các dòng giống nhau được gom theo `menuItemId + nameSnapshot + optionSetKey + note` để hiển thị nhóm sơ chế, còn dữ liệu vẫn lưu riêng từng item.
 

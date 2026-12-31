@@ -2,13 +2,14 @@
 title: SePay reconciliation và Owner review trong Seatly
 type: knowledge
 status: active
-updated: 2026-12-30
+updated: 2027-01-01
 last_verified: 2026-12-30
 ---
 
 # SePay reconciliation và Owner review trong Seatly
 
 > TL;DR:
+>
 > - SePay đối soát chuyển khoản VietQR tự động, mặc định tắt và cấu hình bằng biến môi trường cho một quán.
 > - Webhook xác thực bằng HMAC-SHA256 hoặc API key, lưu giao dịch một lần vào `sepay_transactions`, rồi đối chiếu theo QR, tab, session và hóa đơn.
 > - Khớp tuyệt đối khi mọi món `SERVED` thì tạo `Payment` nguồn `SEPAY` và đóng tab. Khớp tiền khi còn món chưa giao thì chuyển `WAITING_SERVICE`, khóa gọi món theo tab và tự chốt khi giao món cuối.
@@ -39,14 +40,14 @@ flowchart TD
 
 ## 2. Cấu hình và xác thực webhook
 
-| Biến | Quy tắc | Ghi chú |
-| --- | --- | --- |
-| `SEPAY_ENABLED` | Chỉ `true` hoặc `1` sau `trim().toLowerCase()` mới bật | Giá trị khác: `readSepayConfig` trả mã nội bộ `SEPAY_DISABLED` |
-| `SEPAY_RESTAURANT_ID` | UUID bắt buộc | Quán duy nhất nhận webhook |
-| `SEPAY_WEBHOOK_SECRET` | Tùy chọn; nếu có thì sau trim phải từ 16 ký tự | Bật xác thực HMAC-SHA256 |
-| `SEPAY_API_KEY`, `PAYMENT_API_KEY` | Ưu tiên `SEPAY_API_KEY` | Bắt buộc có ít nhất một key nếu thiếu webhook secret |
-| `SEPAY_GATEWAY`, `SEPAY_EXPECTED_GATEWAY` | Ưu tiên `SEPAY_GATEWAY`; không được rỗng | So với payload sau `trim().toLowerCase()` |
-| `SEPAY_BANK_BIN` | Bắt buộc đúng 6 chữ số | Phải khớp `restaurant_payment_accounts.bank_bin` |
+| Biến                                      | Quy tắc                                                | Ghi chú                                                        |
+| ----------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| `SEPAY_ENABLED`                           | Chỉ `true` hoặc `1` sau `trim().toLowerCase()` mới bật | Giá trị khác: `readSepayConfig` trả mã nội bộ `SEPAY_DISABLED` |
+| `SEPAY_RESTAURANT_ID`                     | UUID bắt buộc                                          | Quán duy nhất nhận webhook                                     |
+| `SEPAY_WEBHOOK_SECRET`                    | Tùy chọn; nếu có thì sau trim phải từ 16 ký tự         | Bật xác thực HMAC-SHA256                                       |
+| `SEPAY_API_KEY`, `PAYMENT_API_KEY`        | Ưu tiên `SEPAY_API_KEY`                                | Bắt buộc có ít nhất một key nếu thiếu webhook secret           |
+| `SEPAY_GATEWAY`, `SEPAY_EXPECTED_GATEWAY` | Ưu tiên `SEPAY_GATEWAY`; không được rỗng               | So với payload sau `trim().toLowerCase()`                      |
+| `SEPAY_BANK_BIN`                          | Bắt buộc đúng 6 chữ số                                 | Phải khớp `restaurant_payment_accounts.bank_bin`               |
 
 `readSepayConfig` trả mã nội bộ `SEPAY_DISABLED` hoặc `SEPAY_CONFIG_INVALID`; webhook gộp cả hai thành `503 Error.SepayNotConfigured`. `.env.example` của API liệt kê tên các biến này, không chứa giá trị thật. Khi cấu hình cả secret lẫn API key, service kiểm tra độc lập và chỉ cần một cách hợp lệ.
 
@@ -70,7 +71,7 @@ flowchart TD
 
 ## 4. Lưu trữ, chống trùng và khóa
 
-Mỗi giao dịch tiền vào được ghi vào `sepay_transactions` với trạng thái `WAITING_SERVICE`, `REVIEW`, `APPLIED` hoặc `DISMISSED`. Migration đặt check constraint để `WAITING_SERVICE` phải có `payment_qr_id` và `waiting_started_at`, còn `APPLIED`/`DISMISSED` phải có trường resolve tương ứng; chi tiết cột và index ở [schema dịch vụ, thanh toán và audit](./database/schema-service-payment-audit.md).
+Mỗi giao dịch tiền vào được ghi vào `sepay_transactions` với trạng thái `WAITING_SERVICE`, `REVIEW`, `APPLIED` hoặc `DISMISSED`. Migration đặt check constraint để `WAITING_SERVICE` phải có `payment_qr_id` và `waiting_started_at`, còn `APPLIED`/`DISMISSED` phải có trường resolve tương ứng; chi tiết cột và index ở [schema đối soát SePay và ca thu ngân](./database/schema-sepay-and-shifts.md#bảng-sepay_transactions).
 
 - **Khóa:** `handleIncomingTransaction` chạy trong một transaction. Repo tìm QR theo `transferCode` nếu có, rồi khóa theo thứ tự session của QR cùng quán (nếu có), restaurant `FOR NO KEY UPDATE`, QR `FOR UPDATE`. Sau khi giữ khóa, repo mới tính `now` để thời điểm xác nhận không rơi vào ca thu ngân đã đóng [Observed].
 - **Chống trùng:** duplicate được kiểm tra theo `provider_transaction_id` trước khi tạo; race `P2002` hoặc constraint `sepay_transactions_provider_transaction_id_key` cũng đổi thành duplicate. Webhook trùng trả 200, không tạo bản ghi mới và không emit realtime.
@@ -82,12 +83,12 @@ Trước khi reconcile, repo xử lý mã QR. Nếu không tìm thấy QR cùng 
 
 Khi đã có QR cùng quán, `reconcileSepayTransaction` kiểm tra lần lượt và trả `REVIEW` ở lỗi đầu tiên:
 
-| Nhóm | Lý do `reasonCode` | Điều kiện tóm tắt |
-| --- | --- | --- |
-| QR, tab, session | `QR_NOT_FOUND`, `SESSION_NOT_FOUND`, `RESTAURANT_SUSPENDED`, `TAB_NOT_OPEN`, `SESSION_NOT_OPEN`, `PAYMENT_ALREADY_EXISTS`, `QR_INVALIDATED` | QR/tab/session không hợp lệ, quán không `ACTIVE`, tab đã có `Payment` hoặc QR bị vô hiệu |
-| Cấu hình, tài khoản, mã | `SEPAY_CONFIG_UNAVAILABLE`, `PAYMENT_ACCOUNT_UNAVAILABLE`, `ACCOUNT_CONFIG_MISMATCH`, `ACCOUNT_MISMATCH`, `CODE_MISMATCH` | Cấu hình tắt/sai quán khi reconcile lại lúc giao món; `accountMatched = false`; tài khoản, BIN, gateway hoặc beneficiary lệch; QR khác `transferCode` |
-| Hóa đơn, số tiền | `PAYMENT_QR_AMOUNT_INVALID`, `PAYMENT_AMOUNT_LIMIT_EXCEEDED`, `BILL_CHANGED`, `AMOUNT_MISMATCH` | Bill 0 đồng, vượt `MAX_VND_AMOUNT`, đổi bill hoặc số tiền QR/giao dịch khác `amountDueVnd` |
-| Nhiều giao dịch | `MULTIPLE_TRANSFERS` | Tab đã có giao dịch `WAITING_SERVICE`/`REVIEW`, hoặc lúc giao món cuối còn nhiều giao dịch chưa xong |
+| Nhóm                    | Lý do `reasonCode`                                                                                                                          | Điều kiện tóm tắt                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QR, tab, session        | `QR_NOT_FOUND`, `SESSION_NOT_FOUND`, `RESTAURANT_SUSPENDED`, `TAB_NOT_OPEN`, `SESSION_NOT_OPEN`, `PAYMENT_ALREADY_EXISTS`, `QR_INVALIDATED` | QR/tab/session không hợp lệ, quán không `ACTIVE`, tab đã có `Payment` hoặc QR bị vô hiệu                                                              |
+| Cấu hình, tài khoản, mã | `SEPAY_CONFIG_UNAVAILABLE`, `PAYMENT_ACCOUNT_UNAVAILABLE`, `ACCOUNT_CONFIG_MISMATCH`, `ACCOUNT_MISMATCH`, `CODE_MISMATCH`                   | Cấu hình tắt/sai quán khi reconcile lại lúc giao món; `accountMatched = false`; tài khoản, BIN, gateway hoặc beneficiary lệch; QR khác `transferCode` |
+| Hóa đơn, số tiền        | `PAYMENT_QR_AMOUNT_INVALID`, `PAYMENT_AMOUNT_LIMIT_EXCEEDED`, `BILL_CHANGED`, `AMOUNT_MISMATCH`                                             | Bill 0 đồng, vượt `MAX_VND_AMOUNT`, đổi bill hoặc số tiền QR/giao dịch khác `amountDueVnd`                                                            |
+| Nhiều giao dịch         | `MULTIPLE_TRANSFERS`                                                                                                                        | Tab đã có giao dịch `WAITING_SERVICE`/`REVIEW`, hoặc lúc giao món cuối còn nhiều giao dịch chưa xong                                                  |
 
 `BILL_CHANGED` xảy ra khi `billFingerprint` của QR lệch bill hiện tại; fingerprint là SHA-256 trên bộ ba `[id, quantity, unitPriceVnd]`. `AMOUNT_MISMATCH` xảy ra khi số tiền QR hoặc giao dịch khác `amountDueVnd`, vì luồng tự động chỉ khớp tuyệt đối. `accountMatched = false` bao gồm sai `accountNumber`, `subAccount`, gateway hoặc beneficiary.
 
@@ -118,10 +119,10 @@ Khi một `OrderItem` chuyển sang `SERVED` (xem thêm [Đơn hàng, bếp và 
 
 Danh sách chỉ lấy bản ghi `REVIEW`, sắp theo `received_at desc, id desc`, cursor là UUID bản ghi cuối, `limit` 1–50 mặc định 20 và không lọc theo ngày. Mỗi item kèm `billVersion`, `billAmountDueVnd`, `billUnservedItemCount`, `accountMatched` để UI tính điều kiện thao tác. Body resolve gồm `action`, `reason` bắt buộc 1–200 ký tự sau trim và `billVersion` bắt buộc với `APPLY`. UI tắt nút `APPLY` khi `accountMatched = false`, session không `OPEN`, thiếu `billVersion` hoặc thiếu số tiền bill; dialog bắt buộc nhập lý do.
 
-| Hành động | Điều kiện chính | Kết quả |
-| --- | --- | --- |
-| `DISMISS` | Bản ghi đang `REVIEW` | Chuyển `DISMISSED`, lưu `resolvedAt`, `resolvedByMembershipId`, `resolutionNote`; không đóng tab/session, không tạo `Payment`; trả settlement state mới |
-| `APPLY` | Bản ghi `REVIEW`; có QR liên kết; tab và session `OPEN`; `accountMatched = true`; `billVersion` khớp; tab chưa có `Payment` | Tạo `Payment` `VIETQR` nguồn `MANUAL`, người xác nhận là `Owner`, gắn `sepayTransactionId`; phân loại `EXACT`/`UNDERPAID`/`OVERPAID`; đóng tab/session nguồn `MANUAL` |
+| Hành động | Điều kiện chính                                                                                                             | Kết quả                                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISMISS` | Bản ghi đang `REVIEW`                                                                                                       | Chuyển `DISMISSED`, lưu `resolvedAt`, `resolvedByMembershipId`, `resolutionNote`; không đóng tab/session, không tạo `Payment`; trả settlement state mới               |
+| `APPLY`   | Bản ghi `REVIEW`; có QR liên kết; tab và session `OPEN`; `accountMatched = true`; `billVersion` khớp; tab chưa có `Payment` | Tạo `Payment` `VIETQR` nguồn `MANUAL`, người xác nhận là `Owner`, gắn `sepayTransactionId`; phân loại `EXACT`/`UNDERPAID`/`OVERPAID`; đóng tab/session nguồn `MANUAL` |
 
 - `APPLY` ghi `reconciliationNote = reason` khi không `EXACT`; giao dịch sang `APPLIED` kèm `resolutionNote`; vô hiệu QR; `closedByMembershipId` là `Owner`. `APPLY` không kiểm tra món đã `SERVED`, nên `Owner` có thể ghi nhận thanh toán khi tab còn món chưa giao [Observed].
 - Nguồn phải là `MANUAL` vì check constraint `payments_confirmation_source_check` bắt nhánh `SEPAY` có `confirmedByMembershipId` null, `VIETQR`, `EXACT`; `APPLY` có người xác nhận và có thể lệch tiền [Derived]. Unique `payments.tab_id`/`payments.sepay_transaction_id` là chốt cuối; nhờ vậy hai giao dịch thật trên cùng tab vẫn lưu riêng, còn race `P2002` trả `409 Error.PaymentAlreadyExists`.

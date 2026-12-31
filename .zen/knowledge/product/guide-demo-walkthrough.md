@@ -2,7 +2,7 @@
 title: Hướng dẫn thao tác trình diễn Seatly từng bước
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -43,7 +43,7 @@ Thực hiện lần lượt:
    ![Nhập Tiền mặt đầu ca và bấm Mở ca thu ngân](../../shared/assets/screenshots/guide/prep-05-cashier-shift.png)
 
 - Dùng tài khoản của **Quán B - Demo** (10 bàn). Mật khẩu nhân viên là giá trị `SEED_STAFF_PASSWORD` trong `apps/api/.env`.
-- Nếu dữ liệu cũ còn bẩn, chạy `pnpm --filter @seatly/api db:reset-demo` (chỉ reset 3 quán mẫu A/B/C; xem [data-constraints](../domain/data-constraints.md)).
+- Nếu dữ liệu cũ còn bẩn, chạy `pnpm --filter @seatly/api db:reset-sample` (chỉ reset 3 quán mẫu A/B/C; xem [data-constraints](../domain/data-constraints.md)).
 
 ## Chặng 1 — Khách vào bàn và gọi đợt 1 (F02, F04)
 

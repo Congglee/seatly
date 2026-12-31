@@ -2,7 +2,7 @@
 title: Ràng buộc dữ liệu cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -15,7 +15,7 @@ last_verified: 2026-12-27
 - **Hồ sơ quán tham chiếu:** 15–30 bàn, 3–6 nhân viên phục vụ, 1–2 người làm bếp, mỗi lượt 30–60 phút. Khoảng 100 phiên/ngày là giả định để ước tính dung lượng; chưa có số liệu khảo sát.
 - **Giới hạn cấu hình mặc định:** 30 bàn, 60 món, 8 nhân viên đang hoạt động, không tính chủ quán (`BR-083`–`BR-086`). Quản lý tài khoản nhân viên đã áp dụng hạn mức nhân viên khi tạo hoặc kích hoạt lại tài khoản. Các giới hạn này không mô tả một gói thuê bao.
 - **Mục tiêu kiểm thử tải:** 100 khách và 10 nhân viên truy cập đồng thời (`BR-098`). Cần nêu số tài khoản và kết nối riêng khi đo; không suy ra ứng dụng mặc định cho tạo 10 tài khoản nhân viên. Chưa chứng minh tải này bằng phép đo tuần tự ở M5.
-- **Dữ liệu mẫu:** `apps/api/prisma/seed.ts` cấu hình A và C mỗi quán 30 bàn, B có 10 bàn. Khi trình diễn chọn một quán. Kiểm thử cách ly dùng thêm quán khác. Lệnh `db:reset-demo` tác động cả A/B/C, chỉ dùng trên dữ liệu thử được phép đặt lại.
+- **Dữ liệu mẫu:** `apps/api/prisma/seed.ts` cấu hình A và C mỗi quán 30 bàn, B có 10 bàn. Khi trình diễn chọn một quán. Kiểm thử cách ly dùng thêm quán khác. Lệnh `db:reset-sample` tác động cả A/B/C, chỉ dùng trên dữ liệu thử được phép đặt lại.
 
 ## Dữ liệu đang dùng
 
@@ -54,7 +54,7 @@ Một giao dịch ngân hàng, một thông báo về giao dịch và một kho�
 3. Phân biệt thời điểm nhận thông báo (`received_at`), thời điểm giao dịch (`occurred_at`) và thời điểm xác nhận khoản thu (`confirmed_at`/`resolved_at`). Truy được nguồn xác nhận `MANUAL`/`SEPAY` mà không gán cho nhân viên không thực hiện thao tác.
 4. Kiểm tra lại hóa đơn, món tính tiền và tab khi ghi thu. Bảo đảm một lần ghi nhận nhờ unique `payments.tab_id`, unique `payments.sepay_transaction_id` và khóa giao dịch khi nhân viên và hệ thống cùng xử lý.
 
-Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar` và `20261227000000_add_bill_tabs`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-043` đã chốt cách hoàn tất, khóa gọi thêm, quyền đối soát và sổ giao dịch. `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; đã deploy, migrate và cấu hình tài khoản nhận tiền TPBank trên staging/production, production đã xác nhận webhook và xử lý ngoại lệ.
+Đã triển khai [bảng, khóa và mã QR](../architecture/database/schema-sepay-and-shifts.md#1-dữ-liệu-đối-soát-sepay) cùng [hợp đồng API](use-cases-core-flows.md#hợp-đồng-uc-09), migration `20261221000000_sepay_reconciliation`, `20261221010000_add_cashier_shifts`, `20261221020000_add_user_avatar` và `20261227000000_add_bill_tabs`. Phân biệt `billVersion` dùng để nhân viên kiểm tra trạng thái mới nhất với `bill_fingerprint` dùng khi đối soát. Giao món cuối làm đổi `billVersion` dù khách vẫn phải trả đúng số tiền trên QR. `D-039`–`D-043` đã chốt cách hoàn tất, khóa gọi thêm, quyền đối soát và sổ giao dịch. `OQ-18` đã kiểm chứng ở local và staging bằng giao dịch thật; đã deploy, migrate và cấu hình tài khoản nhận tiền TPBank trên staging/production, production đã xác nhận webhook và xử lý ngoại lệ.
 
 ## Dữ liệu cá nhân và lưu trữ
 

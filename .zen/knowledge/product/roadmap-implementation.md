@@ -2,7 +2,7 @@
 title: Lộ trình triển khai Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -57,7 +57,7 @@ M0–M5 mô tả quá trình xây dựng bản ban đầu; sau M5 có bổ sung 
 Theo [hồ sơ M5](../../tasks/done/m5-hardening/m5-hardening.md), mốc `b08cf17` ngày 20/12 đã có:
 
 - `apps/api/test/demo-flow.e2e-spec.ts`: gọi hai đợt, bếp xử lý, giao món, gọi nhân viên, thu tiền mặt 80.000 ₫, đóng phiên và kiểm tra báo cáo. Bài này đã đạt khi chạy riêng.
-- Lệnh `db:reset-demo` đặt lại dữ liệu của **cả ba quán mẫu A/B/C**. Chỉ dùng trên dữ liệu thử đã được phép đặt lại. Chọn một quán khi demo không làm thay đổi phạm vi của lệnh.
+- Lệnh `db:reset-sample` đặt lại dữ liệu của **cả ba quán mẫu A/B/C**. Chỉ dùng trên dữ liệu thử đã được phép đặt lại. Chọn một quán khi demo không làm thay đổi phạm vi của lệnh.
 - Kết nối lại khi có mạng, tải lại dữ liệu và thông báo lỗi thường gặp; đo sơ bộ API bằng `benchmark:api`. Các phép đo tuần tự chưa chứng minh hiệu năng khi quán đông.
 
 Ba lần chạy đủ 10 bộ kiểm thử (bộ mã nguồn lúc đó có 54 test) đều đạt 53/54 do lỗi tạm thời liên quan đến Neon; các bộ lỗi đạt khi chạy riêng. Sau các đợt bổ sung, mã nguồn có 10 suite/69 test khai báo (trong đó `checkout.e2e-spec.ts` có 24 ca); ngày 26/12/2026 chạy lại liên tục toàn bộ bằng `--runInBand` đạt **10/10 suite, 69/69 test** (543s) trên Neon `seatly_db`. Đây là mốc lịch sử của M5 trước `D-047`; ngày 27/12/2026, bộ e2e API đã cập nhật contract tab và chạy đạt 72/72 case (gồm cô lập tab, chuyển món/cả đợt, trả từng tab và SePay khóa/auto-settle riêng tab). Cập nhật trạng thái mới nhất trong [hồ sơ M5](../../tasks/done/m5-hardening/m5-hardening.md) và [hồ sơ multi-tab](../../tasks/done/multi-tab-billing/multi-tab-billing.md).
@@ -68,7 +68,7 @@ Ba lần chạy đủ 10 bộ kiểm thử (bộ mã nguồn lúc đó có 54 te
 
 Khách vẫn có thể báo đã chuyển tiền; `Owner` hoặc `Employee` kiểm tra và xác nhận thủ công. Khi bật và cấu hình SePay, hệ thống có thể xác nhận một giao dịch chuyển khoản hợp lệ sau khi đã giao đủ món tính tiền của tab; không tự đóng vì phiên mở lâu hoặc chỉ vì khách bấm báo chuyển.
 
-Giữ [UC-04 thủ công](../domain/use-cases-core-flows.md#uc-04--nhân-viên-thu-tiền-và-đóng-tab). [UC-09 và hợp đồng API](../domain/use-cases-core-flows.md#hợp-đồng-uc-09) đã triển khai xác thực HMAC-SHA256 hoặc API Key kiểu SePay/legacy, nhận diện từng QR và kiểm tra lại hóa đơn khi ghi thu. Phần [dữ liệu đối soát](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) tách giao dịch ngân hàng khỏi khoản thu trong migration `20261221000000_sepay_reconciliation`, đã áp dụng trên DB local/dev, staging và production; migration `20261227000000_add_bill_tabs` chuyển phạm vi thanh toán/QR/yêu cầu sang tab. Cấu hình mẫu nằm ở `apps/api/.env.example`.
+Giữ [UC-04 thủ công](../domain/use-cases-core-flows.md#uc-04--nhân-viên-thu-tiền-và-đóng-tab). [UC-09 và hợp đồng API](../domain/use-cases-core-flows.md#hợp-đồng-uc-09) đã triển khai xác thực HMAC-SHA256 hoặc API Key kiểu SePay/legacy, nhận diện từng QR và kiểm tra lại hóa đơn khi ghi thu. Phần [dữ liệu đối soát](../architecture/database/schema-sepay-and-shifts.md#1-dữ-liệu-đối-soát-sepay) tách giao dịch ngân hàng khỏi khoản thu trong migration `20261221000000_sepay_reconciliation`, đã áp dụng trên DB local/dev, staging và production; migration `20261227000000_add_bill_tabs` chuyển phạm vi thanh toán/QR/yêu cầu sang tab. Cấu hình mẫu nằm ở `apps/api/.env.example`.
 
 Nếu tiền khớp trước khi giao đủ món của một tab, giữ tab đó mở và tạm khóa gọi thêm riêng tab đó; các tab khác trong cùng bàn vẫn hoạt động. Lần giao món cuối của tab kích hoạt kiểm tra lại và tự hoàn tất nếu vẫn khớp; đóng phiên nếu là tab cuối. Chỉ `Owner` xử lý ngoại lệ, `Employee` tiếp tục phục vụ và thu thủ công thông thường. Các nhánh chi tiết nằm trong [danh mục tính năng](reference-feature-catalog.md#4-thanh-toán-và-đóng-phiên).
 

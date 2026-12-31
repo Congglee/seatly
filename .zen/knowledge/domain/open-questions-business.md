@@ -2,7 +2,7 @@
 title: Câu hỏi nghiệp vụ và giới hạn đã biết
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -30,7 +30,7 @@ last_verified: 2026-12-27
 
 Mã tham chiếu hiện thuộc tab thanh toán (`bill_tabs.payment_reference`, chuyển từ `sessions` theo `D-047`). Nếu thay món bằng món cùng giá, tổng tiền có thể không đổi dù QR cũ đã bị vô hiệu. Cần xác định cách liên kết giao dịch với đúng phiên bản QR, xác thực nguồn thông báo và ghi nhận hệ thống là nguồn xác nhận khi không có người bấm thu tiền. Xem [ràng buộc dữ liệu](data-constraints.md).
 
-**Đã triển khai:** mỗi lần cấp phiên bản QR mới có mã `SQ` riêng; xác thực bằng HMAC-SHA256 hoặc API Key kiểu SePay/legacy; `id` của SePay là khóa chống trùng; `MANUAL`/`SEPAY` phân biệt nguồn. Hỗ trợ `POST /webhooks/sepay` và các đường dẫn legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`; nếu `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Xem [hợp đồng UC-09](use-cases-core-flows.md#hợp-đồng-uc-09) và [dữ liệu đối soát](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai).
+**Đã triển khai:** mỗi lần cấp phiên bản QR mới có mã `SQ` riêng; xác thực bằng HMAC-SHA256 hoặc API Key kiểu SePay/legacy; `id` của SePay là khóa chống trùng; `MANUAL`/`SEPAY` phân biệt nguồn. Hỗ trợ `POST /webhooks/sepay` và các đường dẫn legacy `POST /sepay/webhook`, `POST /payments/sepay/webhook`; nếu `code` trống do mẫu mã cũ, dùng một mã `SQ` duy nhất trong `content`. Xem [hợp đồng UC-09](use-cases-core-flows.md#hợp-đồng-uc-09) và [dữ liệu đối soát](../architecture/database/schema-sepay-and-shifts.md#1-dữ-liệu-đối-soát-sepay).
 
 **Đã kiểm chứng ở local:** lấy cấu hình webhook API Key và tài khoản TPBank từ SePay Console, cập nhật tài khoản nhận tiền Quán B trên DB local, xác nhận thông báo gửi thử trả HTTP 200 (không lưu giao dịch thử) và thực hiện 2 giao dịch chuyển khoản thật 5.000 đ (TPBank và MB Bank) qua tunnel HTTPS local. Webhook ghi `APPLIED`, payment `VIETQR`/`EXACT`/`SEPAY`, phiên tự đóng bằng `SEPAY`, mã `SQ` trong `content` được nhận diện; giao diện khách chuyển sang trạng thái thanh toán thành công. Các kiểm chứng ngày 21/12 này diễn ra trước `D-047`; từ `D-047`, phạm vi QR, khoản chờ và đóng được xác định theo tab thanh toán.
 

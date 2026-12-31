@@ -2,7 +2,7 @@
 title: Các luồng nghiệp vụ tại quán ăn
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -146,7 +146,7 @@ sequenceDiagram
 
 ### Hợp đồng UC-09
 
-Các đường dẫn và trường dưới đây đã được triển khai cho `BR-104`–`BR-112`, trừ ghi chú cấu hình/kiểm chứng bên ngoài. Bản hiện tại vẫn hỗ trợ thu thủ công theo `UC-04`. Xem [mô hình giao dịch và khoản thu](../architecture/database/schema-service-payment-audit.md#5-dữ-liệu-đối-soát-sepay-đã-triển-khai) để phân biệt tiền vào, tiền đang chờ và doanh thu.
+Các đường dẫn và trường dưới đây đã được triển khai cho `BR-104`–`BR-112`, trừ ghi chú cấu hình/kiểm chứng bên ngoài. Bản hiện tại vẫn hỗ trợ thu thủ công theo `UC-04`. Xem [mô hình giao dịch và khoản thu](../architecture/database/schema-sepay-and-shifts.md#1-dữ-liệu-đối-soát-sepay) để phân biệt tiền vào, tiền đang chờ và doanh thu.
 
 #### Nhận thông báo từ SePay
 

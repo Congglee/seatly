@@ -2,7 +2,7 @@
 title: Quy tắc nghiệp vụ Seatly
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -104,7 +104,7 @@ Các bước dưới đây áp dụng khi phiên còn mở. `Owner` có thể th
 - **BR-069.** Nhập số thực nhận. Bằng số phải thu: `EXACT`, `reconciliation_note` phải là `null`. Thiếu: `UNDERPAID`; thừa: `OVERPAID`. Cả hai trường hợp chênh lệch đều phải ghi lý do có nội dung. Không tự hoàn tiền.
 - **BR-070.** Xác nhận thành công ghi một khoản thu cho tab, đóng tab và vô hiệu QR đang dùng; kết thúc `REQUEST_BILL` còn mở của tab. Khi tab cuối đóng, đóng phiên, kết thúc yêu cầu còn mở của phiên và trả bàn. Tab/phiên cũ không nhận món hoặc khoản thanh toán mới.
 - **BR-071.** Khách bỏ về không trả tiền: `Owner` hoặc `Employee` đóng tab với lý do `ABANDONED_UNPAID`. Giữ các dòng hóa đơn, không tạo khoản thanh toán và tách riêng khi báo cáo theo tab.
-- **BR-072.** Chủ quán cấu hình tài khoản nhận. Nhân viên tạo VietQR theo số tiền và mã tham chiếu của tab; khách có thể báo đã chuyển trên QR của tab. Nhân viên đối chiếu tiền về trước khi xác nhận. Khi hóa đơn của tab đổi, vô hiệu QR cũ của tab và giữ thông báo/giao dịch chuyển khoản đang chờ kiểm tra.
+- **BR-072.** Chủ quán cấu hình tài khoản nhận. Nhân viên tạo VietQR theo số tiền và `transfer_code` (`SQ`) của phiên bản QR; `paymentReference` trả cho khách dùng mã `SQ` này (QR legacy chưa có `transfer_code` thì fallback `payment_reference` `SL` của tab). Khách có thể báo đã chuyển trên QR của tab. Nhân viên đối chiếu tiền về trước khi xác nhận. Khi hóa đơn của tab đổi, vô hiệu QR cũ của tab và giữ thông báo/giao dịch chuyển khoản đang chờ kiểm tra.
 - **BR-073.** Doanh thu tính theo số thực nhận tại thời điểm xác nhận, dùng ngày `Asia/Ho_Chi_Minh`. Không cộng khoản đang chờ đối soát hoặc tab `ABANDONED_UNPAID`.
 
 ### Xác nhận tự động qua SePay (`UC-09`, đã triển khai, mặc định tắt)

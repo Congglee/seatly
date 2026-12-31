@@ -2,7 +2,7 @@
 title: Danh mục tính năng Seatly cho một quán ăn
 type: knowledge
 status: active
-updated: 2026-12-27
+updated: 2027-01-01
 last_verified: 2026-12-27
 ---
 
@@ -65,7 +65,7 @@ Các mã `D-*`, `BR-*` và `UC-*` dẫn về [quyết định](../domain/decisio
 ### `M` · Đã có (M4)
 
 1. `Owner` hoặc `Employee` lập hóa đơn của một tab từ các món chưa bị hủy hoặc từ chối. Cảnh báo món chưa giao; nhân viên xử lý từng món trước khi xác nhận. Kiểm tra `billVersion` để phát hiện hóa đơn tab đã thay đổi.
-2. Với `CASH`, nhân viên nhập số thực nhận. Với `VIETQR`, quán tạo QR đúng số tiền và mã tham chiếu của tab. Khách có thể báo đã chuyển; nhân viên kiểm tra tiền về rồi xác nhận. `Kitchen` bị chặn (`BR-065`–`BR-072`).
+2. Với `CASH`, nhân viên nhập số thực nhận. Với `VIETQR`, quán tạo QR đúng số tiền và `transfer_code` (`SQ`) của phiên bản QR (chỉ QR legacy fallback `payment_reference` `SL` của tab). Khách có thể báo đã chuyển; nhân viên kiểm tra tiền về rồi xác nhận. `Kitchen` bị chặn (`BR-065`–`BR-072`).
 3. `EXACT` không kèm lý do. `UNDERPAID` và `OVERPAID` đều phải có lý do (`D-029`). Khi xác nhận, ghi một khoản thanh toán cho tab, vô hiệu QR, đóng tab và hủy `REQUEST_BILL` còn mở của tab; chặn đặt thêm vào tab. Tab trả xong không đóng bàn nếu tab khác còn mở; tab cuối đóng thì phiên đóng, hủy yêu cầu còn lại và trả bàn. Món không có trạng thái `PAID` (`BR-070`, `BR-123`).
 4. Hóa đơn tab thay đổi làm QR cũ của tab mất hiệu lực. Nếu khách đã báo chuyển, giữ thông tin để đối chiếu trước khi cấp QR khác hoặc đổi tài khoản nhận tiền (`D-035`). Khi khách bỏ về, `ABANDONED_UNPAID` đóng tab mà không tạo khoản thu; báo cáo tổng hợp theo tab (`BR-126`).
 
